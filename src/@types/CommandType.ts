@@ -1,4 +1,5 @@
 /** How the command was activated. */
-type CommandType = 'gesture' | 'keyboard' | 'toolbar' | 'commandUniverse' | 'commandCenter' | 'systemMenu'
+type CommandType =
+  'gesture' | 'keyboard' | 'toolbar' | 'formattingBar' | 'commandUniverse' | 'commandCenter' | 'systemMenu'
 
 export default CommandType
