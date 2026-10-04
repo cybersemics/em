@@ -8,6 +8,7 @@ import { HOME_TOKEN } from '../../constants'
 import testFlags from '../../e2e/testFlags'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
+import formattingBarPopoverInfoStore from '../../stores/formattingBarPopoverInfoStore'
 import virtualKeyboardStore from '../../stores/virtualKeyboardStore'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import dispatch from '../../test-helpers/dispatch'
@@ -30,10 +31,14 @@ beforeEach(async () => {
   await initStore()
   // The bar is shown above the virtual keyboard, which jsdom does not have.
   virtualKeyboardStore.update({ open: true, height: 300 })
+  // The info button's state is shared by every picker and outlives a test.
+  formattingBarPopoverInfoStore.update(false)
 })
 
-afterEach(() => {
+afterEach(async () => {
   act(() => virtualKeyboardStore.update({ open: false, height: 0 }))
+  // Closing the keyboard closes any open picker; let its closing animation finish inside act.
+  await act(vi.runAllTimersAsync)
   testFlags.animationEnabled = initialAnimationEnabled
 })
 
