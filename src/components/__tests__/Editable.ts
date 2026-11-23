@@ -74,6 +74,22 @@ it('"paste" from clipboard app into non-empty thought', async () => {
         - c`)
 })
 
+// https://github.com/cybersemics/em/issues/5193
+it('does not commit the accent of a dead key before the key that completes it', async () => {
+  await dispatch([importText({ text: '- a' }), setCursor(['a'])])
+  const editable = (await findThoughtByText('a'))!
+
+  // On macOS, Option + N composes ˜ into the thought. The next key replaces it, or deletes it when it is a shortcut.
+  editable.innerHTML = 'a˜'
+  fireEvent(
+    editable,
+    new InputEvent('input', { bubbles: true, isComposing: true, inputType: 'insertCompositionText', data: '˜' }),
+  )
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a`)
+})
+
 it('inserts emoji spacing immediately and allows Backspace at the emoji boundary', async () => {
   act(() => {
     windowEvent('keydown', { key: 'Enter' })

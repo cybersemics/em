@@ -176,14 +176,9 @@ The magnifier can carry the selection out of a thought too, and not only into an
 
 ### `useEditMode`
 
-[`useEditMode`](../src/components/Editable/useEditMode.ts) is the declarative hook that lives inside every `Editable`. It does the work of "if this thought should have the caret right now, set it." Each `Editable` instance runs the hook, but the conditions inside ensure that exactly one thought (the cursor thought, or a transient editable) actually claims the caret.
+[`useEditMode`](../src/components/Editable/useEditMode.ts) is the declarative hook that lives inside every `Editable`. It does the work of "if this thought should have the caret right now, set it." Each `Editable` instance runs the hook, but the conditions inside ensure that exactly one thought, the cursor thought, actually claims the caret.
 
-The conditions for setting the selection are roughly:
-
-- `isEditing` — the thought is the current cursor target, or
-- `transient` — a transient editable (e.g. a freshly created thought before its `setCursor` has flushed)
-
-AND the following are all true:
+The selection is set when `isEditing` is true (the thought is the current cursor target) and the following are all true:
 
 - `editMode` is true (i.e. `!isTouch || state.isKeyboardOpen`).
 - Not in note focus (`!state.noteFocus`).

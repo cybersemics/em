@@ -1,20 +1,17 @@
 import SimplePath from '../@types/SimplePath'
 import Thunk from '../@types/Thunk'
-import { HOME_PATH, REGEX_NONFORMATTING_HTML } from '../constants'
+import { REGEX_NONFORMATTING_HTML } from '../constants'
 import * as selection from '../device/selection'
-import rootedParentOf from '../selectors/rootedParentOf'
 import head from '../util/head'
 import timestamp from '../util/timestamp'
 import { importFilesActionCreator as importFiles } from './importFiles'
 import { importTextActionCreator as importText } from './importText'
-import { newThoughtActionCreator as newThought } from './newThought'
 
 interface ImportDataPayload {
   path?: SimplePath
   text?: string
   html?: string | null
   rawDestValue?: string
-  transient?: boolean
   isEmText?: boolean
 }
 
@@ -40,11 +37,10 @@ const REGEX_HTML_SINGLE_LINE =
  * - importFiles: Used for multi-line content, including markdown. Creates new thought structures for each line.
  *
  * @param payload - Configuration object for importing data.
- * @param payload.path - The path where the data should be imported. Defaults to HOME_PATH.
+ * @param payload.path - The path where the data should be imported. Defaults to the root of the current root context.
  * @param payload.text - The plain text content to be imported.
  * @param payload.html - HTML content to be imported, or null if importing plain text.
  * @param payload.rawDestValue - The untrimmed destination value to preserve whitespace when combining with existing content.
- * @param payload.transient - If true, creates a new empty thought before importing the text.
  * @param payload.isEmText - If true, the HTML was copied from em and its formatting is preserved. Otherwise, HTML that is inserted inside a thought is sanitized to basic formatting within the text. Default: false.
  *
  * @returns A Thunk that handles importing the data based on whether it is multiline.
@@ -54,22 +50,11 @@ export const importDataActionCreator = ({
   text,
   html,
   rawDestValue,
-  transient,
   // TODO: May need to be rewritten to avoid converting from HTML -> JSON -> text -> HTML. See commit.
   isEmText = false,
 }: ImportDataPayload): Thunk => {
   return (dispatch, getState) => {
     const state = getState()
-
-    // If transient first add new thought and then import the text
-    if (transient) {
-      dispatch(
-        newThought({
-          at: path ? rootedParentOf(state, path) : HOME_PATH,
-          value: '',
-        }),
-      )
-    }
 
     // When pasting from em, Chrome may inject a <meta charset='utf-8'> wrapper around the clipboard HTML.
     // Strip it so that REGEX_NONFORMATTING_HTML does not incorrectly detect the content as multiline.

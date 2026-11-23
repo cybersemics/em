@@ -88,7 +88,7 @@ The global `keyDown` handler (registered by [`initEvents.ts`](../src/util/initEv
 
 Hashes are uppercased, modifier-prefixed strings — so `Cmd+Shift+P` becomes `META_SHIFT_P`. On Mac only Command sets `META_`, since Control has its own `CONTROL_`: otherwise Control + E alone would hash as Command + Control + E and run Extract Subthought. `commandKeyIndex[hash]` resolves the command in O(1).
 
-The key itself is resolved from `e.keyCode` first, falling back to `e.code` and then `e.key`. The indirection exists because macOS composes Option + N, E, I, U, and `` ` `` as dead keys, which corrupts `e.key` (`'Dead'` in Chrome, `'~'` in Safari) and `e.keyCode` (192, the tilde key) alike — so the Option chords, and only those, consult `e.code` for the physical key. `e.keyCode` stays ahead of it so that a layout reporting a letter's keyCode faithfully keeps resolving through it, as AZERTY does in reporting keyCode 65 for the physical `KeyQ`.
+The key itself is resolved from `e.keyCode` first, falling back to `e.code` and then `e.key`. The indirection exists because macOS composes Option + N, E, I, U, and `` ` `` as dead keys, which corrupts `e.key` (`'Dead'` in Chrome, `'~'` in Safari) and `e.keyCode` (192, the tilde key) alike — so the Option chords, and only those, consult `e.code` for the physical key. `e.keyCode` stays ahead of it so that a layout reporting a letter's keyCode faithfully keeps resolving through it, as AZERTY does in reporting keyCode 65 for the physical `KeyQ`. A dead key also puts its accent in the thought that has the caret: WebKit composes it before it dispatches the keydown, so `preventDefault` cannot stop it, and the accent would be committed when the command moves the caret away (e.g. `˜` from [Quick Add](#quick-add)). So when an Option chord's keydown arrives while a composition is in progress (`e.isComposing`), `keyDown` deletes the composition before it flushes the pending edit and executes the command. The accent must not reach the undo history either, so `Editable`'s `onChangeHandler` never commits a dead key's lone accent on its own ([`isDeadKeyAccentInput`](../src/util/isDeadKeyAccentInput.ts)): it goes through the edit throttle even when the edit would otherwise be committed immediately. The deletion then reads as a change back to the committed value, which cancels the throttled edit. A dead key that completes a letter (Option + E, then e for é) replaces the accent before the throttle fires, and a lone accent left when the thought is blurred is committed by the blur's flush.
 
 `Key.control` is the only modifier whose physical key differs by platform beyond the usual Command/Ctrl and Option/Alt substitution: on non-Mac platforms Ctrl already serves as `meta`, so `control` falls back to Shift and `hashCommand` emits `SHIFT_` for it. `heading0`–`heading5` are therefore Command + Option + Control + *n* on Mac and Ctrl + Alt + Shift + *n* elsewhere, which keeps them distinct from the text color shortcuts (Command/Ctrl + Option/Alt + *n*). `parseCommandShortcut`, which lets the Command Universe be searched by shortcut, applies the same platform mapping, so typing a command's shortcut exactly as it is displayed always resolves to that command.
 
@@ -348,7 +348,7 @@ The full list of user-facing commands. For the canonical, always-up-to-date set,
 
 ### Back
 
-Move the cursor up a level. If Clear Thought is active, cancel it instead and leave the cursor where it is. When thoughts are selected, deselect them and select the parent of each selected thought instead — except on desktop, where <kbd>Escape</kbd> clears the selection rather than moving it.
+Move the cursor up a level. If Clear Thought is active, cancel it instead and leave the cursor where it is. When thoughts are selected, deselect them and select the parent of each selected thought instead — except on desktop, where <kbd>Escape</kbd> clears the selection rather than moving it. With no cursor in [Quick Add](#quick-add), leave it and restore the cursor from before it was opened.
 
 <kbd>Escape</kbd>
 
@@ -486,7 +486,7 @@ https://github.com/user-attachments/assets/39430230-e460-4644-82fc-fb4b4c0efcf7
 
 ### Home
 
-Navigate to Home.
+Navigate to Home. In [Quick Add](#quick-add), leave it for the home context.
 
 <kbd>Command + Option + h</kbd>
 
@@ -505,6 +505,12 @@ https://github.com/user-attachments/assets/a45722e9-efad-421c-80fd-bb71e65398fb
 Create a new thought immediately above the current thought.
 
 https://github.com/user-attachments/assets/bbeb1798-468d-49a9-b9de-de5bcf7d52de
+
+### Quick Add
+
+Toggle the absolute context, a separate list for jotting down thoughts quickly without choosing where they go. It shows every thought in the absolute context, and new thoughts created without a cursor go there. Opening it clears the cursor, and closing it restores the cursor from before it was opened. Back with no cursor, or Home, also closes it.
+
+<kbd>Option + n</kbd>
 
 ### New Subthought
 

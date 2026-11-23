@@ -136,6 +136,7 @@ A stored `Path` names a chain of parents, so it goes stale as soon as a thought 
 - `state.multicursors`
 - `state.multicursorRange`
 - `state.multicursorAnchor`
+- `state.cursorBeforeQuickAdd`, the cursor that leaving the absolute context restores
 
 A new piece of selection state that stores a `Path` must be rebased there too. Do not fix a stale `Path` by resolving it again from the thought's id in the code that later finds it. That gives up which instance of a thought the `Path` named and how it reached it, as through a [context view](#views). Fix it at the source instead: the move that did not rebase it.
 
@@ -196,12 +197,12 @@ This is what powers the Context View (showing all contexts that contain "this va
 Several `ThoughtId`-typed string constants identify the trees inside the thoughtspace ([`constants.ts`](../src/constants.ts) lines ~117-129):
 
 - **`HOME_TOKEN`** = The user's home tree — what they see when no zoom or context is active. `HOME_PATH` is `[HOME_TOKEN]`.
-- **`ABSOLUTE_TOKEN`** = An alternate root tree, used to organize transient or session-scoped thoughts. `ABSOLUTE_PATH` is `[ABSOLUTE_TOKEN]`.
+- **`ABSOLUTE_TOKEN`** = An alternate root tree, the absolute context, for thoughts captured with Quick Add without choosing where they go. It also holds the contexts added from a context view (`newThought` with `insertContext`). `ABSOLUTE_PATH` is `[ABSOLUTE_TOKEN]`.
 - **`EM_TOKEN`** = A meta-tree that holds user settings, system metadata, and other internal state (e.g. `[EM_TOKEN, 'Settings', 'Tutorial']`). Not exposed as a normal navigable thought.
 - **`ROOT_PARENT_ID`** = The synthetic `parentId` of the root tokens themselves — there's no actual thought there, but the value lets `parentId` always be defined.
 - **`ROOT_CONTEXTS`** = `[HOME_TOKEN, ABSOLUTE_TOKEN]`. Used in places that need to special-case both root trees together.
 
-`state.rootContext` selects which root the UI is currently rooted at (Home or Absolute).
+`state.rootContext` selects which root the UI is currently rooted at (Home or Absolute), and [`getRootPath`](../src/selectors/getRootPath.ts) gives its `Path`. It is where the rendered tree starts ([`linearizeTree`](../src/selectors/linearizeTree.ts)), where expansion starts ([`expandThoughts`](../src/selectors/expandThoughts.ts)), and where a thought goes when it is created without a cursor. It follows the cursor: [`setCursor`](../src/actions/setCursor.ts) switches it when the cursor is set on a thought in the other root, e.g. a home thought opened from Recently Edited while in the absolute context, so the cursor thought is always rendered. [`toggleAbsoluteContext`](../src/actions/toggleAbsoluteContext.ts) saves the cursor in `cursorBeforeQuickAdd` when the absolute context is entered and restores it when it is left.
 
 ## Working with the Data Types
 
@@ -301,7 +302,7 @@ Two parent-relative concerns shape what `getChildren` / `getAllChildrenSorted` a
 - `state.showHiddenThoughts` (boolean, toggle in toolbar) — when off, meta-attribute children (values starting with `=`) are hidden.
 - The cursor itself is always visible, even if it's a meta attribute, so you can navigate inside hidden subtrees once you're on them.
 
-The predicate is [`childrenFilterPredicate`](../src/selectors/getChildren.ts). It also has a special case for the absolute context (`absoluteContextTime`) so newly-added thoughts surface there during a session.
+The predicate is [`childrenFilterPredicate`](../src/selectors/getChildren.ts).
 
 **Sort order** is a property of each context, declared by its `=sort` attribute and read via [`getSortPreference`](../src/selectors/getSortPreference.ts). Options:
 

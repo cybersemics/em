@@ -1065,10 +1065,22 @@ export const keyDown = (e: KeyboardEvent) => {
   // exec runs, which clears noteFocus, so the empty thought would be indented and the space dropped (#5969).
   if (command.id === 'indent' && state.noteFocus) return
 
+  /** Returns true if the command executes. Called again after the pending edit is flushed, which can change what canExecute sees. */
+  const isExecutable = () => !command.canExecute || command.preventDefault || command.canExecute(store.getState())
+
+  // On macOS, an Option chord such as Option + N is a dead key. WebKit composes its accent (e.g. ˜) into the thought that
+  // has the caret before it dispatches the keydown, so preventDefault is too late to stop it. Delete the composition
+  // before the pending edit is flushed below, so that the accent is never committed to the thought. This also discards
+  // an input method's composition that is in progress when an Option shortcut is pressed (e.g. unconverted Japanese
+  // text), which the shortcut has abandoned anyway.
+  if (e.altKey && e.isComposing && !command.permitDefault && isExecutable()) {
+    document.execCommand('delete')
+  }
+
   // execute the command
   commandEmitter.trigger('command', command)
 
-  if (!command.canExecute || command.preventDefault || command.canExecute(store.getState())) {
+  if (isExecutable()) {
     if (!command.permitDefault) {
       e.preventDefault()
     }
