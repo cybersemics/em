@@ -25,6 +25,7 @@ import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import isDescendantPath from '../util/isDescendantPath'
 import isEmptyOrEmojiOnly from '../util/isEmptyOrEmojiOnly'
+import isRoot from '../util/isRoot'
 import keyValueBy from '../util/keyValueBy'
 import normalizeThought from '../util/normalizeThought'
 import pathToContext from '../util/pathToContext'
@@ -107,7 +108,12 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
   }
 
   // use parentid from oldPath until parentId data integrity issue is fixed
-  const sourceParentId = head(rootedParentOf(state, sourceThoughtPath))
+  // A top-level path names no parent, and rootedParentOf takes the root in view for it, which is not the source's root
+  // when a thought is moved in from the other one, e.g. a favorite in the home context dropped into Quick Add.
+  const sourceParentId =
+    sourceThoughtPath.length === 1 && isRoot([sourceThought.parentId])
+      ? sourceThought.parentId
+      : head(rootedParentOf(state, sourceThoughtPath))
   if (sourceThought.parentId !== sourceParentId) {
     console.warn(`Invalid parentId: sourceThought.parentId does not match parentOf(oldPath).`)
     console.info('oldPath', oldPath)

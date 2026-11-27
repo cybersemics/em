@@ -1,5 +1,7 @@
+import Path from '../../@types/Path'
 import State from '../../@types/State'
 import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
+import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import getThoughtById from '../../selectors/getThoughtById'
 import linearizeTree from '../../selectors/linearizeTree'
@@ -7,8 +9,10 @@ import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import cursorBack from '../cursorBack'
+import moveThought from '../moveThought'
 import newSubthought from '../newSubthought'
 import newThought from '../newThought'
+import setCursor from '../setCursor'
 import toggleAbsoluteContext from '../toggleAbsoluteContext'
 
 /** Gets the values of the thoughts that are rendered, in order. */
@@ -74,5 +78,46 @@ describe('toggleAbsoluteContext', () => {
 
     expect(stateNew.rootContext).toEqual([ABSOLUTE_TOKEN])
     expect(renderedValues(stateNew)).toEqual(['x'])
+  })
+
+  it('move a thought from the home context into the absolute context, and leave for the home context afterwards', () => {
+    let aPath: Path | null = null
+    const moved = reducerFlow([
+      newThought('a'),
+      newThought('b'),
+      state => {
+        aPath = contextToPath(state, ['a'])
+        return setCursor(state, { path: aPath })
+      },
+      toggleAbsoluteContext,
+      // a top-level thought moved to the top level of the absolute context, as when a favorite is dropped into Quick Add
+      state => moveThought(state, { oldPath: aPath!, newPath: aPath!, newRank: 0 }),
+    ])(initialState())
+
+    expect(exportContext(moved, [ABSOLUTE_TOKEN], 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}
+  - a`)
+    expect(exportContext(moved, [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - b`)
+
+    // the cursor saved on entering is now in the absolute context, so it is not restored
+    const left = toggleAbsoluteContext(moved)
+
+    expect(left.rootContext).toEqual([HOME_TOKEN])
+    expect(left.cursor).toBeNull()
+  })
+
+  it('clear the cursor history when entering and leaving the absolute context', () => {
+    const home = reducerFlow([newThought('a'), newSubthought('b'), cursorBack, cursorBack])(initialState())
+    expect(home.cursor).toBeNull()
+    expect(home.cursorHistory).not.toEqual([])
+
+    const entered = toggleAbsoluteContext(home)
+    expect(entered.cursorHistory).toEqual([])
+
+    const absolute = reducerFlow([newThought('x'), newSubthought('y'), cursorBack, cursorBack])(entered)
+    expect(absolute.cursorHistory).not.toEqual([])
+
+    const left = toggleAbsoluteContext(absolute, { restoreCursor: false })
+    expect(left.cursorHistory).toEqual([])
   })
 })

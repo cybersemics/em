@@ -1,9 +1,10 @@
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { undoActionCreator as undo } from '../../actions/undo'
-import { executeCommand } from '../../commands'
+import { executeCommand, keyDown } from '../../commands'
 import { ABSOLUTE_PATH, HOME_PATH } from '../../constants'
 import getRootPath from '../../selectors/getRootPath'
 import store from '../../stores/app'
+import heldKeysStore from '../../stores/heldKeysStore'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import initStore from '../../test-helpers/initStore'
 import cursorBackCommand from '../cursorBack'
@@ -62,5 +63,26 @@ describe('quickAdd', () => {
 
     expect(getRootPath(store.getState())).toEqual(HOME_PATH)
     expect(store.getState().cursor).toBeNull()
+  })
+
+  it('Option + N deletes the accent that its dead key composed, but not the composition of an input method', () => {
+    const execCommand = vi.spyOn(document, 'execCommand').mockReturnValue(true)
+    /** Presses Option + N during a composition, as WebKit dispatches it after composing. */
+    const pressOptionN = () =>
+      keyDown(
+        new KeyboardEvent('keydown', { altKey: true, code: 'KeyN', key: 'Dead', keyCode: 229, isComposing: true }),
+      )
+
+    // unconverted Japanese text
+    heldKeysStore.update({ composition: 'にほ' })
+    pressOptionN()
+    expect(execCommand).not.toHaveBeenCalled()
+
+    // the accent of Option + N on macOS
+    heldKeysStore.update({ composition: '˜' })
+    pressOptionN()
+    expect(execCommand).toHaveBeenCalledWith('delete')
+
+    execCommand.mockRestore()
   })
 })
