@@ -1,4 +1,5 @@
 import { desktopCommandUniverseActionCreator as desktopCommandUniverse } from '../../actions/desktopCommandUniverse'
+import { keyboardOpenActionCreator as keyboardOpen } from '../../actions/keyboardOpen'
 import { longPressActionCreator as longPress } from '../../actions/longPress'
 import { LongPressState } from '../../constants'
 import * as selection from '../../device/selection'
@@ -115,6 +116,45 @@ it('clears the selection when the app becomes passive while a thought is focused
   expect(selection.clear).toHaveBeenCalled()
   hasFocus.mockRestore()
   editable.remove()
+})
+
+describe('returning to the app while editing', () => {
+  /** Hides the app with the keyboard open, waits the given time, and brings it back through passive to active. */
+  const switchAway = async (ms: number) => {
+    store.dispatch(keyboardOpen({ value: true }))
+    vi.mocked(selection.clear).mockClear()
+    stateChangeListenerRef.current!({ oldState: 'active', newState: 'passive' })
+    stateChangeListenerRef.current!({ oldState: 'passive', newState: 'hidden' })
+    await vi.advanceTimersByTimeAsync(ms)
+    stateChangeListenerRef.current!({ oldState: 'hidden', newState: 'passive' })
+    stateChangeListenerRef.current!({ oldState: 'passive', newState: 'active' })
+    await vi.advanceTimersByTimeAsync(200)
+  }
+
+  // iOS Safari refocused the thought and shrank the visual viewport to the keyboard height after 57 minutes away, but
+  // drew no keyboard, so the keyboard toolbar floated mid-screen.
+  it('ends edit mode after a long absence', async () => {
+    initEvents(store)
+    await switchAway(60_000)
+    expect(selection.clear).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps edit mode after a quick app switch', async () => {
+    initEvents(store)
+    await switchAway(5_000)
+    expect(selection.clear).not.toHaveBeenCalled()
+  })
+
+  it('leaves the selection alone when the keyboard was closed', async () => {
+    initEvents(store)
+    store.dispatch(keyboardOpen({ value: false }))
+    vi.mocked(selection.clear).mockClear()
+    stateChangeListenerRef.current!({ oldState: 'active', newState: 'hidden' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    stateChangeListenerRef.current!({ oldState: 'hidden', newState: 'active' })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(selection.clear).not.toHaveBeenCalled()
+  })
 })
 
 // The nav bar was reported drawn mid-screen after returning to the app, and the debug log held nothing about the viewport to show whether iOS had left it at the keyboard-open size.
