@@ -83,10 +83,10 @@ Two readers keep using the registered commands: `commandById`, as above, and the
 The global `keyDown` handler (registered by [`initEvents.ts`](../src/util/initEvents.ts)) hashes the event with `hashKeyDown(e)`:
 
 ```
-(meta|ctrl ? 'META_' : '') + (alt ? 'ALT_' : '') + (mac && ctrl ? 'CONTROL_' : '') + (shift ? 'SHIFT_' : '') + key.toUpperCase()
+((mac ? meta : meta|ctrl) ? 'META_' : '') + (alt ? 'ALT_' : '') + (mac && ctrl ? 'CONTROL_' : '') + (shift ? 'SHIFT_' : '') + key.toUpperCase()
 ```
 
-Hashes are uppercased, modifier-prefixed strings — so `Cmd+Shift+P` becomes `META_SHIFT_P`. `commandKeyIndex[hash]` resolves the command in O(1).
+Hashes are uppercased, modifier-prefixed strings — so `Cmd+Shift+P` becomes `META_SHIFT_P`. On Mac only Command sets `META_`, since Control has its own `CONTROL_`: otherwise Control + E alone would hash as Command + Control + E and run Extract Subthought. `commandKeyIndex[hash]` resolves the command in O(1).
 
 The key itself is resolved from `e.keyCode` first, falling back to `e.code` and then `e.key`. The indirection exists because macOS composes Option + N, E, I, U, and `` ` `` as dead keys, which corrupts `e.key` (`'Dead'` in Chrome, `'~'` in Safari) and `e.keyCode` (192, the tilde key) alike — so the Option chords, and only those, consult `e.code` for the physical key. `e.keyCode` stays ahead of it so that a layout reporting a letter's keyCode faithfully keeps resolving through it, as AZERTY does in reporting keyCode 65 for the physical `KeyQ`.
 
