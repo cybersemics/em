@@ -138,7 +138,9 @@ const optionChordKey = (e: KeyboardEvent): string | undefined =>
 
 /** Hash all the properties of a keydown event into a string that can be compared with the result of hashCommand. */
 export const hashKeyDown = (e: KeyboardEvent): string =>
-  (e.metaKey || e.ctrlKey ? 'META_' : '') +
+  // On Mac, Ctrl is its own CONTROL_ modifier, so only Command counts as meta. Otherwise Control alone would hash the
+  // same as Command + Control and run shortcuts such as Extract Subthought (Command + Control + E) on Control + E.
+  ((isMac ? e.metaKey : e.metaKey || e.ctrlKey) ? 'META_' : '') +
   (e.altKey ? 'ALT_' : '') +
   (isMac && e.ctrlKey ? 'CONTROL_' : '') +
   (e.shiftKey ? 'SHIFT_' : '') +
