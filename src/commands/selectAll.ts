@@ -5,6 +5,7 @@ import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isAllSelected from '../selectors/isAllSelected'
 import isMultiEditing from '../selectors/isMultiEditing'
+import isCommandKey from '../util/isCommandKey'
 import isDocumentEditable from '../util/isDocumentEditable'
 
 const selectAllCommand = {
@@ -31,11 +32,10 @@ const selectAllCommand = {
       return false
     }
 
-    // Check which keyboard shortcut was used
-    // If we're using meta+a, only allow it when multicursor is active
-    // If we're using meta+alt+a, always allow it
+    // The shortcut matcher accepts Meta on every platform and uses Ctrl as the command key off Mac.
+    // Plain Meta/Ctrl + A requires an active multicursor. The Alt variant always works.
     const e = window.event as KeyboardEvent
-    if (e && e.key === 'a' && e.metaKey && !e.altKey) {
+    if (e && e.key === 'a' && (e.metaKey || isCommandKey(e)) && !e.altKey) {
       // While a multiselection is being edited (see Clear Thought), Cmd/Ctrl + A must select the text of the thought
       // being edited, as it does when editing a single thought, rather than re-selecting the thoughts. The explicit
       // Cmd/Ctrl + Option + A shortcut still selects the thoughts. (#4519)
