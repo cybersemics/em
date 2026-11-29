@@ -139,7 +139,7 @@ const Subthought = ({
         ref={ref}
         className={css({
           // Start opacity at 0 on initial render and set to actual opacity in useEffect to fade in. See useEffect above.
-          // Do not fade in during integration tests. The useEffect can be flaky and cause the test to fail on GitHub Actions.
+          // Skip the fade when animations are disabled. The useEffect can be flaky in integration tests on GitHub Actions.
           //   See: https://github.com/cybersemics/em/actions/runs/14115358795?pr=2872
           // Do not fade in empty thoughts. An instant snap in feels better here.
           // opacity creates a new stacking context, so it must only be applied to Thought, not to the outer VirtualThought which contains DropChild. Otherwise subsequent DropChild will be obscured.
