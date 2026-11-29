@@ -50,13 +50,13 @@ const parseCubicBezier = (value: string): [number, number, number, number] | und
 /**
  * PROTOTYPE: the design dials for the rearrangement (see Dropdown/DropdownDebugPanel's Rearrange group), read when each rearrangement starts. The defaults are the current design.
  *
- * - `arrival`: where a cell coming into view starts, and, when departures slide, where a cell leaving the view ends, so that both directions follow the same rule. 'diagonal' starts it below the fold in the order of the new slots, in its old column, and a cell leaving slides toward its new column. 'lanes' does the same but keeps each cell in one column, so it rises straight up and leaves straight down. 'real' starts it from a compressed version of where it really was, so paths cross; a cell leaving slides as with 'diagonal'. 'fixed' starts every cell FIXED_RISE below its slot, so they rise as one sheet, and a cell leaving drops FIXED_RISE and fades.
+ * - `arrival`: where a cell coming into view starts, and, when departures slide, where a cell leaving the view ends, so that both directions follow the same rule. 'diagonal' starts it below the fold in the order of the new slots, in its old column, and a cell leaving slides toward its new column. 'lanes' does the same but keeps each cell in one column, so it rises straight up and leaves straight down. 'fixed' starts every cell FIXED_RISE below its slot, so they rise as one sheet, and a cell leaving drops FIXED_RISE and fades.
  * - `departure`: whether a cell leaving the view slides (as `arrival` says) or fades where it was.
  * - `offscreenStart`: how far below the fold, as a fraction of the viewport's height, the furthest cell starts or ends (see MAX_OFFSCREEN_START). Lower keeps more of each path in view, so the difference between the arrival options shows.
  * - `rowDelay`: how long each row of new slots waits after the row above (seconds).
  */
 const readDials = () => ({
-  arrival: readDial('--cu-rearrange-arrival', 'diagonal') as 'diagonal' | 'lanes' | 'real' | 'fixed',
+  arrival: readDial('--cu-rearrange-arrival', 'diagonal') as 'diagonal' | 'lanes' | 'fixed',
   departure: readDial('--cu-rearrange-departure', 'slide') as 'slide' | 'fade',
   rowDelay: (parseFloat(readDial('--cu-rearrange-row-delay', '0')) || 0) / 1000,
   offscreenStart: parseFloat(readDial('--cu-rearrange-offscreen-start', '')) || MAX_OFFSCREEN_START,
@@ -98,7 +98,7 @@ const useRearrangeAnimation = ({
   const reduceMotion = useReducedMotion()
   /** The cells in view at the last capture, keyed by `data-rearrange-key`. Null when nothing has been captured since the last rearrangement, so a render that is not a sort or search change does not animate. */
   const capturedRef = useRef<Map<string, CapturedCell> | null>(null)
-  /** Where every cell was at capture, including those out of view, so that a cell coming into view can start from the column (or, with the arrival dial, the position) it held in the old layout. */
+  /** Where every cell was at capture, including those out of view, so that a cell coming into view can start from the column it held in the old layout. */
   const capturedRectsRef = useRef<Map<string, DOMRect>>(new Map())
   /** The animations of the rearrangement in progress, so that the next capture can cancel them. */
   const animationsRef = useRef<AnimationPlaybackControls[]>([])
@@ -174,19 +174,14 @@ const useRearrangeAnimation = ({
     const animateArrival = (key: string, element: HTMLElement, rect: DOMRect) => {
       const old = beforeRects.get(key)
       // Horizontal offset to the column the cell held in the old layout, or none if it had no old position.
-      const startX = dials.arrival === 'diagonal' || dials.arrival === 'real' ? (old?.left ?? rect.left) - rect.left : 0
+      const startX = dials.arrival === 'diagonal' ? (old?.left ?? rect.left) - rect.left : 0
       const startY =
         dials.arrival === 'fixed'
           ? FIXED_RISE
-          : dials.arrival === 'real' && old
-            ? // Vertical offset to a compressed version of where the cell really was below the fold.
-              viewport.bottom +
-              compressOffscreen(Math.max(0, old.top - viewport.bottom), viewport.height, dials.offscreenStart) -
-              rect.top
-            : // Vertical offset to a start below the fold, further down the lower the cell's new slot is (see MAX_OFFSCREEN_START).
-              viewport.bottom +
-              compressOffscreen(rect.top - viewport.top, viewport.height, dials.offscreenStart) -
-              rect.top
+          : // Vertical offset to a start below the fold, further down the lower the cell's new slot is (see MAX_OFFSCREEN_START).
+            viewport.bottom +
+            compressOffscreen(rect.top - viewport.top, viewport.height, dials.offscreenStart) -
+            rect.top
       return animate(
         element,
         { transform: [`translate(${startX}px, ${startY}px)`, 'translate(0px, 0px)'], opacity: [0, 1] },

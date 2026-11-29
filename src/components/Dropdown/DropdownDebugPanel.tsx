@@ -404,7 +404,6 @@ const REARRANGE_CONTROLS: Control[] = [
     options: [
       { value: 'diagonal', label: 'in new-slot order, from their old column' },
       { value: 'lanes', label: 'in new-slot order, straight up' },
-      { value: 'real', label: 'from where they really were' },
       { value: 'fixed', label: 'all rise the same 64px' },
     ],
     fallback: 'diagonal',
