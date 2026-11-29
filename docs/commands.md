@@ -303,6 +303,7 @@ Three fields shape what happens when the command might not be runnable:
 
 Only commands that make an *undoable, non-navigational* change are recorded, so that Repeat repeats the last edit no matter how many navigation or non-undoable commands intervened. The newest undo patch records its command id and whether it is navigational, so no action inference or patch identity comparison is needed. A command with a custom `execMulticursor` is recorded after that function settles. Consequently:
 
+- A chained gesture records its second command. Repeat runs that command against the current cursor or selection.
 - Navigation commands (Cursor Down, Jump Back) are skipped — their actions are registered `isNavigation`.
 - Commands that dispatch no undoable action (Export, Settings, Command Universe) are skipped, since they add no patch.
 - Commands that set `repeatable: false` are never recorded. `undo` and `redo` move through the undo history rather than making a new undoable change, recording `repeat` would recurse, and repeating [Import](#import) would only open the file picker again.

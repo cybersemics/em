@@ -850,6 +850,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
   // If sequence starts with a chainable command gesture and has additional swipes, use the chained command with the longest matching gesture.
   // Otherwise use the normal command lookup.
   let command: Command | null = null
+  let secondCommand: Command | undefined
 
   // mobile command universe
   if (sequence?.toString().endsWith(openMobileCommandUniverseGesture)) {
@@ -882,6 +883,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     const commandMatch = commandGestureIndex[chainedGestureCollapsed] ?? commandGestureIndex[chainedGesture]
     // only chain a command that the first command allows to follow it, as the gesture menu does
     if (commandMatch && chainableCommandInProgressExclusive.isChainable?.(commandMatch)) {
+      secondCommand = commandMatch
       command = chainCommand(chainableCommandInProgressExclusive, commandMatch)
     }
   }
@@ -912,7 +914,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     state.longPress !== LongPressState.DragInProgress
   ) {
     commandEmitter.trigger('command', command)
-    if (chainableCommandInProgressExclusive) {
+    if (chainableCommandInProgressExclusive && secondCommand) {
       // Run neither command when the chain cannot run, so that Select All does not leave an empty step in the undo history.
       if (!command.canExecute || command.canExecute(state)) {
         const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
@@ -926,7 +928,8 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
                 store: scopedStore,
               })
             }
-            executeCommandWithMulticursor(command, {
+            // The combined predicate previews the chain. Execution and Repeat use the second command's own predicate.
+            executeCommandWithMulticursor(secondCommand, {
               event: e,
               type: 'gesture',
               store: scopedStore,
@@ -934,7 +937,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
             if (chainableCommandInProgressExclusive.id === 'selectAll') dispatch(clearMulticursors())
           }),
         )
-        recordLastCommand(command, commandMetadata, store.getState())
+        recordLastCommand(secondCommand, commandMetadata, store.getState())
       }
     } else {
       executeCommandWithMulticursor(command, { event: e, type: 'gesture', store })
