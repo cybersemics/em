@@ -214,6 +214,19 @@ class MultiGesture extends React.Component<MultiGestureProps> {
       )
 
       document.addEventListener(
+        'touchmove',
+        e => {
+          if (!edgeTap) return
+          const { clientX, clientY } = e.touches[0]
+          // Once a touch moves beyond the tap tolerance, returning to the start cannot make it a tap.
+          if (Math.abs(clientX - edgeTap.x) > TAP_TOLERANCE || Math.abs(clientY - edgeTap.y) > TAP_TOLERANCE) {
+            edgeTap = null
+          }
+        },
+        { capture: true, passive: true },
+      )
+
+      document.addEventListener(
         'touchend',
         e => {
           if (!edgeTap) return
