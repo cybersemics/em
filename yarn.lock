@@ -4549,15 +4549,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pandacss/cli@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/cli@npm:2.5.0"
+"@pandacss/cli@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/cli@npm:2.6.0"
   dependencies:
     "@clack/prompts": "npm:1.7.0"
-    "@pandacss/compiler": "npm:2.5.0"
-    "@pandacss/compiler-shared": "npm:2.5.0"
-    "@pandacss/config": "npm:2.5.0"
-    "@pandacss/types": "npm:2.5.0"
+    "@pandacss/compiler": "npm:2.6.0"
+    "@pandacss/compiler-shared": "npm:2.6.0"
+    "@pandacss/config": "npm:2.6.0"
+    "@pandacss/types": "npm:2.6.0"
     "@parcel/watcher": "npm:2.5.6"
     citty: "npm:0.2.2"
     fflate: "npm:0.8.3"
@@ -4566,91 +4566,91 @@ __metadata:
   bin:
     panda: bin.js
     pandacss: bin.js
-  checksum: 10c0/3fd13c735245936ec52458fcab471374ae482cd5f721c86b82f478a5c71732c44a7919f1e9a8ced80012598ece6a46e81d75a622187cb8d1523b2f821d760536
+  checksum: 10c0/3fda5e92aa229cfb8d122b5f70d64874589285590056059ae3f4868d8fa185db2947c7b606d338915614e7f53ad611ee99142bf6ae72744234f42bfe827cc183
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-darwin-arm64@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-darwin-arm64@npm:2.5.0"
+"@pandacss/compiler-darwin-arm64@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-darwin-arm64@npm:2.6.0"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-darwin-x64@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-darwin-x64@npm:2.5.0"
+"@pandacss/compiler-darwin-x64@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-darwin-x64@npm:2.6.0"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-linux-arm64-gnu@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-linux-arm64-gnu@npm:2.5.0"
+"@pandacss/compiler-linux-arm64-gnu@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-linux-arm64-gnu@npm:2.6.0"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-linux-arm64-musl@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-linux-arm64-musl@npm:2.5.0"
+"@pandacss/compiler-linux-arm64-musl@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-linux-arm64-musl@npm:2.6.0"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-linux-x64-gnu@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-linux-x64-gnu@npm:2.5.0"
+"@pandacss/compiler-linux-x64-gnu@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-linux-x64-gnu@npm:2.6.0"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-linux-x64-musl@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-linux-x64-musl@npm:2.5.0"
+"@pandacss/compiler-linux-x64-musl@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-linux-x64-musl@npm:2.6.0"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-shared@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-shared@npm:2.5.0"
+"@pandacss/compiler-shared@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-shared@npm:2.6.0"
   dependencies:
-    "@pandacss/types": "npm:2.5.0"
-  checksum: 10c0/b5f76dc66b9b046086c70e2a4a794d65bb35355be6f1805744ba73dc839d1ed2b8c77cd0e7c7a64915abdfcdc89017ba71ea938fd0bfc5e9b228ba3238bca079
+    "@pandacss/types": "npm:2.6.0"
+  checksum: 10c0/0eea847c4fc002eddab3a4268c07b0542ce974559dd1d6fe7da953d233e775367412b0540130e0de83ac1386d948989eef9d7949391453254f2840d109329497
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-win32-arm64-msvc@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-win32-arm64-msvc@npm:2.5.0"
+"@pandacss/compiler-win32-arm64-msvc@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-win32-arm64-msvc@npm:2.6.0"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@pandacss/compiler-win32-x64-msvc@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler-win32-x64-msvc@npm:2.5.0"
+"@pandacss/compiler-win32-x64-msvc@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler-win32-x64-msvc@npm:2.6.0"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"@pandacss/compiler@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/compiler@npm:2.5.0"
+"@pandacss/compiler@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/compiler@npm:2.6.0"
   dependencies:
     "@napi-rs/wasm-runtime": "npm:^1.1.6"
-    "@pandacss/compiler-darwin-arm64": "npm:2.5.0"
-    "@pandacss/compiler-darwin-x64": "npm:2.5.0"
-    "@pandacss/compiler-linux-arm64-gnu": "npm:2.5.0"
-    "@pandacss/compiler-linux-arm64-musl": "npm:2.5.0"
-    "@pandacss/compiler-linux-x64-gnu": "npm:2.5.0"
-    "@pandacss/compiler-linux-x64-musl": "npm:2.5.0"
-    "@pandacss/compiler-shared": "npm:2.5.0"
-    "@pandacss/compiler-win32-arm64-msvc": "npm:2.5.0"
-    "@pandacss/compiler-win32-x64-msvc": "npm:2.5.0"
-    "@pandacss/config": "npm:2.5.0"
-    "@pandacss/types": "npm:2.5.0"
+    "@pandacss/compiler-darwin-arm64": "npm:2.6.0"
+    "@pandacss/compiler-darwin-x64": "npm:2.6.0"
+    "@pandacss/compiler-linux-arm64-gnu": "npm:2.6.0"
+    "@pandacss/compiler-linux-arm64-musl": "npm:2.6.0"
+    "@pandacss/compiler-linux-x64-gnu": "npm:2.6.0"
+    "@pandacss/compiler-linux-x64-musl": "npm:2.6.0"
+    "@pandacss/compiler-shared": "npm:2.6.0"
+    "@pandacss/compiler-win32-arm64-msvc": "npm:2.6.0"
+    "@pandacss/compiler-win32-x64-msvc": "npm:2.6.0"
+    "@pandacss/config": "npm:2.6.0"
+    "@pandacss/types": "npm:2.6.0"
   dependenciesMeta:
     "@pandacss/compiler-darwin-arm64":
       optional: true
@@ -4668,35 +4668,36 @@ __metadata:
       optional: true
     "@pandacss/compiler-win32-x64-msvc":
       optional: true
-  checksum: 10c0/073ad58e70cb94bc43f779326c120e89fabdf6368581a3c0bf71680091b2848c2e37868a0b9d53b374b1895b758f435f95960576ccb95bc229984bb25f322fdf
+  checksum: 10c0/47ab701a20970f61627ecb304fc49afe409dc24811ad9fe3af81973e62dce4ed9d4130594ee8b3ee19e926ea701fd7c239805cfbc4cf0c5aca2d822f2cd018e6
   languageName: node
   linkType: hard
 
-"@pandacss/config@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/config@npm:2.5.0"
+"@pandacss/config@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/config@npm:2.6.0"
   dependencies:
-    "@pandacss/compiler-shared": "npm:2.5.0"
-    "@pandacss/types": "npm:2.5.0"
+    "@pandacss/compiler-shared": "npm:2.6.0"
+    "@pandacss/types": "npm:2.6.0"
     acorn: "npm:^8.17.0"
     acorn-walk: "npm:^8.3.5"
+    get-tsconfig: "npm:^4.13.0"
     javascript-stringify: "npm:2.1.0"
     magic-string: "npm:^0.30.21"
     microdiff: "npm:1.5.0"
     rolldown: "npm:1.2.7"
-  checksum: 10c0/70ae5bc68305466926f64068fed41bc91fd74b3d1f8854d883cc263bce1a50faf36ad3d589251d684c3b782b0f941df3cc58cb9cf966b8f065e853a95e996ec7
+  checksum: 10c0/bbe4bcfdaecfd76b17402ac375be601d00582ee29e491cd26ffee3e2cc76e9f4cea0b828b4c669986f77f960a86427f77ddd105ee9fc69263860e75d3f1dae20
   languageName: node
   linkType: hard
 
-"@pandacss/dev@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/dev@npm:2.5.0"
+"@pandacss/dev@npm:^2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/dev@npm:2.6.0"
   dependencies:
-    "@pandacss/cli": "npm:2.5.0"
-    "@pandacss/compiler": "npm:2.5.0"
-    "@pandacss/config": "npm:2.5.0"
-    "@pandacss/postcss": "npm:2.5.0"
-    "@pandacss/types": "npm:2.5.0"
+    "@pandacss/cli": "npm:2.6.0"
+    "@pandacss/compiler": "npm:2.6.0"
+    "@pandacss/config": "npm:2.6.0"
+    "@pandacss/postcss": "npm:2.6.0"
+    "@pandacss/types": "npm:2.6.0"
   peerDependencies:
     postcss: ">=8"
   peerDependenciesMeta:
@@ -4705,48 +4706,48 @@ __metadata:
   bin:
     panda: bin.js
     pandacss: bin.js
-  checksum: 10c0/5621fc42a0946e61a2ed12ee9aaf4880cc2e670bd174730bf6c965575657f7c4df3f4ffdc6af491d68716e6f300eb94c62286af533ebe6c37ca4727aab3a92ce
+  checksum: 10c0/564e0b4d76a3254708a26e5a78f5177625e420ac48a978b965c63b3d6d7730393a82b92d5bcc52e10fcac7aaed893c998d202bee5b09651923110878aebe7e61
   languageName: node
   linkType: hard
 
-"@pandacss/eslint-plugin@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/eslint-plugin@npm:2.5.0"
+"@pandacss/eslint-plugin@npm:^2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/eslint-plugin@npm:2.6.0"
   dependencies:
-    "@pandacss/compiler": "npm:2.5.0"
-    "@pandacss/compiler-shared": "npm:2.5.0"
-    "@pandacss/config": "npm:2.5.0"
+    "@pandacss/compiler": "npm:2.6.0"
+    "@pandacss/compiler-shared": "npm:2.6.0"
+    "@pandacss/config": "npm:2.6.0"
   peerDependencies:
     eslint: ">=9"
-  checksum: 10c0/44d90e2a3fb8d7ba5f87fc52dabc5b441b946ab19ebc2f785c9f40623bba4a555309a851c18d2c928a1855d8c157147bb91bb8a01999326170bef8c758d35095
+  checksum: 10c0/7d313c8c3666f5ba8427838ef829b2e6d0e0376b6d5f3a8f5f5a3ea8b847c5d01180b27c09672ed22ad95340161d732d59029db5bf3c067cc485cd940738d334
   languageName: node
   linkType: hard
 
-"@pandacss/postcss@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/postcss@npm:2.5.0"
+"@pandacss/postcss@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/postcss@npm:2.6.0"
   dependencies:
-    "@pandacss/compiler": "npm:2.5.0"
-    "@pandacss/compiler-shared": "npm:2.5.0"
+    "@pandacss/compiler": "npm:2.6.0"
+    "@pandacss/compiler-shared": "npm:2.6.0"
   peerDependencies:
     postcss: ">=8"
-  checksum: 10c0/723c1b560ede4f0d79f07cd1a53013630ff66d93b2b76cfa77fdc5b1429a4f65234a77eaac10171080719f813157964c3432eb8ed1124ebfa1703f02765ba218
+  checksum: 10c0/2a0034c697808bbe475bfc89b0be109ccc8993e35ebea2c2050eddf3f2028c528398a944036ee8a4af789dd90579a22f087b7fd6e91494f55a4f0a5661f19a54
   languageName: node
   linkType: hard
 
-"@pandacss/preset-base@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/preset-base@npm:2.5.0"
+"@pandacss/preset-base@npm:^2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/preset-base@npm:2.6.0"
   dependencies:
-    "@pandacss/types": "npm:2.5.0"
-  checksum: 10c0/462bf274c964345840cb797f76dfb79b08ea2c9bf2c47cb59e709af1f9633ccbc4894feaf9f0e5aa5de81f3fce936f181ab9d536b639107a6f9f1792bba1c142
+    "@pandacss/types": "npm:2.6.0"
+  checksum: 10c0/cf322fb3ac0905236de17e41dc5a8531f1ea2aa34703777a76555ba16e97544e2d0465637cae242accc4c87b3dcc61ce6709cb2017b4da0b273f4375a1af6b42
   languageName: node
   linkType: hard
 
-"@pandacss/types@npm:2.5.0, @pandacss/types@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@pandacss/types@npm:2.5.0"
-  checksum: 10c0/574172fd8b7f9ac36448f96891ee334815490a477698b67d0d0eb98e4643cf37ad2d8e3e06ee267b115a3d90b25239350562a0d269452bcb60ff7fb8855ad814
+"@pandacss/types@npm:2.6.0, @pandacss/types@npm:^2.6.0":
+  version: 2.6.0
+  resolution: "@pandacss/types@npm:2.6.0"
+  checksum: 10c0/473c1fae19cc256e4ac0dad6d5e70d7b8fe40c08219f10ba65bccf052e9be23170046998ad1fcb5b2fe8f89e974db609943fb4c99ff593c02f7c6992175389b3
   languageName: node
   linkType: hard
 
@@ -11938,10 +11939,10 @@ __metadata:
     "@emotion/styled": "npm:^11.14.1"
     "@eslint-community/eslint-plugin-eslint-comments": "npm:^4.8.1"
     "@mui/material": "npm:^9.6.0"
-    "@pandacss/dev": "npm:^2.5.0"
-    "@pandacss/eslint-plugin": "npm:^2.5.0"
-    "@pandacss/preset-base": "npm:^2.5.0"
-    "@pandacss/types": "npm:^2.5.0"
+    "@pandacss/dev": "npm:^2.6.0"
+    "@pandacss/eslint-plugin": "npm:^2.6.0"
+    "@pandacss/preset-base": "npm:^2.6.0"
+    "@pandacss/types": "npm:^2.6.0"
     "@pixi/react": "npm:^8.0.5"
     "@radix-ui/react-dialog": "npm:^1.3.1"
     "@radix-ui/react-visually-hidden": "npm:^1.2.13"
@@ -14327,6 +14328,15 @@ __metadata:
     es-errors: "npm:^1.3.0"
     get-intrinsic: "npm:^1.2.6"
   checksum: 10c0/d6a7d6afca375779a4b307738c9e80dbf7afc0bdbe5948768d54ab9653c865523d8920e670991a925936eb524b7cb6a6361d199a760b21d0ca7620194455aa4b
+  languageName: node
+  linkType: hard
+
+"get-tsconfig@npm:^4.13.0":
+  version: 4.14.3
+  resolution: "get-tsconfig@npm:4.14.3"
+  dependencies:
+    resolve-pkg-maps: "npm:^1.0.0"
+  checksum: 10c0/22119bb5b7e37b922a973bfb50deac89ca845cef50a24cd27b6c628f314e91a2bccceb186e0b5183e231ad6480d7173738912975332caf60678af39b7236eeac
   languageName: node
   linkType: hard
 
