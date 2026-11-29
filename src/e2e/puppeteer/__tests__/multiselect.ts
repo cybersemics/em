@@ -268,6 +268,28 @@ describe('multiselect', () => {
     await page.waitForFunction(() => !document.querySelector('[data-testid="faux-caret-multicursor"]'))
   })
 
+  it('selects text with Ctrl+A while editing multiple thoughts', async () => {
+    await paste(`
+        - a
+        - b
+        - c
+        `)
+
+    await clickThought('b')
+    await command('selectAll')
+    await waitForHighlightedBullets(3)
+    await command('clearThought')
+    await waitForSelector('[data-testid="faux-caret-multicursor"]')
+    await page.keyboard.type('draft')
+    await waitForMultiselect(['draft', 'draft', 'draft'])
+
+    await press('a', { ctrl: true })
+
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('draft')
+    await page.keyboard.type('new')
+    await waitForMultiselect(['new', 'new', 'new'])
+  })
+
   // https://github.com/cybersemics/em/issues/4738
   it('does not expand a thought that the multiselect is extended onto', async () => {
     await paste(`
