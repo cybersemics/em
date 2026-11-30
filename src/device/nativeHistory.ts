@@ -3,10 +3,10 @@ import { WebviewBackground } from 'webview-background'
 import { isCapacitor, isIOS, isSafari, isTouch } from '../browser'
 import { handleNativeHistory } from '../commands'
 import isRedoEnabled from '../selectors/isRedoEnabled'
-import isUndoEnabled from '../selectors/isUndoEnabled'
 import store from '../stores/app'
 import editableSyncStore from '../stores/editableSyncStore'
 import { registerReset } from '../stores/ministore'
+import isUndoAvailable from '../util/canUndo'
 import * as selection from './selection'
 
 /** How long after a three-finger swipe recognized from touch events the matching `historyUndo`/`historyRedo` `beforeinput` is treated as the same gesture rather than a new one. */
@@ -321,7 +321,7 @@ const nativeHistory = {
     /** Reports em's undo/redo availability to iOS when it changes. */
     const updateHistoryAvailability = () => {
       const state = store.getState()
-      const canUndoNext = isUndoEnabled(state)
+      const canUndoNext = isUndoAvailable(state)
       const canRedoNext = isRedoEnabled(state)
       if (canUndoNext === canUndo && canRedoNext === canRedo) return
       canUndo = canUndoNext
@@ -333,7 +333,17 @@ const nativeHistory = {
     }
 
     updateHistoryAvailability()
-    unsubscribe = store.subscribe(updateHistoryAvailability)
+    // Whitespace typed at either end of an editable is never saved, so it changes nothing in Redux, yet it can be all
+    // that Undo has to do (see util/canUndo).
+    const unsubscribeStore = store.subscribe(updateHistoryAvailability)
+    const unsubscribeUnsavedInput = editableSyncStore.subscribeSelector(
+      state => state.unsavedInput,
+      updateHistoryAvailability,
+    )
+    unsubscribe = () => {
+      unsubscribeStore()
+      unsubscribeUnsavedInput()
+    }
   },
   /** Unsubscribes from native history gestures and availability reporting. Removes the listener once registration resolves, so that a destroy that beats the pending registration still takes effect. */
   destroy: () => {

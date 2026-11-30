@@ -19,6 +19,7 @@ import editableSyncStore from '../../stores/editableSyncStore'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
+import selectRange from '../../test-helpers/selectRange'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
 beforeEach(createTestApp)
@@ -146,13 +147,16 @@ describe('=note', () => {
       await act(vi.runOnlyPendingTimersAsync)
       expect(noteEditor.textContent).toBe(typed)
 
-      await act(async () => {
-        executeCommand(undoCommand)
-        await vi.runOnlyPendingTimersAsync()
-      })
+      // Move the caret to the other end, so that Undo has to restore it to where the space was typed.
+      await act(async () => selection.set(noteEditor, { offset: offset === 0 ? typed.length : 0 }))
+
+      await act(async () => executeCommand(undoCommand))
+      // Checked before the timers run, which dismiss the alert.
+      expect(store.getState().alert?.value).toBe('Undo: Edit Note')
+      await act(vi.runOnlyPendingTimersAsync)
 
       expect(screen.getByLabelText('note-editable').innerHTML).toBe('ddd')
-      // The caret stays where the space was typed, counted in the text without it.
+      // The caret returns to where the space was typed, counted in the text without it.
       expect(selection.offsetFromNode(screen.getByLabelText('note-editable'))).toBe(offset)
       expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<b>aaa</b>')
     },
@@ -314,6 +318,31 @@ describe('=note', () => {
     expect(screen.queryByLabelText('note-editable')).toBeNull()
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6397
+  test('names deleting an empty note in the undo alert', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
+    await act(vi.runOnlyPendingTimersAsync)
+    const noteEditor = screen.getByLabelText('note-editable')
+
+    // empty the note, then delete it with Backspace
+    await act(async () => {
+      fireEvent.input(noteEditor, { target: { innerHTML: '' } })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    await act(async () => {
+      fireEvent.keyDown(noteEditor, { key: 'Backspace' })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    expect(screen.queryByLabelText('note-editable')).toBeNull()
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'z', metaKey: true })
+    })
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Delete Note')
+    expect(screen.getByTestId('alert-content')).toBeVisible()
+    await act(vi.runOnlyPendingTimersAsync)
   })
 
   test('basic', async () => {
@@ -531,6 +560,52 @@ describe('=note', () => {
     expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Edit Note')
     expect(screen.getByTestId('alert-content')).toBeVisible()
     expect(screen.getByLabelText('note-editable').textContent).toBe('Redoo')
+  })
+
+  // https://github.com/cybersemics/em/issues/6345
+  test.each([
+    [
+      'the previous thought has no note',
+      `
+      - aaa
+      - bbb
+        - =note
+          - ccc`,
+      `- ${HOME_TOKEN}
+  - aaa
+  - bbb
+    - =note
+      - ccc`,
+    ],
+    [
+      'the previous thought has a note',
+      `
+      - aaa
+        - =note
+          - xxx
+      - bbb
+        - =note
+          - ccc`,
+      `- ${HOME_TOKEN}
+  - aaa
+    - =note
+      - xxx
+  - bbb
+    - =note
+      - ccc`,
+    ],
+  ])('Backspace at the start of a non-empty note does nothing when %s', async (_description, text, expected) => {
+    await dispatch([importText({ text }), setCursor(['bbb']), toggleNote()])
+    await act(vi.runOnlyPendingTimersAsync)
+    const noteEditor = screen.getByText('ccc')
+    selectRange(noteEditor, 0, 0)
+
+    await act(async () => {
+      fireEvent.keyDown(noteEditor, { key: 'Backspace' })
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(expected)
   })
 })
 

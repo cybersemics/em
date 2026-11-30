@@ -246,13 +246,16 @@ it.each([
     await act(vi.runAllTimersAsync)
     expect(editable.textContent).toBe(typed)
 
-    await act(async () => {
-      executeCommand(undo)
-      await vi.runAllTimersAsync()
-    })
+    // Move the caret to the other end, so that Undo has to restore it to where the space was typed.
+    await act(async () => selection.set(editable, { offset: offset === 0 ? typed.length : 0 }))
+
+    await act(async () => executeCommand(undo))
+    // Checked before the timers run, which dismiss the alert.
+    expect(store.getState().alert?.value).toBe('Undo: Edit Thought')
+    await act(vi.runAllTimersAsync)
 
     expect(editable.textContent).toBe('bbb')
-    // The caret stays where the space was typed, counted in the text without it.
+    // The caret returns to where the space was typed, counted in the text without it.
     expect(selection.offsetThought()).toBe(offset)
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<b>aaa</b>')
   },
