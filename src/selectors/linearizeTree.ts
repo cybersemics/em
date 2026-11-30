@@ -179,7 +179,8 @@ const linearizeTree = (
     // its children, at the thought's depth, whether or not the thought is expanded, as the note's text has always been
     // shown beneath its thought. In the context view, child is the context's thought, so the note is that thought's own.
     // Path-based notes and notes inherited from =children/=note are rendered by the Note component instead (#5491).
-    const noteId = findDescendant(state, child.id, '=note')
+    // With hidden thoughts shown, =note and its text are rendered as rows of their own instead.
+    const noteId = !state.showHiddenThoughts ? findDescendant(state, child.id, '=note') : null
     const noteText = noteId ? firstVisibleChild(state, noteId) : undefined
     const notePath = noteText ? appendToPathMemo(appendToPathMemo(childPath, noteId!), noteText.id) : null
     const noteNode: TreeThought | null =

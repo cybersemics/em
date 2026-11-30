@@ -478,7 +478,9 @@ export const executeCommand = (
   // thought, unless it acts on the text the caret is in (Command.appliesToNote). The cursor is lent to the thought while
   // the command runs (#5491).
   const stateBefore = commandStore.getState()
-  const owner = command.appliesToNote ? null : noteOwner(stateBefore, stateBefore.cursor)
+  // With hidden thoughts shown, a note's text is a row of its own, which commands act on.
+  const owner =
+    command.appliesToNote || stateBefore.showHiddenThoughts ? null : noteOwner(stateBefore, stateBefore.cursor)
   const noteCursor = owner ? stateBefore.cursor : null
 
   const canExecute = !command.canExecute || command.canExecute(owner ? { ...stateBefore, cursor: owner } : stateBefore)
