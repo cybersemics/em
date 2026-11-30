@@ -6,6 +6,7 @@ import { isTouch } from '../browser'
 import { commandById } from '../commands'
 import { BASE_FONT_SIZE, PINNED_COMMAND_RESERVED_WIDTH } from '../constants'
 import isTutorial from '../selectors/isTutorial'
+import noteOwner from '../selectors/noteOwner'
 import backgroundGlowStore from '../stores/backgroundGlowStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -18,10 +19,11 @@ import Scale from './Scale'
 
 /** Renders ContextBreadcrumbs for the cursor. */
 const CursorBreadcrumbs = ({ position }: { position: string }) => {
-  const breadcrumbSimplePath = useSelector(
-    state => (state.cursor ? state.cursor.slice(publishMode() ? 1 : 0, state.cursor.length) : []) as Path,
-    shallowEqual,
-  )
+  const breadcrumbSimplePath = useSelector(state => {
+    // A cursor in a note shows the breadcrumbs of the thought it belongs to.
+    const cursor = noteOwner(state, state.cursor) ?? state.cursor
+    return (cursor ? cursor.slice(publishMode() ? 1 : 0, cursor.length) : []) as Path
+  }, shallowEqual)
 
   return (
     <div

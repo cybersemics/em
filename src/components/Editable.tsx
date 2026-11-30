@@ -422,6 +422,7 @@ const Editable = ({
         // This will have no effect on useEditMode, which does not subscribe to state.cursorOffset reactively.
         cursorOffset: cursorOffset ?? selection.offsetThought() ?? undefined,
         force,
+        ...(isNote ? { undoLabel: 'Edit Note' } : null),
       }),
     )
 
@@ -705,8 +706,9 @@ const Editable = ({
               ? applyOuterTags(incomingValue, pendingFormatValue)
               : incomingValue
         const trimmedWrappedValue = trimHtml(wrappedValue)
-        const valueWithEmojiSpace = addEmojiSpace(trimmedWrappedValue)
-        const newValue = stripEmptyFormattingTags(valueWithEmojiSpace)
+        // A note keeps its line breaks and gets no space after a leading emoji, as it has always been edited (#5491).
+        const valueWithEmojiSpace = isNote ? trimmedWrappedValue : addEmojiSpace(trimmedWrappedValue)
+        const newValue = stripEmptyFormattingTags(valueWithEmojiSpace, { keepLineBreaks: isNote })
         const emojiSpaceAdded = valueWithEmojiSpace !== trimmedWrappedValue
         const emojiSpaceInsertionIndex = emojiSpaceAdded ? valueWithEmojiSpace.indexOf(' ') : null
 

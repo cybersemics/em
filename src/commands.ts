@@ -17,10 +17,10 @@ import State from './@types/State'
 import { addMulticursorActionCreator as addMulticursor } from './actions/addMulticursor'
 import { alertActionCreator as alert } from './actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from './actions/clearMulticursors'
-import { lendCursorActionCreator as lendCursor } from './actions/lendCursor'
 import { cursorClearedActionCreator as cursorCleared } from './actions/cursorCleared'
 import { gestureMenuActionCreator as gestureMenu } from './actions/gestureMenu'
 import { indentActionCreator as indent } from './actions/indent'
+import { lendCursorActionCreator as lendCursor } from './actions/lendCursor'
 import { pinnedCommandAddRepActionCreator as pinnedCommandAddRep } from './actions/pinnedCommandAddRep'
 import { redoActionCreator as redo } from './actions/redo'
 import { setCursorActionCreator as setCursor } from './actions/setCursor'
@@ -38,13 +38,13 @@ import testFlags from './e2e/testFlags'
 import documentSort from './selectors/documentSort'
 import filterCursors from './selectors/filterCursors'
 import getChildren from './selectors/getChildren'
-import noteOwner from './selectors/noteOwner'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
 import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
+import noteOwner from './selectors/noteOwner'
 import splitChain from './selectors/splitChain'
 import thoughtToPath from './selectors/thoughtToPath'
 import store from './stores/app'
@@ -497,8 +497,12 @@ export const executeCommand = (
         type: commandType,
         keyboardIndex: commandMetadata.keyboardIndex,
       })
-      // Give the cursor back to the note, unless the command moved it.
-      if (noteCursor && equalPath(commandStore.getState().cursor, owner)) dispatch(lendCursor({ path: noteCursor }))
+      // Give the cursor back to the note, unless the command moved it, or cleared the thought for the caret to be placed in
+      // it (Clear Thought), as the caret has always left the note in both cases.
+      const stateAfter = commandStore.getState()
+      if (noteCursor && equalPath(stateAfter.cursor, owner) && !stateAfter.cursorCleared) {
+        dispatch(lendCursor({ path: noteCursor }))
+      }
       if (result instanceof Promise) {
         return result.then(() => recordLastCommand(command, metadata, commandStore.getState()))
       }

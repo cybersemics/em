@@ -10,7 +10,7 @@ import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import { deleteThoughtActionCreator as deleteThought } from './deleteThought'
-import setCursor from './setCursor'
+import setCursor, { setCursorActionCreator } from './setCursor'
 import { setDescendantActionCreator as setDescendant } from './setDescendant'
 
 /** Moves the caret between a thought and its note: into the note, at its end, or from the note back to the end of the thought it belongs to. */
@@ -40,42 +40,53 @@ export const toggleNoteActionCreator =
     deleteUndoLabel?: string
   } = {}): Thunk =>
   (dispatch, getState) => {
-  const state = getState()
-  const cursor = state.cursor
-  if (!cursor) return
+    const state = getState()
+    const cursor = state.cursor
+    if (!cursor) return
 
-  // the thought the note belongs to, whether the caret is on the thought or in its note
-  const owner = noteOwner(state, cursor)
-  const path = owner ?? cursor
-  const targetPath = resolveNotePath(state, path)
-  const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
-  const { noteKey, notePathId } = resolveNoteKey(state, head(path))
-  const children = targetThought ? getAllChildren(state, targetThought.id) : []
-  // Only a childless target or a single empty leaf can be removed when leaving the note.
-  const isEmpty =
-    children.length <= 1 &&
-    children.every(id => getThoughtById(state, id)?.value === '' && getAllChildren(state, id).length === 0)
+    // the thought the note belongs to, whether the caret is on the thought or in its note
+    const owner = noteOwner(state, cursor)
+    const path = owner ?? cursor
+    const targetPath = resolveNotePath(state, path)
+    const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
+    const { noteKey, notePathId } = resolveNoteKey(state, head(path))
+    const children = targetThought ? getAllChildren(state, targetThought.id) : []
+    // Only a childless target or a single empty leaf can be removed when leaving the note.
+    const isEmpty =
+      children.length <= 1 &&
+      children.every(id => getThoughtById(state, id)?.value === '' && getAllChildren(state, id).length === 0)
 
-  dispatch(
-    owner
-      ? // Leave the note before deleting it, since the cursor is inside it.
-        [
-          { type: 'toggleNote' },
-          isEmpty && targetThought
-            ? deleteThought({ pathParent: path, thoughtId: targetThought.id, undoLabel: deleteUndoLabel })
-            : null,
-        ]
-      : [
-          isEmpty
-            ? setDescendant({
-                ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
-                undoLabel: 'Add Note',
-              })
-            : null,
-          { type: 'toggleNote' },
-        ],
-  )
-}
+    if (owner) {
+      // Leave the note before deleting it, since the cursor is inside it.
+      dispatch([
+        { type: 'toggleNote' },
+        isEmpty && targetThought
+          ? deleteThought({ pathParent: path, thoughtId: targetThought.id, undoLabel: deleteUndoLabel })
+          : null,
+      ])
+    }
+    // Entering a note creates it if it is empty. When the note did not exist before, the caret moves into it in the same
+    // undo step, so that undoing the note returns the caret to the thought rather than leaving the cursor in a note that
+    // no longer exists. Otherwise the caret moves into the note without an undo step of its own.
+    else {
+      const isNew = !noteCursorPath(state, path)
+      dispatch([
+        isEmpty
+          ? setDescendant({
+              ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
+              undoLabel: 'Add Note',
+              ...(isNew ? { mergeNext: true } : null),
+            })
+          : null,
+        isNew
+          ? (dispatch, getState) => {
+              const notePath = noteCursorPath(getState(), path)
+              if (notePath) dispatch(setCursorActionCreator({ path: notePath, offset: 0, isKeyboardOpen: true }))
+            }
+          : { type: 'toggleNote' },
+      ])
+    }
+  }
 
 export default toggleNote
 
