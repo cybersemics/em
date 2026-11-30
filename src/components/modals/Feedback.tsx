@@ -10,7 +10,7 @@ import { css } from '../../../styled-system/css'
 import { anchorButtonRecipe } from '../../../styled-system/recipes'
 import { alertActionCreator as alert } from '../../actions/alert'
 import { closeModalActionCreator as closeModal } from '../../actions/closeModal'
-import { isAndroid, isCapacitor, isSafari, isTouch } from '../../browser'
+import { isAndroid, isCapacitor, isIOS, isSafari, isTouch } from '../../browser'
 import replicateTree from '../../data-providers/data-helpers/replicateTree'
 import { thoughtspaceRuntime } from '../../data-providers/thoughtspace'
 import getSafeAreaBottom from '../../device/virtual-keyboard/getSafeAreaBottom'
@@ -461,6 +461,7 @@ const Feedback = () => {
         aria-modal='true'
         aria-labelledby='feedback-title'
         aria-busy={isSubmitting}
+        data-lock-feedback-scroll={isIOS || undefined}
         className={css({
           display: 'flex',
           flexDirection: 'column',

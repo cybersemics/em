@@ -27,6 +27,10 @@ updates are throttled to 100 ms and include visual-viewport scroll events. Body 
 Safari from panning to a refocused field. The feedback form also updates its height on the leading viewport resize,
 with a 100 ms throttle, so closing the keyboard expands the form without a trailing debounce delay.
 
+In iOS Capacitor, Feedback locks scrolling on the root and body while the dialog is open. WebKit can otherwise pan
+the document after an app switch and draw the caret above the field even though the fixed dialog stays in place.
+The form's own scroll region remains available.
+
 ## Rubber-band overscroll uncovers what is below a fixed background
 
 When the user bounces past the end of the page, the visual viewport moves below the bottom of the layout viewport (`offsetTop` beyond `clientHeight - visualViewport.height`), with the keyboard open or closed. A full-screen fixed background ends at the layout viewport's bottom, so the bounce uncovers a band of plain page background beneath it. That band is a visible defect, not acceptable platform behaviour.

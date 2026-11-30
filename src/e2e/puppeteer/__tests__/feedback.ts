@@ -195,7 +195,7 @@ it('expands feedback when a Safari field blurs before the viewport finishes resi
 })
 
 // https://github.com/cybersemics/em/pull/6073#pullrequestreview-5853420370
-it.skip('locks the page behind feedback while editing in iOS Capacitor', async () => {
+it('locks the page behind feedback while editing in iOS Capacitor', async () => {
   await page.evaluateOnNewDocument(() => {
     Object.assign(window, { CapacitorCustomPlatform: { name: 'ios' } })
   })
@@ -204,7 +204,10 @@ it.skip('locks the page behind feedback while editing in iOS Capacitor', async (
 
   /** Reads whether the document behind the dialog can scroll. */
   const pageOverflow = () =>
-    page.evaluate(() => [getComputedStyle(document.documentElement).overflowY, getComputedStyle(document.body).overflowY])
+    page.evaluate(() => [
+      getComputedStyle(document.documentElement).overflowY,
+      getComputedStyle(document.body).overflowY,
+    ])
   const originalOverflow = await pageOverflow()
   await gesture('rdldr', { xStart: 110, yStart: 260 })
   await waitForSelector('[role="dialog"][aria-labelledby="feedback-title"]')
@@ -216,4 +219,4 @@ it.skip('locks the page behind feedback while editing in iOS Capacitor', async (
   await click('button[aria-label="Close feedback"]')
   await waitForSelector('[role="dialog"]', { hidden: true })
   expect(await pageOverflow()).toEqual(originalOverflow)
-})
+}, 15000)
