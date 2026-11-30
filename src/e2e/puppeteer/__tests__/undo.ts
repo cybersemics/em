@@ -16,6 +16,7 @@ import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
 import setSelection from '../helpers/setSelection'
 import waitForCursor from '../helpers/waitForCursor'
+import waitForEditable from '../helpers/waitForEditable'
 import waitForNoteFocus from '../helpers/waitForNoteFocus'
 import waitForSelector from '../helpers/waitForSelector'
 import { page } from '../session'
@@ -245,8 +246,10 @@ it('undoes a space typed at the start of a thought when there is nothing else to
     - Two
     - Three
   `)
+  await waitForEditable('Three')
   // Reloading empties the undo history, so the unsaved space is all there is to undo.
   await refresh()
+  await waitForEditable('Three')
 
   await clickThought('Three')
   await press('Home')
