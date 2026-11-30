@@ -165,3 +165,26 @@ it('expands feedback when the keyboard closes without waiting for a trailing res
   )
   expect(expandedBottom).toBeGreaterThan(initialBottom + 100)
 })
+
+// https://github.com/cybersemics/em/pull/6073#issuecomment-6773316738
+it.skip('expands feedback when a Safari field blurs before the viewport finishes resizing', async () => {
+  const fullHeight = await page.evaluate(() => window.innerHeight)
+  await setVisualViewportHeight(fullHeight - 300, { emulateSafari: true })
+  await gesture('rdldr')
+  await waitForSelector('[role="dialog"][aria-labelledby="feedback-title"]')
+  await press('Tab')
+  await press('Tab')
+  expect(await page.$eval('textarea', element => element === document.activeElement)).toBe(true)
+  const initialBottom = await page.$eval('[role="dialog"]', element => element.getBoundingClientRect().bottom)
+
+  await click('h2::-p-text(Send Feedback)')
+
+  const { bottom, viewportHeight, messageFocused } = await page.$eval('[role="dialog"]', element => ({
+    bottom: element.getBoundingClientRect().bottom,
+    viewportHeight: window.visualViewport!.height,
+    messageFocused: document.activeElement?.tagName === 'TEXTAREA',
+  }))
+  expect(messageFocused).toBe(false)
+  expect(viewportHeight).toBe(fullHeight - 300)
+  expect(bottom).toBeGreaterThan(initialBottom + 100)
+})
