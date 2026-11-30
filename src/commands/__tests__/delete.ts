@@ -2,6 +2,7 @@ import { screen } from '@testing-library/dom'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
@@ -41,6 +42,28 @@ describe('delete', () => {
       const popupValue = await screen.findByTestId('alert-content')!
       expect(popupValue.textContent).toBe('Permanently deleted test')
     })
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('deletes the thought and its note when executed with the caret in the note', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - n
+            - a1
+          - b
+        `,
+      }),
+      setCursor(['a']),
+      toggleNote(),
+    ])
+
+    executeCommand(deleteCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - b`)
   })
 
   // https://github.com/cybersemics/em/issues/5856

@@ -2,6 +2,7 @@ import { act } from 'react'
 import { UnknownAction } from 'redux'
 import Thunk from '../../@types/Thunk'
 import { formatLetterCaseActionCreator as formatLetterCase } from '../../actions/formatLetterCase'
+import contextToPath from '../../selectors/contextToPath'
 import getThoughtById from '../../selectors/getThoughtById'
 import noteValue from '../../selectors/noteValue'
 import store from '../../stores/app'
@@ -76,10 +77,10 @@ const dispatch = async (action: Thunk[] | Thunk | UnknownAction) => {
   await act(vi.runOnlyPendingTimersAsync)
 }
 
-/** Returns the value of the cursor thought's note. */
+/** Returns the value of the note of x, the thought that every note test formats. */
 const noteVal = (): string | null => {
   const state = store.getState()
-  return noteValue(state, state.cursor!)
+  return noteValue(state, contextToPath(state, ['x'])!)
 }
 
 describe('formatSelection', () => {

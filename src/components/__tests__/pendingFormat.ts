@@ -11,6 +11,7 @@ import { redoActionCreator as redo } from '../../actions/redo'
 import { setCursorActionCreator as setCursorPath } from '../../actions/setCursor'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { undoActionCreator as undo } from '../../actions/undo'
+import contextToPath from '../../selectors/contextToPath'
 import getThoughtById from '../../selectors/getThoughtById'
 import noteValue from '../../selectors/noteValue'
 import store from '../../stores/app'
@@ -212,7 +213,7 @@ describe('pending format', () => {
 
     const state = store.getState()
 
-    expect(noteValue(state, state.cursor!)).toBe('<font color="#00d688">H</font>')
+    expect(noteValue(state, contextToPath(state, ['x'])!)).toBe('<font color="#00d688">H</font>')
   })
 
   // #3910: the note's placeholder previews the held formatting, as the thought's does.
@@ -244,7 +245,7 @@ describe('pending format', () => {
 
     const state = store.getState()
 
-    expect(noteValue(state, state.cursor!)).toBe('<b>H</b>')
+    expect(noteValue(state, contextToPath(state, ['x'])!)).toBe('<b>H</b>')
   })
 
   // #3910: a color applied to an empty thought must take part in undo like a color applied to text. Undoing the first
