@@ -10,7 +10,7 @@ const quickAddCommand = {
   labelInverse: 'Close Quick Add',
   description: 'Open a separate list for jotting down thoughts quickly, without choosing where they go.',
   descriptionInverse: 'Return to your thoughts.',
-  keyboard: { key: 'n', alt: true },
+  keyboard: { key: 'a', meta: true, control: true },
   multicursor: false,
   svg: AddIcon,
   exec: (dispatch, getState) => {

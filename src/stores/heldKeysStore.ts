@@ -6,12 +6,9 @@ const heldKeysStore = ministore<{
   suppressExpansion: boolean
   /** The arrow key (e.g. 'ArrowLeft' or 'ArrowRight') that just crossed a table column boundary on a discrete keypress. While set, auto-repeat of that key is suppressed so that holding it does not continuously advance the caret into or through the adjacent thought — the key must be released and pressed again to move further. Cleared on keyup. */
   arrowKeyBoundaryCross: string | null
-  /** The text of the composition in progress, from its last compositionupdate, or null when there is none. Read by keyDown, so that an Option shortcut deletes the accent that a dead key composed into the thought, but leaves the composition of an input method, such as unconverted Japanese, as it is. */
-  composition: string | null
 }>({
   suppressExpansion: false,
   arrowKeyBoundaryCross: null,
-  composition: null,
 })
 
 export default heldKeysStore

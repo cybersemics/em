@@ -67,7 +67,6 @@ import getCommandState from '../util/getCommandState'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
-import isDeadKeyAccentInput from '../util/isDeadKeyAccentInput'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
 import lastURL from '../util/lastURL'
@@ -827,19 +826,15 @@ const Editable = ({
         // run the thoughtChangeHandler immediately if superscript changes or it's a url (also when it changes true to false)
         // run it immediately is there is a style wrapper that needs to be applied to the editable after a clearThought action (#3673)
         // run it immediately if there is nothing to undo yet, so that the Undo button is enabled as soon as the first edit is typed rather than after the throttle (#5994)
-        // A dead key's lone accent (e.g. ˜ for Option + N) always goes through the throttle, so that it is never committed
-        // on its own: the key that completes it replaces it with the composed character, and when the dead key is a
-        // shortcut, keyDown deletes it (see commands.ts), which cancels the throttled edit as a change back to oldValue.
         if (
-          !isDeadKeyAccentInput(e.nativeEvent) &&
-          (!isUndoEnabled(state) ||
-            wrappedValue !== incomingValue ||
-            emojiSpaceAdded ||
-            contextLengthChange ||
-            urlChange ||
-            formattingChange ||
-            isEmpty ||
-            isDivider(newValue))
+          !isUndoEnabled(state) ||
+          wrappedValue !== incomingValue ||
+          emojiSpaceAdded ||
+          contextLengthChange ||
+          urlChange ||
+          formattingChange ||
+          isEmpty ||
+          isDivider(newValue)
         ) {
           // update new supercript value and url boolean
           debugLog.log('change', {

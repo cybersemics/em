@@ -26,7 +26,6 @@ import store from '../stores/app'
 import { updateCaretRect } from '../stores/caretRectStore'
 import { updateCommandState } from '../stores/commandStateStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
-import heldKeysStore from '../stores/heldKeysStore'
 import ministore from '../stores/ministore'
 import multitouchStore, { updateMultitouch } from '../stores/multitouchStore'
 import osVersionStore from '../stores/osVersionStore'
@@ -313,12 +312,6 @@ const initEvents = (store: Store<State, any>) => {
   /** Input event listener. The caret is measured again after the text changes, since a deletion moves the caret without
    * the browser firing another selectionchange once the new text has been laid out. */
   const onInput = () => updateCaretRect()
-
-  /** Records the text of the composition in progress, which keyDown reads (see heldKeysStore). */
-  const onCompositionUpdate = (e: CompositionEvent) => heldKeysStore.update({ composition: e.data })
-
-  /** Clears the composition that keyDown reads once it has ended. */
-  const onCompositionEnd = () => heldKeysStore.update({ composition: null })
 
   /** Beforeinput event listener. Native undo/redo gestures, and the events nativeHistory dispatches to keep WebKit's history usable, are consumed by nativeHistory before em's own handling sees them. */
   const onBeforeInput = (e: InputEvent) => {
@@ -662,8 +655,6 @@ const initEvents = (store: Store<State, any>) => {
   window.addEventListener('beforeinput', onBeforeInput)
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
-  window.addEventListener('compositionupdate', onCompositionUpdate, true)
-  window.addEventListener('compositionend', onCompositionEnd, true)
   window.addEventListener('popstate', onPopstate)
   window.addEventListener('mousemove', onMouseMove)
   // Note: touchstart may not be propagated after dragHold
@@ -733,8 +724,6 @@ const initEvents = (store: Store<State, any>) => {
     window.removeEventListener('beforeinput', onBeforeInput)
     window.removeEventListener('keydown', keyDown)
     window.removeEventListener('keyup', keyUp)
-    window.removeEventListener('compositionupdate', onCompositionUpdate, true)
-    window.removeEventListener('compositionend', onCompositionEnd, true)
     window.removeEventListener('popstate', onPopstate)
     window.removeEventListener('mousemove', onMouseMove)
     window.removeEventListener('touchstart', onTouchStart, { capture: true })

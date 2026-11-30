@@ -166,6 +166,8 @@ const setCursor = (
           rootContext,
           // entering the absolute context saves the cursor to restore when it is left, as toggleAbsoluteContext does
           cursorBeforeQuickAdd: rootContext[0] === ABSOLUTE_TOKEN ? state.cursor : null,
+          // the cursor history belongs to the root it was made in, as in toggleAbsoluteContext
+          cursorHistory: [],
         }
       : null),
     ...(!preserveMulticursor

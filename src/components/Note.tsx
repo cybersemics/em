@@ -31,7 +31,6 @@ import applyOuterTags from '../util/applyOuterTags'
 import equalPathHead from '../util/equalPathHead'
 import getCommandState from '../util/getCommandState'
 import head from '../util/head'
-import isDeadKeyAccentInput from '../util/isDeadKeyAccentInput'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
 import useCaretRestore from './Editable/useCaretRestore'
@@ -180,12 +179,19 @@ const Note = React.memo(
       [dispatch, path],
     )
 
-    /** Set when the last input was a dead key's lone accent, which onChange does not save, so that onCompositionEnd saves the note if the composition ends on it, e.g. Option + N, then Space for ˜. */
-    const skippedAccentRef = useRef(false)
+    /** Updates the =note attribute when the note text is edited. */
+    const onChange = useCallback(
+      (e: ContentEditableEvent) => {
+        if (editableSyncStore.getState().suppressChange) return
 
-    /** Saves the note text to the =note attribute. */
-    const save = useCallback(
-      (value: string) => {
+        // calculate pathToContext onChange not in render for performance
+        const value = justPasted
+          ? // if just pasted, strip all HTML from value
+            (setJustPasted(false), strip(e.target.value))
+          : // Mobile Safari inserts <br> when all text is deleted
+            // Strip <br> from beginning and end of text
+            e.target.value.replace(/^<br>|<br>$/gi, '')
+
         const noteOffset = noteRef.current ? selection.offsetFromNode(noteRef.current) : null
 
         // update the referenced thought directly if it exists
@@ -232,8 +238,7 @@ const Note = React.memo(
                 undoLabel: 'Edit Note',
               }),
             )
-          } else if (value) {
-            // An empty note with no text has nothing to save, e.g. after keyDown deletes the accent of a dead key
+          } else {
             dispatch(
               setDescendant({
                 path: targetPath,
@@ -244,39 +249,8 @@ const Note = React.memo(
           }
         })
       },
-      [dispatch, path],
+      [dispatch, path, justPasted],
     )
-
-    /** Updates the =note attribute when the note text is edited. */
-    const onChange = useCallback(
-      (e: ContentEditableEvent) => {
-        if (editableSyncStore.getState().suppressChange) return
-
-        // A dead key's lone accent (e.g. ˜ for Option + N) is not saved on its own: the key that completes it replaces it
-        // with the composed character, and when the dead key is a shortcut, keyDown deletes it (see commands.ts). Saving
-        // it would add Edit Note steps to the undo history, and create a note child in an empty note.
-        skippedAccentRef.current = isDeadKeyAccentInput(e.nativeEvent)
-        if (skippedAccentRef.current) return
-
-        // calculate pathToContext onChange not in render for performance
-        const value = justPasted
-          ? // if just pasted, strip all HTML from value
-            (setJustPasted(false), strip(e.target.value))
-          : // Mobile Safari inserts <br> when all text is deleted
-            // Strip <br> from beginning and end of text
-            e.target.value.replace(/^<br>|<br>$/gi, '')
-
-        save(value)
-      },
-      [justPasted, save],
-    )
-
-    /** Saves a lone accent that a composition ended on, which onChange skipped. */
-    const onCompositionEnd = useCallback(() => {
-      if (!skippedAccentRef.current || !noteRef.current) return
-      skippedAccentRef.current = false
-      save(noteRef.current.innerHTML.replace(/^<br>|<br>$/gi, ''))
-    }, [save])
 
     /** Trims the saved note and updates focus and keyboard state when editing ends. */
     const onBlur = useFreshCallback(
@@ -397,7 +371,6 @@ const Note = React.memo(
           onDrop={isTouch ? (e: React.DragEvent) => e.preventDefault() : undefined}
           onKeyDown={onKeyDown}
           onChange={onChange}
-          onCompositionEnd={onCompositionEnd}
           // Text copied from a note and pasted on a thought should not bring along the note's default color and italicization. (#3779)
           onCopy={onCopy}
           onCut={onCut}

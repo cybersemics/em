@@ -1,4 +1,6 @@
+import cursorBack from '../../actions/cursorBack'
 import importText from '../../actions/importText'
+import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
 import setCursorReducer from '../../actions/setCursor'
 import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
@@ -59,5 +61,20 @@ describe('root context', () => {
     expect(stateNew.rootContext).toEqual([ABSOLUTE_TOKEN])
     expectPathToEqual(stateNew, stateNew.cursor, ['x'])
     expectPathToEqual(stateNew, stateNew.cursorBeforeQuickAdd, ['a'])
+  })
+
+  it('clear the cursor history when the cursor switches the root context', () => {
+    const inQuickAdd = reducerFlow([toggleAbsoluteContext, newThought('x')])(initialState())
+    const pathX = inQuickAdd.cursor
+    // Back from a subthought in the home context leaves it in the cursor history, for Forward to return to
+    const home = reducerFlow([toggleAbsoluteContext, newThought('a'), newSubthought('b'), cursorBack, cursorBack])(
+      inQuickAdd,
+    )
+    expect(home.cursorHistory).not.toEqual([])
+
+    const stateNew = setCursorReducer(home, { path: pathX })
+
+    expect(stateNew.rootContext).toEqual([ABSOLUTE_TOKEN])
+    expect(stateNew.cursorHistory).toEqual([])
   })
 })

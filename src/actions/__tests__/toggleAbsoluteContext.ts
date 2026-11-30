@@ -1,19 +1,22 @@
 import Path from '../../@types/Path'
 import State from '../../@types/State'
-import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
+import { ABSOLUTE_TOKEN, EM_TOKEN, HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
+import findDescendant from '../../selectors/findDescendant'
 import getThoughtById from '../../selectors/getThoughtById'
 import linearizeTree from '../../selectors/linearizeTree'
+import store from '../../stores/app'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
+import initStore from '../../test-helpers/initStore'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import cursorBack from '../cursorBack'
 import moveThought from '../moveThought'
 import newSubthought from '../newSubthought'
 import newThought from '../newThought'
-import setCursor from '../setCursor'
-import toggleAbsoluteContext from '../toggleAbsoluteContext'
+import setCursor, { setCursorActionCreator } from '../setCursor'
+import toggleAbsoluteContext, { toggleAbsoluteContextActionCreator } from '../toggleAbsoluteContext'
 
 /** Gets the values of the thoughts that are rendered, in order. */
 const renderedValues = (state: State) => linearizeTree(state).map(node => getThoughtById(state, node.thoughtId)?.value)
@@ -119,5 +122,34 @@ describe('toggleAbsoluteContext', () => {
 
     const left = toggleAbsoluteContext(absolute, { restoreCursor: false })
     expect(left.cursorHistory).toEqual([])
+  })
+
+  it('does not restore a cursor whose path no longer exists, e.g. after a sync from another device', () => {
+    const entered = reducerFlow([newThought('a'), newSubthought('b'), newSubthought('c'), toggleAbsoluteContext])(
+      initialState(),
+    )
+    const saved = entered.cursorBeforeQuickAdd!
+    const bPath = saved.slice(0, 2) as Path
+
+    // b is moved to the top level of the home context by an update that does not rebase the saved cursor
+    const moved = moveThought(entered, { oldPath: bPath, newPath: [bPath[1]] as Path, newRank: 1 })
+    const stale = { ...moved, cursorBeforeQuickAdd: saved }
+
+    const left = toggleAbsoluteContext(stale)
+
+    expect(left.rootContext).toEqual([HOME_TOKEN])
+    expect(left.cursor).toBeNull()
+  })
+
+  it('restore a cursor in the em context when leaving the absolute context', async () => {
+    await initStore()
+    const settingsId = findDescendant(store.getState(), EM_TOKEN, ['Settings'])
+    expect(settingsId).toBeTruthy()
+    const settings = [EM_TOKEN, settingsId] as Path
+
+    store.dispatch([setCursorActionCreator({ path: settings }), toggleAbsoluteContextActionCreator()])
+    store.dispatch(toggleAbsoluteContextActionCreator())
+
+    expect(store.getState().cursor).toEqual(settings)
   })
 })
