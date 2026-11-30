@@ -8,6 +8,7 @@ import gesture from '../helpers/gesture'
 import keyboard from '../helpers/keyboard'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import refresh from '../helpers/refresh'
 import setVirtualKeyboardHeight from '../helpers/setVirtualKeyboardHeight'
 import setVisualViewportHeight from '../helpers/setVisualViewportHeight'
 import waitForEditable from '../helpers/waitForEditable'
@@ -191,4 +192,28 @@ it('expands feedback when a Safari field blurs before the viewport finishes resi
   expect(messageFocused).toBe(false)
   expect(viewportHeight).toBe(fullHeight - 300)
   expect(bottom).toBeGreaterThan(initialBottom + 100)
+})
+
+// https://github.com/cybersemics/em/pull/6073#pullrequestreview-5853420370
+it.skip('locks the page behind feedback while editing in iOS Capacitor', async () => {
+  await page.evaluateOnNewDocument(() => {
+    Object.assign(window, { CapacitorCustomPlatform: { name: 'ios' } })
+  })
+  await refresh()
+  if (await page.$('#skip-tutorial')) await click('#skip-tutorial')
+
+  /** Reads whether the document behind the dialog can scroll. */
+  const pageOverflow = () =>
+    page.evaluate(() => [getComputedStyle(document.documentElement).overflowY, getComputedStyle(document.body).overflowY])
+  const originalOverflow = await pageOverflow()
+  await gesture('rdldr', { xStart: 110, yStart: 260 })
+  await waitForSelector('[role="dialog"][aria-labelledby="feedback-title"]')
+  await click('textarea')
+  await keyboard.type('Feedback message')
+
+  expect(await pageOverflow()).toEqual(['hidden', 'hidden'])
+
+  await click('button[aria-label="Close feedback"]')
+  await waitForSelector('[role="dialog"]', { hidden: true })
+  expect(await pageOverflow()).toEqual(originalOverflow)
 })
