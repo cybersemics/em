@@ -146,13 +146,16 @@ describe('=note', () => {
       await act(vi.runOnlyPendingTimersAsync)
       expect(noteEditor.textContent).toBe(typed)
 
+      // Move the caret to the other end, so that Undo has to restore it to where the space was typed.
+      await act(async () => selection.set(noteEditor, { offset: offset === 0 ? typed.length : 0 }))
+
       await act(async () => executeCommand(undoCommand))
       // Checked before the timers run, which dismiss the alert.
       expect(store.getState().alert?.value).toBe('Undo: Edit Note')
       await act(vi.runOnlyPendingTimersAsync)
 
       expect(screen.getByLabelText('note-editable').innerHTML).toBe('ddd')
-      // The caret stays where the space was typed, counted in the text without it.
+      // The caret returns to where the space was typed, counted in the text without it.
       expect(selection.offsetFromNode(screen.getByLabelText('note-editable'))).toBe(offset)
       expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<b>aaa</b>')
     },

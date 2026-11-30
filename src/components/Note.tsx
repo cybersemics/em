@@ -288,7 +288,10 @@ const Note = React.memo(
         })
         const stateAfter = store.getState()
         editableSyncStore.update({
-          unsavedInputUndoPatches: noteValue(stateAfter, path) === savedBefore ? stateAfter.undoPatches : null,
+          unsavedInput:
+            noteValue(stateAfter, path) === savedBefore
+              ? { undoPatches: stateAfter.undoPatches, offset: domOffset }
+              : null,
         })
       },
       [dispatch, path, justPasted],
@@ -299,7 +302,9 @@ const Note = React.memo(
       (e: React.FocusEvent) => {
         if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
 
+        // Dropping the draft drops its unsaved input, so Undo has none to discard.
         setNoteDraft(null)
+        editableSyncStore.update({ unsavedInput: null })
         if (!selection.isNote(e.relatedTarget)) {
           dispatch(setNoteFocus({ value: false }))
         }

@@ -42,7 +42,6 @@ import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
 import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
-import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
 import thoughtToPath from './selectors/thoughtToPath'
 import store from './stores/app'
@@ -51,6 +50,7 @@ import editingValueStore from './stores/editingValueStore'
 import gestureStore from './stores/gestureStore'
 import heldKeysStore from './stores/heldKeysStore'
 import ministore from './stores/ministore'
+import canUndo from './util/canUndo'
 import commandTransaction from './util/commandTransaction'
 import createId from './util/createId'
 import debugLog from './util/debugLog'
@@ -974,7 +974,7 @@ export const handleNativeHistory = (type: 'undo' | 'redo') => {
   // word, typically at the beginning of the thought.
   const state = store.getState()
   if (type === 'undo') {
-    if (isUndoEnabled(state)) store.dispatch(undo({ cursorAtEnd: true }))
+    if (canUndo(state)) store.dispatch(undo({ cursorAtEnd: true }))
   } else if (isRedoEnabled(state)) {
     store.dispatch(redo({ cursorAtEnd: true }))
   }
