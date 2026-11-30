@@ -42,7 +42,6 @@ import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
 import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
-import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
 import thoughtToPath from './selectors/thoughtToPath'
 import store from './stores/app'
@@ -51,6 +50,7 @@ import editingValueStore from './stores/editingValueStore'
 import gestureStore from './stores/gestureStore'
 import heldKeysStore from './stores/heldKeysStore'
 import ministore from './stores/ministore'
+import canUndo from './util/canUndo'
 import commandTransaction from './util/commandTransaction'
 import createId from './util/createId'
 import debugLog from './util/debugLog'
@@ -138,7 +138,9 @@ const optionChordKey = (e: KeyboardEvent): string | undefined =>
 
 /** Hash all the properties of a keydown event into a string that can be compared with the result of hashCommand. */
 export const hashKeyDown = (e: KeyboardEvent): string =>
-  (e.metaKey || e.ctrlKey ? 'META_' : '') +
+  // On Mac, Ctrl is its own CONTROL_ modifier, so only Command counts as meta. Otherwise Control alone would hash the
+  // same as Command + Control and run shortcuts such as Extract Subthought (Command + Control + E) on Control + E.
+  ((isMac ? e.metaKey : e.metaKey || e.ctrlKey) ? 'META_' : '') +
   (e.altKey ? 'ALT_' : '') +
   (isMac && e.ctrlKey ? 'CONTROL_' : '') +
   (e.shiftKey ? 'SHIFT_' : '') +
@@ -338,6 +340,9 @@ export const gestureString = (command: Command): Gesture =>
 
 /** Get a command by its id. Only use this for dynamic ids that are only known at runtime. If you know the id of the command at compile time, use a static import. */
 export const commandById = (id: CommandId): Command => commandIdIndex[id]
+
+/** Gets the command that a keydown activates, if any. */
+export const commandByKeyDown = (e: KeyboardEvent): Command | undefined => commandKeyIndex[hashKeyDown(e)]
 
 /** Generates a synthetic Command object that is the result of chaining two commands together. Prefixes gesture and label. */
 export const chainCommand = (command1: Command, command2: Command): Command => {
@@ -974,7 +979,7 @@ export const handleNativeHistory = (type: 'undo' | 'redo') => {
   // word, typically at the beginning of the thought.
   const state = store.getState()
   if (type === 'undo') {
-    if (isUndoEnabled(state)) store.dispatch(undo({ cursorAtEnd: true }))
+    if (canUndo(state)) store.dispatch(undo({ cursorAtEnd: true }))
   } else if (isRedoEnabled(state)) {
     store.dispatch(redo({ cursorAtEnd: true }))
   }
@@ -1049,7 +1054,7 @@ export const keyDown = (e: KeyboardEvent) => {
   // disable if desktop command universe is displayed
   if (state.showDesktopCommandUniverse) return
 
-  const command = commandKeyIndex[hashKeyDown(e)]
+  const command = commandByKeyDown(e)
   keyCommandIdStore.update({ id: command?.id ?? null })
 
   // disable if modal is shown, except for navigation commands
