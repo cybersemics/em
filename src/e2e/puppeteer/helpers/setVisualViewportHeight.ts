@@ -4,7 +4,8 @@ import { page } from '../session'
 const setVisualViewportHeight = (height: number, { emulateSafari = false } = {}) =>
   page.evaluate(
     ({ height, emulateSafari }) => {
-      if (emulateSafari) Object.defineProperty(navigator, 'vendor', { configurable: true, value: 'Apple Computer, Inc.' })
+      if (emulateSafari)
+        Object.defineProperty(navigator, 'vendor', { configurable: true, value: 'Apple Computer, Inc.' })
       Object.defineProperty(window.visualViewport, 'height', { configurable: true, value: height })
       window.visualViewport!.dispatchEvent(new Event('resize'))
     },

@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { isTauri } from '@tauri-apps/api/core'
 import _ from 'lodash'
-import { FormEvent, MouseEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { FocusEvent, FormEvent, MouseEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import pkg from '../../../package.json'
 import FeedbackPayload from '../../../packages/feedback/shared/FeedbackPayload'
@@ -10,7 +10,7 @@ import { css } from '../../../styled-system/css'
 import { anchorButtonRecipe } from '../../../styled-system/recipes'
 import { alertActionCreator as alert } from '../../actions/alert'
 import { closeModalActionCreator as closeModal } from '../../actions/closeModal'
-import { isAndroid, isCapacitor, isTouch } from '../../browser'
+import { isAndroid, isCapacitor, isSafari, isTouch } from '../../browser'
 import replicateTree from '../../data-providers/data-helpers/replicateTree'
 import { thoughtspaceRuntime } from '../../data-providers/thoughtspace'
 import getSafeAreaBottom from '../../device/virtual-keyboard/getSafeAreaBottom'
@@ -28,6 +28,11 @@ import Dialog from '../dialog/Dialog'
 import DialogContent from '../dialog/DialogContent'
 import DeleteIcon from '../icons/DeleteIcon'
 
+/** Identifies controls that open a text keyboard in the feedback form. */
+const isFeedbackTextField = (target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement =>
+  target instanceof HTMLTextAreaElement ||
+  (target instanceof HTMLInputElement && (target.type === 'text' || target.type === 'email'))
+
 /** A feedback form with explicit previews for optional private data. */
 const Feedback = () => {
   const dispatch = useDispatch()
@@ -39,6 +44,7 @@ const Feedback = () => {
   const emailRef = useRef<HTMLInputElement>(null)
   const messageGroupRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
+  const safariBlurFrame = useRef<number | null>(null)
   const busyRef = useRef(false)
   const attemptRef = useRef<{ id: string; token: string; key: string } | null>(null)
   const hasSelection = useSelector(state => !!state.cursor || hasMulticursor(state))
@@ -66,6 +72,8 @@ const Feedback = () => {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [availableHeight, setAvailableHeight] = useState<number>()
+  const [safariKeyboardDismissed, setSafariKeyboardDismissed] = useState(false)
+  const dialogHeight = safariKeyboardDismissed ? undefined : availableHeight
 
   /** Reveals a native field by scrolling the form, leaving the thoughtspace and viewport alone. */
   const revealField = useCallback(() => {
@@ -140,7 +148,33 @@ const Feedback = () => {
     }
   }, [])
 
-  useEffect(revealField, [availableHeight, revealField])
+  useEffect(revealField, [dialogHeight, revealField])
+
+  useEffect(
+    () => () => {
+      if (safariBlurFrame.current !== null) cancelAnimationFrame(safariBlurFrame.current)
+    },
+    [],
+  )
+
+  /** Releases Safari's stale keyboard height when focus leaves text entry. */
+  const handleFieldBlur = (event: FocusEvent<HTMLFormElement>) => {
+    if (
+      !isTouch ||
+      isCapacitor() ||
+      !isSafari() ||
+      !isFeedbackTextField(event.target) ||
+      isFeedbackTextField(event.relatedTarget)
+    )
+      return
+
+    // Finish dispatching the tap before changing layout so the intended control still receives its click.
+    if (safariBlurFrame.current !== null) cancelAnimationFrame(safariBlurFrame.current)
+    safariBlurFrame.current = requestAnimationFrame(() => {
+      safariBlurFrame.current = null
+      if (!isFeedbackTextField(document.activeElement)) setSafariKeyboardDismissed(true)
+    })
+  }
 
   /** Shows required-message feedback without a native validation popover changing the iOS keyboard style. */
   const showMessageError = () => {
@@ -152,12 +186,7 @@ const Feedback = () => {
   /** Focuses before the browser's mouse default without cancelling native tap-to-caret placement. */
   const focusField = (event: MouseEvent<HTMLFormElement>) => {
     const field = event.target
-    if (
-      (field instanceof HTMLTextAreaElement ||
-        (field instanceof HTMLInputElement && (field.type === 'text' || field.type === 'email'))) &&
-      field !== document.activeElement
-    )
-      field.focus({ preventScroll: true })
+    if (isFeedbackTextField(field) && field !== document.activeElement) field.focus({ preventScroll: true })
   }
 
   /** Discards the draft while retaining the separately persisted identity fields. */
@@ -418,12 +447,16 @@ const Feedback = () => {
   })
 
   return (
-    <Dialog nodeRef={nodeRef} onClose={close} availableHeight={availableHeight}>
+    <Dialog nodeRef={nodeRef} onClose={close} availableHeight={dialogHeight}>
       <form
         ref={formRef}
         onSubmit={submit}
         onMouseDownCapture={focusField}
-        onFocusCapture={revealField}
+        onFocusCapture={event => {
+          if (safariKeyboardDismissed && isFeedbackTextField(event.target)) setSafariKeyboardDismissed(false)
+          revealField()
+        }}
+        onBlurCapture={handleFieldBlur}
         role='dialog'
         aria-modal='true'
         aria-labelledby='feedback-title'
