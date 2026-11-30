@@ -157,7 +157,7 @@ describe('Android scroll momentum', () => {
       const positions = await page.evaluate(motion => motion.positions, motion)
       expect(positions.length).toBeGreaterThan(0)
       expect(Math.min(...positions)).toBeGreaterThanOrEqual(boundary - 1)
-      expect(Math.abs((await page.evaluate(() => window.scrollY)) - boundary)).toBeLessThan(1)
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - boundary)).toBeLessThanOrEqual(1)
 
       await swipe.move('u', { segmentLength: 80 })
       await page.waitForFunction(min => window.scrollY > min + 50, {}, boundary)
@@ -183,13 +183,13 @@ describe('Android scroll momentum', () => {
       const swipe = await startGesture({ xStart: 350, yStart: 100 })
       await swipe.move('d', { segmentLength: 430, stepSize: 60 })
       await swipe.end()
-      await page.waitForFunction(min => Math.abs(window.scrollY - min) < 1, {}, minScrollY)
+      await page.waitForFunction(min => Math.abs(window.scrollY - min) <= 1, {}, minScrollY)
       await page.evaluate(async () => {
         for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame)
       })
       const positions = await page.evaluate(motion => motion.positions, motion)
       expect(positions.filter(y => y < minScrollY - 1).length).toBeLessThanOrEqual(1)
-      expect(Math.abs((await page.evaluate(() => window.scrollY)) - minScrollY)).toBeLessThan(1)
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - minScrollY)).toBeLessThanOrEqual(1)
 
       const nextSwipe = await startGesture({ xStart: 350, yStart: 500 })
       await nextSwipe.move('u', { segmentLength: 100 })

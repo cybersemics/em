@@ -124,11 +124,6 @@ const useClampScroll = ({
       nativeScrollOverflowY = undefined
     }
 
-    /** Marks the native coast after the last finger releases, while preserving held-touch reversals. */
-    const onNativeTouchEnd = (event: TouchEvent) => {
-      if (event.touches.length === 0) nativeMomentumInProgress = event.type !== 'touchcancel'
-    }
-
     /** Stops Android's compositor fling rather than repeatedly correcting its next scroll frame. */
     const stopNativeMomentum = () => {
       if (!isAndroid || !nativeMomentumInProgress || nativeScrollOverflowY !== undefined) return
@@ -309,16 +304,20 @@ const useClampScroll = ({
         return
       }
 
+      if (touchInProgress.current && drag.current.controlled) {
+        setScrollPosition(clampedScrollY)
+        if (hasElasticOverscroll) {
+          setElasticOffset(Math.sign(rawOffset) * rubberBand(Math.abs(rawOffset)))
+        } else {
+          // Discard travel past a hard edge so the finger can reverse immediately from the boundary.
+          drag.current.startY += rawOffset
+        }
+        return
+      }
+
       if (hasElasticOverscroll && touchInProgress.current) {
         const resisted = Math.sign(rawOffset) * rubberBand(Math.abs(rawOffset))
-        if (drag.current.controlled) {
-          // The native pan was prevented from its first move, so there is no UIKit bounce to compensate for.
-          // Keep native scrolling inside the band and let only the transform stretch beyond the boundary.
-          setScrollPosition(clampedScrollY)
-          setElasticOffset(resisted)
-        } else {
-          setElasticOffset(rawOffset === 0 && dragCarry.current === 0 ? 0 : window.scrollY - clampedScrollY + resisted)
-        }
+        setElasticOffset(rawOffset === 0 && dragCarry.current === 0 ? 0 : window.scrollY - clampedScrollY + resisted)
         return
       }
 
@@ -338,6 +337,7 @@ const useClampScroll = ({
 
     /** Lets a new touch take over the current stretch without resetting it or inheriting spring velocity. */
     const onTouchStart = (event: TouchEvent) => {
+      if (isAndroid) restoreNativeScroll()
       if (touchInProgress.current) {
         if (!drag.current.suspended && event.touches.length > 1) {
           drag.current.suspended = true
@@ -348,8 +348,8 @@ const useClampScroll = ({
       const interrupted = animationControls.current !== null || momentumInProgress.current
       const bounds = getBounds()
       const target = event.target instanceof Element ? event.target : null
-      // A custom boundary needs one owner for the entire swipe. Letting UIKit pan first and taking over
-      // only at the edge leaves its bounce running underneath our spring (scrollTo does not stop it on iOS 27).
+      // Take control from the first move. Correcting scrollY at the edge leaves UIKit's bounce or
+      // Chromium's compositor pan running underneath, which makes the thoughts jump.
       // Native editing controls and nested scrollers retain their own touch handling.
       const controlled = !!(
         event.touches.length === 1 &&
@@ -359,10 +359,14 @@ const useClampScroll = ({
         !target.closest('input, textarea, select, button, a, [contenteditable], [data-scroll-at-edge]')
       )
       stopAnimation()
+      momentumInProgress.current = false
+      if (!hasElasticOverscroll && !controlled) {
+        setScrollRemainder(0)
+        return
+      }
       touchInProgress.current = true
       touchMoved.current = false
       touchStartScrollY.current = window.scrollY
-      momentumInProgress.current = false
       drag.current = {
         startY: window.scrollY - scrollRemainder.current,
         startClientY: event.touches[0].clientY,
@@ -388,6 +392,7 @@ const useClampScroll = ({
 
     /** Handles finger movement, claiming bounded content swipes before native panning starts. */
     const onTouchMove = (event: TouchEvent) => {
+      if (!touchInProgress.current) return
       if (!drag.current.suspended && (event.defaultPrevented || event.touches.length !== 1)) {
         drag.current.suspended = true
         touchStartScrollY.current = window.scrollY
@@ -402,8 +407,9 @@ const useClampScroll = ({
       if (drag.current.panOffset !== null) clampScroll()
     }
 
-    /** Gives deliberate navigation priority over elastic scrolling. */
+    /** Gives deliberate navigation priority over controlled scrolling. */
     const onIntentionalScroll = () => {
+      if (isAndroid) restoreNativeScroll()
       stopAnimation()
       touchInProgress.current = false
       drag.current.controlled = false
@@ -415,7 +421,11 @@ const useClampScroll = ({
 
     /** Releases a drag into native momentum or a velocity-preserving return spring. */
     const onTouchEnd = (event: TouchEvent) => {
-      if (event.touches.length > 0 || !touchInProgress.current) return
+      if (event.touches.length > 0) return
+      if (!touchInProgress.current) {
+        if (isAndroid) nativeMomentumInProgress = event.type !== 'touchcancel'
+        return
+      }
       const bounds = getBounds()
       if (!bounds) {
         touchInProgress.current = false
@@ -451,7 +461,7 @@ const useClampScroll = ({
       momentumInProgress.current = event.type !== 'touchcancel' && Math.abs(velocity) > 1
 
       if (nativeOverscroll) return
-      if (Math.abs(rawOffset) >= 0.5) {
+      if (hasElasticOverscroll && Math.abs(rawOffset) >= 0.5) {
         const offset = Math.sign(rawOffset) * rubberBand(Math.abs(rawOffset))
         // The derivative of the resistance curve converts native scroll speed into visible content speed.
         const resistance =
@@ -483,8 +493,8 @@ const useClampScroll = ({
             const bounds = getBounds()
             if (!bounds) return
             const bounded = Math.min(bounds.maxScrollY, Math.max(bounds.minScrollY, value))
-            if (bounded !== value) {
-              // The exponential decay's exact derivative preserves speed when crossing a newly measured boundary.
+            if (hasElasticOverscroll && bounded !== value) {
+              // The decay's exact derivative preserves speed when crossing a newly measured boundary.
               springBack({
                 offset: bounded - value,
                 velocity: -((target - value) * 1000) / DECELERATION_TIME_CONSTANT,
@@ -494,6 +504,10 @@ const useClampScroll = ({
             }
             setScrollPosition(bounded)
             animationScrollY.current = window.scrollY
+            if (bounded !== value) {
+              stopAnimation()
+              momentumInProgress.current = false
+            }
           },
           onComplete: () => {
             // A final inertia frame can start a spring; only the current animation may clear it.
@@ -528,7 +542,8 @@ const useClampScroll = ({
       clampScroll()
     }
     clampScroll()
-    if (hasElasticOverscroll) {
+    // Android can receive touch events even when Chrome reports a fine primary pointer.
+    if (hasElasticOverscroll || isAndroid) {
       window.addEventListener('touchstart', onTouchStart, { passive: true })
       window.addEventListener('touchmove', onTouchMove, { passive: false })
       window.addEventListener('em-scroll', onIntentionalScroll)
@@ -536,13 +551,6 @@ const useClampScroll = ({
       window.addEventListener('keydown', onIntentionalScroll)
       window.addEventListener('touchend', onTouchEnd, { passive: true })
       window.addEventListener('touchcancel', onTouchEnd, { passive: true })
-    } else if (isAndroid) {
-      window.addEventListener('touchstart', restoreNativeScroll, { passive: true })
-      window.addEventListener('touchend', onNativeTouchEnd, { passive: true })
-      window.addEventListener('touchcancel', onNativeTouchEnd, { passive: true })
-      window.addEventListener('wheel', restoreNativeScroll, { passive: true })
-      window.addEventListener('keydown', restoreNativeScroll)
-      window.addEventListener('em-scroll', restoreNativeScroll)
     }
     window.addEventListener('scroll', clampScroll, { passive: true })
     return () => {
@@ -554,12 +562,6 @@ const useClampScroll = ({
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchEnd)
       window.removeEventListener('scroll', clampScroll)
-      window.removeEventListener('touchstart', restoreNativeScroll)
-      window.removeEventListener('touchend', onNativeTouchEnd)
-      window.removeEventListener('touchcancel', onNativeTouchEnd)
-      window.removeEventListener('wheel', restoreNativeScroll)
-      window.removeEventListener('keydown', restoreNativeScroll)
-      window.removeEventListener('em-scroll', restoreNativeScroll)
       restoreNativeScroll()
       updateBounds.current = null
       stopAnimation()
