@@ -186,15 +186,17 @@ export const importFilesActionCreator =
           // - The parent was imported by a previous session, since a resumed import finds it by walking loaded children by value.
           // - The block is or descends from a metaprogramming attribute, since attributes are still merged into an existing duplicate.
           const isMeta = isAttribute(block.scope) || relativeAncestorContext.some(isAttribute)
+
+          // if inserting into an empty destination with a sibling afterwards, import into the parent
+          // Calculated before the pull, so that the pull loads the same thoughts that the parent is then looked up in.
+          const basePath =
+            file.insertBefore || (destEmpty && ancestors.length === 0) ? rootedParentOf(getState(), path) : path
+
           if ((ancestors.length > 0 && !ancestorPath) || isMeta) {
-            await dispatch(pullDuplicateDescendants(head(path), [...relativeAncestorContext, block.scope]))
+            await dispatch(pullDuplicateDescendants(head(basePath), [...relativeAncestorContext, block.scope]))
           }
 
           const stateAfterPull = getState()
-
-          // if inserting into an empty destination with a sibling afterwards, import into the parent
-          const basePath =
-            file.insertBefore || (destEmpty && ancestors.length === 0) ? rootedParentOf(stateAfterPull, path) : path
           const baseContext = pathToContext(stateAfterPull, basePath)
           const parentContext =
             ancestors.length === 0 ? baseContext : [...unroot(baseContext), ...relativeAncestorContext]

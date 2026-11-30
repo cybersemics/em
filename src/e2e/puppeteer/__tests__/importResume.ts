@@ -6,6 +6,7 @@ import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
 
 vi.setConfig({ testTimeout: 60000 })
@@ -85,12 +86,19 @@ it('resumes a paste into an empty thought before its next sibling', async () => 
   // refresh as soon as the first child is shown, while the rest are still being imported
   await waitForEditable('t1', { timeout: 20000 })
 
-  // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
-  await refresh({ immediate: true })
-  await waitForAlert('Importing from clipboard', { timeout: 20000 })
-  // The few thoughts left import quickly enough that the final progress alert can be cleared before it is seen, so
-  // wait for the last thought instead.
-  await waitForEditable('t10', { timeout: 30000 })
+  // Reload on a slow CPU, so that the import resumes before a is loaded. The resumed import then has to load a itself
+  // to put the remaining children into it. The resume starts on a timer, which the throttling does not slow down.
+  await page.emulateCPUThrottling(10)
+  try {
+    // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
+    await refresh({ immediate: true })
+    await waitForAlert('Importing from clipboard', { timeout: 60000 })
+    // The few thoughts left import quickly enough that the final progress alert can be cleared before it is seen, so
+    // wait for the last thought instead.
+    await waitForEditable('t10', { timeout: 90000 })
+  } finally {
+    await page.emulateCPUThrottling(null)
+  }
 
   expect(await exportThoughts()).toBe(`
 - x
@@ -98,7 +106,8 @@ it('resumes a paste into an empty thought before its next sibling', async () => 
 ${outline(children, 1)}
 - y
 `)
-})
+  // the throttled reload and import take longer than the other tests
+}, 180000)
 
 // https://github.com/cybersemics/em/issues/6298
 it('resumes a paste interrupted after its first thought into the thought it was pasted into', async () => {
