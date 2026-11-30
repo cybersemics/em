@@ -1,4 +1,5 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
@@ -44,6 +45,30 @@ describe('swapNote', () => {
         `,
       }),
       setCursor(['a']),
+    ])
+
+    executeCommand(swapNoteCommand, { store })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+    - b
+  - c`)
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('converts a note back to a thought when executed with the caret in the note', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - b
+          - c
+        `,
+      }),
+      setCursor(['a']),
+      toggleNote(),
     ])
 
     executeCommand(swapNoteCommand, { store })
