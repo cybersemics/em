@@ -13,6 +13,7 @@ import keyboard from '../helpers/keyboard'
 import newThought from '../helpers/newThought'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
 import setSelection from '../helpers/setSelection'
 import waitForCursor from '../helpers/waitForCursor'
@@ -237,6 +238,26 @@ it('keeps a double-clicked word selected within a note', async () => {
     selectedText: 'Hello',
     selectionInsideNote: true,
   })
+})
+
+// https://github.com/cybersemics/em/pull/6359#pullrequestreview-6068254746
+it('undoes a space typed at the start of a thought when there is nothing else to undo', async () => {
+  await paste(`
+    - One
+    - Two
+    - Three
+  `)
+  // Reloading empties the undo history, so the unsaved space is all there is to undo.
+  await refresh()
+
+  await clickThought('Three')
+  await press('Home')
+  await keyboard.type(' ')
+  expect(await getEditingText()).toBe(' Three')
+
+  await press('z', { ctrl: true })
+
+  expect(await getEditingText()).toBe('Three')
 })
 
 it('Re-render cursor thought on undo', async () => {
