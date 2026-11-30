@@ -8,6 +8,7 @@ import isDocumentEditable from '../util/isDocumentEditable'
 /** Toggles formatting of the current browser selection as code. If there is no selection, formats the entire thought. */
 const codeCommand = {
   id: 'code',
+  appliesToNote: true,
   label: 'Code' as const,
   systemMenu: 'Edit',
   description: 'Formats the current thought or selected text as code.',

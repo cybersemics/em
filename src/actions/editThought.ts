@@ -37,8 +37,6 @@ export interface editThoughtPayload {
   /** Force the Editable to re-render. */
   // TODO: This is used to force the Editable to re-render on generateThought, which co-opts clearThought during its pending state. Is there a better way to do this?
   force?: boolean
-  /** Persist the note caret with the edit so undo and redo can restore it. */
-  noteOffset?: number
   oldValue: string
   newValue: string
   path: SimplePath
@@ -51,7 +49,7 @@ export interface editThoughtPayload {
 /** Changes the text of an existing thought. */
 const editThought = (
   state: State,
-  { cursorOffset, force, noteOffset, oldValue, newValue, path }: editThoughtPayload,
+  { cursorOffset, force, oldValue, newValue, path }: editThoughtPayload,
 ) => {
   if (oldValue === newValue || isDivider(oldValue)) return state
 
@@ -247,7 +245,6 @@ const editThought = (
     // otherwise activating clearThought after edit will toggle it off
     ...(state.cursorCleared ? { cursorCleared: false } : null),
     ...(force ? { editableNonce: state.editableNonce + 1 } : null),
-    ...(noteOffset != null ? { noteOffset } : null),
   }
 
   const stateAfterUpdate = updateThoughts(stateNew, {

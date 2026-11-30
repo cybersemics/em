@@ -12,6 +12,7 @@ import isDocumentEditable from '../util/isDocumentEditable'
 
 const noteCommand = {
   id: 'note',
+  appliesToNote: true,
   label: 'Note' as const,
   systemMenu: 'Edit',
   description: 'Add a small note beneath a thought. Cute!',

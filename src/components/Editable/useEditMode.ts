@@ -43,13 +43,10 @@ const useEditMode = ({
   style: React.CSSProperties | undefined
   transient: boolean | undefined
 }) => {
-  // must re-render when noteFocus changes in order to set the selection
-  const hasNoteFocus = useSelector(state => state.noteFocus && equalPath(state.cursor, path))
   const editing = useSelector(state => state.isKeyboardOpen)
   const isMulticursor = useSelector(hasMulticursor)
   const isCursorCleared = useSelector(state => state.cursorCleared)
   const wasCursorCleared = usePrevious(isCursorCleared)
-  const noteFocus = useSelector(state => state.noteFocus)
   const dragHold = useSelector(state => state.longPress === LongPressState.DragHold)
   const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
   const disabledRef = useRef(false)
@@ -111,7 +108,6 @@ const useEditMode = ({
         transient ||
         (isEditing &&
           editMode &&
-          !noteFocus &&
           contentRef.current &&
           (cursorOffset !== null || !selection.isThought()) &&
           // Normally the selection is not set while a multiselection is active. However, when clearing multiple
@@ -183,9 +179,7 @@ const useEditMode = ({
       isMulticursor,
       // update selection when entering the cleared state so the caret is placed on the first thought of a multiselection
       isCursorCleared,
-      hasNoteFocus,
       dragInProgress,
-      noteFocus,
       // Must subscribe to isKeyboardOpen and not when keyboard is open for some reason.
       // Otherwise it breaks selection offset persistence on refresh on desktop.
       editing,

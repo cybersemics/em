@@ -8,6 +8,7 @@ import isDocumentEditable from '../util/isDocumentEditable'
 /** Toggles formatting of the current browser selection as bold. If there is no selection, formats the entire thought. */
 const bold = {
   id: 'bold',
+  appliesToNote: true,
   label: 'Bold' as const,
   systemMenu: 'Edit',
   description: 'Bolds the current thought or selected text.',

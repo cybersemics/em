@@ -1,31 +1,52 @@
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
-import setNoteFocus from '../actions/setNoteFocus'
 import { anyChild, getAllChildren } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
+import noteCursorPath from '../selectors/noteCursorPath'
+import noteOwner from '../selectors/noteOwner'
 import resolveNoteKey from '../selectors/resolveNoteKey'
 import resolveNotePath from '../selectors/resolveNotePath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
+import headValue from '../util/headValue'
 import { deleteThoughtActionCreator as deleteThought } from './deleteThought'
+import setCursor from './setCursor'
 import { setDescendantActionCreator as setDescendant } from './setDescendant'
 
-/** Toggles the caret between the cursor and its note. */
+/** Moves the caret between a thought and its note: into the note, at its end, or from the note back to the end of the thought it belongs to. */
 const toggleNote = (state: State): State => {
-  const path = state.cursor!
+  const path = state.cursor
+  if (!path) return state
+
+  const owner = noteOwner(state, path)
+  if (owner) return setCursor(state, { path: owner, offset: headValue(state, owner)?.length })
+
+  const notePath = noteCursorPath(state, path)
+  if (!notePath) return state
+
   const targetPath = resolveNotePath(state, path)
   const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
   const offset = anyChild(state, targetThought?.id)?.value.length ?? 0
 
-  return setNoteFocus(state, state.noteFocus ? { value: false } : { value: true, offset })
+  return setCursor(state, { path: notePath, offset, isKeyboardOpen: true })
 }
 
-/** Action-creator for toggleNote. */
-export const toggleNoteActionCreator = (): Thunk => (dispatch, getState) => {
+/** Action-creator for toggleNote. Creates the note if it does not exist yet, and deletes it when the caret leaves it empty. */
+export const toggleNoteActionCreator =
+  ({
+    deleteUndoLabel,
+  }: {
+    /** Names the undo step of deleting the note when the caret leaves it empty. */
+    deleteUndoLabel?: string
+  } = {}): Thunk =>
+  (dispatch, getState) => {
   const state = getState()
-  const path = state.cursor
-  if (!path) return
+  const cursor = state.cursor
+  if (!cursor) return
 
+  // the thought the note belongs to, whether the caret is on the thought or in its note
+  const owner = noteOwner(state, cursor)
+  const path = owner ?? cursor
   const targetPath = resolveNotePath(state, path)
   const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
   const { noteKey, notePathId } = resolveNoteKey(state, head(path))
@@ -35,17 +56,25 @@ export const toggleNoteActionCreator = (): Thunk => (dispatch, getState) => {
     children.length <= 1 &&
     children.every(id => getThoughtById(state, id)?.value === '' && getAllChildren(state, id).length === 0)
 
-  dispatch([
-    !isEmpty
-      ? null
-      : state.noteFocus && targetThought
-        ? deleteThought({ pathParent: path, thoughtId: targetThought.id })
-        : setDescendant({
-            ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
-            undoLabel: 'Add Note',
-          }),
-    { type: 'toggleNote' },
-  ])
+  dispatch(
+    owner
+      ? // Leave the note before deleting it, since the cursor is inside it.
+        [
+          { type: 'toggleNote' },
+          isEmpty && targetThought
+            ? deleteThought({ pathParent: path, thoughtId: targetThought.id, undoLabel: deleteUndoLabel })
+            : null,
+        ]
+      : [
+          isEmpty
+            ? setDescendant({
+                ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
+                undoLabel: 'Add Note',
+              })
+            : null,
+          { type: 'toggleNote' },
+        ],
+  )
 }
 
 export default toggleNote

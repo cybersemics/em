@@ -134,10 +134,6 @@ interface State {
   /** Thoughts added by the active adjustable Select Between range, keyed by hashPath(path). */
   multicursorRange: Index<Path>
   multicursors: Index<Path>
-  /** NoteFocus is true if the caret is on the note. */
-  noteFocus: boolean
-  /** NoteOffset can be used to position the caret within a note. Setting it to null disables programmatic selection using selection.set. */
-  noteOffset: number | null
   /**
    * Temporarily stores updates that need to be persisted.
    * Passed to the data provider and cleared on every action.

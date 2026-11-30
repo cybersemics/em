@@ -10,6 +10,7 @@ import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import { hasChildren } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
+import noteOwner from '../selectors/noteOwner'
 import { updateCommandState } from '../stores/commandStateStore'
 import ministore from '../stores/ministore'
 import storageModel from '../stores/storageModel'
@@ -151,7 +152,8 @@ const updateUrlHistory = (state: State, path: Path) => {
 // throttles updateUrlHistory and passes it a fresh state when it is called.
 const updateUrlHistoryThrottled = _.throttle(getState => {
   const state = getState()
-  updateUrlHistory(state, state.cursor)
+  // A cursor in a note is recorded as the thought it belongs to, so that a reload lands on the thought (#5491).
+  updateUrlHistory(state, noteOwner(state, state.cursor) ?? state.cursor)
 }, THROTTLE_MIDDLEWARE)
 
 /** Updates the url history after the cursor has changed. The call to updateUrlHistory will short circuit if the cursor has not deviated from the current url. */

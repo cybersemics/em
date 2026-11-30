@@ -74,6 +74,9 @@ interface Command {
    * OPTONAL
    **************************/
 
+  /** Acts on the text the caret is in, so with the caret in a note it applies to the note, e.g. formatting. Any other command acts on the thought the note belongs to, as it does with the caret on the thought (see executeCommand). */
+  appliesToNote?: boolean
+
   /** Allow the command to be executed when a modal is open. This is generally false for commands that navigate or modify the thoughtspace, and true for commands that navigate to different modals. */
   allowExecuteFromModal?: boolean
 

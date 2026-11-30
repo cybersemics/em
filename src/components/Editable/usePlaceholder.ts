@@ -7,6 +7,7 @@ import attributeEquals from '../../selectors/attributeEquals'
 import getThoughtById from '../../selectors/getThoughtById'
 import getUserSetting from '../../selectors/getUserSetting'
 import isMulticursorPath from '../../selectors/isMulticursorPath'
+import noteOwner from '../../selectors/noteOwner'
 import rootedParentOf from '../../selectors/rootedParentOf'
 import head from '../../util/head'
 import strip from '../../util/strip'
@@ -32,6 +33,8 @@ const usePlaceholder = ({ isEditing, path, simplePath }: { isEditing: boolean; p
     const valueStripped = isCursorCleared ? unescapeHtml(strip(value, { preserveFormatting: false })) : null
 
     if (valueStripped) return valueStripped
+
+    if (noteOwner(state, path)) return 'Enter a note'
 
     const parentId = head(rootedParentOf(state, simplePath))
     const isTableColumn1 = attributeEquals(state, parentId, '=view', 'Table')

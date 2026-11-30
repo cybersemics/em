@@ -5,6 +5,7 @@ import { commandEmitter } from '../commands'
 import * as selection from '../device/selection'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteOwner from '../selectors/noteOwner'
 import noteValue from '../selectors/noteValue'
 import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
@@ -34,9 +35,12 @@ export const formatLetterCaseActionCreator =
     // thoughts can be selected without a cursor, e.g. by Cmd/Ctrl + Clicking a thought after dismissing the cursor with the Home button (#4844)
     if (!cursor && !isMulticursor) return
 
-    // when the caret is on a note, format the note instead of the thought (#4469)
-    // resolveNotePath returns null if the thought has no note, in which case there is nothing to format
-    const targetPath = !cursor ? null : state.noteFocus ? resolveNotePath(state, cursor) : cursor
+    // A literal note is a thought of its own, so it is letter-cased like any thought. A path-based or inherited note is
+    // edited by the Note component, and its cursor is the =note it is read from (see noteCursorPath), so its text is
+    // letter-cased through the thought it belongs to (#4469). resolveNotePath returns null if there is no note.
+    const owner = noteOwner(state, cursor)
+    const legacyNoteOwner = owner && cursor && cursor.length === owner.length + 1 ? owner : null
+    const targetPath = !cursor ? null : legacyNoteOwner ? resolveNotePath(state, legacyNoteOwner) : cursor
     const paths = isMulticursor ? Object.values(state.multicursors) : targetPath ? [targetPath] : []
     // a multicursor may exclude the cursor thought, in which case its value is not letter-cased and its offsets do not move
     const isCursorEdited = !!cursor && paths.some(path => head(path) === head(cursor))
@@ -45,9 +49,9 @@ export const formatLetterCaseActionCreator =
 
     // The plain-text offsets of the selected text within the cursor thought, so that it can be re-selected after the
     // edit (#4840). There is no caret to restore when the selected thoughts have no cursor.
-    const cursorEditableSelector = cursor ? `[aria-label="editable-${head(cursor)}"]` : null
+    const cursorEditableSelector = cursor ? `[data-editable][data-thought-id="${head(cursor)}"]` : null
     const cursorEditable =
-      cursorEditableSelector && !state.noteFocus
+      cursorEditableSelector && !legacyNoteOwner
         ? (document.querySelector(cursorEditableSelector) as HTMLElement | null)
         : null
     const cursorText = cursorEditable?.textContent ?? null
@@ -103,10 +107,10 @@ export const formatLetterCaseActionCreator =
       restoreRange &&
       restoreRange.end > restoreRange.start
     )
-    const cursorThoughtId = cursor && !state.noteFocus ? head(cursor) : null
+    const cursorThoughtId = cursor && !legacyNoteOwner ? head(cursor) : null
 
     const editActions = paths.flatMap(path => {
-      const value = state.noteFocus && cursor ? noteValue(state, cursor) : getThoughtById(state, head(path))?.value
+      const value = legacyNoteOwner ? noteValue(state, legacyNoteOwner) : getThoughtById(state, head(path))?.value
 
       if (!value) return []
 
@@ -118,7 +122,7 @@ export const formatLetterCaseActionCreator =
         selection.setRange(cursorEditable!, restoreRange!)
       }
 
-      return state.noteFocus
+      return legacyNoteOwner
         ? [
             setDescendant({
               path,
@@ -144,14 +148,12 @@ export const formatLetterCaseActionCreator =
 
       ...editActions,
 
-      // noteFocus doesn't respect cursorOffset, so better to avoid setting the cursor when the caret is on a note (#4469)
-      // It shouldn't be possible to have noteFocus be true with the keyboard closed, so setCursor shouldn't be necessary for notes.
-      // It seems like the caret goes to the end of the note anyway when its value is replaced.
+      // A path-based or inherited note keeps its cursor, which is not a thought the caret can be placed in (#4469).
       // preserveMulticursor keeps the multiselected thoughts selected, otherwise setCursor clears them (#4840).
       // Skipped when the caret was restored synchronously: the edit already carries the offset, and setCursor
       // recomputes expanded and resets cursorCleared, whose re-render re-runs useEditMode — which would place the
       // caret at cursorOffset on top of the restored range. As in formatSelection, which dispatches no setCursor.
-      !state.noteFocus && cursorSimplePath && !restoreSynchronously
+      !legacyNoteOwner && cursorSimplePath && !restoreSynchronously
         ? setCursor({ path: cursorSimplePath, offset: cursorOffset, preserveMulticursor: true })
         : null,
 

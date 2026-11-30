@@ -17,6 +17,7 @@ import State from './@types/State'
 import { addMulticursorActionCreator as addMulticursor } from './actions/addMulticursor'
 import { alertActionCreator as alert } from './actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from './actions/clearMulticursors'
+import { lendCursorActionCreator as lendCursor } from './actions/lendCursor'
 import { cursorClearedActionCreator as cursorCleared } from './actions/cursorCleared'
 import { gestureMenuActionCreator as gestureMenu } from './actions/gestureMenu'
 import { indentActionCreator as indent } from './actions/indent'
@@ -37,6 +38,7 @@ import testFlags from './e2e/testFlags'
 import documentSort from './selectors/documentSort'
 import filterCursors from './selectors/filterCursors'
 import getChildren from './selectors/getChildren'
+import noteOwner from './selectors/noteOwner'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
@@ -472,7 +474,14 @@ export const executeCommand = (
   if (!resolved) return false
   const command = resolved.command
 
-  const canExecute = !command.canExecute || command.canExecute(commandStore.getState())
+  // With the caret in a note, a command acts on the thought the note belongs to, as it does with the caret on the
+  // thought, unless it acts on the text the caret is in (Command.appliesToNote). The cursor is lent to the thought while
+  // the command runs (#5491).
+  const stateBefore = commandStore.getState()
+  const owner = command.appliesToNote ? null : noteOwner(stateBefore, stateBefore.cursor)
+  const noteCursor = owner ? stateBefore.cursor : null
+
+  const canExecute = !command.canExecute || command.canExecute(owner ? { ...stateBefore, cursor: owner } : stateBefore)
   // Exit early if the command cannot execute
   if (!canExecute) return false
 
@@ -483,10 +492,13 @@ export const executeCommand = (
 
   return commandStore.dispatch(
     commandTransaction(commandMetadata, (dispatch, metadata) => {
+      if (owner) dispatch(lendCursor({ path: owner }))
       const result = command.exec(dispatch, commandStore.getState, event, {
         type: commandType,
         keyboardIndex: commandMetadata.keyboardIndex,
       })
+      // Give the cursor back to the note, unless the command moved it.
+      if (noteCursor && equalPath(commandStore.getState().cursor, owner)) dispatch(lendCursor({ path: noteCursor }))
       if (result instanceof Promise) {
         return result.then(() => recordLastCommand(command, metadata, commandStore.getState()))
       }
@@ -994,8 +1006,9 @@ export const handleNativeHistory = (type: 'undo' | 'redo') => {
  * the thought's note, where the space belongs to the note (#5969). */
 export const beforeInput = (e: InputEvent) => {
   const keyCommandId = keyCommandIdStore.getState().id
-  // editingValueStore holds the cursor thought's value even when the caret is in its note, so space-to-indent is excluded under noteFocus and the space is inserted into the note (#5969).
-  const isSpaceToIndent = editingValueStore.getState() === '' && !store.getState().noteFocus
+  // A space typed into an empty note is text, so space-to-indent is excluded with the caret in a note (#5969).
+  const state = store.getState()
+  const isSpaceToIndent = editingValueStore.getState() === '' && !noteOwner(state, state.cursor)
   if (keyCommandId === 'newThought' || (keyCommandId === 'indent' && isSpaceToIndent)) {
     e.preventDefault()
     return
@@ -1061,9 +1074,9 @@ export const keyDown = (e: KeyboardEvent) => {
   if (!command || state.showMobileCommandUniverse || (state.showModal && !command.allowExecuteFromModal)) return
 
   // A space typed in a note is text. Space-to-indent applies only when the caret is in the thought itself, so reject it
-  // here rather than in indent's exec: executeCommandWithMulticursor sets the cursor on each selected thought before
-  // exec runs, which clears noteFocus, so the empty thought would be indented and the space dropped (#5969).
-  if (command.id === 'indent' && state.noteFocus) return
+  // here rather than in indent's exec, which would otherwise indent the thought the note belongs to and drop the space
+  // (#5969).
+  if (command.id === 'indent' && noteOwner(state, state.cursor)) return
 
   // execute the command
   commandEmitter.trigger('command', command)

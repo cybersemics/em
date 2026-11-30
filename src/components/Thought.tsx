@@ -2,6 +2,7 @@ import { unescape } from 'html-escaper'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
+import { textNoteRecipe } from '../../styled-system/recipes'
 import { childRecipe, invalidOptionRecipe } from '../../styled-system/recipes'
 import { token } from '../../styled-system/tokens'
 import DragThoughtZone from '../@types/DragThoughtZone'
@@ -23,6 +24,7 @@ import useDragAndDropThought from '../hooks/useDragAndDropThought'
 import useDragHold from '../hooks/useDragHold'
 import useDragLeave from '../hooks/useDragLeave'
 import useHideBullet from '../hooks/useHideBullet'
+import noteOwner from '../selectors/noteOwner'
 import useThoughtStyle from '../hooks/useThoughtStyle'
 import useThoughtStyleContainer from '../hooks/useThoughtStyleContainer'
 import attribute from '../selectors/attribute'
@@ -322,7 +324,9 @@ const ThoughtContainer = ({
   )
   const isInContextView = useSelector(state => isContextViewActive(state, parentOf(path)))
 
-  const hideBullet = useHideBullet({
+  // The text of a literal note is rendered as a thought of its own, beneath the thought it belongs to (#5491).
+  const isNote = useSelector(state => !!noteOwner(state, path))
+  const hideBulletOfThought = useHideBullet({
     children,
     env,
     hideBulletProp,
@@ -332,6 +336,8 @@ const ThoughtContainer = ({
     isInContextView,
     thoughtId,
   })
+  // A note has no bullet.
+  const hideBullet = hideBulletOfThought || isNote
   const style = useThoughtStyle({ children, env, styleProp, thoughtId })
   const styleAnnotation = useSelector(
     state =>
@@ -638,7 +644,18 @@ const ThoughtContainer = ({
 
         <DropHover isHovering={isHovering} prevChildId={prevChildId} simplePath={simplePath} />
 
-        <div style={alignmentTransition.editable}>
+        <div
+          style={alignmentTransition.editable}
+          {...(isNote
+            ? {
+                'aria-label': 'note',
+                className: cx(
+                  textNoteRecipe(),
+                  css({ fontSize: 'sm', lineHeight: 1.25, marginTop: -3, marginBottom: '2px', paddingBottom: '4px' }),
+                ),
+              }
+            : null)}
+        >
           <StaticThought
             allowSingleContext={allowSingleContext}
             dragSource={dragSourceEditable}

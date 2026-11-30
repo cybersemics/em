@@ -4,7 +4,9 @@ import FauxCaretType from '../@types/FauxCaretType'
 import Path from '../@types/Path'
 import { isSafari, isTouch } from '../browser'
 import { isEndOfElementNode, isStartOfElementNode } from '../device/selection'
+import noteOwner from '../selectors/noteOwner'
 import editingValueStore from '../stores/editingValueStore'
+import equalPath from '../util/equalPath'
 import useLayoutAnimationFrameEffect from './useLayoutAnimationFrameEffect'
 
 /** Returns CSS variables that will suppress faux carets at the start or end of thoughts or notes.
@@ -24,7 +26,12 @@ const useFauxCaretNodeProvider = ({
   path: Path
 }) => {
   const [fauxCaretType, setFauxCaretType] = useState<FauxCaretType>('none')
-  const noteFocus = useSelector(state => state.noteFocus)
+  // A path-based or inherited note is rendered within the thought it belongs to, so the caret in it is shown by this
+  // thought's node. A literal note is a thought of its own with its own node.
+  const isCaretInNote = useSelector(state => {
+    const owner = noteOwner(state, state.cursor)
+    return !!owner && equalPath(owner, path)
+  })
 
   // Hide the faux caret when typing occurs.
   editingValueStore.useEffect(() => {
@@ -40,8 +47,8 @@ const useFauxCaretNodeProvider = ({
     () => {
       if (!isTouch || !isSafari()) return
 
-      if (editing && isCursor) {
-        if (noteFocus) {
+      if (editing && (isCursor || isCaretInNote)) {
+        if (isCaretInNote) {
           setFauxCaretType(isStartOfElementNode() ? 'noteStart' : isEndOfElementNode() ? 'noteEnd' : 'none')
         } else {
           setFauxCaretType(isStartOfElementNode() ? 'thoughtStart' : isEndOfElementNode() ? 'thoughtEnd' : 'none')
@@ -55,7 +62,7 @@ const useFauxCaretNodeProvider = ({
       fadeThoughtElement,
       isCursor,
       isTableCol1,
-      noteFocus,
+      isCaretInNote,
       path,
     ],
   )

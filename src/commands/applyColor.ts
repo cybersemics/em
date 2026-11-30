@@ -23,6 +23,7 @@ const colorShortcuts: ColorShortcut[] = [
 /** Applies a text color or background color to the cursor thought or all selected thoughts via a keyboard shortcut, equivalent to tapping the corresponding swatch in the color picker. */
 const applyColor = {
   id: 'applyColor',
+  appliesToNote: true,
   label: 'Apply Color' as const,
   description: `Applies a text color to the cursor: ${swatchColors
     .map((color, i) => `${i} ${i === 0 ? 'default' : color}`)
