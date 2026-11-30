@@ -20,6 +20,7 @@ import waitForEditable from '../helpers/waitForEditable'
 import waitForNoteFocus from '../helpers/waitForNoteFocus'
 import waitForSelector from '../helpers/waitForSelector'
 import { page } from '../session'
+import { usePersistentTreecrdtStorage } from '../setup'
 
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
 
@@ -239,26 +240,30 @@ it('keeps a double-clicked word selected within a note', async () => {
   })
 })
 
-// https://github.com/cybersemics/em/pull/6359#pullrequestreview-6068254746
-it('undoes a space typed at the start of a thought when there is nothing else to undo', async () => {
-  await paste(`
-    - One
-    - Two
-    - Three
-  `)
-  await waitForEditable('Three')
-  // Reloading empties the undo history, so the unsaved space is all there is to undo.
-  await refresh()
-  await waitForEditable('Three')
+describe('persistent storage', () => {
+  usePersistentTreecrdtStorage()
 
-  await clickThought('Three')
-  await press('Home')
-  await keyboard.type(' ')
-  expect(await getEditingText()).toBe(' Three')
+  // https://github.com/cybersemics/em/pull/6359#pullrequestreview-6068254746
+  it('undoes a space typed at the start of a thought when there is nothing else to undo', async () => {
+    await paste(`
+      - One
+      - Two
+      - Three
+    `)
+    await waitForEditable('Three')
+    // Reloading empties the undo history, so the unsaved space is all there is to undo.
+    await refresh()
+    await waitForEditable('Three')
 
-  await press('z', { ctrl: true })
+    await clickThought('Three')
+    await press('Home')
+    await keyboard.type(' ')
+    expect(await getEditingText()).toBe(' Three')
 
-  expect(await getEditingText()).toBe('Three')
+    await press('z', { ctrl: true })
+
+    expect(await getEditingText()).toBe('Three')
+  })
 })
 
 it('Re-render cursor thought on undo', async () => {
