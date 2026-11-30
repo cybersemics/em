@@ -8,7 +8,6 @@ import isDocumentEditable from '../util/isDocumentEditable'
 /** Toggles formatting of the current browser selection as underline. If there is no selection, formats the entire thought. */
 const underline = {
   id: 'underline',
-  appliesToNote: true,
   label: 'Underline' as const,
   systemMenu: 'Edit',
   description: 'Underlines the current thought or selected text.',

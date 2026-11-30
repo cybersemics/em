@@ -5,6 +5,7 @@ import nextSibling from '../selectors/nextSibling'
 import appendToPath from '../util/appendToPath'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const moveThoughtDownCommand = {
   id: 'moveThoughtDown',
@@ -19,7 +20,7 @@ const moveThoughtDownCommand = {
   preventDefault: true,
   svg: MoveThoughtDownIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
 
     if (!cursor || !isDocumentEditable()) return false
 

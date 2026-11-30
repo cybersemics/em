@@ -10,7 +10,7 @@ import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import { hasChildren } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
-import noteOwner from '../selectors/noteOwner'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { updateCommandState } from '../stores/commandStateStore'
 import ministore from '../stores/ministore'
 import storageModel from '../stores/storageModel'
@@ -66,7 +66,7 @@ const pathToUrl = (state: State, path: Path) => {
 /** Persist the cursor so it can be restored after em is closed and reopened on the home page (see initialState). Ensure the location does not change through refreshes in standalone PWA mode. */
 // TODO: Restore cursor after thoughts replicate
 const saveCursor = _.throttle(
-  (state: State, path: Path) => {
+  (state: State, path: Path | null) => {
     if (state.cursor) {
       storageModel.set('cursor', { path, offset: selection.offsetThought() })
     } else {
@@ -83,7 +83,7 @@ const saveCursor = _.throttle(
  * Sets the url to the given Path. Encodes and persists the cursor to local storage.
  * SIDE EFFECTS: window.history.
  */
-const updateUrlHistory = (state: State, path: Path) => {
+const updateUrlHistory = (state: State, path: Path | null) => {
   // wait until local state has loaded before updating the url
   if (state.isLoading) return
 
@@ -153,7 +153,7 @@ const updateUrlHistory = (state: State, path: Path) => {
 const updateUrlHistoryThrottled = _.throttle(getState => {
   const state = getState()
   // A cursor in a note is recorded as the thought it belongs to, so that a reload lands on the thought (#5491).
-  updateUrlHistory(state, noteOwner(state, state.cursor) ?? state.cursor)
+  updateUrlHistory(state, thoughtCursor(state))
 }, THROTTLE_MIDDLEWARE)
 
 /** Updates the url history after the cursor has changed. The call to updateUrlHistory will short circuit if the cursor has not deviated from the current url. */

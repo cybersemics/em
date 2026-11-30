@@ -20,7 +20,6 @@ import { clearMulticursorsActionCreator as clearMulticursors } from './actions/c
 import { cursorClearedActionCreator as cursorCleared } from './actions/cursorCleared'
 import { gestureMenuActionCreator as gestureMenu } from './actions/gestureMenu'
 import { indentActionCreator as indent } from './actions/indent'
-import { lendCursorActionCreator as lendCursor } from './actions/lendCursor'
 import { pinnedCommandAddRepActionCreator as pinnedCommandAddRep } from './actions/pinnedCommandAddRep'
 import { redoActionCreator as redo } from './actions/redo'
 import { setCursorActionCreator as setCursor } from './actions/setCursor'
@@ -474,16 +473,7 @@ export const executeCommand = (
   if (!resolved) return false
   const command = resolved.command
 
-  // With the caret in a note, a command acts on the thought the note belongs to, as it does with the caret on the
-  // thought, unless it acts on the text the caret is in (Command.appliesToNote). The cursor is lent to the thought while
-  // the command runs (#5491).
-  const stateBefore = commandStore.getState()
-  // With hidden thoughts shown, a note's text is a row of its own, which commands act on.
-  const owner =
-    command.appliesToNote || stateBefore.showHiddenThoughts ? null : noteOwner(stateBefore, stateBefore.cursor)
-  const noteCursor = owner ? stateBefore.cursor : null
-
-  const canExecute = !command.canExecute || command.canExecute(owner ? { ...stateBefore, cursor: owner } : stateBefore)
+  const canExecute = !command.canExecute || command.canExecute(commandStore.getState())
   // Exit early if the command cannot execute
   if (!canExecute) return false
 
@@ -494,17 +484,10 @@ export const executeCommand = (
 
   return commandStore.dispatch(
     commandTransaction(commandMetadata, (dispatch, metadata) => {
-      if (owner) dispatch(lendCursor({ path: owner }))
       const result = command.exec(dispatch, commandStore.getState, event, {
         type: commandType,
         keyboardIndex: commandMetadata.keyboardIndex,
       })
-      // Give the cursor back to the note, unless the command moved it, or cleared the thought for the caret to be placed in
-      // it (Clear Thought), as the caret has always left the note in both cases.
-      const stateAfter = commandStore.getState()
-      if (noteCursor && equalPath(stateAfter.cursor, owner) && !stateAfter.cursorCleared) {
-        dispatch(lendCursor({ path: noteCursor }))
-      }
       if (result instanceof Promise) {
         return result.then(() => recordLastCommand(command, metadata, commandStore.getState()))
       }

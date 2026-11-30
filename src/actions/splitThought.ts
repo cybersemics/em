@@ -18,6 +18,7 @@ import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Splits a thought into two thoughts.
  *
@@ -25,7 +26,7 @@ import trimHtml from '../util/trimHtml'
  * @param offset   The index within the thought at which to split. Defaults to the browser selection offset.
  */
 const splitThought = (state: State, { path, splitResult }: { path?: Path; splitResult: SplitResult }) => {
-  path = path || (state.cursor as Path)
+  path = path || (thoughtCursor(state) as Path)
 
   const simplePath = simplifyPath(state, path)
 

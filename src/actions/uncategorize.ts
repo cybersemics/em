@@ -24,6 +24,7 @@ import reducerFlow from '../util/reducerFlow'
 import alert from './alert'
 import deleteThought from './deleteThought'
 import sort from './sort'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 interface Options {
   at?: Path | null
@@ -31,7 +32,7 @@ interface Options {
 
 /** Deletes a thought and moves all its children to its parent. */
 const uncategorize = (state: State, { at }: Options): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   const path = at || cursor
 

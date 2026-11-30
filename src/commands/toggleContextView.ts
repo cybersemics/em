@@ -2,6 +2,7 @@ import Command from '../@types/Command'
 import { toggleContextViewActionCreator as toggleContextView } from '../actions/toggleContextView'
 import ContextViewIcon from '../components/icons/ContextViewIcon'
 import isContextViewActive from '../selectors/isContextViewActive'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const toggleContextViewCommand = {
   id: 'toggleContextView',
@@ -17,7 +18,7 @@ const toggleContextViewCommand = {
   svg: ContextViewIcon,
   canExecute: state => !!state.cursor,
   isActive: state => {
-    return !!state.cursor && isContextViewActive(state, state.cursor)
+    return !!state.cursor && isContextViewActive(state, thoughtCursor(state))
   },
   exec: dispatch => dispatch(toggleContextView()),
 } satisfies Command

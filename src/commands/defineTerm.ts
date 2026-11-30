@@ -21,6 +21,7 @@ import requestAiDisclosure from '../util/aiDisclosure'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import strip from '../util/strip'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** The immutable input captured for one thought in a Define Term request. */
 interface DefinitionRequest {
@@ -234,7 +235,7 @@ const defineTerm = {
     return isDocumentEditable() && paths.length > 0 && paths.every(path => canDefineTermAtPath(state, path))
   },
   exec: async (dispatch, getState, event, commandContext) => {
-    const cursor = getState().cursor
+    const cursor = thoughtCursor(getState())
     if (!cursor) return
 
     if (requestAiDisclosure(() => defineTerm.exec(dispatch, getState, event, commandContext))) {

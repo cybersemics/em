@@ -12,6 +12,7 @@ import splitFormattedValue from '../util/splitFormattedValue'
 import alert from './alert'
 import categorize from './categorize'
 import editThought from './editThought'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface extractCategoryPayload {
   /** The character offset of the start of the selection within the cursor thought's value. */
@@ -22,7 +23,7 @@ export interface extractCategoryPayload {
 
 /** Extracts the given range of the cursor thought as a new category, moving the thought (or the selected thoughts) into it. */
 const extractCategory = (state: State, { selectionStart, selectionEnd }: extractCategoryPayload): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return state
 
   if (selectionStart === selectionEnd) {

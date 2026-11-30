@@ -9,6 +9,7 @@ import simplifyPath from '../selectors/simplifyPath'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const moveCursorBackward = {
   id: 'moveCursorBackward',
@@ -25,7 +26,7 @@ const moveCursorBackward = {
   },
   exec: (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
 
     if (!cursor || cursor.length < 2) return
 

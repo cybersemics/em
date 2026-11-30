@@ -17,6 +17,7 @@ import headValue from '../util/headValue'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface indentPayload {
   /** The caret offset within the cursor thought, read from the document before the move. Null when the caret is not in the thought's text, in which case state.cursorOffset is used instead. */
@@ -25,7 +26,7 @@ export interface indentPayload {
 
 /** Increases the indentation level of the thought, i.e. Moves it to the end of its previous sibling. */
 const indent = (state: State, { selectionOffset }: indentPayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 
@@ -75,7 +76,7 @@ const indent = (state: State, { selectionOffset }: indentPayload = {}): State =>
  * reaching outside of state. It must be read before the move, since moveThought re-renders the editable.
  */
 export const indentActionCreator = (): Thunk => (dispatch, getState) => {
-  const { cursor } = getState()
+  const cursor = thoughtCursor(getState())
   const selectionOffset =
     cursor && selection.isOnEditable(head(cursor)) && selection.isText() ? (selection.offset() ?? 0) : null
   dispatch({ type: 'indent', selectionOffset })

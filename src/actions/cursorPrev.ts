@@ -16,6 +16,7 @@ import rootedParentOf from '../selectors/rootedParentOf'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns the last thought in the col2 of the previous table row, skipping rows with an empty col2. Returns null if no preceding row has a col2 thought. */
 const prevCol2 = (state: State, rowPath: Path): { row: Thought; col2: Thought } | null => {
@@ -28,7 +29,7 @@ const prevCol2 = (state: State, rowPath: Path): { row: Thought; col2: Thought } 
 /** Moves the cursor to the previous sibling, ignoring descendants. In table view, moves to the prevous row.*/
 export const cursorPrevActionCreator = (): Thunk => (dispatch, getState) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) {
     const children = getChildrenSorted(state, HOME_TOKEN)

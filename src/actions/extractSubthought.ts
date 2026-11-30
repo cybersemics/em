@@ -12,6 +12,7 @@ import splitFormattedValue from '../util/splitFormattedValue'
 import alert from './alert'
 import editThought from './editThought'
 import newThought from './newThought'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Extract the selection as child thought. */
 export interface extractSubthoughtPayload {
@@ -23,7 +24,7 @@ export interface extractSubthoughtPayload {
 
 /** Extract the given range of the cursor thought as a subthought. */
 const extractSubthought = (state: State, { selectionStart, selectionEnd }: extractSubthoughtPayload): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return state
 
   if (selectionStart === selectionEnd) {

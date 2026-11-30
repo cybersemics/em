@@ -2,10 +2,8 @@ import React, { useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import Path from '../../@types/Path'
 import { cursorDownActionCreator as cursorDown } from '../../actions/cursorDown'
-import { lendCursorActionCreator as lendCursor } from '../../actions/lendCursor'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import commandEmitter from '../../stores/commandEmitter'
-import equalPath from '../../util/equalPath'
 
 /**
  * Returns the keydown handler of a note, which moves the caret out of the note rather than editing or navigating as a thought does. Used by Editable for a literal note and by the Note component for a path-based or inherited note.
@@ -44,12 +42,7 @@ const useNoteKeyDown = (owner: Path | null) => {
         e.stopPropagation()
         e.preventDefault()
         commandEmitter.trigger('command')
-        dispatch((dispatch, getState) => {
-          const noteCursor = getState().cursor
-          dispatch([lendCursor({ path: owner }), cursorDown()])
-          // Keep the caret in the note when there is nowhere to move to.
-          if (noteCursor && equalPath(getState().cursor, owner)) dispatch(lendCursor({ path: noteCursor }))
-        })
+        dispatch(cursorDown())
       }
     },
     [dispatch, owner],

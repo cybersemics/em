@@ -23,10 +23,11 @@ import deleteThought from './deleteThought'
 import newThought from './newThought'
 import setCursor from './setCursor'
 import uncategorize from './uncategorize'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Swaps a thought with a literal note, preserving path-based note definitions. */
 const swapNote = (state: State): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

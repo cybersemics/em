@@ -6,8 +6,8 @@ import head from '../util/head'
 import isDescendantPath from '../util/isDescendantPath'
 import isRoot from '../util/isRoot'
 import { hasChildren } from './getChildren'
-import noteOwner from './noteOwner'
 import rootedParentOf from './rootedParentOf'
+import thoughtCursor from './thoughtCursor'
 import zoomPath from './zoomPath'
 
 /** Prepares autofocus calculations for paths in one synchronous traversal of the current tree. */
@@ -28,7 +28,7 @@ const calculateAutofocus = (state: State): ((path: Path) => Autofocus) => {
   */
 
   // A cursor in a note is laid out as the cursor on the thought it belongs to, whose note shares its autofocus.
-  const cursor = noteOwner(state, state.cursor) ?? state.cursor
+  const cursor = thoughtCursor(state)
   if (!cursor) return () => 'show'
 
   // =focus/Zoom gives the zoomed thought the full screen by hiding everything outside its subtree, i.e. its parent, its siblings, and their descendants.

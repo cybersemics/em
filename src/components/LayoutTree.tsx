@@ -14,7 +14,7 @@ import fauxCaretTreeProvider from '../recipes/fauxCaretTreeProvider'
 import { hasChildren } from '../selectors/getChildren'
 import linearizeTree from '../selectors/linearizeTree'
 import nextSibling from '../selectors/nextSibling'
-import noteOwner from '../selectors/noteOwner'
+import thoughtCursor from '../selectors/thoughtCursor'
 import viewportStore from '../stores/viewportStore'
 import debugLog from '../util/debugLog'
 import head from '../util/head'
@@ -146,7 +146,7 @@ const LayoutTree = () => {
   const ref = useRef<HTMLDivElement>(null)
   const indentDepth = useSelector(state => {
     // A cursor in a note is laid out as the cursor on the thought it belongs to.
-    const cursor = noteOwner(state, state.cursor) ?? state.cursor
+    const cursor = thoughtCursor(state)
     return cursor && cursor.length > 2
       ? // when the cursor is on a leaf, the indention level should not change
         cursor.length - (hasChildren(state, head(cursor)) ? 2 : 3)
@@ -172,26 +172,26 @@ const LayoutTree = () => {
 
   // cursor depth, taking into account that a leaf cursor has the same autofocus depth as its parent
   const autofocusDepth = useSelector(state => {
+    const cursor = thoughtCursor(state)
     // only set during drag-and-drop to avoid re-renders
     if (
       (state.longPress !== LongPressState.DragInProgress && !testFlags.simulateDrag && !testFlags.simulateDrop) ||
-      !state.cursor
+      !cursor
     )
       return 0
-    const cursor = noteOwner(state, state.cursor) ?? state.cursor
     const isCursorLeaf = !hasChildren(state, head(cursor))
     return cursor.length + (isCursorLeaf ? -1 : 0)
   })
 
   // first uncle of the cursor used for DropUncle
   const cursorUncleId = useSelector(state => {
+    const cursor = thoughtCursor(state)
     // only set during drag-and-drop to avoid re-renders
     if (
       (state.longPress !== LongPressState.DragInProgress && !testFlags.simulateDrag && !testFlags.simulateDrop) ||
-      !state.cursor
+      !cursor
     )
       return null
-    const cursor = noteOwner(state, state.cursor) ?? state.cursor
     const isCursorLeaf = !hasChildren(state, head(cursor))
     const cursorParentId = cursor[cursor.length - (isCursorLeaf ? 3 : 2)] as ThoughtId | null
     return (cursorParentId && nextSibling(state, cursorParentId)?.id) || null

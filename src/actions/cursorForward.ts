@@ -19,6 +19,7 @@ import headValue from '../util/headValue'
 import isRoot from '../util/isRoot'
 import reducerFlow from '../util/reducerFlow'
 import unroot from '../util/unroot'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Replaces the multiselect with the thoughts one level forward of each selected thought, i.e. the contexts of a thought whose context view is active, otherwise its visible children. */
 const multicursorForward = (state: State): State => {
@@ -55,7 +56,7 @@ const cursorForward = (state: State): State => {
   if (hasMulticursor(state)) return multicursorForward(state)
 
   const cursorFromHistory = last(state.cursorHistory)
-  const cursor = state.cursor || HOME_PATH
+  const cursor = thoughtCursor(state) || HOME_PATH
   const showContexts = isContextViewActive(state, cursor)
 
   // context view

@@ -9,6 +9,7 @@ import simplifyPath from '../selectors/simplifyPath'
 import heldKeysStore from '../stores/heldKeysStore'
 import head from '../util/head'
 import headValue from '../util/headValue'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Moves the cursor from a table column-one thought to its first child (column two) when ArrowRight is pressed with the caret at the end of the thought. Otherwise permits the default browser caret movement within the thought. */
 const cursorForwardTableCommand = {
@@ -20,7 +21,7 @@ const cursorForwardTableCommand = {
   multicursor: false,
   svg: CursorForwardIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return false
 
     // only applies to column-one thoughts, i.e. thoughts whose parent has =view/Table

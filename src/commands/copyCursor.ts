@@ -20,6 +20,7 @@ import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import strip from '../util/strip'
 import trimBullet from '../util/trimBullet'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Pulls any pending descendants for the given thought IDs, exports them to plain text, copies to clipboard, and returns data for constructing the alert message. */
 const copyThoughts = async (ids: ThoughtId[], dispatch: Dispatch, getState: () => State): Promise<string> => {
@@ -92,7 +93,7 @@ const copyCursorCommand = {
   },
   exec: async (dispatch, getState) => {
     const state = getState()
-    const simplePath = simplifyPath(state, state.cursor!)
+    const simplePath = simplifyPath(state, thoughtCursor(state)!)
 
     const exportedVisible = await copyThoughts([head(simplePath)], dispatch, getState)
 

@@ -11,6 +11,7 @@ import { registerActionMetadata } from '../util/actionMetadata.registry'
 import equalPath from '../util/equalPath'
 import isDescendantPath from '../util/isDescendantPath'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Set status of hover expand top. */
 const expandHoverUp = (state: State, { path }: { path?: Path | null }): State => ({
@@ -47,7 +48,8 @@ const expandHoverUpDebounced =
 
 /** Checks if the current hovering thought's parent should expand its context. */
 const shouldAllowActiveHoverTop = (state: State): boolean => {
-  const { cursor, expandHoverUpPath, hoveringPath } = state
+  const { expandHoverUpPath, hoveringPath } = state
+  const cursor = thoughtCursor(state)
 
   if (!hoveringPath || state.hoverZone !== DropThoughtZone.ThoughtDrop) return false
 

@@ -32,6 +32,7 @@ import pathToContext from '../util/pathToContext'
 import reducerFlow from '../util/reducerFlow'
 import unroot from '../util/unroot'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns path to the archive of the given context. */
 export const pathAndRankToArchive = (
@@ -65,7 +66,7 @@ const archiveThought = (
     showAlert?: boolean
   },
 ): State => {
-  const path = pathOption || state.cursor
+  const path = pathOption || thoughtCursor(state)
 
   if (!path) return state
 

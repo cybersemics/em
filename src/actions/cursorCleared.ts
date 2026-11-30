@@ -1,5 +1,6 @@
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 
 /**
@@ -16,7 +17,8 @@ const cursorCleared = (state: State, { value }: { value: boolean }): State => ({
   editableNonce: state.editableNonce + 1,
   // manually set keyboard is open to true since the cursor is not changing and normally setCursor handles this
   isKeyboardOpen: value,
-  // clearing the cursor should always move the caret into the empty thought
+  // Clearing the cursor always moves the caret into the empty thought, out of its note if the caret is in one.
+  ...(value ? { cursor: thoughtCursor(state) } : null),
 })
 
 /** Temporary clear the cursor in response to the clearThought. NOOP if value is no different than current state. See actions/cursorCleared. */

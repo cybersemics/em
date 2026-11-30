@@ -15,10 +15,11 @@ import rootedParentOf from '../selectors/rootedParentOf'
 import editingValueStore from '../stores/editingValueStore'
 import ellipsize from '../util/ellipsize'
 import isDocumentEditable from '../util/isDocumentEditable'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** A selector that splits the cursor and returns a SplitResult. This function first checks that a split is allowed (i.e. cursor is non-empty, context view is not activated, etc), and returns null if not allowed. */
 const split = (state: State, el: HTMLElement): SplitResult | null => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // Enter in a note creates a new thought instead of splitting, since the selection is in the note rather than the cursor thought.
   // Check the event target rather than state.noteFocus, which executeCommandWithMulticursor clears when it sets the cursor on each selected thought.
@@ -46,7 +47,7 @@ const split = (state: State, el: HTMLElement): SplitResult | null => {
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState, e, { type }: { type: string }) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   const splitResult = type === 'keyboard' ? split(state, e.target as HTMLElement) : null
 

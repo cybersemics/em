@@ -9,9 +9,10 @@ import getThoughtById from './getThoughtById'
 import isContextViewActive from './isContextViewActive'
 import rootedParentOf from './rootedParentOf'
 import simplifyPath from './simplifyPath'
+import thoughtCursor from './thoughtCursor'
 
 /** Gets all sibling paths at the given path's visual level, including context-view boundaries. */
-const getSiblingPaths = (state: State, path: Path | null = state.cursor): Path[] => {
+const getSiblingPaths = (state: State, path: Path | null = thoughtCursor(state)): Path[] => {
   const parentPath = path ? rootedParentOf(state, path) : HOME_PATH
 
   if (path && isContextViewActive(state, parentPath)) {

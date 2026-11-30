@@ -4,6 +4,7 @@ import OutdentIcon from '../components/icons/OutdentIcon'
 import selectedPaths from '../selectors/selectedPaths'
 import isDocumentEditable from '../util/isDocumentEditable'
 import moveCursorBackward from './moveCursorBackward'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const outdentCommand = {
   id: 'outdent',
@@ -27,7 +28,7 @@ const outdentCommand = {
   },
   exec: (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
 
     if (!cursor || cursor.length < 2) return
 

@@ -8,6 +8,7 @@ import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 interface CursorDown {
   type: 'cursorDown'
@@ -43,7 +44,7 @@ const moveCursorForward = {
     }),
   exec: (dispatch: Dispatch<CursorDown | NewThought | Indent>, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const path = simplifyPath(state, cursor)

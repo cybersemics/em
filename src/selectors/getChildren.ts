@@ -29,7 +29,7 @@ import sort from '../util/sort'
 import unroot from '../util/unroot'
 import childIdsToThoughts from './childIdsToThoughts'
 import getThoughtById from './getThoughtById'
-import noteOwner from './noteOwner'
+import thoughtCursor from './thoughtCursor'
 
 // use global instance of empty array so object reference doesn't change
 const NO_CHILDREN: Thought[] = []
@@ -153,13 +153,13 @@ export const filterAllChildren = (state: State, id: ThoughtId, predicate: (child
 const isChildInCursor = (state: State, path: Path, child: Thought): boolean => {
   const childPath = unroot([...path, child.id])
   // A cursor in a note does not reveal the =note it is in. The note is rendered after the thought it belongs to.
-  const cursor = noteOwner(state, state.cursor) ?? state.cursor
+  const cursor = thoughtCursor(state)
   return !!cursor && cursor[childPath.length - 1] === child.id
 }
 
 /** Check if the cursor is a meta attribute && the given Path is the descendant of the cursor.  */
 const isDescendantOfMetaCursor = (state: State, path: Path): boolean => {
-  const cursor = noteOwner(state, state.cursor) ?? state.cursor
+  const cursor = thoughtCursor(state)
   if (!cursor) return false
   const thought = getThoughtById(state, head(cursor))
   if (!thought) return false

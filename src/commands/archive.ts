@@ -53,7 +53,6 @@ const exec: Command['exec'] = (dispatch, getState) => {
 
 const archiveCommand = {
   id: 'archive',
-  appliesToNote: true,
   label: 'Archive' as const,
   systemMenu: 'Edit',
   description: 'Move the thought to a hidden archive. It can be recovered or viewed by toggling hidden thoughts.',

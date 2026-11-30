@@ -28,10 +28,12 @@ import reducerFlow from '../util/reducerFlow'
 import archiveThought from './archiveThought'
 import { errorActionCreator as error } from './error'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Deletes an empty thought or merges two siblings if deleting from the beginning of a thought. */
 const deleteEmptyThought = (state: State): State => {
-  const { cursor, isKeyboardOpen } = state
+  const { isKeyboardOpen } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 
@@ -141,7 +143,7 @@ const deleteEmptyThought = (state: State): State => {
 /** Action-creator for deleteEmptyThought. */
 export const deleteEmptyThoughtActionCreator: Thunk = (dispatch, getState) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return
 
   const simplePath = simplifyPath(state, cursor)

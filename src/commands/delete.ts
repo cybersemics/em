@@ -17,11 +17,12 @@ import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState, e, { type }) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // NOOP but default browser behavior is still prevented
   // otherwise Chrome/Brave will open "Clear browsing data"

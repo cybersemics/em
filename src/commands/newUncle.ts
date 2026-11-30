@@ -4,6 +4,7 @@ import NewSubthoughtNextIcon from '../components/icons/NewSubthoughtNextIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 // NOTE: The keyboard shotcut for New Uncle handled in New Thought command until it is confirmed that commands are evaluated in the correct order
 const newUncleCommand = {
@@ -21,12 +22,12 @@ const newUncleCommand = {
   },
   svg: NewSubthoughtNextIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     // hasMulticursor allows the command to execute when thoughts are selected but the cursor is missing or on a root thought. Selected root thoughts (which have no parent to insert at) do not block the multicursor run: the loop's per-iteration setCursor clears the selection, so the per-iteration canExecute check fails for them and they are skipped.
     return isDocumentEditable() && ((!!cursor && cursor.length > 1) || hasMulticursor(state))
   },
   exec: (dispatch, getState) => {
-    const { cursor } = getState()
+    const cursor = thoughtCursor(getState())
     if (!cursor) return
     dispatch(newThought({ at: parentOf(cursor) }))
   },

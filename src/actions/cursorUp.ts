@@ -6,10 +6,11 @@ import { HOME_TOKEN } from '../constants'
 import { getChildrenSorted } from '../selectors/getChildren'
 import prevThought from '../selectors/prevThought'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Moves the cursor to the previous visible thought in visual order. If there is no cursor, sets the cursor on the last thought in the home context. */
 const cursorUp = (state: State, { preserveMulticursor }: { preserveMulticursor?: boolean } = {}) => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   const path = cursor
     ? // if cursor exists, get the previous thought in visual order

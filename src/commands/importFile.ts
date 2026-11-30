@@ -10,6 +10,7 @@ import head from '../util/head'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** The file extensions that importFiles reads as markdown, html, rtf, or plain or indented text. */
 const EXTENSIONS = ['.txt', '.text', '.md', '.markdown', '.html', '.htm', '.rtf']
@@ -68,12 +69,16 @@ const command = {
   repeatable: false,
   // A file cannot be dropped on a divider, on a thought whose context view is shown, or on a thought listed in a
   // context view, so it cannot be imported into one either.
-  canExecute: state =>
-    isDocumentEditable() &&
-    (!state.cursor ||
-      (!isDivider(getThoughtById(state, head(state.cursor))?.value) &&
-        !isContextViewActive(state, state.cursor) &&
-        !isContextViewActive(state, parentOf(state.cursor)))),
+  canExecute: state => {
+    const cursor = thoughtCursor(state)
+    return (
+      isDocumentEditable() &&
+      (!cursor ||
+        (!isDivider(getThoughtById(state, head(cursor))?.value) &&
+          !isContextViewActive(state, cursor) &&
+          !isContextViewActive(state, parentOf(cursor))))
+    )
+  },
   // Imports the chosen files the same way as dropping them on the thought with the cursor, or on Home without a cursor.
   exec: async (dispatch, getState) => {
     const [importable, skipped] = _.partition(await chooseFiles(), isImportable)

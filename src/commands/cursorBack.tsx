@@ -9,6 +9,7 @@ import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isMultiEditing from '../selectors/isMultiEditing'
 import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const cursorBackCommand = {
   id: 'cursorBack',
@@ -48,7 +49,8 @@ const cursorBackCommand = {
       return
     }
 
-    const { cursor, search } = state
+    const { search } = state
+    const cursor = thoughtCursor(state)
 
     // a multicursor can exist without a cursor, e.g. a thought selected by long press, so it must be checked in addition to the cursor for the selection to be moved back a level (touch only, since escape clears the multicursor on desktop above)
     if (cursor || search != null || hasMulticursor(state)) {

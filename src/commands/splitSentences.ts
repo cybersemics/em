@@ -7,6 +7,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import selectionOffsets from '../selectors/selectionOffsets'
 import headValue from '../util/headValue'
 import splitSentence from '../util/splitSentence'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const splitSentencesCommand = {
   id: 'splitSentences',
@@ -22,7 +23,7 @@ const splitSentencesCommand = {
   },
   exec: (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     const value = cursor ? headValue(state, cursor) : undefined
     // A collapsed selection is the caret. A thought that has no delimiter to split on is split at the caret instead.
     // The offsets only belong to the thought that owns the selection: under a multiselect, every other thought reads

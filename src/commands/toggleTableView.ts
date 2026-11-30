@@ -7,6 +7,7 @@ import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const toggleTableViewCommand = {
   id: 'toggleTableView',
@@ -24,7 +25,7 @@ const toggleTableViewCommand = {
   },
   exec: (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const simplePath = simplifyPath(state, rootedParentOf(state, cursor))
@@ -37,8 +38,9 @@ const toggleTableViewCommand = {
     )
   },
   isActive: state => {
-    if (!state.cursor || isRoot(state.cursor)) return false
-    const path = simplifyPath(state, rootedParentOf(state, state.cursor))
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return false
+    const path = simplifyPath(state, rootedParentOf(state, cursor))
     return attributeEquals(state, head(path), '=view', 'Table')
   },
 } satisfies Command

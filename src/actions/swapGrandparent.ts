@@ -15,13 +15,14 @@ import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import alert from './alert'
 import setCursor from './setCursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /**
  * Swaps the current cursor's thought with its grandparent by moving nodes. The two thoughts exchange places in the
  * tree and each adopts the other's children, while the parent in between keeps its position under the cursor thought.
  */
 const swapGrandparent = (state: State): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // If there is no cursor, do nothing.
   if (!cursor) return state

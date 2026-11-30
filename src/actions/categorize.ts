@@ -28,6 +28,7 @@ import alert from './alert'
 import createThought from './createThought'
 import moveThought from './moveThought'
 import setCursor from './setCursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface categorizePayload {
   /** The value of the new category. Default: '' (an empty category for the user to fill in). */
@@ -36,7 +37,7 @@ export interface categorizePayload {
 
 /** Inserts a new thought and adds the given thought as a subthought. */
 const categorize = (state: State, { value = '' }: categorizePayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

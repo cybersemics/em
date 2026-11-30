@@ -17,10 +17,11 @@ import head from '../util/head'
 import headValue from '../util/headValue'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns true if the cursor is on an empty though or divider that can be deleted. */
 const canExecuteDeleteEmptyThought = (state: State): boolean => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // isActive is not enough on its own, because there is a case where there is a selection object but no focusNode and we want to still execute the command
   if (!selection.isActive() && selection.isText()) return false
@@ -44,7 +45,7 @@ const canExecuteDeleteEmptyThought = (state: State): boolean => {
 
 /** A selector that returns true if the cursor is on an only child that can be outdented by the delete command. */
 const canExecuteOutdent = (state: State): boolean => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   return (
     !!cursor &&
@@ -73,7 +74,8 @@ const exec: Command['exec'] = (dispatch, getState) => {
   if (state.isMulticursorExecuting) {
     // Outdent an only child rather than deleting it, but only when it has somewhere to go. A thought at the root has
     // no parent to outdent out of, so it must be deleted for Select All + Backspace to clear the thoughtspace (#4008).
-    if (state.cursor && state.cursor.length > 1 && canExecuteOutdent(state)) {
+    const cursor = thoughtCursor(state)
+    if (cursor && cursor.length > 1 && canExecuteOutdent(state)) {
       dispatch(outdent())
     } else {
       dispatch(deleteThoughtWithCursor())

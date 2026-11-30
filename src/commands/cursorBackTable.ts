@@ -6,6 +6,7 @@ import isTableCol2 from '../selectors/isTableCol2'
 import heldKeysStore from '../stores/heldKeysStore'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Moves the cursor from a table column-two thought to its parent (column one) when ArrowLeft is pressed with the caret at the beginning of the thought. The caret lands at the end of the column-one thought, continuing the leftward motion. Otherwise permits the default browser caret movement within the thought. */
 const cursorBackTableCommand = {
@@ -17,7 +18,7 @@ const cursorBackTableCommand = {
   multicursor: false,
   svg: BackIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return false
 
     // only applies to column-two thoughts, i.e. thoughts whose grandparent has =view/Table
@@ -33,7 +34,7 @@ const cursorBackTableCommand = {
     if (type === 'keyboard' && event.repeat) return
 
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     // the column-one parent of the current column-two thought

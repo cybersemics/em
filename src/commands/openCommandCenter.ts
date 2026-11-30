@@ -15,8 +15,6 @@ let showScrollZoneHelpAlert = false
 
 const openCommandCenterCommand = {
   id: 'openCommandCenter',
-  // Releases the caret of a note before selecting the thought it belongs to.
-  appliesToNote: true,
   label: 'Open Command Center' as const,
   description: `Opens a special keyboard which contains commands that can be executed on the cursor thought.`,
   gesture: 'u',

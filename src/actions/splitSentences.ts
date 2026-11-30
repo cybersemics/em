@@ -13,6 +13,7 @@ import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 import splitSentence from '../util/splitSentence'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface splitSentencesPayload {
   /** The plain text offset of a collapsed selection within the cursor thought's value. A thought that none of the delimiters split is split at this offset into a main thought and a child instead. Null or undefined when there is no collapsed selection in the thought. */
@@ -21,7 +22,7 @@ export interface splitSentencesPayload {
 
 /** Split thought by sentences. Create new thought for each sentence. Thought value, on which cursor is on, replace with first sentence. */
 const splitSentences = (state: State, { caretOffset }: splitSentencesPayload): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return state
   const cursorThought = getThoughtById(state, head(cursor))
   if (!cursorThought) return state

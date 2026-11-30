@@ -7,7 +7,6 @@ import getLatestActionLabel from '../util/getLatestActionLabel'
 
 const undoCommand = {
   id: 'undo',
-  appliesToNote: true,
   label: 'Undo' as const,
   multicursor: false,
   description: state => {

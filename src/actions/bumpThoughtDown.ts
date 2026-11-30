@@ -28,6 +28,7 @@ import reducerFlow from '../util/reducerFlow'
 import splitEmojiPrefix from '../util/splitEmojiPrefix'
 import alert from './alert'
 import categorize from './categorize'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Clears a thought's text, moving it to its first child. If multiple thoughts are selected, bumps their parent down and moves the selected thoughts into the new thought. */
 const bumpThoughtDown = (state: State, { paths, simplePath }: { paths?: Path[]; simplePath?: SimplePath }): State => {
@@ -45,7 +46,7 @@ const bumpThoughtDown = (state: State, { paths, simplePath }: { paths?: Path[]; 
   if (selection && parentOf(selection[0]).length === 0) return categorize(state)
 
   // Bump the parent of the selected thoughts down, otherwise bump the selected thought or the cursor down.
-  const path = simplePath || (selection ? parentOf(selection[0]) : paths?.[0]) || state.cursor
+  const path = simplePath || (selection ? parentOf(selection[0]) : paths?.[0]) || thoughtCursor(state)
 
   if (!path) return state
 

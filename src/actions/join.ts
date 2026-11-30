@@ -18,13 +18,14 @@ import deleteThought from './deleteThought'
 import editThought from './editThought'
 import editableRender from './editableRender'
 import moveThought from './moveThought'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Trailing hyphen that should be removed when joining block formatted text from print or pdf. */
 const REGEX_HYPHEN = /-$/
 
 /** Join two or more thoughts split by spaces. Defaults to all non-attribute thoughts at the level of the cursor. */
 const join = (state: State, { paths }: { paths?: Path[] } = {}) => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

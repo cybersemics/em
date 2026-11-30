@@ -16,6 +16,7 @@ import once from '../util/once'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Given a path to a thought within the context view (a/m~/b), find the associated thought (b/m). This is nontrivial since the associated thought (b/m) is a different Lexeme instance than the context view thought (a/m). */
 const getContext = (state: State, path: Path) => {
@@ -26,9 +27,9 @@ const getContext = (state: State, path: Path) => {
 
 /** Deletes a thought and moves the cursor to a nearby valid thought. Works in normal view and context view. */
 const deleteThoughtWithCursor = (state: State): State => {
-  if (!state.cursor) return state
-
-  const cursor = state.cursor
+  // With the caret in a note, the thought the note belongs to is deleted, as it always has been.
+  const cursor = thoughtCursor(state)
+  if (!cursor) return state
   const parentPath = rootedParentOf(state, cursor)
 
   // same as in newThought

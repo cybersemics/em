@@ -6,6 +6,7 @@ import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
 import requestAiDisclosure from '../util/aiDisclosure'
 import isDocumentEditable from '../util/isDocumentEditable'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Generates and cycles emoji for the current thought using AI. */
 const generateEmoji = {
@@ -44,7 +45,7 @@ const generateEmoji = {
   },
   canExecute: state => isDocumentEditable() && (!!state.cursor || hasMulticursor(state)),
   exec: async (dispatch, getState, event, commandContext) => {
-    const cursor = getState().cursor
+    const cursor = thoughtCursor(getState())
     if (!cursor) return
 
     if (requestAiDisclosure(() => generateEmoji.exec(dispatch, getState, event, commandContext))) {

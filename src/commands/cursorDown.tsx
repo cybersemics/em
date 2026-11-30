@@ -23,6 +23,7 @@ import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
 import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const cursorDownCommand = {
   id: 'cursorDown',
@@ -39,7 +40,7 @@ const cursorDownCommand = {
   multicursor: false,
   svg: CursorDownIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
 
     if (!cursor) return true
 
@@ -57,7 +58,7 @@ const cursorDownCommand = {
   exec: throttleByAnimationFrame((dispatch: Dispatch, getState: () => State, e: KeyboardEvent) => {
     if (e.shiftKey) {
       const state = getState()
-      const { cursor } = state
+      const cursor = thoughtCursor(state)
       const path = cursor || HOME_PATH
       const isMulticursorEmpty = !hasMulticursor(state)
       const isCurrentCursorMulticursor = cursor && isMulticursorPath(state, cursor)

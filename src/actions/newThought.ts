@@ -52,6 +52,7 @@ import once from '../util/once'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import unroot from '../util/unroot'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface NewThoughtPayload {
   /** The Path which the new thought is inserted after, unless insertBefore or insertNewSubthought are specified. */
@@ -90,7 +91,9 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
   }: NewThoughtPayload = payload
 
   const tutorialStep = +(getSetting(state, 'Tutorial Step') || 0)
-  const cursorValue = state.cursor ? headValue(state, state.cursor) : undefined
+  // With the caret in a note, the new thought is added beside the thought the note belongs to.
+  const cursor = thoughtCursor(state)
+  const cursorValue = cursor ? headValue(state, cursor) : undefined
   const tutorialStepNewThoughtCompleted =
     // new thought
     (!insertNewSubthought &&
@@ -103,7 +106,7 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
       cursorValue.length > 0 &&
       (tutorialStep === TUTORIAL_STEP_SECONDTHOUGHT_ENTER || tutorialStep === TUTORIAL_STEP_FIRSTTHOUGHT_ENTER))
 
-  const path = at || state.cursor || getRootPath(state)
+  const path = at || cursor || getRootPath(state)
 
   const simplePath = simplifyPath(state, path)
 
@@ -237,7 +240,7 @@ export const newThoughtActionCreator =
   }): Thunk =>
   (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     const tutorial = getSetting(state, 'Tutorial') !== 'Off'
     const tutorialStep = +!getSetting(state, 'Tutorial Step')
 

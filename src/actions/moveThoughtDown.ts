@@ -15,6 +15,7 @@ import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface moveThoughtDownPayload {
   /** The caret offset within the cursor thought, read from the document before the move. */
@@ -23,7 +24,7 @@ export interface moveThoughtDownPayload {
 
 /** Swaps the thought with its next siblings. */
 const moveThoughtDown = (state: State, { offset }: moveThoughtDownPayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

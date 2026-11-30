@@ -8,7 +8,6 @@ import isDocumentEditable from '../util/isDocumentEditable'
 /** Removes formatting of the current browser selection. If there is no selection, clears formatting of the entire thought. */
 const removeFormat = {
   id: 'removeFormat',
-  appliesToNote: true,
   label: 'Clear Formatting' as const,
   systemMenu: 'Edit',
   description: 'Clears all formatting from the current thought or selected text.',

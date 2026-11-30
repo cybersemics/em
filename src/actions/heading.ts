@@ -8,17 +8,19 @@ import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Set or remove a heading on the cursor. */
 const heading = (state: State, { level }: { level: HeadingLevel }): State => {
-  if (!state.cursor) return state
-  const path = simplifyPath(state, state.cursor)
-  const headingChildren = filterAllChildren(state, head(state.cursor), child => /^=heading[1-9]$/.test(child.value))
+  const cursor = thoughtCursor(state)
+  if (!cursor) return state
+  const path = simplifyPath(state, cursor)
+  const headingChildren = filterAllChildren(state, head(cursor), child => /^=heading[1-9]$/.test(child.value))
   return reducerFlow([
     // delete other headings
     ...headingChildren.map(thought =>
       deleteThought({
-        pathParent: simplifyPath(state, state.cursor!),
+        pathParent: simplifyPath(state, cursor),
         thoughtId: thought.id,
       }),
     ),

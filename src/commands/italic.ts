@@ -8,7 +8,6 @@ import isDocumentEditable from '../util/isDocumentEditable'
 /** Toggles formatting of the current browser selection as italic. If there is no selection, formats the entire thought. */
 const italic = {
   id: 'italic',
-  appliesToNote: true,
   label: 'Italic' as const,
   systemMenu: 'Edit',
   description: 'Italicizes the current thought or selected text.',

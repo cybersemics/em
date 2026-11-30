@@ -9,6 +9,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 const favorite = {
   id: 'favorite',
@@ -37,7 +38,7 @@ const favorite = {
     return isDocumentEditable() && (!!state.cursor || hasMulticursor(state))
   },
   isActive: state => {
-    const cursor = state.cursor
+    const cursor = thoughtCursor(state)
     if (!cursor) return false
     const id = head(cursor)
     const isFavorite = findDescendant(state, id, '=favorite')
@@ -46,7 +47,7 @@ const favorite = {
   svg: FavoritesIcon,
   exec: (dispatch, getState) => {
     const state = getState()
-    const cursor = state.cursor!
+    const cursor = thoughtCursor(state)!
     const id = head(cursor)
     const thought = getThoughtById(state, id)
     if (!thought) return
