@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/dom'
+import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import FeedbackPayload from '../../../packages/feedback/shared/FeedbackPayload'
 import { showModalActionCreator as showModal } from '../../actions/showModal'
@@ -92,6 +93,28 @@ it('remembers identity but discards the cancelled message', async () => {
   expect(screen.getByRole('textbox', { name: 'Email (optional)' })).toHaveValue('person@example.com')
   expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('')
   expect(fetchMock).not.toHaveBeenCalled()
+})
+
+// https://github.com/cybersemics/em/pull/6073#issuecomment-6773704325
+it.skip('shows an inline error and focuses Message when sending empty feedback', async () => {
+  const user = userEvent.setup({ delay: null })
+  await dispatch(showModal({ id: 'feedback' }))
+  const message = screen.getByRole('textbox', { name: 'Message' })
+
+  await act(async () => {
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+  })
+
+  expect(message).toHaveAccessibleDescription('Please enter a message.')
+  expect(message).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('Please enter a message.')
+  expect(fetchMock).not.toHaveBeenCalled()
+
+  await act(async () => {
+    await user.type(message, 'Feedback')
+  })
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 it('sends the display resolution shown in the opted-in preview even after resizing', async () => {
