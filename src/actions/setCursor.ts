@@ -17,7 +17,6 @@ import chain from '../selectors/chain'
 import expandThoughts from '../selectors/expandThoughts'
 import getSetting from '../selectors/getSetting'
 import getThoughtById from '../selectors/getThoughtById'
-import noteOwner from '../selectors/noteOwner'
 import simplifyPath from '../selectors/simplifyPath'
 import editingValueStore from '../stores/editingValueStore'
 import heldKeysStore from '../stores/heldKeysStore'
@@ -100,11 +99,7 @@ const setCursor = (
   // setCursor will be re-triggered after expansion is unsuppressed.
   const expanded = heldKeysStore.getState().suppressExpansion
     ? state.expanded
-    : // A cursor in a note expands the thought the note belongs to, as the cursor on the thought does.
-      expandThoughts(
-        { ...state, contextViews: newContextViews },
-        noteOwner(state, thoughtsResolved) ?? thoughtsResolved,
-      )
+    : expandThoughts({ ...state, contextViews: newContextViews }, thoughtsResolved)
 
   const tutorialChoice = +(getSetting(state, 'Tutorial Choice') || 0) as TutorialChoice
   const tutorialStep = +(getSetting(state, 'Tutorial Step') || 1)

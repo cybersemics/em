@@ -27,6 +27,7 @@ import childIdsToThoughts from './childIdsToThoughts'
 import { anyChild, getAllChildrenAsThoughts } from './getChildren'
 import getContexts from './getContexts'
 import pinned from './isPinned'
+import noteOwner from './noteOwner'
 import rootedParentOf from './rootedParentOf'
 
 /** Returns true if a thought is marked as done. */
@@ -195,7 +196,9 @@ function expandThoughts(state: State, path: Path | null): Index<Path>
  *   ...
  * }
  */
-function expandThoughts(state: State, path: Path | null): Index<Path | Context> {
+function expandThoughts(state: State, pathArg: Path | null): Index<Path | Context> {
+  // A cursor in a note expands the thought the note belongs to, as the cursor on the thought does (#5491).
+  const path = noteOwner(state, pathArg) ?? pathArg
   if (path && !getThoughtById(state, head(path))) {
     throw new Error(`Invalid path ${path}. No thought found with id ${head(path)}`)
   }

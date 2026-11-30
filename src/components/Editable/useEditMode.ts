@@ -16,6 +16,7 @@ import usePrevious from '../../hooks/usePrevious'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import isMultiEditing from '../../selectors/isMultiEditing'
 import isMulticursorPath from '../../selectors/isMulticursorPath'
+import noteOwner from '../../selectors/noteOwner'
 import multitouchStore from '../../stores/multitouchStore'
 import osVersionStore from '../../stores/osVersionStore'
 import touchStore from '../../stores/touchStore'
@@ -45,6 +46,9 @@ const useEditMode = ({
 }) => {
   const editing = useSelector(state => state.isKeyboardOpen)
   const isMulticursor = useSelector(hasMulticursor)
+  // A note keeps the caret while thoughts are selected, so that the Note command run on a multiselection leaves the caret
+  // in the note it puts it in (#5491).
+  const isNote = useSelector(state => !!noteOwner(state, path))
   const isCursorCleared = useSelector(state => state.cursorCleared)
   const wasCursorCleared = usePrevious(isCursorCleared)
   const dragHold = useSelector(state => state.longPress === LongPressState.DragHold)
@@ -113,7 +117,7 @@ const useEditMode = ({
           // Normally the selection is not set while a multiselection is active. However, when clearing multiple
           // thoughts, the caret must be placed on the first (cursor) thought so the user can type. Only the cursor
           // thought reaches this point (guarded by isEditing above); the other cleared thoughts show a faux caret.
-          (!isMulticursor || isCursorCleared) &&
+          (!isMulticursor || isCursorCleared || isNote) &&
           !dragHold &&
           !dragInProgress &&
           !disabledRef.current)

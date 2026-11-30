@@ -197,6 +197,8 @@ const linearizeTree = (
             path: notePath,
             prevChild: noteText,
             rank: noteText.rank,
+            // A note is not a context of its own, so it has no context breadcrumbs.
+            showContexts: false,
             simplePath: appendToPathMemo(appendToPathMemo(node.simplePath, noteId!), noteText.id),
             thoughtId: noteText.id,
             visibleChildrenKeys: undefined,

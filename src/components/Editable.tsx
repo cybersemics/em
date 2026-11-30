@@ -636,11 +636,12 @@ const Editable = ({
   }, [contentRef, rank, simplePath])
 
   useEffect(() => {
-    // if there is a multicursor, blur the contentRef
-    if (hasMulticursor && contentRef.current && contentRef.current === document.activeElement) {
+    // If there is a multicursor, blur the contentRef. A note keeps the caret, so that the Note command run on a
+    // multiselection leaves the caret in the note it puts it in.
+    if (hasMulticursor && !isNote && contentRef.current && contentRef.current === document.activeElement) {
       contentRef.current.blur()
     }
-  }, [hasMulticursor, contentRef])
+  }, [hasMulticursor, contentRef, isNote])
 
   /** Performs meta validation and calls thoughtChangeHandler immediately or using throttled reference. */
   const onChangeHandler = useCallback(
