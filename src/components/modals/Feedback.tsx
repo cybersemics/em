@@ -37,6 +37,7 @@ const Feedback = () => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
+  const messageGroupRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const busyRef = useRef(false)
   const attemptRef = useRef<{ id: string; token: string; key: string } | null>(null)
@@ -56,6 +57,7 @@ const Feedback = () => {
     }
   })
   const [message, setMessage] = useState('')
+  const [messageMissing, setMessageMissing] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [includeThoughts, setIncludeThoughts] = useState(false)
   const [thoughts, setThoughts] = useState<string | null>(null)
@@ -72,12 +74,14 @@ const Feedback = () => {
     if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !scroller?.contains(field))
       return
 
-    const bounds = field.getBoundingClientRect()
     const viewport = scroller.getBoundingClientRect()
+    const group =
+      messageMissing && field === messageRef.current ? messageGroupRef.current?.getBoundingClientRect() : null
+    const bounds = group && group.height <= viewport.height - 16 ? group : field.getBoundingClientRect()
     const offset =
       bounds.top < viewport.top + 8 ? bounds.top - viewport.top - 8 : Math.max(0, bounds.bottom - viewport.bottom + 8)
     if (offset) scroller.scrollTop += offset
-  }, [])
+  }, [messageMissing])
 
   useEffect(() => {
     if (!isTouch) return
@@ -137,6 +141,13 @@ const Feedback = () => {
   }, [])
 
   useEffect(revealField, [availableHeight, revealField])
+
+  /** Shows required-message feedback without a native validation popover changing the iOS keyboard style. */
+  const showMessageError = () => {
+    setMessageMissing(true)
+    messageRef.current?.focus({ preventScroll: true })
+    revealField()
+  }
 
   /** Focuses before the browser's mouse default without cancelling native tap-to-caret placement. */
   const focusField = (event: MouseEvent<HTMLFormElement>) => {
@@ -295,13 +306,13 @@ const Feedback = () => {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (busyRef.current || (includeThoughts && thoughts === null)) return
+    if (!message.trim()) {
+      showMessageError()
+      return
+    }
     const url = import.meta.env.VITE_FEEDBACK_URL?.replace(/\/$/, '')
     if (!url) {
       setError('Feedback is not configured in this build.')
-      return
-    }
-    if (!message.trim()) {
-      setError('Please enter a message.')
       return
     }
     busyRef.current = true
@@ -482,18 +493,38 @@ const Feedback = () => {
             <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
               Name and email are remembered on this device. Clear either field to forget it.
             </p>
-            <label>
-              Message
+            <div ref={messageGroupRef}>
+              <label htmlFor='feedback-message'>Message</label>
+              {messageMissing && (
+                <p
+                  id='feedback-message-error'
+                  role='alert'
+                  className={css({ color: 'error', margin: '0.25em 0 0.5em' })}
+                >
+                  Please enter a message.
+                </p>
+              )}
               <textarea
+                id='feedback-message'
                 ref={messageRef}
                 className={inputClass}
                 required
+                aria-invalid={messageMissing || undefined}
+                aria-describedby={messageMissing ? 'feedback-message-error' : undefined}
                 rows={4}
                 maxLength={feedbackConfig.maxMessageLength}
                 value={message}
-                onChange={event => setMessage(event.target.value)}
+                onInvalid={event => {
+                  event.preventDefault()
+                  showMessageError()
+                }}
+                onChange={event => {
+                  const value = event.target.value
+                  setMessage(value)
+                  if (messageMissing && value.trim()) setMessageMissing(false)
+                }}
               />
-            </label>
+            </div>
             <div>
               Attachments (optional)
               <div className={css({ marginTop: '0.5em' })}>

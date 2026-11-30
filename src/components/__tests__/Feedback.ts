@@ -96,7 +96,7 @@ it('remembers identity but discards the cancelled message', async () => {
 })
 
 // https://github.com/cybersemics/em/pull/6073#issuecomment-6773704325
-it.skip('shows an inline error and focuses Message when sending empty feedback', async () => {
+it('shows an inline error and focuses Message when sending empty feedback', async () => {
   const user = userEvent.setup({ delay: null })
   await dispatch(showModal({ id: 'feedback' }))
   const message = screen.getByRole('textbox', { name: 'Message' })
