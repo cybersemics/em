@@ -89,8 +89,7 @@ describe.each([
 describe('Android scroll momentum', () => {
   deviceEmulation.useForSuite(KnownDevices['Pixel 5'])
 
-  // https://github.com/cybersemics/em/pull/5400
-  it('stops at the visible boundary without repeatedly overshooting after a flick', async () => {
+  beforeEach(async () => {
     await paste(`
       - A
       - B
@@ -124,21 +123,62 @@ describe('Android scroll momentum', () => {
     await clickThought('X')
     await clickThought('Y')
     await clickThought('Z')
+    await waitForCursor('Z')
     await closeKeyboard()
-    await waitForBrowserSettled()
-    const { minScrollY, maxScrollY } = await getVisibleThoughtBounds()
-    expect(minScrollY).toBeGreaterThan(50)
-    await scrollTo(maxScrollY)
-    await waitForBrowserSettled()
+    await page.waitForFunction(
+      () => !Array.from(document.querySelectorAll('[data-editable]')).some(editable => editable.textContent === 'A'),
+    )
+  })
 
-    // Capture before the scroll correction, since animation-frame reads see only the corrected position.
-    const motion = await page.evaluateHandle(() => {
+  /** Records native scroll positions before the app can correct them. */
+  const recordNativeScroll = async () =>
+    page.evaluateHandle(() => {
       const positions: number[] = []
-      /** Records the visible native position before the clamp can replace it. */
+      /** Records the compositor position before the clamp can replace it. */
       const onScroll = () => positions.push(window.scrollY)
       window.addEventListener('scroll', onScroll, { capture: true })
       return { positions, onScroll }
     })
+
+  // https://github.com/cybersemics/em/pull/5400#pullrequestreview-5853782026
+  it('keeps the focused thought above the breadcrumb during a held downward drag', async () => {
+    await scrollTo(0)
+    await waitForBrowserSettled()
+    const boundary = await page.evaluate(() => window.scrollY)
+    expect(boundary).toBeGreaterThan(50)
+    await scrollTo(boundary + 100)
+    await waitForBrowserSettled()
+
+    const motion = await recordNativeScroll()
+    const swipe = await startGesture({ xStart: 350, yStart: 150 })
+    try {
+      await swipe.move('d', { segmentLength: 420 })
+      await waitForBrowserSettled()
+      const positions = await page.evaluate(motion => motion.positions, motion)
+      expect(positions.length).toBeGreaterThan(0)
+      expect(Math.min(...positions)).toBeGreaterThanOrEqual(boundary - 1)
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - boundary)).toBeLessThan(1)
+
+      await swipe.move('u', { segmentLength: 80 })
+      await page.waitForFunction(min => window.scrollY > min + 50, {}, boundary)
+    } finally {
+      await swipe.end()
+      await page.evaluate(motion => window.removeEventListener('scroll', motion.onScroll, true), motion)
+      await motion.dispose()
+    }
+  })
+
+  // https://github.com/cybersemics/em/pull/5400
+  it('stops at the visible boundary without repeatedly overshooting after a flick', async () => {
+    await scrollTo(0)
+    await waitForBrowserSettled()
+    const minScrollY = await page.evaluate(() => window.scrollY)
+    expect(minScrollY).toBeGreaterThan(50)
+    const { maxScrollY } = await getVisibleThoughtBounds()
+    await scrollTo(maxScrollY)
+    await waitForBrowserSettled()
+
+    const motion = await recordNativeScroll()
     try {
       const swipe = await startGesture({ xStart: 350, yStart: 100 })
       await swipe.move('d', { segmentLength: 430, stepSize: 60 })
