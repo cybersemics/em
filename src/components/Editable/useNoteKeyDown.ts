@@ -4,6 +4,7 @@ import Path from '../../@types/Path'
 import { cursorDownActionCreator as cursorDown } from '../../actions/cursorDown'
 import { lendCursorActionCreator as lendCursor } from '../../actions/lendCursor'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
+import commandEmitter from '../../stores/commandEmitter'
 import equalPath from '../../util/equalPath'
 
 /**
@@ -28,16 +29,21 @@ const useNoteKeyDown = (owner: Path | null) => {
       if (e.key === 'Escape' || e.key === 'ArrowUp') {
         e.stopPropagation()
         e.preventDefault()
+        // Save the typing that is still waiting on the edit throttle first, as a command does, so that leaving the note
+        // sees its latest text, e.g. to delete it when it was emptied.
+        commandEmitter.trigger('command')
         dispatch(toggleNote())
       } else if (e.key === 'Backspace') {
         e.stopPropagation()
         // Read the editable's text rather than state, which may not have the latest keystrokes yet.
         if ((e.target as HTMLElement).textContent) return
         e.preventDefault()
+        commandEmitter.trigger('command')
         dispatch(toggleNote({ deleteUndoLabel: 'Delete Note' }))
       } else if (e.key === 'ArrowDown') {
         e.stopPropagation()
         e.preventDefault()
+        commandEmitter.trigger('command')
         dispatch((dispatch, getState) => {
           const noteCursor = getState().cursor
           dispatch([lendCursor({ path: owner }), cursorDown()])
