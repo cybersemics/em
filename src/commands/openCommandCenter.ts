@@ -1,10 +1,12 @@
 import Command from '../@types/Command'
 import { addMulticursorActionCreator as addMulticursor } from '../actions/addMulticursor'
 import { alertActionCreator as alert } from '../actions/alert'
+import { dismissKeyboardActionCreator as dismissKeyboard } from '../actions/dismissKeyboard'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
 import HelpIcon from '../components/icons/HelpIcon'
 import { AlertType } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteOwner from '../selectors/noteOwner'
 import scrollZoneHelpMessage from '../selectors/scrollZoneHelpMessage'
 
 /** If zero, then the Command Center was opened without a cursor recently and the default message can be shown. If non-zero, then Open Commmand Center was attempted within the last 10 second and a special alert should be shown that describes where the Scroll Zone is. */
@@ -13,6 +15,8 @@ let showScrollZoneHelpAlert = false
 
 const openCommandCenterCommand = {
   id: 'openCommandCenter',
+  // Releases the caret of a note before selecting the thought it belongs to.
+  appliesToNote: true,
   label: 'Open Command Center' as const,
   description: `Opens a special keyboard which contains commands that can be executed on the cursor thought.`,
   gesture: 'u',
@@ -54,9 +58,13 @@ const openCommandCenterCommand = {
     // The middleware ignores multiselection changes while a multicursor command is executing and declines to re-open
     // over an edit; neither should silence an explicit swipe, which is the user asking for the Command Center they can
     // see is closed.
-    // A note's editable blurs itself when the selection starts, as a thought's does, which closes the keyboard.
+    // A note keeps the caret when a selection starts, unlike a thought, whose editable blurs itself. Release it first, so
+    // that the keyboard closes rather than staying up beneath the sheet, and select the thought the note belongs to.
+    const owner = noteOwner(state, state.cursor)
+    const cursor = owner ?? state.cursor
     dispatch([
-      state.cursor && !hasMulticursor(state) ? addMulticursor({ path: state.cursor }) : null,
+      owner ? dismissKeyboard() : null,
+      cursor && !hasMulticursor(state) ? addMulticursor({ path: cursor }) : null,
       toggleDropdown({ dropDownType: 'commandCenter', value: true }),
     ])
 

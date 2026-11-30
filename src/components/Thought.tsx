@@ -24,7 +24,6 @@ import useDragAndDropThought from '../hooks/useDragAndDropThought'
 import useDragHold from '../hooks/useDragHold'
 import useDragLeave from '../hooks/useDragLeave'
 import useHideBullet from '../hooks/useHideBullet'
-import noteOwner from '../selectors/noteOwner'
 import useThoughtStyle from '../hooks/useThoughtStyle'
 import useThoughtStyleContainer from '../hooks/useThoughtStyleContainer'
 import attribute from '../selectors/attribute'
@@ -36,6 +35,7 @@ import getStyle from '../selectors/getStyle'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import isMultiEditing from '../selectors/isMultiEditing'
+import noteOwner from '../selectors/noteOwner'
 import rootedParentOf from '../selectors/rootedParentOf'
 import col1MaxWidthStore from '../stores/col1MaxWidthStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
@@ -316,16 +316,27 @@ const ThoughtContainer = ({
 
   const isPublishChild = useSelector(state => !state.search && publishMode() && simplePath.length === 2)
   const publish = useSelector(state => !state.search && publishMode())
+  // A note is laid out in the column of the thought it belongs to.
   const isTableCol1 = useSelector(state =>
-    attributeEquals(state, head(rootedParentOf(state, simplePath)), '=view', 'Table'),
+    attributeEquals(state, head(rootedParentOf(state, noteOwner(state, simplePath) ?? simplePath)), '=view', 'Table'),
   )
   const isTableCol2 = useSelector(state =>
-    attributeEquals(state, head(rootedParentOf(state, parentOf(simplePath))), '=view', 'Table'),
+    attributeEquals(
+      state,
+      head(rootedParentOf(state, parentOf(noteOwner(state, simplePath) ?? simplePath))),
+      '=view',
+      'Table',
+    ),
   )
   const isInContextView = useSelector(state => isContextViewActive(state, parentOf(path)))
 
   // The text of a literal note is rendered as a thought of its own, beneath the thought it belongs to (#5491).
   const isNote = useSelector(state => !!noteOwner(state, path))
+  // A note shimmers while the thought it belongs to is generating, e.g. with Define Term.
+  const isOwnerGenerating = useSelector(state => {
+    const owner = noteOwner(state, path)
+    return !!owner && !!getThoughtById(state, head(owner))?.generating
+  })
   const hideBulletOfThought = useHideBullet({
     children,
     env,
@@ -649,6 +660,7 @@ const ThoughtContainer = ({
           {...(isNote
             ? {
                 'aria-label': 'note',
+                'data-generating-note': isOwnerGenerating || undefined,
                 className: cx(
                   textNoteRecipe(),
                   css({ fontSize: 'sm', lineHeight: 1.25, marginTop: -3, marginBottom: '2px', paddingBottom: '4px' }),
