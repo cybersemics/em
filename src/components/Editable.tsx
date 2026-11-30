@@ -313,7 +313,13 @@ const Editable = ({
     contentRef.current.classList[value ? 'add' : 'remove'](invalidOptionRecipe())
   }
 
+  // Undo, redo and other forced renders replace the editable's contents with the value in state (see editableRender).
+  const editableNonce = useSelector(state => state.editableNonce)
+
   // side effect to set old value ref to head value from updated simplePath. Also update editing value, if it is different from current value.
+  // Also after a forced render, which can restore a value that state held before a throttled edit was saved in the same
+  // tick, e.g. an edit saved and undone by one Undo. The value is then unchanged from the last render, but oldValueRef
+  // holds the edit's value, so typing that value again would be taken as no change and never saved.
   useEffect(
     () => {
       oldValueRef.current = value
@@ -322,7 +328,7 @@ const Editable = ({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [value],
+    [value, editableNonce],
   )
 
   /** Set or reset invalid state. */
