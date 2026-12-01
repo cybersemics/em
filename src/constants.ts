@@ -267,6 +267,9 @@ export const REGEX_HTML = /<\/?[a-z][\s\S]*>/i
 // can be used to replace all HTML in a string
 export const REGEX_TAGS = /(<([^>]+)>)/gi
 
+/** Pasted content at least this many characters long is imported by the resumable import (importFiles) without being parsed first. Shorter content is parsed, so it can be routed on the parsed tree, and a tree is committed atomically. Every imported thought needs at least one line of the raw text, so the threshold also caps the number of thoughts an atomic commit can create. Provisional: to be profiled and tuned against the cost of an atomic commit on a phone. */
+export const IMPORT_RESUMABLE_THRESHOLD = 10000
+
 /** Matches HTML tags that indicate the snippet is a block of proper HTML, not just text formatted with HTML tags. Includes <html>, <body>, <li>, <meta>, <ol>, <ul>. Does not match strings that just contain formattings tags like <b>, <i>, or <u>. */
 export const REGEX_NONFORMATTING_HTML = /<(html|\!doctype|li|meta|ol|ul)/i
 

@@ -4,6 +4,7 @@ import paste from '../helpers/paste'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
+import useTestFlags from '../helpers/useTestFlags'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
 import { page } from '../session'
@@ -14,6 +15,10 @@ vi.setConfig({ testTimeout: 60000 })
 // Persisting each thought is what makes an import slow enough to still be running when the page is refreshed, and when
 // the app resumes the imports a previous session left unfinished, half a second after the thoughts load.
 usePersistentTreecrdtStorage()
+
+// A paste shorter than the resumable threshold is committed atomically, so there is nothing to resume. A paste long
+// enough to reach it imports for minutes, one thought at a time, so lower the threshold to import these pastes resumably.
+useTestFlags({ importResumableThreshold: 0 })
 
 /** Returns an outline of the given values, indented by the given number of levels. */
 const outline = (values: string[], depth = 0) => values.map(value => `${'  '.repeat(depth)}- ${value}`).join('\n')
