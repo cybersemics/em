@@ -6,8 +6,9 @@ import { token } from '../../styled-system/tokens'
 import Command from '../@types/Command'
 import CommandId from '../@types/CommandId'
 import Key from '../@types/Key'
+import { alertCommandBlockersActionCreator as alertCommandBlockers } from '../actions/alertCommandBlockers'
 import { desktopCommandUniverseActionCreator as desktopCommandUniverse } from '../actions/desktopCommandUniverse'
-import { alertCommandBlockers, executeCommandWithMulticursor, hashCommand, hashKeyDown } from '../commands'
+import { executeCommandWithMulticursor, hashCommand, hashKeyDown } from '../commands'
 import openDesktopCommandUniverseCommand from '../commands/openDesktopCommandUniverse'
 import * as selection from '../device/selection'
 import useFilteredCommands from '../hooks/useFilteredCommands'
@@ -139,7 +140,7 @@ const DesktopCommandUniverse: FC<{
       if (command.canExecute && !command.canExecute(store.getState())) {
         // A command that the selected thoughts or the cursor thought block is refused with an alert naming them. Close the
         // Command Universe so that the alert and the thoughts it refers to can be seen.
-        if (alertCommandBlockers(command, { store })) dispatch(desktopCommandUniverse())
+        if (dispatch(alertCommandBlockers(command))) dispatch(desktopCommandUniverse())
         return
       }
       const commandsNew = [command.id, ...recentCommands].slice(0, MAX_RECENT_COMMANDS)
