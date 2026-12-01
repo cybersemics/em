@@ -533,6 +533,12 @@ The suite is not a port of the iOS specs. [`smoke.ts`](../src/e2e/android/__test
 
 Android needs no console proxy: BrowserStack reads Chrome's console natively, so `android.yml` does not set `VITE_BROWSER_CONSOLE_CAPTURE` and the inherited proxy hooks are no-ops. [`wdio.local.conf.ts`](../src/e2e/android/config/wdio.local.conf.ts) runs the suite on a device connected over USB through a local Appium with the UiAutomator2 driver, for developing a test on a device you can watch; its header lists the setup. Chrome on the device does not trust the dev server's self-signed certificate, so it is served over plain HTTP through `adb reverse`, with `CLOUDFLARED_URL` pointing the base config at it. A session restarts Chrome and closes its tabs when it ends, so do not run it against a Chrome whose tabs matter.
 
+A local Appium session can leave Chrome's automation flags in `/data/local/tmp/chrome-command-line`. These flags can keep `navigator.webdriver` true during manual testing, which makes em hide the caret. After the session ends, remove the file and restart Chrome before testing manually. If more than one device is connected, use `adb -s <serial>` to target the test device.
+
+```sh
+adb shell rm -f /data/local/tmp/chrome-command-line
+```
+
 #### TypeScript for the WebdriverIO tests
 
 The WebdriverIO tests are typechecked by their own programs, [`src/e2e/iOS/tsconfig.json`](../src/e2e/iOS/tsconfig.json) and [`src/e2e/android/tsconfig.json`](../src/e2e/android/tsconfig.json), the only ones that declare WebdriverIO's globals — `browser`, `$`, `$$`, and `expect` from `@wdio/globals/types`, mocha's `describe`/`it` via `@wdio/mocha-framework`, and `@wdio/browserstack-service`'s global interfaces (`State`, `GRRUrls`, …). The root `tsconfig.json` excludes `src/e2e/iOS` and `src/e2e/android`, so none of those exist for app code: a file that forgets to import the app's own `State` fails to compile instead of silently binding to BrowserStack's. `yarn lint` runs all three programs (`lint:tsc`). The Android program imports the iOS suite's helpers and config, which are therefore checked by both WebdriverIO programs; they declare the same globals, so nothing changes, and editors pick the nearest `tsconfig.json`, so each file sees the globals of the runtime it targets.
