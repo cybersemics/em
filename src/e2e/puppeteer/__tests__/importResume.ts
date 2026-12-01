@@ -16,8 +16,8 @@ vi.setConfig({ testTimeout: 60000 })
 // the app resumes the imports a previous session left unfinished, half a second after the thoughts load.
 usePersistentTreecrdtStorage()
 
-// A paste shorter than the resumable threshold is committed atomically, so there is nothing to resume. A paste long
-// enough to reach it imports for minutes, one thought at a time, so lower the threshold to import these pastes resumably.
+// A paste shorter than the resumable threshold is committed atomically, so there is nothing to resume. Lower the
+// threshold so that these short pastes, whose refresh points are chosen thought by thought, are imported resumably.
 useTestFlags({ importResumableThreshold: 0 })
 
 /** Returns an outline of the given values, indented by the given number of levels. */

@@ -759,7 +759,7 @@ Test durable persistence in a regular browser context. Private browsing storage 
 
 ### Resumable import threshold
 
-Pasted content shorter than `IMPORT_RESUMABLE_THRESHOLD` characters is committed atomically, so only longer content can be interrupted by a refresh and resumed. Content that long imports one thought at a time for minutes, so the resume tests in [`importResume.ts`](../src/e2e/puppeteer/__tests__/importResume.ts) lower the threshold to 0 with `useTestFlags({ importResumableThreshold: 0 })`, and the unit tests of the resumable path set `testFlags.importResumableThreshold` and restore it in `afterEach`. The flag only moves the threshold. It does not change how either path imports.
+Pasted content shorter than `IMPORT_RESUMABLE_THRESHOLD` characters is committed atomically, so only longer content can be interrupted by a refresh and resumed. Reaching it takes about 40 thoughts of typical length. The resume tests in [`importResume.ts`](../src/e2e/puppeteer/__tests__/importResume.ts) paste a few thoughts and refresh at a chosen one, so they lower the threshold to 0 with `useTestFlags({ importResumableThreshold: 0 })`, and the unit tests of the resumable path set `testFlags.importResumableThreshold` and restore it in `afterEach`. The flag only moves the threshold. It does not change how either path imports.
 
 ### Drag-and-drop visualization
 
