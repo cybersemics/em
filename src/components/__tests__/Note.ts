@@ -63,7 +63,8 @@ describe('=note', () => {
     expect(noteEditor.innerHTML).toBe(expected)
   })
 
-  test('preserves internal whitespace and line breaks when a note blurs', async () => {
+  // A note strips line breaks as a thought does. Neither import nor typing puts one into a note.
+  test('preserves internal whitespace and strips line breaks when a note blurs', async () => {
     await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
     await act(vi.runOnlyPendingTimersAsync)
     const noteEditor = screen.getByLabelText('note-editable')
@@ -72,7 +73,7 @@ describe('=note', () => {
       fireEvent.focusOut(noteEditor)
       await vi.runOnlyPendingTimersAsync()
     })
-    expect(noteEditor.innerHTML).toBe('<b>one&nbsp; two</b><br>three')
+    expect(noteEditor.innerHTML).toBe('<b>one&nbsp; two</b>three')
   })
 
   test('undoes and redoes a note edit typed with surrounding whitespace as one step', async () => {
