@@ -756,6 +756,12 @@ export const isCaretNear = (x: number, y: number): boolean => {
   // A range is handled by isNear and by selectionRangeStore, which disable the same interactions ahead of the press.
   if (!isActive() || !isCollapsed()) return false
 
+  // A selection outside the focused editable is not a caret iOS can raise the magnifier for, though caretRectViewport
+  // still measures it: a quick magnifier flick has moved it into the next thought's line start faux caret, just below
+  // the editable (#6314). iOS takes a drag beside it as a pan, so it must not be latched as a press on the caret (#5844).
+  const focusNode = window.getSelection()?.focusNode
+  if (!focusNode || !document.activeElement?.contains(focusNode)) return false
+
   const caret = caretRectViewport()
   if (!caret) return false
 
@@ -766,5 +772,28 @@ export const isCaretNear = (x: number, y: number): boolean => {
     y,
     { left: caret.x, right: caret.x, top: caret.y, bottom: caret.y + caret.height },
     DEFAULT_FONT_SIZE,
+  )
+}
+
+/** WebKit's hit-test padding around the caret, in CSS px. */
+const WITHHELD_TOUCH_DISTANCE = 44
+
+/**
+ * Returns true if the point is within the padding around the collapsed caret in which WebKit 27, once the tab has
+ * shown a selection, withholds a touch's touchmove and touchend until the next touch begins (#5895). Unlike
+ * isCaretNear, the point need not be inside the editable, since WebKit withholds a touch on the bullet or a
+ * neighboring thought just the same.
+ */
+export const isInWithheldCaretZone = (x: number, y: number): boolean => {
+  if (!isActive() || !isCollapsed()) return false
+
+  const caret = caretRectViewport()
+  if (!caret) return false
+
+  return isNearBounds(
+    x,
+    y,
+    { left: caret.x, right: caret.x, top: caret.y, bottom: caret.y + caret.height },
+    WITHHELD_TOUCH_DISTANCE,
   )
 }
