@@ -16,23 +16,30 @@ interface CapturedCell {
   rect: DOMRect
   /** The cell's opacity at capture, which is less than 1 if it was caught partway through fading in. */
   opacity: number
+  /** Whether at least half of the cell was in view at capture (see measureCells). */
+  mostlyInView: boolean
   /** The cell's ghost: a static copy that animates out in its place if the cell is no longer in view afterwards. */
   ghost: HTMLElement
 }
 
-/** Returns every cell and section header in the grid, keyed by `data-rearrange-key`, with its position and whether it is in view: at least half of its height within the scroller's viewport. A cell with only a sliver showing at an edge counts as out of view, so it arrives or leaves like the cells fully out of view instead of sliding directly between its slots. */
-const measureCells = (scroller: HTMLElement): Map<string, { element: HTMLElement; rect: DOMRect; inView: boolean }> => {
+/**
+ * Returns every cell and section header in the grid, keyed by `data-rearrange-key`, with its position and how much of it is within the scroller's viewport.
+ *
+ * - `inView`: at least partly within the viewport. Only these cells animate.
+ * - `mostlyInView`: at least half of its height within the viewport. Only a cell mostly in view both before and after slides directly between its slots. A cell with only a sliver showing at the bottom edge would otherwise take that direct path from its old slot, cutting across the grid, instead of arriving or leaving like the cells below the fold.
+ */
+const measureCells = (
+  scroller: HTMLElement,
+): Map<string, { element: HTMLElement; rect: DOMRect; inView: boolean; mostlyInView: boolean }> => {
   const viewport = scroller.getBoundingClientRect()
   return new Map(
     [...scroller.querySelectorAll<HTMLElement>('[data-rearrange-key]')].map(element => {
       const rect = element.getBoundingClientRect()
+      // How much of the cell's height is within the viewport, in px. Zero or less when it is out of view.
+      const visibleHeight = Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top)
       return [
         element.dataset.rearrangeKey!,
-        {
-          element,
-          rect,
-          inView: Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top) >= rect.height / 2,
-        },
+        { element, rect, inView: visibleHeight > 0, mostlyInView: visibleHeight >= rect.height / 2 },
       ]
     }),
   )
@@ -71,9 +78,11 @@ const readDials = () => ({
 /**
  * Animates the grid rearranging itself when the sort order or search changes, in place of a crossfade of the whole page. A change always returns the grid to the top, so anything that newly comes into view arrives from below. Each cell in view takes one of three animations, all started together:
  *
- * - A cell in view before and after translates from its old position to its new one.
- * - A cell in view before but not after slides down toward its new slot below the fold, leaving through the bottom of the view, which clips it. Like the cells arriving, it travels a compressed distance (see MAX_OFFSCREEN_START), so one heading far down the list does not shoot off. A cell that is no longer in the list at all, or a section header, fades out where it was instead, in half the time, so that it has cleared its slot before the cell taking it arrives.
- * - A cell in view after but not before rises from below the fold and fades in. It starts in the column it held in the old layout, so a cell that changes column arrives diagonally, and a cell with no old position rises straight up its new column. The cells rise in the order of their new slots (see MAX_OFFSCREEN_START).
+ * - A cell mostly in view before and after (at least half of it showing, see measureCells) translates from its old position to its new one, except in lanes when it changes column.
+ * - Any other cell in view before slides down toward its new slot below the fold, leaving through the bottom of the view, which clips it. Like the cells arriving, it travels a compressed distance (see MAX_OFFSCREEN_START), so one heading far down the list does not shoot off. A cell that is no longer in the list at all, or a section header, fades out where it was instead, in half the time, so that it has cleared its slot before the cell taking it arrives.
+ * - Any other cell in view after rises from below the fold and fades in. It starts in the column it held in the old layout, so a cell that changes column arrives diagonally, and a cell with no old position rises straight up its new column. The cells rise in the order of their new slots (see MAX_OFFSCREEN_START).
+ *
+ * A cell in view both before and after that does not translate, because less than half of it shows either time or because it changes column in lanes, takes both of the last two: its ghost leaves, ending just below the fold, and its element rises into its new slot.
  *
  * Section headers rearrange the same way, except that a header coming into view fades in slowly without sliding, so the cells moving carry the change and the headers follow quietly.
  *
@@ -120,7 +129,7 @@ const useRearrangeAnimation = ({
     capturedRef.current = new Map(
       [...cells]
         .filter(([, { inView }]) => inView)
-        .map(([key, { element, rect }]) => {
+        .map(([key, { element, rect, mostlyInView }]) => {
           const style = window.getComputedStyle(element)
           const ghost = element.cloneNode(true) as HTMLElement
           ghost.setAttribute('aria-hidden', 'true')
@@ -138,7 +147,7 @@ const useRearrangeAnimation = ({
             height: `${rect.height}px`,
             fontSize: style.fontSize,
           })
-          return [key, { rect, opacity: Number(style.opacity), ghost }]
+          return [key, { rect, opacity: Number(style.opacity), mostlyInView, ghost }]
         }),
     )
 
@@ -193,19 +202,18 @@ const useRearrangeAnimation = ({
       )
     }
 
-    /** Whether a cell in view before and after changes column in lanes, where every cell keeps to one column. Such a cell cannot slide across, so it leaves straight down its old column, as its ghost, and arrives straight up its new one. */
-    const changesLane = (key: string) => {
+    /** Whether a cell slides directly from its old slot to its new one: only when it is mostly in view both before and after, and, in lanes, where every cell keeps to one column, only when it stays in its column. */
+    const slides = (key: string) => {
       const previous = before.get(key)
       const next = cells.get(key)
-      return (
-        dials.arrival === 'lanes' && !!previous && !!next?.inView && Math.abs(previous.rect.left - next.rect.left) > 1
-      )
+      if (!previous?.mostlyInView || !next?.mostlyInView) return false
+      return dials.arrival !== 'lanes' || Math.abs(previous.rect.left - next.rect.left) <= 1
     }
 
     const moves = [...cells]
       .filter(([, { inView }]) => inView)
       .map(([key, { element, rect }]) => {
-        const previous = changesLane(key) ? undefined : before.get(key)
+        const previous = slides(key) ? before.get(key) : undefined
         return previous
           ? animate(
               element,
@@ -239,7 +247,7 @@ const useRearrangeAnimation = ({
       }
       // Horizontal offset to the cell's column in the new layout, or none in lanes, where a cell keeps its column.
       const endX = dials.arrival === 'lanes' ? 0 : next.left - rect.left
-      // Vertical offset to an end below the fold, further down the further below the view the new slot is, compressed so that a cell heading far down the list does not shoot off. A cell changing lane has its new slot in view, so it ends just below the fold.
+      // Vertical offset to an end below the fold, further down the further below the view the new slot is, compressed so that a cell heading far down the list does not shoot off. A new slot partly in view ends just below the fold, since the cell's element rises into it.
       const endY =
         viewport.bottom +
         compressOffscreen(Math.max(0, next.top - viewport.bottom), viewport.height, dials.offscreenStart) -
@@ -248,7 +256,7 @@ const useRearrangeAnimation = ({
     }
 
     const departures = [...before]
-      .filter(([key]) => !cells.get(key)?.inView || changesLane(key))
+      .filter(([key]) => !slides(key))
       .map(([key, { rect, opacity, ghost }]) => {
         // The ghost was placed in viewport coordinates when it was captured. Make them relative to the layer that holds it.
         ghost.style.left = `${parseFloat(ghost.style.left) - layerRect.left}px`
