@@ -14,7 +14,6 @@ import Key from './@types/Key'
 import { CommandPatchMetadata } from './@types/Patch'
 import Path from './@types/Path'
 import State from './@types/State'
-import addAllMulticursor from './actions/addAllMulticursor'
 import { addMulticursorActionCreator as addMulticursor } from './actions/addMulticursor'
 import { alertActionCreator as alert } from './actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from './actions/clearMulticursors'
@@ -41,7 +40,6 @@ import getChildren from './selectors/getChildren'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
-import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
@@ -356,10 +354,10 @@ export const chainCommand = (command1: Command, command2: Command): Command => {
     gesture: chainedGesture,
     label: `${command1.label} + ${command2.label}`,
     // Evaluate the second command against the state it will run in, so that a chain that can never do anything is shown disabled in the gesture menu (#5874).
-    // Select All runs first unless every sibling is already selected (see handleGestureEnd).
+    // The first command runs first unless it is already active (see handleGestureEnd).
     canExecute: state =>
       !command2.canExecute ||
-      command2.canExecute(command1.id === 'selectAll' && !isAllSelected(state) ? addAllMulticursor(state) : state),
+      command2.canExecute(command1.chainedState && !command1.isActive?.(state) ? command1.chainedState(state) : state),
   }
   return chainedCommand
 }
@@ -921,7 +919,8 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
         store.dispatch(
           commandTransaction(commandMetadata, dispatch => {
             const scopedStore = { ...store, dispatch }
-            if (!isAllSelected(state)) {
+            // Running a command that is already active would toggle it off, e.g. Select All would deselect all on touch.
+            if (!chainableCommandInProgressExclusive.isActive?.(state)) {
               executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
                 event: e,
                 type: 'gesture',
@@ -934,7 +933,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
               type: 'gesture',
               store: scopedStore,
             })
-            if (chainableCommandInProgressExclusive.id === 'selectAll') dispatch(clearMulticursors())
+            chainableCommandInProgressExclusive.afterChain?.(dispatch)
           }),
         )
         recordLastCommand(secondCommand, commandMetadata, store.getState())
