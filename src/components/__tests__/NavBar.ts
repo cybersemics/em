@@ -10,8 +10,15 @@ import dispatch from '../../test-helpers/dispatch'
 import { editThoughtByContextActionCreator as editThought } from '../../test-helpers/editThoughtByContext'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
+const documentEditable = vi.hoisted(() => ({ value: true }))
+
+vi.mock('../../util/isDocumentEditable', () => ({ default: () => documentEditable.value }))
+
 beforeEach(createTestApp)
-afterEach(cleanupTestApp)
+afterEach(() => {
+  documentEditable.value = true
+  return cleanupTestApp()
+})
 
 it('Strip formatting from thought values in ContextBreadcrumbs', async () => {
   await dispatch([
@@ -182,4 +189,32 @@ it('shows the empty-thought placeholder for an empty cursor thought', async () =
     document.querySelectorAll('[aria-label="nav"] [aria-label="context-breadcrumbs"] [data-thought-link]'),
   ).map(link => link.textContent)
   expect(breadcrumbs).toEqual(['a', 'This is an empty thought'])
+})
+
+// In a thoughtspace that is not editable, the home link is shown only once the cursor is deeper than the top two levels.
+describe('home link in a document that is not editable', () => {
+  beforeEach(async () => {
+    documentEditable.value = false
+    await dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - Note
+        `,
+      }),
+    ])
+  })
+
+  it('is hidden with the cursor on a top-level thought', async () => {
+    await dispatch([setCursor(['a'])])
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(document.querySelector('[aria-label="nav"] [data-testid="home"]')).toBeNull()
+  })
+
+  it('is hidden with the caret in the note of a top-level thought', async () => {
+    await dispatch([setCursor(['a', '=note', 'Note'])])
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(document.querySelector('[aria-label="nav"] [data-testid="home"]')).toBeNull()
+  })
 })

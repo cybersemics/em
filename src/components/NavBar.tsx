@@ -52,7 +52,11 @@ const NavBar = ({ position }: { position: string }) => {
   const fontSize = useSelector(state => state.fontSize)
   const scale = fontSize / BASE_FONT_SIZE
 
-  const showHomeLink = useSelector(state => isDocumentEditable() || (!!state.cursor && state.cursor.length > 2))
+  // With the caret in a note, the depth is that of the thought the note belongs to.
+  const showHomeLink = useSelector(state => {
+    const cursor = thoughtCursor(state)
+    return isDocumentEditable() || (!!cursor && cursor.length > 2)
+  })
   const isCursor = useSelector(state => !!state.cursor && state.cursor.length > 0)
   // While a background glow image is selected, the blackout is disabled entirely; the glow falloff in BackgroundGlow fades the content out above the nav bar instead.
   const glowImage = backgroundGlowStore.useSelector(state => state.image)
