@@ -33,6 +33,9 @@ const isFeedbackTextField = (target: EventTarget | null): target is HTMLInputEle
   target instanceof HTMLTextAreaElement ||
   (target instanceof HTMLInputElement && (target.type === 'text' || target.type === 'email'))
 
+/** How long, in milliseconds, the form takes to scroll a newly focused field to the center. */
+const REVEAL_SCROLL_DURATION = 600
+
 /** A feedback form with explicit previews for optional private data. */
 const Feedback = () => {
   const dispatch = useDispatch()
@@ -45,6 +48,7 @@ const Feedback = () => {
   const messageGroupRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
   const safariBlurFrame = useRef<number | null>(null)
+  const revealFrame = useRef<number | null>(null)
   const busyRef = useRef(false)
   const attemptRef = useRef<{ id: string; token: string; key: string } | null>(null)
   const hasSelection = useSelector(state => !!state.cursor || hasMulticursor(state))
@@ -75,7 +79,11 @@ const Feedback = () => {
   const [safariKeyboardDismissed, setSafariKeyboardDismissed] = useState(false)
   const dialogHeight = safariKeyboardDismissed ? undefined : availableHeight
 
-  /** Reveals a native field by scrolling the form, leaving the thoughtspace and viewport alone. */
+  /**
+   * Centers the focused native field in the form's visible area, leaving the thoughtspace and viewport alone. Centering
+   * rather than scrolling the minimum keeps the neighbouring fields in view, so the field above hints that it is there
+   * too, and it moves the form even when the newly focused field is already partly visible.
+   */
   const revealField = useCallback(() => {
     const field = document.activeElement
     const scroller = scrollRef.current
@@ -86,9 +94,27 @@ const Feedback = () => {
     const group =
       messageMissing && field === messageRef.current ? messageGroupRef.current?.getBoundingClientRect() : null
     const bounds = group && group.height <= viewport.height - 16 ? group : field.getBoundingClientRect()
+    // A field taller than the visible area keeps its top in view instead, where its first line and label are.
     const offset =
-      bounds.top < viewport.top + 8 ? bounds.top - viewport.top - 8 : Math.max(0, bounds.bottom - viewport.bottom + 8)
-    if (offset) scroller.scrollTop += offset
+      bounds.height > viewport.height - 16
+        ? bounds.top - viewport.top - 8
+        : bounds.top + bounds.height / 2 - (viewport.top + viewport.height / 2)
+    if (!Math.round(offset)) return
+
+    // Animate by hand because native smooth scrolling has no adjustable duration. The target is clamped to the
+    // scroll range so fields near either end of the form ease to the closest position to center they can reach.
+    if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current)
+    const from = scroller.scrollTop
+    const to = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, from + offset))
+    const start = performance.now()
+    /** Advances one frame of an ease-in-out scroll toward the target. */
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / REVEAL_SCROLL_DURATION)
+      const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+      scroller.scrollTop = from + (to - from) * eased
+      revealFrame.current = t < 1 ? requestAnimationFrame(step) : null
+    }
+    revealFrame.current = requestAnimationFrame(step)
   }, [messageMissing])
 
   useEffect(() => {
@@ -98,13 +124,15 @@ const Feedback = () => {
     const updateAvailableHeight = () => {
       if (isCapacitor()) {
         const { open } = virtualKeyboardStore.getState()
-        // Capacitor's Android SystemBars already resizes the WebView above the software keyboard.
+        const viewport = viewportStore.getState()
+        // Android either resizes the WebView above the keyboard, or, edge-to-edge, leaves it full screen with the
+        // keyboard and navigation bar drawn over its bottom. The smaller bound is correct in both cases.
         if (isAndroid) {
-          setAvailableHeight(open ? window.innerHeight : undefined)
+          const keyboardTop = window.screen.height - viewport.virtualKeyboardHeight - getSafeAreaBottom()
+          setAvailableHeight(open ? Math.max(0, Math.min(window.innerHeight, keyboardTop)) : undefined)
           return
         }
 
-        const viewport = viewportStore.getState()
         const height = open ? viewport.virtualKeyboardHeight + getSafeAreaBottom() : 0
         setAvailableHeight(height > 0 ? Math.max(0, viewport.innerHeight - height) : undefined)
       } else {
@@ -153,6 +181,7 @@ const Feedback = () => {
   useEffect(
     () => () => {
       if (safariBlurFrame.current !== null) cancelAnimationFrame(safariBlurFrame.current)
+      if (revealFrame.current !== null) cancelAnimationFrame(revealFrame.current)
     },
     [],
   )

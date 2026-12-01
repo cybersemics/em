@@ -969,8 +969,9 @@ Cancel the current gesture.
 **Send Feedback** opens the feedback glass dialog from Command Universe or with the `rdldr` gesture. A link in Help
 opens the same form. The command preserves the cursor and multiselection. Name and email are optional and remembered
 only on the current device; clearing a field removes its saved value. Cancel, outside click, or Escape discards the
-unsent draft. While the software keyboard is visible, the dialog fits above it and reveals focused fields by scrolling
-inside the form. Labels and instructions cannot be selected. Text in native fields and attachment previews remains
+unsent draft. While the software keyboard is visible, the dialog fits above it, whether the platform resizes the page
+or draws the keyboard over it, and scrolls inside the form to center the focused field, so neighbouring fields stay in
+view. Labels and instructions cannot be selected. Text in native fields and attachment previews remains
 selectable, and native editing remains independent of the thought editor. While sending, dismissal and repeated
 submissions are disabled; a failed send preserves the draft for retry.
 
