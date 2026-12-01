@@ -256,6 +256,28 @@ describe('render', () => {
     expect(bullet).toBeInTheDocument()
   })
 
+  it('render the bullet of a table column 1 thought while the caret is in its note', async () => {
+    await dispatch([
+      importText({
+        text: `
+        - a
+          - =view
+            - Table
+          - b
+            - =note
+              - Note
+            - c
+      `,
+      }),
+    ])
+
+    await dispatch([setCursor(['a', 'b', '=note', 'Note'])])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // The bullet of a column 1 thought is hidden unless it has the cursor, and a caret in the thought's note counts as the cursor on the thought.
+    expect(getBulletByContext(['a', 'b'])).toBeInTheDocument()
+  })
+
   // https://github.com/cybersemics/em/issues/3062
   it('render an ordered number instead of a bullet for =children/=bullet/Ordered', async () => {
     await dispatch([

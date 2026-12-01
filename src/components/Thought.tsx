@@ -347,8 +347,9 @@ const ThoughtContainer = ({
     isInContextView,
     thoughtId,
   })
-  // A note has no bullet.
+  // A note has no bullet. Its ThoughtPositioner still takes the margin of its thought's bullet (useHideBullet resolves a note to its thought), so that the note's text lines up with its thought's text.
   const hideBullet = hideBulletOfThought || isNote
+  const fontSize = useSelector(state => state.fontSize)
   const style = useThoughtStyle({ children, env, styleProp, thoughtId })
   const styleAnnotation = useSelector(
     state =>
@@ -631,7 +632,7 @@ const ThoughtContainer = ({
         </div>
       )}
 
-      <ThoughtPositioner path={path} hideBullet={hideBullet}>
+      <ThoughtPositioner path={path} hideBullet={hideBulletOfThought}>
         {!(publish && simplePath.length === 0) && (!leaf || !isPublishChild) && !hideBullet && (
           <div style={alignmentTransition.bullet}>
             <Bullet
@@ -656,14 +657,40 @@ const ThoughtContainer = ({
         <DropHover isHovering={isHovering} prevChildId={prevChildId} simplePath={simplePath} />
 
         <div
-          style={alignmentTransition.editable}
+          style={{
+            ...alignmentTransition.editable,
+            // offset the editable's margin-left, which is dynamically set based on font size
+            ...(isNote ? { marginLeft: fontSize - 14 } : null),
+          }}
           {...(isNote
             ? {
                 'aria-label': 'note',
                 'data-generating-note': isOwnerGenerating || undefined,
                 className: cx(
                   textNoteRecipe(),
-                  css({ fontSize: 'sm', lineHeight: 1.25, marginTop: -3, marginBottom: '2px', paddingBottom: '4px' }),
+                  css({
+                    fontSize: 'sm',
+                    lineHeight: 1.25,
+                    // Overlap the bottom padding of the thought's editable, as a note within the thought did.
+                    // A negative margin would collapse out of the TreeNode and leave the measured height 3px too tall, so shift the note with top instead, and take the 3px off its padding.
+                    position: 'relative',
+                    top: -3,
+                    marginBottom: '2px',
+                    paddingBottom: '1px',
+                    // A note's text sits tight beneath its thought, without the vertical spacing of a thought's text.
+                    '& [data-editable]': {
+                      boxSizing: 'content-box',
+                      display: 'inline-block',
+                      marginBottom: 0,
+                      marginLeft: 0,
+                      marginRight: 0,
+                      marginTop: 0,
+                      paddingBottom: 0,
+                      paddingTop: 0,
+                      // A note wraps between words only, so in a narrow table column a long word is shown whole.
+                      wordBreak: 'normal',
+                    },
+                  }),
                 ),
               }
             : null)}
