@@ -16,6 +16,7 @@ import Path from './@types/Path'
 import State from './@types/State'
 import { addMulticursorActionCreator as addMulticursor } from './actions/addMulticursor'
 import { alertActionCreator as alert } from './actions/alert'
+import { alertCommandBlockersActionCreator as alertCommandBlockers } from './actions/alertCommandBlockers'
 import { clearMulticursorsActionCreator as clearMulticursors } from './actions/clearMulticursors'
 import { cursorClearedActionCreator as cursorCleared } from './actions/cursorCleared'
 import { gestureMenuActionCreator as gestureMenu } from './actions/gestureMenu'
@@ -550,7 +551,11 @@ export const executeCommandWithMulticursor = (
       event,
       keyboardIndex,
     })
-    if (result === false) return
+    if (result === false) {
+      // A gesture is an unambiguous invocation, so name the cursor thought that blocks it rather than refusing silently
+      if (type === 'gesture') commandStore.dispatch(alertCommandBlockers(command))
+      return
+    }
     reportSuccess()
     return result
   }
@@ -563,9 +568,12 @@ export const executeCommandWithMulticursor = (
   // For each multicursor, place the cursor on the path and execute the command by calling executeCommand.
   const filteredPaths = filterCursors(state, paths, multicursor.filter)
 
-  // Exit early if the command cannot execute on any of the filtered paths
+  // Exit early if the command cannot execute on any of the filtered paths, naming the selected thoughts that block it
   const canExecute = filteredPaths.every(path => !command.canExecute || command.canExecute({ ...state, cursor: path }))
-  if (!canExecute) return
+  if (!canExecute) {
+    commandStore.dispatch(alertCommandBlockers(command))
+    return
+  }
 
   /** Whether the command is active on the thought alone, i.e. in the state that exec will see after setCursor clears the multicursors. */
   const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
