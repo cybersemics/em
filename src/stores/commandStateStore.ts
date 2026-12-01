@@ -78,16 +78,16 @@ const intersectCommandState = (commandStates: CommandState[]): CommandState =>
 /** Updates the command state to the current selection/thought. If the cursor thought is empty and is holding formatting, this reports the formatting it holds. If there is an active selection, this uses document.queryCommandState to get the command state from the DOM. This detects a formatting style that has been enabled, but not yet entered (i.e. the next character typed will be bold). If there is no selection, this parses the value of each selected thought and sets a formatting state only if it applies to all of them in their entirety. Takes the state rather than reading the app store, so that the formatSelection reducer module, which the app store imports, can call it without an import cycle. */
 export const updateCommandState = (state: State) => {
   // Formatting applied to an empty thought is held on the thought until it is typed into, so the toolbar and the
-  // bullet report it from there rather than from the (necessarily empty) value (#3910). In a path-based or inherited note,
-  // whose cursor is the =note it is read from, the formatting is held on the note's own thought. Its held
+  // bullet report it from there rather than from the (necessarily empty) value (#3910). In a note, the formatting is
+  // held on the note's text thought, which for a path-based or inherited note is not the cursor thought. Its held
   // formatting wins over the browser's command state below, which an empty thought's active selection would otherwise
   // report as unformatted.
   const owner = noteOwner(state, state.cursor)
-  const pendingFormatThought = state.cursor
-    ? owner && state.cursor.length === owner.length + 1
-      ? noteThought(state, owner)
-      : pathToThought(state, state.cursor)
-    : null
+  const pendingFormatThought = owner
+    ? noteThought(state, owner)
+    : state.cursor
+      ? pathToThought(state, state.cursor)
+      : null
   const pendingFormat = pendingFormatThought?.value.length === 0 ? pendingFormatThought.pendingFormat : undefined
   if (pendingFormat) {
     commandStateStore.update(getCommandState(pendingFormat))
