@@ -13,8 +13,8 @@ type Glow = 'rainbow' | 'pinnedCommand'
 interface NotificationSurfaceProps {
   /** Runs the surface's guarded fade before notifying its owner. */
   ref?: Ref<{ dismiss: () => void }>
-  /** Where the notification sits at each breakpoint. */
-  anchor: Anchor | { base: Anchor; lg?: Anchor }
+  /** Where the notification sits at each breakpoint. The top anchor is the same at every breakpoint. */
+  anchor: 'top' | Anchor | { base: Anchor; lg?: Anchor }
   /** The decorative image treatment. */
   glow: Glow
   /** Sets the glow's image: a className from css({ backgroundImage: 'url(...)' }) at the call site, so the image is in the CSS, where it is preloaded with the app's other background images. */
@@ -23,6 +23,8 @@ interface NotificationSurfaceProps {
   isVisible: boolean
   /** Called once after a Clear action or successful swipe has finished fading the surface. */
   onDismiss?: () => void
+  /** Called each time the surface has finished fading out after isVisible became false, so its owner can unmount it. */
+  onHidden?: () => void
   /** Receives the combined visibility and swipe opacity as it changes. */
   onOpacityChange?: (opacity: number) => void
   /** Enable the touch swipe interaction on the content layer. */
@@ -51,6 +53,7 @@ const NotificationSurface = ({
   glowClassName,
   isVisible,
   onDismiss,
+  onHidden,
   onOpacityChange,
   swipeToDismiss = false,
   pointerEventsPassThrough = false,
@@ -102,20 +105,25 @@ const NotificationSurface = ({
     const controls = animate(visibilityOpacity, target, {
       duration,
       ease: isVisible ? NOTIFICATION_EASING.open : NOTIFICATION_EASING.close,
+      // Stopping the animation does not complete it, so a surface shown again mid-fade is not reported hidden.
+      onComplete: isVisible ? undefined : onHidden,
     })
     return () => controls.stop()
-  }, [isVisible, reset, visibilityOpacity])
+  }, [isVisible, onHidden, reset, visibilityOpacity])
+
+  // The blur is strongest at the edge the surface is anchored to.
+  const blurDirection = anchor === 'top' ? 'to bottom' : 'to top'
 
   return (
     <div className={slots.container}>
       {/* ProgressiveBlur keeps its own opacity so Safari can animate backdrop-filter correctly. */}
       <div data-notification-blur=''>
         <div data-notification-blur-mobile=''>
-          <ProgressiveBlur direction='to top' maxBlur={24} layers={3} opacity={dimmedOpacity} />
+          <ProgressiveBlur direction={blurDirection} maxBlur={24} layers={3} opacity={dimmedOpacity} />
         </div>
         <div data-notification-blur-desktop=''>
           <ProgressiveBlur
-            direction='to top'
+            direction={blurDirection}
             maxBlur={24}
             layers={3}
             opacity={dimmedOpacity}

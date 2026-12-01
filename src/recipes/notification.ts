@@ -115,6 +115,60 @@ const notificationRecipe = defineSlotRecipe({
           paddingBottom: '1.5rem',
         },
       },
+      // The alert's anchor: a full-width band at the top of the screen, over the toolbar. It is not responsive, so it
+      // can style the glow slot directly as well as set the rainbow glow's placement variables.
+      top: {
+        container: {
+          top: 0,
+          bottom: 'auto',
+          // On a mobile device the scrim below is opaque over the toolbar, so a blur beneath it would cost a
+          // backdrop-filter and show nothing. On desktop the scrim is translucent and the blur takes the toolbar out of
+          // focus.
+          '& [data-notification-blur-mobile]': { display: { base: 'none', _desktop: 'block' } },
+          // Blacks out the toolbar, then falls off over the topmost thoughts so the alert does not crowd them. The
+          // falloff hangs below the content on mobile only, in portrait and landscape. There is room on desktop.
+          '& [data-notification-gradient]': {
+            bottom: { base: '-3rem', _desktop: 0 },
+            background: {
+              base: 'linear-gradient(180deg, {colors.bg} 65%, {colors.bgTransparent} 100%)',
+              _desktop:
+                'linear-gradient(180deg, color-mix(in srgb, {colors.bg} 90%, transparent) 50%, {colors.bgTransparent} 100%)',
+            },
+          },
+          '--notification-glow-flip': 'none',
+          '--notification-glow-width': 'calc(100vw + 16px)',
+          '--notification-glow-bottom': 'auto',
+          '--notification-glow-left': 'auto',
+          '--notification-glow-right': '-8px',
+        },
+        // The glow does not follow the content height. It hangs from above the screen so that only the lower part of
+        // the image shows, and from lg it is feathered out at its bottom edge.
+        glow: {
+          top: { base: '-120px', lg: '-180px' },
+          height: {
+            base: 'calc(286px + max({spacing.safeAreaTop}, 32px))',
+            lg: '500px',
+            xl: '800px',
+            '2xl': '62.5vw',
+          },
+          backgroundSize: '200% auto',
+          backgroundPosition: '80% bottom',
+          mixBlendMode: 'screen',
+          mask: {
+            lg: 'linear-gradient(to bottom, black 25%, transparent 80%)',
+            xl: 'linear-gradient(to bottom, black 25%, transparent 42.5%)',
+            '2xl': 'linear-gradient(to bottom, black min(15vw, 256px), transparent min(33vw, 420px))',
+          },
+        },
+        content: {
+          flex: 1,
+          alignItems: 'center',
+          textAlign: 'center',
+          gap: 0,
+          paddingTop: 'calc(max({spacing.safeAreaTop}, 0.75rem) + 0.5rem)',
+          paddingBottom: '1.5rem',
+        },
+      },
     },
     glow: {
       rainbow: {

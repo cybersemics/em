@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MotionGlobalConfig, processFrame, time } from 'motion/react'
 import { act, createElement } from 'react'
 import { Provider } from 'react-redux'
 import { alertActionCreator as alert } from '../../actions/alert'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
-import Alert from '../Alert'
+import Alert from '../Notifications/Alert'
 
 // The whole app cannot be mounted with isTouch true, since TraceGesture renders a signature pad onto a canvas
 // that jsdom does not implement, so Alert is rendered on its own.
@@ -15,6 +16,22 @@ vi.mock('../../browser', async importOriginal => {
 })
 
 beforeEach(initStore)
+beforeEach(() => {
+  // Motion's frameloop runs on the requestAnimationFrame it captured at import, which fake timers do not drive. Step
+  // its frames on a timeline the test controls instead, so the alert's fade can be run to its end.
+  MotionGlobalConfig.useManualTiming = true
+})
+afterEach(() => {
+  cleanup()
+  MotionGlobalConfig.useManualTiming = false
+})
+
+/** Runs the alert's fade to its end. The first frame starts the animation and the second finishes it. */
+const finishFade = () =>
+  act(async () => {
+    processFrame(time.now() + 1000)
+    processFrame(time.now() + 1000)
+  })
 
 // https://github.com/cybersemics/em/issues/3789
 it('auto-dismisses on touch after a tap synthesizes mouseover', async () => {
@@ -24,6 +41,7 @@ it('auto-dismisses on touch after a tap synthesizes mouseover', async () => {
   // A touch browser synthesizes mouseover from a tap, but no mouseout until the user taps elsewhere.
   fireEvent.mouseOver(screen.getByTestId('alert-content'))
   await act(vi.runAllTimersAsync)
+  await finishFade()
 
   expect(screen.queryByTestId('alert-content')).toBeNull()
 })
@@ -42,5 +60,6 @@ it('pauses the auto-dismiss timer while the alert is being touched', async () =>
     fireEvent.touchEnd(screen.getByTestId('alert-content'), { touches: [{ pageY: 0 }] })
   })
   await act(vi.runAllTimersAsync)
+  await finishFade()
   expect(screen.queryByTestId('alert-content')).toBeNull()
 })
