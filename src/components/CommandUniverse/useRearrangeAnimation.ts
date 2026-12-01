@@ -20,7 +20,7 @@ interface CapturedCell {
   ghost: HTMLElement
 }
 
-/** Returns every cell and section header in the grid, keyed by `data-rearrange-key`, with its position and whether it is at least partly within the scroller's viewport. */
+/** Returns every cell and section header in the grid, keyed by `data-rearrange-key`, with its position and whether it is in view: at least half of its height within the scroller's viewport. A cell with only a sliver showing at an edge counts as out of view, so it arrives or leaves like the cells fully out of view instead of sliding directly between its slots. */
 const measureCells = (scroller: HTMLElement): Map<string, { element: HTMLElement; rect: DOMRect; inView: boolean }> => {
   const viewport = scroller.getBoundingClientRect()
   return new Map(
@@ -28,7 +28,11 @@ const measureCells = (scroller: HTMLElement): Map<string, { element: HTMLElement
       const rect = element.getBoundingClientRect()
       return [
         element.dataset.rearrangeKey!,
-        { element, rect, inView: rect.bottom > viewport.top && rect.top < viewport.bottom },
+        {
+          element,
+          rect,
+          inView: Math.min(rect.bottom, viewport.bottom) - Math.max(rect.top, viewport.top) >= rect.height / 2,
+        },
       ]
     }),
   )
@@ -189,10 +193,19 @@ const useRearrangeAnimation = ({
       )
     }
 
+    /** Whether a cell in view before and after changes column in lanes, where every cell keeps to one column. Such a cell cannot slide across, so it leaves straight down its old column, as its ghost, and arrives straight up its new one. */
+    const changesLane = (key: string) => {
+      const previous = before.get(key)
+      const next = cells.get(key)
+      return (
+        dials.arrival === 'lanes' && !!previous && !!next?.inView && Math.abs(previous.rect.left - next.rect.left) > 1
+      )
+    }
+
     const moves = [...cells]
       .filter(([, { inView }]) => inView)
       .map(([key, { element, rect }]) => {
-        const previous = before.get(key)
+        const previous = changesLane(key) ? undefined : before.get(key)
         return previous
           ? animate(
               element,
@@ -226,16 +239,16 @@ const useRearrangeAnimation = ({
       }
       // Horizontal offset to the cell's column in the new layout, or none in lanes, where a cell keeps its column.
       const endX = dials.arrival === 'lanes' ? 0 : next.left - rect.left
-      // Vertical offset to an end below the fold, further down the further below the view the new slot is, compressed so that a cell heading far down the list does not shoot off.
+      // Vertical offset to an end below the fold, further down the further below the view the new slot is, compressed so that a cell heading far down the list does not shoot off. A cell changing lane has its new slot in view, so it ends just below the fold.
       const endY =
         viewport.bottom +
-        compressOffscreen(next.top - viewport.bottom, viewport.height, dials.offscreenStart) -
+        compressOffscreen(Math.max(0, next.top - viewport.bottom), viewport.height, dials.offscreenStart) -
         rect.top
       return animate(ghost, { transform: ['translate(0px, 0px)', `translate(${endX}px, ${endY}px)`] }, transition)
     }
 
     const departures = [...before]
-      .filter(([key]) => !cells.get(key)?.inView)
+      .filter(([key]) => !cells.get(key)?.inView || changesLane(key))
       .map(([key, { rect, opacity, ghost }]) => {
         // The ghost was placed in viewport coordinates when it was captured. Make them relative to the layer that holds it.
         ghost.style.left = `${parseFloat(ghost.style.left) - layerRect.left}px`
