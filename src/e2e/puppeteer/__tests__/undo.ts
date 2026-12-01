@@ -374,7 +374,7 @@ it('undo returns the caret to where the arrow keys moved it before the edit', as
 })
 
 // https://github.com/cybersemics/em/issues/6395
-it('undo of deleting a selection made with the keyboard returns the caret to the end the selection was made to', async () => {
+it('undo of deleting a selection made with the keyboard returns the caret to where the selection began', async () => {
   await paste(`
     - one two three
   `)
@@ -382,7 +382,7 @@ it('undo of deleting a selection made with the keyboard returns the caret to the
   await clickThought('one two three')
   await press('End')
   for (let i = 0; i < 10; i++) await press('ArrowLeft')
-  // select one from its end, so the selection ends at the start of the thought
+  // select one from its end, so the selection begins at the end of one
   for (let i = 0; i < 3; i++) await press('ArrowLeft', { shift: true })
   await press('Backspace')
   await waitForEditable(' two three')
@@ -390,7 +390,7 @@ it('undo of deleting a selection made with the keyboard returns the caret to the
   await press('z', { meta: true })
   await waitForEditable('one two three')
 
-  expect(await getCaretOffset()).toBe(0)
+  expect(await getCaretOffset()).toBe('one'.length)
 })
 
 // https://github.com/cybersemics/em/issues/6395
@@ -428,6 +428,36 @@ it('undo of deleting a selection made by dragging returns the caret to where the
   await waitForEditable('one two three')
 
   expect(await getCaretOffset()).toBe(0)
+})
+
+// https://github.com/cybersemics/em/issues/6395
+it('undo of deleting a word selected by double-clicking returns the caret to the start of the word', async () => {
+  await paste(`
+    - one two three
+  `)
+
+  await clickThought('one two three')
+
+  // double-click the middle of two, away from either end of the word
+  const point = await page.evaluate(() => {
+    const editable = [...document.querySelectorAll('[data-editable]')].find(el => el.innerHTML === 'one two three')
+    const text = editable?.firstChild
+    if (!text) throw new Error('one two three not found')
+    const range = document.createRange()
+    range.setStart(text, 'one t'.length)
+    range.setEnd(text, 'one tw'.length)
+    const rect = range.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  })
+  await page.mouse.click(point.x, point.y, { count: 2 })
+
+  await press('Backspace')
+  await waitForEditable('one  three')
+
+  await press('z', { meta: true })
+  await waitForEditable('one two three')
+
+  expect(await getCaretOffset()).toBe('one '.length)
 })
 
 it('Native undo/redo beforeinput (iOS three-finger swipe / shake-to-undo) routes through the app undo/redo', async () => {
