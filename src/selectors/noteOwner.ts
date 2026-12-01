@@ -1,6 +1,7 @@
 import Path from '../@types/Path'
 import State from '../@types/State'
 import equalPath from '../util/equalPath'
+import parentOf from '../util/parentOf'
 import getThoughtById from './getThoughtById'
 import noteCursorPath from './noteCursorPath'
 
@@ -13,9 +14,9 @@ const noteOwner = (state: State, path: Path | null): Path | null => {
   // A literal note's cursor is [thought, =note, text], and any other note's is [thought, =note].
   const owner =
     path.length >= 3 && getThoughtById(state, path[path.length - 2])?.value === '=note'
-      ? (path.slice(0, -2) as unknown as Path)
+      ? parentOf(parentOf(path))
       : getThoughtById(state, path[path.length - 1])?.value === '=note'
-        ? (path.slice(0, -1) as unknown as Path)
+        ? parentOf(path)
         : null
 
   return owner && equalPath(noteCursorPath(state, owner), path) ? owner : null

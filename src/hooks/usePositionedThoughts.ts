@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
 import Index from '../@types/IndexType'
-import Path from '../@types/Path'
 import ThoughtId from '../@types/ThoughtId'
 import TreeThought from '../@types/TreeThought'
 import TreeThoughtPositioned from '../@types/TreeThoughtPositioned'
@@ -153,7 +152,7 @@ const usePositionedThoughts = (
 
     const treeThoughtsPositioned = treeThoughts.map((node, i) => {
       // A note is laid out at the place of the thought it belongs to (see linearizeTree), which is two levels up its path.
-      const layoutPath = node.isNote ? (node.path.slice(0, -2) as unknown as Path) : node.path
+      const layoutPath = node.isNote ? parentOf(parentOf(node.path)) : node.path
       const prev = treeThoughts[i - 1] as TreeThought | undefined
       const prevCliff = prev ? heights[prev.key]?.cliff : 0
       const next = treeThoughts[i + 1] as TreeThought | undefined
