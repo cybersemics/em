@@ -502,7 +502,8 @@ describe('multiselect', () => {
     await click('[data-testid=desktop-command-universe] ::-p-text(Create a thought within the first subthought)')
 
     await waitForAlert('New Grandchild cannot be executed on 1 of the selected thoughts: "c"')
-    expect(await page.$('[data-testid=desktop-command-universe]')).toBeNull()
+    // the Command Universe fades out before it unmounts, so it may still be in the DOM when the alert appears
+    await waitForSelector('[data-testid=desktop-command-universe]', { hidden: true })
   })
 
   it('should delete all selected thoughts when Backspace is pressed with Select All active', async () => {
