@@ -11,7 +11,7 @@ import { errorActionCreator as error } from '../actions/error'
 import { gestureMenuActionCreator as gestureMenu } from '../actions/gestureMenu'
 import { longPressActionCreator as longPress } from '../actions/longPress'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
-import { isSafari, isTouch } from '../browser'
+import { isCapacitor, isSafari, isTouch } from '../browser'
 import { beforeInput, keyDown, keyUp } from '../commands'
 import { AlertType, DEFAULT_FONT_SIZE, LongPressState } from '../constants'
 import initKeyboardSelection from '../device/initKeyboardSelection'
@@ -61,6 +61,18 @@ const WITHHOLDS_TOUCHES_KEY = 'em-withholds-touches'
 /** The pending selection.clear that fires if the device stays in the passive state (see onStateChange). A ministore whose dispose clears the timer, so that cleanup and a reset between tests cancel it rather than leaving it to fire later. */
 const passiveTimeoutStore = ministore<{ timer: Timer | null }>(
   { timer: null },
+  { dispose: ({ timer }) => clearTimeout(timer ?? undefined) },
+)
+
+/** How long the PWA must have been in the background, with the keyboard open when it left, before edit mode is ended on return. On iOS Safari the web view refocuses the thought it was editing and shrinks visualViewport to the keyboard-open height, but after a long enough absence it does not draw the keyboard, so the keyboard toolbar floats mid-screen over nothing. Both the 52s and 57-minute returns in the one log that captured this refocused and shrank the viewport; the user saw it after "more than a minute or so". Shorter returns are left alone so that switching apps to copy something and coming straight back keeps the keyboard. */
+const RESUME_STALE_KEYBOARD_DELAY = 30000
+
+/** How long after the app becomes active to end edit mode, so that it runs after iOS has restored focus to the editable. The focus events landed within 15ms of the active transition in the log that captured it. */
+const RESUME_BLUR_DELAY = 100
+
+/** When the app was last hidden, how long it stayed hidden until it became visible again (held until the active transition that follows), and the pending selection.clear that ends edit mode on return from a long absence. A ministore whose dispose clears the timer, like passiveTimeoutStore. */
+const resumeKeyboardStore = ministore<{ hiddenAt: number | null; hiddenFor: number | null; timer: Timer | null }>(
+  { hiddenAt: null, hiddenFor: null, timer: null },
   { dispose: ({ timer }) => clearTimeout(timer ?? undefined) },
 )
 
@@ -391,7 +403,12 @@ const initEvents = (store: Store<State, any>) => {
         isTouch &&
         (isSafari() || isEmptyThought) &&
         !!touch &&
-        (selection.isCaretNear(touch.clientX, touch.clientY) ||
+        // isCaretNear compares the point with the editable's rect, but the bullet overlaps the editable's left edge and a
+        // url icon its right, and a touch on either goes to that element. iOS then pans rather than raising the
+        // magnifier, and the moves that MultiGesture lets through after MAGNIFIER_DELAY scroll the page (#5844).
+        ((e.target instanceof Node &&
+          !!document.activeElement?.contains(e.target) &&
+          selection.isCaretNear(touch.clientX, touch.clientY)) ||
           // a long press here could start a drag whose touchend never arrives
           (!!sessionStorage.getItem(WITHHOLDS_TOUCHES_KEY) &&
             selection.isInWithheldCaretZone(touch.clientX, touch.clientY))),
@@ -514,8 +531,37 @@ const initEvents = (store: Store<State, any>) => {
   const onStateChange = ({ oldState, newState }: { oldState: LifecycleState; newState: LifecycleState }) => {
     passiveTimeoutStore.reset()
 
+    const { hiddenAt } = resumeKeyboardStore.getState()
+    const hiddenFor = oldState === 'hidden' && hiddenAt !== null ? Date.now() - hiddenAt : null
+
     // Log lifecycle transitions so that events can be correlated with the app being backgrounded or foregrounded, e.g. a false Command Center open right before an app switch. More direct than inferring suspension from gaps in the log timeline.
-    debugLog.log('lifecycle', { oldState, newState })
+    debugLog.log('lifecycle', { oldState, newState, ...(hiddenFor !== null ? { hiddenFor } : null) })
+
+    if (newState === 'hidden') {
+      resumeKeyboardStore.reset()
+      resumeKeyboardStore.update({ hiddenAt: Date.now() })
+    } else if (oldState === 'hidden') {
+      // iOS goes hidden -> passive -> active, so hold the time hidden until the active transition
+      resumeKeyboardStore.update({ hiddenAt: null, hiddenFor })
+    }
+
+    // After a long absence, iOS Safari restores focus to the editable and reports a keyboard-height visual viewport
+    // without drawing the keyboard, leaving the keyboard toolbar shown over nothing. End edit mode so that the app
+    // matches what the user sees, as #1468 expects. selection.clear blurs the editable, whose onBlur closes the
+    // keyboard state. Capacitor reports the native keyboard itself, so it is left alone.
+    const resumedAfter = resumeKeyboardStore.getState().hiddenFor
+    if (newState === 'active' && resumedAfter !== null) {
+      resumeKeyboardStore.update({ hiddenFor: null })
+      if (
+        isTouch &&
+        isSafari() &&
+        !isCapacitor() &&
+        resumedAfter >= RESUME_STALE_KEYBOARD_DELAY &&
+        store.getState().isKeyboardOpen
+      ) {
+        resumeKeyboardStore.update({ timer: setTimeout(selection.clear, RESUME_BLUR_DELAY) })
+      }
+    }
 
     // Log the viewport geometry when the app resumes and again once it has had time to settle, so that a viewport left at the wrong size by the app switch shows up in the log.
     resumeSettleTimeoutStore.reset()
@@ -672,6 +718,7 @@ const initEvents = (store: Store<State, any>) => {
   /** Remove window event handlers. */
   const cleanup = () => {
     passiveTimeoutStore.reset()
+    resumeKeyboardStore.reset()
     document.removeEventListener('selectionchange', onSelectionChange)
     document.removeEventListener('input', onInput)
     window.removeEventListener('beforeinput', onBeforeInput)
