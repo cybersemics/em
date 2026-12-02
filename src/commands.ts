@@ -41,7 +41,6 @@ import getChildren from './selectors/getChildren'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
-import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
@@ -357,6 +356,11 @@ export const chainCommand = (command1: Command, command2: Command): Command => {
     ...command2,
     gesture: chainedGesture,
     label: `${command1.label} + ${command2.label}`,
+    // Evaluate the second command against the state it will run in, so that a chain that can never do anything is shown disabled in the gesture menu (#5874).
+    // The first command runs first unless it is already active (see handleGestureEnd).
+    canExecute: state =>
+      !command2.canExecute ||
+      command2.canExecute(command1.chainedState && !command1.isActive?.(state) ? command1.chainedState(state) : state),
   }
   return chainedCommand
 }
@@ -854,6 +858,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
   // If sequence starts with a chainable command gesture and has additional swipes, use the chained command with the longest matching gesture.
   // Otherwise use the normal command lookup.
   let command: Command | null = null
+  let secondCommand: Command | undefined
 
   // mobile command universe
   if (sequence?.toString().endsWith(openMobileCommandUniverseGesture)) {
@@ -883,9 +888,13 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     const chainedGesture1 = gestureString(chainableCommandInProgressExclusive)
     const chainedGestureCollapsed = sequence!.toString().slice(chainedGesture1.length - 1)
     const chainedGesture = sequence!.toString().slice(chainedGesture1.length)
-    const commandMatch = commandGestureIndex[chainedGestureCollapsed] ?? commandGestureIndex[chainedGesture]
-    // only chain a command that the first command allows to follow it, as the gesture menu does
-    if (commandMatch && chainableCommandInProgressExclusive.isChainable?.(commandMatch)) {
+    // Only chain a command that the first command allows to follow it, as the gesture menu does.
+    // Prefer the collapsed match, but fall back to the uncollapsed one when the collapsed match cannot be chained, e.g. Select All + Swap Parent (ldr + ul), whose collapsed swipes (rul) are New Thought (above).
+    const commandMatch = [commandGestureIndex[chainedGestureCollapsed], commandGestureIndex[chainedGesture]].find(
+      match => match && chainableCommandInProgressExclusive.isChainable?.(match),
+    )
+    if (commandMatch) {
+      secondCommand = commandMatch
       command = chainCommand(chainableCommandInProgressExclusive, commandMatch)
     }
   }
@@ -929,27 +938,32 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     state.longPress !== LongPressState.DragInProgress
   ) {
     commandEmitter.trigger('command', command)
-    if (chainableCommandInProgressExclusive) {
-      const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
-      store.dispatch(
-        commandTransaction(commandMetadata, dispatch => {
-          const scopedStore = { ...store, dispatch }
-          if (!isAllSelected(state)) {
-            executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+    if (chainableCommandInProgressExclusive && secondCommand) {
+      // Run neither command when the chain cannot run, so that Select All does not leave an empty step in the undo history.
+      if (!command.canExecute || command.canExecute(state)) {
+        const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
+        store.dispatch(
+          commandTransaction(commandMetadata, dispatch => {
+            const scopedStore = { ...store, dispatch }
+            // Running a command that is already active would toggle it off, e.g. Select All would deselect all on touch.
+            if (!chainableCommandInProgressExclusive.isActive?.(state)) {
+              executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+                event: e,
+                type: 'gesture',
+                store: scopedStore,
+              })
+            }
+            // The combined predicate previews the chain. Execution and Repeat use the second command's own predicate.
+            executeCommandWithMulticursor(secondCommand, {
               event: e,
               type: 'gesture',
               store: scopedStore,
             })
-          }
-          executeCommandWithMulticursor(command, {
-            event: e,
-            type: 'gesture',
-            store: scopedStore,
-          })
-          if (chainableCommandInProgressExclusive.id === 'selectAll') dispatch(clearMulticursors())
-        }),
-      )
-      recordLastCommand(command, commandMetadata, store.getState())
+            chainableCommandInProgressExclusive.afterChain?.(dispatch)
+          }),
+        )
+        recordLastCommand(secondCommand, commandMetadata, store.getState())
+      }
     } else {
       executeCommandWithMulticursor(command, { event: e, type: 'gesture', store })
     }
