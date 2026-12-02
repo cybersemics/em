@@ -530,8 +530,6 @@ export default defineConfig({
         Keep these in one place to make it easier to determine interactions and prevent conflicts. */
         zIndex: {
           ...zIndexDescending([
-            // The ?debug panel is a developer tool, so it stays above everything it is used to inspect.
-            'debugPanel',
             // Show Touches draws over everything, since a touch can land anywhere. It ignores pointer events, so it
             // never blocks what is beneath it.
             'showTouches',
