@@ -16,6 +16,7 @@ import Path from './@types/Path'
 import State from './@types/State'
 import { addMulticursorActionCreator as addMulticursor } from './actions/addMulticursor'
 import { alertActionCreator as alert } from './actions/alert'
+import { alertCommandBlockersActionCreator as alertCommandBlockers } from './actions/alertCommandBlockers'
 import { clearMulticursorsActionCreator as clearMulticursors } from './actions/clearMulticursors'
 import { cursorClearedActionCreator as cursorCleared } from './actions/cursorCleared'
 import { gestureMenuActionCreator as gestureMenu } from './actions/gestureMenu'
@@ -550,7 +551,11 @@ export const executeCommandWithMulticursor = (
       event,
       keyboardIndex,
     })
-    if (result === false) return
+    if (result === false) {
+      // A gesture is an unambiguous invocation, so name the cursor thought that blocks it rather than refusing silently
+      if (type === 'gesture') commandStore.dispatch(alertCommandBlockers(command))
+      return
+    }
     reportSuccess()
     return result
   }
@@ -563,9 +568,12 @@ export const executeCommandWithMulticursor = (
   // For each multicursor, place the cursor on the path and execute the command by calling executeCommand.
   const filteredPaths = filterCursors(state, paths, multicursor.filter)
 
-  // Exit early if the command cannot execute on any of the filtered paths
+  // Exit early if the command cannot execute on any of the filtered paths, naming the selected thoughts that block it
   const canExecute = filteredPaths.every(path => !command.canExecute || command.canExecute({ ...state, cursor: path }))
-  if (!canExecute) return
+  if (!canExecute) {
+    commandStore.dispatch(alertCommandBlockers(command))
+    return
+  }
 
   /** Whether the command is active on the thought alone, i.e. in the state that exec will see after setCursor clears the multicursors. */
   const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
@@ -884,6 +892,19 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
 
   // Whether the user drew one of the pinned command's own gestures, exactly.
   const isPinnedGesture = !!sequence && commandGestureIndex[sequence]?.id === state.learning.pinnedCommandId
+
+  // While the pinned command tooltip is open, the user is practicing the pinned command, so only its own gesture is
+  // accepted, along with the one that opens the Command Universe. Any other gesture, including one that matches no
+  // command, is rejected rather than executed, and the tooltip blinks its diagram to point at the gesture it wants.
+  if (
+    state.showPinnedCommandTooltip &&
+    sequence &&
+    !isPinnedGesture &&
+    command?.id !== openMobileCommandUniverseCommand.id
+  ) {
+    commandEmitter.trigger('pinnedGestureRejected')
+    return
+  }
 
   // Over the Mobile Command Universe a trace over the pinned command's tooltip is a dry run: nothing executes and no
   // rep is earned, but tracing the pinned command's own gesture plays the ring's burst.
