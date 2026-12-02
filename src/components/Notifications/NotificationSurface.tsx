@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
-import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle } from 'react'
+import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
 import { NOTIFICATION_EASING } from '../../constants'
@@ -19,12 +19,13 @@ interface NotificationSurfaceProps {
   glow: Glow
   /** Sets the glow's image: a className from css({ backgroundImage: 'url(...)' }) at the call site, so the image is in the CSS, where it is preloaded with the app's other background images. */
   glowClassName: string
-  /** Whether the consumer wants the surface visible. Hidden surfaces still mount for the fade. */
+  /**
+   * Whether the consumer wants the surface visible. The consumer keeps rendering the surface when it hides it: the
+   * surface fades out, and then renders nothing until it is visible again, so its blur layers do not linger.
+   */
   isVisible: boolean
   /** Called once after a Clear action or successful swipe has finished fading the surface. */
   onDismiss?: () => void
-  /** Called each time the surface has finished fading out after isVisible became false, so its owner can unmount it. */
-  onHidden?: () => void
   /** Receives the combined visibility and swipe opacity as it changes. */
   onOpacityChange?: (opacity: number) => void
   /** Enable the touch swipe interaction on the content layer. */
@@ -46,8 +47,11 @@ interface NotificationSurfaceProps {
    * its own. It fades and dims with the scrim. It must not take pointer events.
    */
   backdrop?: ReactNode
-  /** Notification-specific content. */
-  children: ReactNode
+  /**
+   * Notification-specific content. A consumer with nothing left to show once it hides the surface, such as a cleared
+   * alert, may pass none: the surface then fades out the content it last had.
+   */
+  children?: ReactNode
 }
 
 /** A notification's positioned blur, glow, and interactive content layers. */
@@ -58,7 +62,6 @@ const NotificationSurface = ({
   glowClassName,
   isVisible,
   onDismiss,
-  onHidden,
   onOpacityChange,
   swipeToDismiss = false,
   pointerEventsPassThrough = false,
@@ -67,6 +70,19 @@ const NotificationSurface = ({
   children,
 }: NotificationSurfaceProps) => {
   const visibilityOpacity = useMotionValue(0)
+
+  // The layers are mounted from when the surface is shown until it has faded out.
+  const [mounted, setMounted] = useState(isVisible)
+  if (isVisible && !mounted) {
+    setMounted(true)
+  }
+  const onHidden = useCallback(() => setMounted(false), [])
+
+  // The content the surface fades out with, when the consumer has nothing left to show.
+  const shownChildren = useRef(children)
+  if (children) {
+    shownChildren.current = children
+  }
 
   /** Notifies the owner. The swipe hook calls this once per showing, however the surface was dismissed. */
   const handleDismissed = useCallback(() => {
@@ -112,13 +128,16 @@ const NotificationSurface = ({
       duration,
       ease: isVisible ? NOTIFICATION_EASING.open : NOTIFICATION_EASING.close,
       // Stopping the animation does not complete it, so a surface shown again mid-fade is not reported hidden.
-      onComplete: isVisible ? undefined : onHidden,
+      // A surface that was never shown has nothing to unmount.
+      onComplete: isVisible || !mounted ? undefined : onHidden,
     })
     return () => controls.stop()
-  }, [isVisible, onHidden, reset, visibilityOpacity])
+  }, [isVisible, mounted, onHidden, reset, visibilityOpacity])
 
   // The blur is strongest at the edge the surface is anchored to.
   const blurDirection = anchor === 'top' || anchor === 'top-left' ? 'to bottom' : 'to top'
+
+  if (!mounted) return null
 
   return (
     <div className={slots.container}>
@@ -147,7 +166,7 @@ const NotificationSurface = ({
           style={{ pointerEvents: isVisible && !pointerEventsPassThrough ? 'auto' : 'none' }}
           {...(swipeToDismiss ? touchHandlers : {})}
         >
-          {children}
+          {shownChildren.current}
         </div>
       </motion.div>
     </div>

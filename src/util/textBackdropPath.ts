@@ -1,5 +1,5 @@
 /** A line of text to sit on the backdrop: where it starts and ends vertically, and where it ends on the right (px). */
-export interface TextLine {
+interface TextLine {
   top: number
   bottom: number
   right: number
