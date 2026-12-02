@@ -24,26 +24,26 @@ interface AlertAction {
   onClick: () => void
 }
 
-/** The alert's message, led by an icon for undo and redo. Emphasized words, such as a thought's name, are brighter. */
-const AlertTitle = ({
-  besideToolbar,
-  icon,
-  children,
-}: PropsWithChildren<{ besideToolbar: boolean; icon: ReactNode }>) => (
+/**
+ * The alert's message, led by an icon for undo and redo. Emphasized words, such as a thought's name, are brighter. From
+ * the lg breakpoint, where the alert sits beside the toolbar, it is set in the toolbar's typeface.
+ */
+const AlertTitle = ({ icon, children }: PropsWithChildren<{ icon: ReactNode }>) => (
   <div
     data-testid='alert-content'
     className={css({
       display: 'flex',
       alignItems: 'center',
       gap: '0.5em',
-      fontFamily: besideToolbar ? 'radioCanada' : undefined,
-      fontSize: besideToolbar ? '1rem' : '0.95rem',
-      fontWeight: besideToolbar ? 700 : 600,
-      lineHeight: besideToolbar ? 1.3 : 1.5,
+      fontFamily: { lg: 'radioCanada' },
+      fontSize: { base: '0.95rem', lg: '1rem' },
+      fontWeight: { base: 600, lg: 700 },
+      lineHeight: { base: 1.5, lg: 1.3 },
       color: 'color-mix(in srgb, {colors.fg} 70%, transparent)',
-      textShadow: besideToolbar
-        ? '0 0 7px color-mix(in srgb, {colors.fg} 25%, transparent)'
-        : '0 0 8px color-mix(in srgb, {colors.fg} 25%, transparent)',
+      textShadow: {
+        base: '0 0 8px color-mix(in srgb, {colors.fg} 25%, transparent)',
+        lg: '0 0 7px color-mix(in srgb, {colors.fg} 25%, transparent)',
+      },
       mixBlendMode: 'plus-lighter',
       '& strong, & em': { color: 'color-mix(in srgb, {colors.fg} 80%, transparent)' },
     })}
@@ -54,19 +54,20 @@ const AlertTitle = ({
 )
 
 /** Secondary text under the title, such as why a command could not run. */
-const AlertSubtitle = ({ besideToolbar, children }: PropsWithChildren<{ besideToolbar: boolean }>) => (
+const AlertSubtitle = ({ children }: PropsWithChildren) => (
   <div
     className={css({
-      marginTop: besideToolbar ? '0.3125rem' : '0.4rem',
-      fontFamily: besideToolbar ? 'radioCanada' : undefined,
-      fontSize: besideToolbar ? '0.8125rem' : '0.8rem',
+      marginTop: { base: '0.4rem', lg: '0.3125rem' },
+      fontFamily: { lg: 'radioCanada' },
+      fontSize: { base: '0.8rem', lg: '0.8125rem' },
       fontWeight: 500,
-      lineHeight: besideToolbar ? 1.3 : 1.2,
+      lineHeight: { base: 1.2, lg: 1.3 },
       color: 'color-mix(in srgb, {colors.fg} 50%, transparent)',
-      textShadow: besideToolbar
-        ? '0 0 7px color-mix(in srgb, {colors.fg} 25%, transparent)'
-        : '0 0 8px color-mix(in srgb, {colors.fg} 25%, transparent)',
-      mixBlendMode: besideToolbar ? 'normal' : 'plus-lighter',
+      textShadow: {
+        base: '0 0 8px color-mix(in srgb, {colors.fg} 25%, transparent)',
+        lg: '0 0 7px color-mix(in srgb, {colors.fg} 25%, transparent)',
+      },
+      mixBlendMode: { base: 'plus-lighter', lg: 'normal' },
       '& strong, & em': { color: 'color-mix(in srgb, {colors.fg} 70%, transparent)' },
     })}
   >
@@ -106,7 +107,7 @@ const Alert: FC = () => {
   const isDragging = useSelector(state => state.longPress !== LongPressState.Inactive)
   // From the lg breakpoint the toolbar stays in view and usable, so the alert sits in the top-left corner beside it,
   // where the Tip and the pinned command also move to their corner.
-  const besideToolbar = useBreakpoint('lg')
+  const isLargeDevice = useBreakpoint('lg')
   const textRef = useRef<HTMLDivElement>(null)
   const dispatch = useDispatch()
 
@@ -142,7 +143,7 @@ const Alert: FC = () => {
         }
       : // Touch devices swipe the alert away instead.
         !isTouch && alert?.clearDelay != null
-        ? { label: besideToolbar ? 'Clear' : 'Close', onClick: onClose }
+        ? { label: isLargeDevice ? 'Clear' : 'Close', onClick: onClose }
         : null
 
   return (
@@ -150,7 +151,7 @@ const Alert: FC = () => {
     // or hide the whole alert by.
     <div data-testid='alert'>
       <NotificationSurface
-        anchor={besideToolbar ? 'top-left' : 'top'}
+        anchor={isLargeDevice ? 'top-left' : 'top'}
         glow='rainbow'
         glowClassName={css({
           backgroundImage: 'url(/img/tip/tip-glow-alpha.webp)',
@@ -166,7 +167,7 @@ const Alert: FC = () => {
         // and the thoughts without darkening the rest of the corner.
         // The shape reaches 22px above and below each line, rather than hugging it, so that it covers the toolbar icons
         // behind the title, which are taller than its line.
-        backdrop={besideToolbar && <TextBackdrop target={textRef} padding={{ x: 48, y: 22 }} />}
+        backdrop={isLargeDevice && <TextBackdrop target={textRef} padding={{ x: 48, y: 22 }} />}
       >
         {/* Once the alert is cleared there is nothing to show; the surface fades out the alert it last showed. */}
         {alert && value && (
@@ -175,8 +176,8 @@ const Alert: FC = () => {
             className={css({
               display: 'flex',
               flexDirection: 'column',
-              alignItems: besideToolbar ? 'flex-start' : 'center',
-              maxWidth: besideToolbar ? '28rem' : '30em',
+              alignItems: { base: 'center', lg: 'flex-start' },
+              maxWidth: { base: '30em', lg: '28rem' },
             })}
             // Pause the auto-dismiss timer while the user is engaging with the alert. Touch has to be tracked
             // separately: a touch browser synthesizes mouseover from a tap but no mouseout until the user taps
@@ -188,7 +189,6 @@ const Alert: FC = () => {
             onTouchCancel={startTimer}
           >
             <AlertTitle
-              besideToolbar={besideToolbar}
               icon={
                 Icon && (
                   <Icon
@@ -202,9 +202,9 @@ const Alert: FC = () => {
               {value}
             </AlertTitle>
 
-            {besideToolbar ? (
+            {isLargeDevice ? (
               <>
-                {alert.subtitle && <AlertSubtitle besideToolbar>{alert.subtitle}</AlertSubtitle>}
+                {alert.subtitle && <AlertSubtitle>{alert.subtitle}</AlertSubtitle>}
                 {action && (
                   <NotificationClearButton
                     label={action.label}
@@ -215,7 +215,7 @@ const Alert: FC = () => {
               </>
             ) : (
               (alert.subtitle || action) && (
-                <AlertSubtitle besideToolbar={false}>
+                <AlertSubtitle>
                   {alert.subtitle}
                   {alert.subtitle && action && ' · '}
                   {action && <AlertActionLink action={action} />}
