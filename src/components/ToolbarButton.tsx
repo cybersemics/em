@@ -9,7 +9,7 @@ import { closeDropdownsActionCreator as closeDropdowns } from '../actions/closeD
 import { isTouch } from '../browser'
 import { commandById, formatKeyboardShortcut } from '../commands'
 import { executeCommandWithMulticursor } from '../commands'
-import { TOOLBAR_BUTTON_PADDING, TOOLBAR_BUTTON_PADDING_TOP, TOOLBAR_SWIPE_THRESHOLD } from '../constants'
+import { TOOLBAR_BUTTON_PADDING, TOOLBAR_SWIPE_THRESHOLD } from '../constants'
 import useDragAndDropToolbarButton from '../hooks/useDragAndDropToolbarButton'
 import useLongPress from '../hooks/useLongPress'
 import store from '../stores/app'
@@ -277,7 +277,7 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
       style={{
         // extend drop area down, otherwise the drop hover is blocked by the user's finger
         // must match toolbar marginBottom
-        padding: `${TOOLBAR_BUTTON_PADDING_TOP}px ${TOOLBAR_BUTTON_PADDING}px ${isDraggingAny ? '7em' : 0}px ${TOOLBAR_BUTTON_PADDING}px`,
+        padding: `14px ${TOOLBAR_BUTTON_PADDING}px ${isDraggingAny ? '7em' : 0}px ${TOOLBAR_BUTTON_PADDING}px`,
       }}
       onMouseLeave={() => {
         isMouseDownRef.current = false

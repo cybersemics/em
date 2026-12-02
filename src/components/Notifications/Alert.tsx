@@ -6,7 +6,7 @@ import { alertActionCreator } from '../../actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../../actions/clearMulticursors'
 import { deleteResumableFile } from '../../actions/importFiles'
 import { isTouch } from '../../browser'
-import { AlertType, LongPressState, TOOLBAR_BUTTON_PADDING_TOP } from '../../constants'
+import { AlertType, LongPressState } from '../../constants'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useTimeout from '../../hooks/useTimeout'
 import alertStore from '../../stores/alertStore'
@@ -164,7 +164,9 @@ const Alert: FC = () => {
         onDismiss={onClose}
         // Beside the toolbar, the text sits on a dark shape fitted to it, so it stays legible over the toolbar's icons
         // and the thoughts without darkening the rest of the corner.
-        backdrop={besideToolbar && <TextBackdrop target={textRef} />}
+        // The shape reaches 22px above and below each line, rather than hugging it, so that it covers the toolbar icons
+        // behind the title, which are taller than its line.
+        backdrop={besideToolbar && <TextBackdrop target={textRef} padding={{ x: 48, y: 22 }} />}
       >
         {/* Once the alert is cleared there is nothing to show; the surface fades out the alert it last showed. */}
         {alert && value && (
@@ -176,9 +178,6 @@ const Alert: FC = () => {
               alignItems: besideToolbar ? 'flex-start' : 'center',
               maxWidth: besideToolbar ? '28rem' : '30em',
             })}
-            // Beside the toolbar, the title starts as far down as the toolbar's icons do. Its line is about as tall as
-            // an icon, and both scale with the font size, so their centres stay level at every font size.
-            style={{ paddingTop: besideToolbar ? TOOLBAR_BUTTON_PADDING_TOP : undefined }}
             // Pause the auto-dismiss timer while the user is engaging with the alert. Touch has to be tracked
             // separately: a touch browser synthesizes mouseover from a tap but no mouseout until the user taps
             // elsewhere, so the mouse handlers alone would strand the alert on screen indefinitely.

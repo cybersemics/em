@@ -200,8 +200,10 @@ const notificationRecipe = defineSlotRecipe({
           alignItems: 'flex-start',
           textAlign: 'left',
           gap: 0,
-          // Alert adds the toolbar buttons' top padding, so its title lines up with the toolbar's icons.
-          paddingTop: '{spacing.safeAreaTop}',
+          // The title starts as far down as the toolbar's icons, which sit below each toolbar button's 14px top padding.
+          // Its line is about as tall as an icon, and both scale with the font size, so their centres stay level at
+          // every font size.
+          paddingTop: 'calc({spacing.safeAreaTop} + 14px)',
           paddingLeft: '50px',
           paddingRight: '1.5rem',
           paddingBottom: '1rem',
