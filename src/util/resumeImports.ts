@@ -71,17 +71,21 @@ const list = (): ResumeImport[] => {
   }))
 }
 
-/** Reads the raw text of each of the given unfinished imports from IDB, so that it can be handed to the import to resume from its checkpoint. A missing raw text is read as empty, which imports nothing and deletes the manifest. */
-const withText = (resumeImports: ResumeImport[]): Promise<(ResumeImport & { text: string })[]> =>
-  Promise.all(
-    resumeImports.map(async resumeImport => {
-      const text = await idb.get<string>(resumeImportKey(resumeImport.id))
-      if (text == null) {
-        console.warn(`Resume file missing from IDB: ${resumeImport.id}`, resumeImport)
-      }
-      return { ...resumeImport, text: text ?? '' }
-    }),
-  )
+/** Reads the raw text of each of the given unfinished imports from IDB, so that it can be handed to the import to resume from its checkpoint. A missing raw text is read as empty, which imports nothing and deletes the manifest. An import whose raw text cannot be read is left out, so that it does not stop the others from resuming, and stays in the manifest to be resumed on the next initialize. */
+const withText = async (resumeImports: ResumeImport[]): Promise<(ResumeImport & { text: string })[]> => {
+  const results = await Promise.allSettled(resumeImports.map(({ id }) => idb.get<string>(resumeImportKey(id))))
+  return results.flatMap((result, i) => {
+    const resumeImport = resumeImports[i]
+    if (result.status === 'rejected') {
+      console.error(`Could not read resume file from IDB: ${resumeImport.id}`, result.reason)
+      return []
+    }
+    if (result.value == null) {
+      console.warn(`Resume file missing from IDB: ${resumeImport.id}`, resumeImport)
+    }
+    return [{ ...resumeImport, text: result.value ?? '' }]
+  })
+}
 
 /** Persistence of unfinished file imports, so that an import interrupted by a refresh or crash is resumed on the next initialize. The localStorage manifest records each import's destination and the number of thoughts imported so far, and the raw text is stored in IDB. */
 const resumeImports = { delete: deleteResumeImport, list, manager, withText }
