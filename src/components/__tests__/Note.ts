@@ -1404,3 +1404,20 @@ describe('=children/=note/=path', () => {
     expect(screen.getByText('2011'))
   })
 })
+
+describe('cursor bullet', () => {
+  it('is shown on the thought while the caret is in its literal note', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - Note\n- c' }), setCursor(['a', '=note', 'Note'])])
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
+  })
+
+  it('is shown on the thought while the caret is in its path-based note', async () => {
+    await dispatch([
+      importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - Note\n- c' }),
+      setCursor(['a', '=note']),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
+  })
+})

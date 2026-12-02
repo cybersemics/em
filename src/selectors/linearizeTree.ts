@@ -19,6 +19,7 @@ import getContextsSortedAndRanked from '../selectors/getContextsSortedAndRanked'
 import getStyle from '../selectors/getStyle'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
+import noteComponentOwner from '../selectors/noteComponentOwner'
 import noteOwner from '../selectors/noteOwner'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
@@ -130,7 +131,9 @@ const linearizeTree = (
 
     // As soon as the cursor is found, set belowCursor to true. It will be propagated to every subsequent thought.
     // See: TreeThought.belowCursor
-    const isCursor = !belowCursor && equalPath(childPath, state.cursor)
+    // A path-based or inherited note is rendered by the Note component within its thought's row, so with the caret in
+    // one, that row is the cursor.
+    const isCursor = !belowCursor && equalPath(childPath, noteComponentOwner(state, state.cursor) ?? state.cursor)
     if (isCursor || !state.cursor) {
       belowCursor = true
     }
