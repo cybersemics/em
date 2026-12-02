@@ -18,6 +18,7 @@ import themeColors from '../selectors/themeColors'
 import store from '../stores/app'
 import touchStore from '../stores/touchStore'
 import debugLog from '../util/debugLog'
+import debugMode from '../util/debugMode'
 import isDocumentEditable from '../util/isDocumentEditable'
 import BackgroundGlow from './BackgroundGlow'
 import CommandCenter from './CommandCenter/CommandCenter'
@@ -35,6 +36,7 @@ import MultiGesture from './MultiGesture'
 import NativeTextDragCaret from './NativeTextDragCaret'
 import NavBar from './NavBar'
 import Alert from './Notifications/Alert'
+import AlertDemoPanel from './Notifications/AlertDemoPanel'
 import SelectionStems from './SelectionStems'
 import ShowTouches from './ShowTouches'
 import Sidebar from './Sidebar/Sidebar'
@@ -212,6 +214,7 @@ const AppComponent: FC = () => {
       {/* Rendered first so that later positioned siblings (Content, Toolbar, Footer) paint above it. */}
       <BackgroundGlow />
       <Alert />
+      {debugMode() && <AlertDemoPanel />}
       <Tips />
       {!isTouch && <DesktopCommandUniverse />}
       {!isTouch && <FindBar />}
