@@ -1,4 +1,5 @@
 import { defineSlotRecipe } from '@pandacss/dev'
+import { TOOLBAR_BUTTON_PADDING_TOP } from '../constants'
 
 /** The positioned blur, glow, and content layers shared by notifications. */
 const notificationRecipe = defineSlotRecipe({
@@ -200,10 +201,10 @@ const notificationRecipe = defineSlotRecipe({
           alignItems: 'flex-start',
           textAlign: 'left',
           gap: 0,
-          // The title starts as far down as the toolbar's icons, which sit below each toolbar button's 14px top padding.
+          // The title starts as far down as the toolbar's icons, which sit below each toolbar button's top padding.
           // Its line is about as tall as an icon, and both scale with the font size, so their centres stay level at
           // every font size.
-          paddingTop: 'calc({spacing.safeAreaTop} + 14px)',
+          paddingTop: `calc({spacing.safeAreaTop} + ${TOOLBAR_BUTTON_PADDING_TOP}px)`,
           paddingLeft: '50px',
           paddingRight: '1.5rem',
           paddingBottom: '1rem',
