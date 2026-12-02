@@ -7,6 +7,7 @@ import { ColorToken } from '../colors.config'
 import * as selection from '../device/selection'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteComponentOwner from '../selectors/noteComponentOwner'
 import noteOwner from '../selectors/noteOwner'
 import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
@@ -15,10 +16,10 @@ import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
 import themeColors from '../selectors/themeColors'
 import { updateCommandState } from '../stores/commandStateStore'
-import head from '../util/head'
 import editableSyncStore from '../stores/editableSyncStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import formatSelectionHtml, { FormatCommand } from '../util/formatSelectionHtml'
+import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 import editThought from './editThought'
 import setDescendant from './setDescendant'
@@ -80,10 +81,7 @@ const holdFormat = (state: State, id: ThoughtId, options: ReturnType<typeof form
 
 /** Formats the cursor thought or note, over the given range or in full, or colors every thought of a multiselection in
  * full. An empty thought holds the formatting until text is typed into it. */
-const formatSelection = (
-  state: State,
-  { command, color, range, cursorOffset }: formatSelectionPayload,
-): State => {
+const formatSelection = (state: State, { command, color, range, cursorOffset }: formatSelectionPayload): State => {
   // Multicursor: apply the color to each selected thought in full, since there is no browser selection. A single
   // action is a single undo step, so the selected thoughts do not have to be undone individually (#4841).
   if (hasMulticursor(state) && (command === 'foreColor' || command === 'backColor')) {
@@ -117,7 +115,7 @@ const formatSelection = (
   // A literal note is a thought of its own, so it is formatted like any thought. A path-based or inherited note is edited
   // by the Note component, and its cursor is the =note it is read from (see noteCursorPath).
   const owner = noteOwner(state, state.cursor)
-  const legacyNoteOwner = owner && state.cursor.length === owner.length + 1 ? owner : null
+  const legacyNoteOwner = noteComponentOwner(state, state.cursor)
 
   // The current value of the note or thought being formatted (#3901).
   const value = legacyNoteOwner ? (noteValue(state, legacyNoteOwner) ?? '') : thought.value
@@ -224,7 +222,7 @@ export const formatSelectionActionCreator =
 
     // A path-based or inherited note is edited by the Note component, whose cursor is the =note it is read from.
     const owner = noteOwner(state, state.cursor)
-    const legacyNoteOwner = owner && state.cursor.length === owner.length + 1 ? owner : null
+    const legacyNoteOwner = noteComponentOwner(state, state.cursor)
     const contentEditable = document.querySelector(
       legacyNoteOwner
         ? `[aria-label="note-editable"][data-thought-id="${head(legacyNoteOwner)}"]`

@@ -5,7 +5,7 @@ import { commandEmitter } from '../commands'
 import * as selection from '../device/selection'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
-import noteOwner from '../selectors/noteOwner'
+import noteComponentOwner from '../selectors/noteComponentOwner'
 import noteValue from '../selectors/noteValue'
 import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
@@ -38,8 +38,7 @@ export const formatLetterCaseActionCreator =
     // A literal note is a thought of its own, so it is letter-cased like any thought. A path-based or inherited note is
     // edited by the Note component, and its cursor is the =note it is read from (see noteCursorPath), so its text is
     // letter-cased through the thought it belongs to (#4469). resolveNotePath returns null if there is no note.
-    const owner = noteOwner(state, cursor)
-    const legacyNoteOwner = owner && cursor && cursor.length === owner.length + 1 ? owner : null
+    const legacyNoteOwner = noteComponentOwner(state, cursor)
     const targetPath = !cursor ? null : legacyNoteOwner ? resolveNotePath(state, legacyNoteOwner) : cursor
     const paths = isMulticursor ? Object.values(state.multicursors) : targetPath ? [targetPath] : []
     // a multicursor may exclude the cursor thought, in which case its value is not letter-cased and its offsets do not move
