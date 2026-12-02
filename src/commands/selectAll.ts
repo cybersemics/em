@@ -1,5 +1,7 @@
 import Command from '../@types/Command'
-import { addAllMulticursorActionCreator as addAllMulticursor } from '../actions/addAllMulticursor'
+import addAllMulticursorReducer, {
+  addAllMulticursorActionCreator as addAllMulticursor,
+} from '../actions/addAllMulticursor'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../actions/clearMulticursors'
 import { isTouch } from '../browser'
 import * as selection from '../device/selection'
@@ -31,6 +33,10 @@ const selectAllCommand = {
     command.id !== 'clearThought' &&
     command.id !== 'newThoughtAbove' &&
     (!!command.multicursor || command.id === 'categorize'),
+  // The chained command runs on every sibling.
+  chainedState: addAllMulticursorReducer,
+  // Deselect once the chained command has run on every sibling (#4136).
+  afterChain: dispatch => dispatch(clearMulticursors()),
   canExecute: state => {
     if (!isDocumentEditable()) {
       return false
