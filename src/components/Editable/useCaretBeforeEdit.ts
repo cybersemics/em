@@ -7,8 +7,8 @@ import * as selection from '../../device/selection'
  * that waits on the throttle is captured, since the edit starts where its first keystroke did. The listener does not
  * dispatch: the caret travels with the edit to the undo history.
  *
- * A selection is read at its anchor, where the caret was before the selection was made, however it was made: with the
- * keyboard, by dragging, or by double-clicking. Restoring the selection itself is out of scope.
+ * A selection is read at its anchor, the end it was started from, whether it was made with the keyboard, by dragging, or
+ * by double-clicking. For a double-clicked word, that is the start of the word. The selection itself is not restored.
  *
  * Returns stable functions, safe to call from the throttled edit, which keeps the closure of its first render.
  */
