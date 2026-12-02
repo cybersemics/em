@@ -69,7 +69,7 @@ describe('chained commands', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6455
-  it.skip('alerts the selected thoughts that block Select All + Indent', () => {
+  it('alerts the selected thoughts that block Select All + Indent', () => {
     store.dispatch([
       importText({
         text: `
