@@ -10,6 +10,7 @@ import { toggleMulticursorAtFirstMatchActionCreator as toggleMulticursor } from 
 import indentCommand from '../indent'
 import outdentCommand from '../outdent'
 import selectAllCommand from '../selectAll'
+import swapParentCommand from '../swapParent'
 
 beforeEach(initStore)
 
@@ -50,6 +51,23 @@ describe('chained commands', () => {
 
     const selectAllIndent = chainCommand(selectAllCommand, indentCommand)
     expect(selectAllIndent.canExecute!(store.getState())).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('disables Swap Parent when there are several siblings', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+            - b
+        `,
+      }),
+      setCursor(['x', 'b']),
+    ])
+
+    const selectAllSwapParent = chainCommand(selectAllCommand, swapParentCommand)
+    expect(selectAllSwapParent.canExecute!(store.getState())).toBe(false)
   })
 
   it('enables Outdent on a nested level', () => {
