@@ -12,19 +12,26 @@ vi.mock('../../../browser', async importOriginal => {
 })
 
 // https://github.com/cybersemics/em/pull/6073#issuecomment-6594233627
-it('uses the resized Android Capacitor viewport above the keyboard', async () => {
-  render(createElement(Provider, { store, children: createElement(Feedback) }))
-
+it.each([
+  { viewportHeight: 341, case: 'resized' },
+  { viewportHeight: 640, case: 'overlaid' },
+])('fits the feedback dialog above the keyboard on Android Capacitor ($case)', async ({ viewportHeight }) => {
   const fullHeight = window.innerHeight
   try {
+    window.innerHeight = 640
+    render(createElement(Provider, { store, children: createElement(Feedback) }))
+
     await act(async () => {
-      window.innerHeight = 341
-      viewportStore.update({ innerHeight: 341, virtualKeyboardHeight: 299 })
+      window.innerHeight = viewportHeight
+      viewportStore.update({ innerHeight: viewportHeight, virtualKeyboardHeight: 299 })
       virtualKeyboardStore.update({ open: true, height: 299 })
       window.dispatchEvent(new Event('resize'))
     })
     expect(screen.getByTestId('dialog-overlay').style.height).toBe('341px')
   } finally {
     window.innerHeight = fullHeight
+    await act(async () => {
+      virtualKeyboardStore.update({ open: false, height: 0 })
+    })
   }
 })

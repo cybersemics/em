@@ -75,32 +75,51 @@ const Feedback = () => {
   const [safariKeyboardDismissed, setSafariKeyboardDismissed] = useState(false)
   const dialogHeight = safariKeyboardDismissed ? undefined : availableHeight
 
-  /** Reveals a native field by scrolling the form, leaving the thoughtspace and viewport alone. */
-  const revealField = useCallback(() => {
-    const field = document.activeElement
-    const scroller = scrollRef.current
-    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !scroller?.contains(field))
-      return
+  /** Brings the focused text field toward the middle of the form while the keyboard is visible. */
+  const scrollToField = useCallback(
+    (behavior: ScrollBehavior = 'instant') => {
+      const field = document.activeElement
+      const scroller = scrollRef.current
+      if (!isFeedbackTextField(field) || !scroller?.contains(field)) return
 
-    const viewport = scroller.getBoundingClientRect()
-    const group =
-      messageMissing && field === messageRef.current ? messageGroupRef.current?.getBoundingClientRect() : null
-    const bounds = group && group.height <= viewport.height - 16 ? group : field.getBoundingClientRect()
-    const offset =
-      bounds.top < viewport.top + 8 ? bounds.top - viewport.top - 8 : Math.max(0, bounds.bottom - viewport.bottom + 8)
-    if (offset) scroller.scrollTop += offset
-  }, [messageMissing])
+      const viewport = scroller.getBoundingClientRect()
+      const group =
+        messageMissing && field === messageRef.current ? messageGroupRef.current?.getBoundingClientRect() : null
+      const bounds = group && group.height <= viewport.height - 16 ? group : field.getBoundingClientRect()
+      const offset =
+        dialogHeight !== undefined && bounds.height <= viewport.height - 16
+          ? (bounds.top + bounds.bottom - viewport.top - viewport.bottom) / 2
+          : bounds.top < viewport.top + 8
+            ? bounds.top - viewport.top - 8
+            : Math.max(0, bounds.bottom - viewport.bottom + 8)
+      if (!offset) return
+      if (behavior === 'smooth') {
+        scroller.scrollTo({ top: scroller.scrollTop + offset, behavior })
+      } else {
+        scroller.scrollTop += offset
+      }
+    },
+    [dialogHeight, messageMissing],
+  )
 
   useEffect(() => {
     if (!isTouch) return
 
+    const androidViewport = { width: window.innerWidth, height: window.innerHeight }
+
     /** Reads keyboard geometry independently of the thought editor's edit mode. */
     const updateAvailableHeight = () => {
       if (isCapacitor()) {
-        const { open } = virtualKeyboardStore.getState()
-        // Capacitor's Android SystemBars already resizes the WebView above the software keyboard.
+        const { open, height: keyboardHeight } = virtualKeyboardStore.getState()
         if (isAndroid) {
-          setAvailableHeight(open ? window.innerHeight : undefined)
+          const { innerWidth, innerHeight } = window
+          if (!open || innerWidth !== androidViewport.width) {
+            androidViewport.width = innerWidth
+            androidViewport.height = innerHeight
+          }
+          // Cap the unobscured height at the current WebView height in case it already resized.
+          const unobscuredHeight = androidViewport.height - keyboardHeight - getSafeAreaBottom()
+          setAvailableHeight(open ? Math.max(0, Math.min(innerHeight, unobscuredHeight)) : undefined)
           return
         }
 
@@ -125,13 +144,17 @@ const Feedback = () => {
 
     // Respond to keyboard changes immediately while limiting layout work during Safari viewport scrolling.
     const onResize = _.throttle(updateAvailableHeight, 100)
-    const unsubscribeKeyboard = virtualKeyboardStore.subscribeSelector(state => state.open, updateAvailableHeight)
-    const unsubscribeViewport = isCapacitor()
-      ? viewportStore.subscribeSelector(
-          state => `${state.innerHeight}:${state.virtualKeyboardHeight}`,
-          updateAvailableHeight,
-        )
-      : () => {}
+    const unsubscribeKeyboard = virtualKeyboardStore.subscribeSelector(
+      state => (isAndroid && isCapacitor() ? `${state.open}:${state.height}` : state.open),
+      updateAvailableHeight,
+    )
+    const unsubscribeViewport =
+      isCapacitor() && !isAndroid
+        ? viewportStore.subscribeSelector(
+            state => `${state.innerHeight}:${state.virtualKeyboardHeight}`,
+            updateAvailableHeight,
+          )
+        : () => {}
     window.visualViewport?.addEventListener('resize', onResize)
     window.addEventListener('resize', onResize)
     const keyboard = 'virtualKeyboard' in navigator ? navigator.virtualKeyboard : null
@@ -148,7 +171,7 @@ const Feedback = () => {
     }
   }, [])
 
-  useEffect(revealField, [dialogHeight, revealField])
+  useEffect(() => scrollToField(), [scrollToField])
 
   useEffect(
     () => () => {
@@ -180,7 +203,7 @@ const Feedback = () => {
   const showMessageError = () => {
     setMessageMissing(true)
     messageRef.current?.focus({ preventScroll: true })
-    revealField()
+    scrollToField()
   }
 
   /** Focuses before the browser's mouse default without cancelling native tap-to-caret placement. */
@@ -454,7 +477,11 @@ const Feedback = () => {
         onMouseDownCapture={focusField}
         onFocusCapture={event => {
           if (safariKeyboardDismissed && isFeedbackTextField(event.target)) setSafariKeyboardDismissed(false)
-          revealField()
+          scrollToField(
+            dialogHeight !== undefined && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'smooth'
+              : 'instant',
+          )
         }}
         onBlurCapture={handleFieldBlur}
         role='dialog'
