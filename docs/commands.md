@@ -764,7 +764,7 @@ https://github.com/user-attachments/assets/60f34371-9fac-4394-a4fd-6f9ccd0f363d
 
 When activated on a thought that already has a note, converts the note to a thought instead.
 
-Swap Note is disabled when two or more selected thoughts are siblings. A thought holds one note, so each sibling would replace the previous one as its parent's note. Selected thoughts with different parents are each converted to their own parent's note.
+Swap Note is disabled when two or more selected thoughts are siblings. Converting siblings to notes would overwrite their shared parent's note, since a thought holds only one note. When the selected thoughts have different parents, Swap Note applies to each thought individually.
 
 Swap Note only converts literal notes. Path-based notes reference existing thoughts and cannot be swapped; use Note to edit their content. A thought in the home context with a path-based note retains the home-context conversion restriction.
 
