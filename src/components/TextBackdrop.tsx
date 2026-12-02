@@ -18,12 +18,8 @@ interface TextLine {
 }
 
 /**
- * Traces an SVG path around lines of text that start at the left edge, as a staircase whose right edge follows each
- * line's length, so a dark shape drawn from it sits behind the text and nothing else. Each line is padded by padX to the
- * right and padY above and below, which is what lets the lines of a paragraph overlap into one shape and leaves room for
- * a blur to soften the edge without uncovering the text. The shape always runs from the top edge (y = 0) to the last
- * line, so whatever sits above the first line, such as a menu button in the corner, is covered too. Where lines
- * overlap vertically, the longer one wins. Returns an empty string for no lines.
+ * Traces an SVG path around lines of text. This creates a "staircase" shape that follows the right edge of each line.
+ * The path can be used to draw a blurred shape behind the text, keeping it legible over varying backgrounds.
  */
 const textBackdropPath = (lines: TextLine[], { padX, padY }: { padX: number; padY: number }): string => {
   if (lines.length === 0) return ''
@@ -62,19 +58,7 @@ const textBackdropPath = (lines: TextLine[], { padX, padY }: { padX: number; pad
 
 /**
  * A dark, blurred shape fitted to the lines of text in the target element, so the text stays legible over whatever is
- * beneath it without darkening anything beside it. It is a staircase that runs from the left edge of the layer it is
- * rendered in to the end of each line, and from the layer's top edge to the last line. It suits text that starts at that
- * left edge, such as the alert in the top-left corner of the screen, where the shape also covers the menu button above
- * the first line. The layer must be positioned, and the shape takes no pointer events.
- *
- * Block elements report the width of their container rather than of their text, so each text node's lines are measured
- * with a Range, along with each icon.
- *
- * The shape is measured after each render and whenever the target's box changes size, such as when a web font finishes
- * loading or the font size changes. ResizeObserver has caused trouble here before (#3356): a callback that set React
- * state changed the layout of the very element it observed, so the browser reported "ResizeObserver loop completed with
- * undelivered notifications". This callback cannot do that. It sets no state, so nothing re-renders, and it writes only
- * attributes of an SVG that is absolutely positioned outside the target, so the target's layout never changes.
+ * beneath it without darkening anything beside it.
  */
 const TextBackdrop: FC<{
   /** The element whose text the shape is fitted to. */
