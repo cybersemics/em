@@ -64,6 +64,34 @@ describe('delete', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - b`)
+    expect(store.getState().alert?.value).toBe('Permanently deleted a')
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('does not delete a read-only thought when executed with the caret in its note', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =readonly
+            - =note
+              - n
+          - b
+        `,
+      }),
+      setCursor(['a']),
+      toggleNote(),
+    ])
+
+    executeCommand(deleteCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - n
+  - b`)
+    expect(store.getState().error).toBe('"a" is read-only and cannot be deleted.')
   })
 
   // https://github.com/cybersemics/em/issues/5856
