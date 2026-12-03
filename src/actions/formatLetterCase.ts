@@ -38,8 +38,8 @@ export const formatLetterCaseActionCreator =
     // A literal note is a thought of its own, so it is letter-cased like any thought. A path-based or inherited note is
     // edited by the Note component, and its cursor is the =note it is read from (see noteCursorPath), so its text is
     // letter-cased through the thought it belongs to (#4469). resolveNotePath returns null if there is no note.
-    const legacyNoteOwner = noteComponentOwner(state, cursor)
-    const targetPath = !cursor ? null : legacyNoteOwner ? resolveNotePath(state, legacyNoteOwner) : cursor
+    const noteComponentPath = noteComponentOwner(state, cursor)
+    const targetPath = !cursor ? null : noteComponentPath ? resolveNotePath(state, noteComponentPath) : cursor
     const paths = isMulticursor ? Object.values(state.multicursors) : targetPath ? [targetPath] : []
     // a multicursor may exclude the cursor thought, in which case its value is not letter-cased and its offsets do not move
     const isCursorEdited = !!cursor && paths.some(path => head(path) === head(cursor))
@@ -50,7 +50,7 @@ export const formatLetterCaseActionCreator =
     // edit (#4840). There is no caret to restore when the selected thoughts have no cursor.
     const cursorEditableSelector = cursor ? `[data-editable][data-thought-id="${head(cursor)}"]` : null
     const cursorEditable =
-      cursorEditableSelector && !legacyNoteOwner
+      cursorEditableSelector && !noteComponentPath
         ? (document.querySelector(cursorEditableSelector) as HTMLElement | null)
         : null
     const cursorText = cursorEditable?.textContent ?? null
@@ -106,10 +106,10 @@ export const formatLetterCaseActionCreator =
       restoreRange &&
       restoreRange.end > restoreRange.start
     )
-    const cursorThoughtId = cursor && !legacyNoteOwner ? head(cursor) : null
+    const cursorThoughtId = cursor && !noteComponentPath ? head(cursor) : null
 
     const editActions = paths.flatMap(path => {
-      const value = legacyNoteOwner ? noteValue(state, legacyNoteOwner) : getThoughtById(state, head(path))?.value
+      const value = noteComponentPath ? noteValue(state, noteComponentPath) : getThoughtById(state, head(path))?.value
 
       if (!value) return []
 
@@ -121,7 +121,7 @@ export const formatLetterCaseActionCreator =
         selection.setRange(cursorEditable!, restoreRange!)
       }
 
-      return legacyNoteOwner
+      return noteComponentPath
         ? [
             setDescendant({
               path,
@@ -152,7 +152,7 @@ export const formatLetterCaseActionCreator =
       // Skipped when the caret was restored synchronously: the edit already carries the offset, and setCursor
       // recomputes expanded and resets cursorCleared, whose re-render re-runs useEditMode — which would place the
       // caret at cursorOffset on top of the restored range. As in formatSelection, which dispatches no setCursor.
-      !legacyNoteOwner && cursorSimplePath && !restoreSynchronously
+      !noteComponentPath && cursorSimplePath && !restoreSynchronously
         ? setCursor({ path: cursorSimplePath, offset: cursorOffset, preserveMulticursor: true })
         : null,
 

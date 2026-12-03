@@ -115,25 +115,25 @@ const formatSelection = (state: State, { command, color, range, cursorOffset }: 
   // A literal note is a thought of its own, so it is formatted like any thought. A path-based or inherited note is edited
   // by the Note component, and its cursor is the =note it is read from (see noteCursorPath).
   const owner = noteOwner(state, state.cursor)
-  const legacyNoteOwner = noteComponentOwner(state, state.cursor)
+  const noteComponentPath = noteComponentOwner(state, state.cursor)
 
   // The current value of the note or thought being formatted (#3901).
-  const value = legacyNoteOwner ? (noteValue(state, legacyNoteOwner) ?? '') : thought.value
+  const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
   const options = formatOptions(state, { command, color, note: !!owner })
 
   if (value.length === 0) {
     // A note's formatting is held on the thought that holds its text, which noteThought resolves. It is null for a
     // note assembled from several thoughts (=children/=note/=path), which has nowhere to hold it.
-    const target = legacyNoteOwner ? noteThought(state, legacyNoteOwner) : thought
+    const target = noteComponentPath ? noteThought(state, noteComponentPath) : thought
     return target ? holdFormat(state, target.id, options) : state
   }
 
   const newValue = formatSelectionHtml(value, { ...range, ...options })
-  const path = legacyNoteOwner ? resolveNotePath(state, legacyNoteOwner) : state.cursor
+  const path = noteComponentPath ? resolveNotePath(state, noteComponentPath) : state.cursor
   if (newValue === value || !path) return state
 
   return reducerFlow(
-    legacyNoteOwner
+    noteComponentPath
       ? [
           setDescendant({ path, values: [newValue] }),
           // Have the Note component place the caret back, since overwriting the note's value drops it (#4630).
@@ -222,15 +222,15 @@ export const formatSelectionActionCreator =
 
     // A path-based or inherited note is edited by the Note component, whose cursor is the =note it is read from.
     const owner = noteOwner(state, state.cursor)
-    const legacyNoteOwner = noteComponentOwner(state, state.cursor)
+    const noteComponentPath = noteComponentOwner(state, state.cursor)
     const contentEditable = document.querySelector(
-      legacyNoteOwner
-        ? `[aria-label="note-editable"][data-thought-id="${head(legacyNoteOwner)}"]`
+      noteComponentPath
+        ? `[aria-label="note-editable"][data-thought-id="${head(noteComponentPath)}"]`
         : `[data-editable][data-thought-id="${thought.id}"]`,
     ) as HTMLElement | null
     if (!contentEditable) return
 
-    const value = legacyNoteOwner ? (noteValue(state, legacyNoteOwner) ?? '') : thought.value
+    const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
 
     // An empty thought has no selection to read, and the reducer holds the formatting rather than changing the value.
     if (value.length === 0) {
@@ -260,7 +260,7 @@ export const formatSelectionActionCreator =
     // Capture the caret's plain-text offset within a path-based or inherited note before overwriting its value.
     // Overwriting re-renders the note's ContentEditable, which drops the caret; restoring the offset places it back
     // where the user left off instead of jumping to the start/end of the note (#4630).
-    const cursorOffset = legacyNoteOwner ? selection.offsetFromNode(contentEditable) : offsets?.end
+    const cursorOffset = noteComponentPath ? selection.offsetFromNode(contentEditable) : offsets?.end
 
     // Only call document.execCommand when the keyboard is open and the caret is on a thought.
     // This avoids messy and buggy focus-management logic.
@@ -268,7 +268,7 @@ export const formatSelectionActionCreator =
 
     // Keep partial thought formatting synchronous with the live editable. Restoring the range immediately after the
     // write preserves the logical selection.
-    if (range && !legacyNoteOwner) {
+    if (range && !noteComponentPath) {
       contentEditable.innerHTML = newValue
       selection.setRange(contentEditable, range)
     }
