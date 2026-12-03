@@ -3,15 +3,15 @@ import type { AlertPart } from '../@types/Alert'
 /**
  * A tagged template that builds an alert message from pieces. Interpolate a thought value as `{ thought: value }` so that
  * AlertMessage can shrink it with an ellipsis, and the surrounding text stays visible. Adjacent text is merged, and empty
- * text is dropped.
+ * text is dropped. An interpolated array of pieces, such as one returned by another alertMessage, is spliced in.
  *
  * @example
  * alertMessage`Drop to remove ${{ thought: value }} from favorites`
  * // ['Drop to remove ', { thought: value }, ' from favorites']
  */
-const alertMessage = (strings: TemplateStringsArray, ...values: AlertPart[]): AlertPart[] =>
+const alertMessage = (strings: TemplateStringsArray, ...values: (AlertPart | AlertPart[])[]): AlertPart[] =>
   strings
-    .flatMap((text, i) => (i < values.length ? [text, values[i]] : [text]))
+    .flatMap((text, i): AlertPart[] => (i < values.length ? [text, ...[values[i]].flat()] : [text]))
     .reduce<AlertPart[]>((parts, part) => {
       const last = parts[parts.length - 1]
       return part === ''

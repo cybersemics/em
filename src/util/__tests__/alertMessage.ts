@@ -20,3 +20,13 @@ it('drops empty text between and around thought pieces', () => {
 it('keeps the thought value as stored, without converting it to visible text', () => {
   expect(alertMessage`Removed ${{ thought: '<b>a</b>' }}`).toEqual(['Removed ', { thought: '<b>a</b>' }])
 })
+
+it('splices an interpolated array of pieces into the message', () => {
+  const label = alertMessage`note ${{ thought: 'a' }}`
+  expect(alertMessage`Deleted ${label} from ${{ thought: 'b' }}`).toEqual([
+    'Deleted note ',
+    { thought: 'a' },
+    ' from ',
+    { thought: 'b' },
+  ])
+})
