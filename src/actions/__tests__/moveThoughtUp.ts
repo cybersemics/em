@@ -180,3 +180,64 @@ it('move cursor thought should update cursor', () => {
 
   expectPathToEqual(stateNew, stateNew.cursor, ['a', 'a2'])
 })
+
+it.each([
+  {
+    attribute: '=readonly',
+    on: 'thought',
+    message: [
+      '"',
+      { thought: 'a child thought far longer than sixteen characters' },
+      '" is read-only and cannot be moved.',
+    ],
+  },
+  {
+    attribute: '=immovable',
+    on: 'thought',
+    message: ['"', { thought: 'a child thought far longer than sixteen characters' }, '" is immovable.'],
+  },
+  {
+    attribute: '=readonly',
+    on: 'parent',
+    message: [
+      'Subthoughts of "',
+      { thought: 'a parent thought far longer than sixteen characters' },
+      '" are read-only and cannot be moved.',
+    ],
+  },
+  {
+    attribute: '=immovable',
+    on: 'parent',
+    message: [
+      'Subthoughts of "',
+      { thought: 'a parent thought far longer than sixteen characters' },
+      '" are immovable.',
+    ],
+  },
+])('keeps the thought whole in the alert when the $on has $attribute', ({ attribute, on, message }) => {
+  const text =
+    on === 'thought'
+      ? `
+  - a parent thought far longer than sixteen characters
+    - a
+    - a child thought far longer than sixteen characters
+      - ${attribute}
+    - b`
+      : `
+  - a parent thought far longer than sixteen characters
+    - ${attribute}
+    - a
+    - a child thought far longer than sixteen characters
+    - b`
+
+  const stateNew = reducerFlow([
+    importText({ text }),
+    setCursor([
+      'a parent thought far longer than sixteen characters',
+      'a child thought far longer than sixteen characters',
+    ]),
+    moveThoughtUp,
+  ])(initialState())
+
+  expect(stateNew.alert?.value).toEqual(message)
+})

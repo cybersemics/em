@@ -12,8 +12,8 @@ import getThoughtBefore from '../selectors/getThoughtBefore'
 import prevSibling from '../selectors/prevSibling'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
+import alertMessage from '../util/alertMessage'
 import appendToPath from '../util/appendToPath'
-import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
@@ -44,19 +44,19 @@ const moveThoughtUp = (state: State, { offset }: moveThoughtUpPayload = {}): Sta
   // metaprogramming functions that prevent moving
   if (findDescendant(state, thoughtId, '=readonly')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}" is read-only and cannot be moved.`,
+      value: alertMessage`"${{ thought: headValue(state, cursor) ?? 'MISSING_THOUGHT' }}" is read-only and cannot be moved.`,
     })
   } else if (findDescendant(state, thoughtId, '=immovable')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}" is immovable.`,
+      value: alertMessage`"${{ thought: headValue(state, cursor) ?? 'MISSING_THOUGHT' }}" is immovable.`,
     })
   } else if (findDescendant(state, parentId, '=readonly')) {
     return alert(state, {
-      value: `Subthoughts of "${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" are read-only and cannot be moved.`,
+      value: alertMessage`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" are read-only and cannot be moved.`,
     })
   } else if (findDescendant(state, parentId, '=immovable')) {
     return alert(state, {
-      value: `Subthoughts of "${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" are immovable.`,
+      value: alertMessage`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" are immovable.`,
     })
   }
 
