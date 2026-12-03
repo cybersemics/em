@@ -2,6 +2,7 @@ import { FC } from 'react'
 import { css } from '../../styled-system/css'
 import type { AlertPart } from '../@types/Alert'
 import toVisibleText from '../util/toVisibleText'
+import Link from './Link'
 
 /**
  * Renders an alert message built with `alertMessage` on a single line. When the line is wider than the screen, only the
@@ -35,7 +36,15 @@ const AlertMessage: FC<{ parts: AlertPart[] }> = ({ parts }) => (
             whiteSpace: 'nowrap',
           })}
         >
-          {toVisibleText(part.thought)}
+          {part.simplePath ? (
+            <Link
+              simplePath={part.simplePath}
+              label={toVisibleText(part.thought) || 'empty thought'}
+              style={{ cursor: 'pointer', textDecoration: 'underline' }}
+            />
+          ) : (
+            toVisibleText(part.thought)
+          )}
         </span>
       ),
     )}
