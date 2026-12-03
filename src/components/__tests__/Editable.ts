@@ -50,7 +50,7 @@ it('"paste" from clipboard app into empty thought', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/2826
-it.skip('"paste" from clipboard app with a trailing blank line', async () => {
+it('"paste" from clipboard app with a trailing blank line', async () => {
   act(() => {
     windowEvent('keydown', { key: 'Enter' })
   })

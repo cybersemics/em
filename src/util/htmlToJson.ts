@@ -223,7 +223,8 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
             : // Preserve an empty <li> (e.g. an empty thought in a copied series) as an empty Block rather than
               // dropping it. Also avoids a crash when a bare empty array breaks the sibling join below.
               // See https://github.com/cybersemics/em/issues/4448.
-              node.tagName === 'li' && node.children.length === 0
+              // An <li> that contains only <br> is also empty, since <br> is otherwise filtered out (#2826).
+              node.tagName === 'li' && node.children.every(isBr)
               ? { scope: '', children: [] }
               : node.tagName === 'li' && node.children.length === 1
                 ? liToBlock(node)

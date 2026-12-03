@@ -61,6 +61,17 @@ it('preserve multiple empty thoughts within a series', async () => {
 `)
 })
 
+// https://github.com/cybersemics/em/issues/2826
+it('import a list item that contains only a line break as an empty thought', async () => {
+  const actual = await importExport(`<ul><li>a<ul><li>b</li></ul></li><li>c</li><li><br></li></ul>`)
+  expect(actual).toBe(`
+- a
+  - b
+- c
+- ${''}
+`)
+})
+
 it('alternating nested lists', async () => {
   const actual = await importExport(`
 <li>a
