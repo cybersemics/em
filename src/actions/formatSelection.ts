@@ -112,14 +112,15 @@ const formatSelection = (state: State, { command, color, range, cursorOffset }: 
   const thought = pathToThought(state, state.cursor)
   if (!thought) return state
 
-  // A literal note is a thought of its own, so it is formatted like any thought. A path-based or inherited note is edited
-  // by the Note component, and its cursor is the =note it is read from (see noteCursorPath).
-  const owner = noteOwner(state, state.cursor)
+  // Every note has the default color of a note, but only a path-based or inherited note is edited by the Note component,
+  // with its cursor on the =note it is read from (see noteCursorPath). A literal note is formatted like any thought.
+  // Formatting a path-based note can overwrite the children it is assembled from (#6453).
+  const isNote = !!noteOwner(state, state.cursor)
   const noteComponentPath = noteComponentOwner(state, state.cursor)
 
   // The current value of the note or thought being formatted (#3901).
   const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
-  const options = formatOptions(state, { command, color, note: !!owner })
+  const options = formatOptions(state, { command, color, note: isNote })
 
   if (value.length === 0) {
     // A note's formatting is held on the thought that holds its text, which noteThought resolves. It is null for a
@@ -220,8 +221,8 @@ export const formatSelectionActionCreator =
     const thought = pathToThought(state, state.cursor)
     if (!thought) return
 
-    // A path-based or inherited note is edited by the Note component, whose cursor is the =note it is read from.
-    const owner = noteOwner(state, state.cursor)
+    // Every note has the default color of a note, but only a path-based or inherited note is edited by the Note component.
+    const isNote = !!noteOwner(state, state.cursor)
     const noteComponentPath = noteComponentOwner(state, state.cursor)
     const contentEditable = document.querySelector(
       noteComponentPath
@@ -253,7 +254,7 @@ export const formatSelectionActionCreator =
     // well as in the reducer.
     const newValue = formatSelectionHtml(value, {
       ...range,
-      ...formatOptions(state, { command, color, note: !!owner }),
+      ...formatOptions(state, { command, color, note: isNote }),
     })
     if (newValue === value) return
 
