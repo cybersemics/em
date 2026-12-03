@@ -1229,7 +1229,7 @@ describe('grouping', () => {
 
     const undoPatchesBefore = store.getState().undoPatches.length
 
-    store.dispatch(toggleNote())
+    executeCommandWithMulticursor(noteCommand, { store })
 
     expect(store.getState().undoPatches.length).toBe(undoPatchesBefore + 1)
     expect(exportContext(store.getState(), ['One'], 'text/plain')).toEqual(`- One

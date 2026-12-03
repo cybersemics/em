@@ -65,9 +65,10 @@ export const toggleNoteActionCreator =
           : null,
       ])
     }
-    // Entering a note creates it if it is empty. When the note did not exist before, the caret moves into it in the same
-    // undo step, so that undoing the note returns the caret to the thought rather than leaving the cursor in a note that
-    // no longer exists. Otherwise the caret moves into the note without an undo step of its own.
+    // Entering a note creates it if it is empty. When the note did not exist before, the caret moves into it with an
+    // undoable setCursor, which the Note command merges into the same undo step, so that undoing the note returns the caret
+    // to the thought rather than leaving the cursor in a note that no longer exists. Otherwise the caret moves into the
+    // note without an undo step of its own.
     else {
       const isNew = !noteCursorPath(state, path)
       dispatch([
@@ -75,7 +76,6 @@ export const toggleNoteActionCreator =
           ? setDescendant({
               ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
               undoLabel: 'Add Note',
-              ...(isNew ? { mergeNext: true } : null),
             })
           : null,
         isNew

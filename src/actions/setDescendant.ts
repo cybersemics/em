@@ -18,8 +18,6 @@ interface setDescendantPayload {
   values?: string[]
   /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
   undoLabel?: string
-  /** Merges the undo step with the action that follows it. Read by undoRedoEnhancer rather than by the reducer. */
-  mergeNext?: boolean
 }
 
 /** Sets a sequence of values as descendants. Attribute keys (e.g. =pin) are found or created, preserving existing descendants and unrelated siblings. A non-attribute last value is the attribute's value slot, and replaces the existing first subthought. */
