@@ -680,14 +680,16 @@ const ThoughtContainer = ({
                     // A note's text sits tight beneath its thought, without the vertical spacing of a thought's text.
                     '& [data-editable]': {
                       boxSizing: 'content-box',
-                      display: 'inline-block',
+                      // Not inline-block, or Chrome lets a dragged caret leave the note (#6393). See Note.
+                      display: 'block',
                       marginBottom: 0,
                       marginLeft: 0,
                       marginRight: 0,
                       marginTop: 0,
+                      // A note wraps between words only, so in a narrow table column it is as wide as its longest word.
+                      minWidth: 'min-content',
                       paddingBottom: 0,
                       paddingTop: 0,
-                      // A note wraps between words only, so in a narrow table column a long word is shown whole.
                       wordBreak: 'normal',
                     },
                   }),
