@@ -10,6 +10,7 @@ import newThought from '../actions/newThought'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -18,7 +19,6 @@ import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Splits a thought into two thoughts.
  *

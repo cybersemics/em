@@ -14,6 +14,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -24,7 +25,6 @@ import reducerFlow from '../util/reducerFlow'
 import alert from './alert'
 import deleteThought from './deleteThought'
 import sort from './sort'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 interface Options {
   at?: Path | null

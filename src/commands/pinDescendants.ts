@@ -15,9 +15,9 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns true if =descendants contains child attribute settings other than =pin. */
 const hasNonPinDescendantsAttribute = (state: State, descendantsAttributeId: ThoughtId | null) =>

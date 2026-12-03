@@ -4,9 +4,9 @@ import Icon from '../components/icons/Check'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Toggle the built-in =done style to cross out an item. */
 const toggleDone = {

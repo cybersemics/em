@@ -4,10 +4,10 @@ import MoveThoughtUpIcon from '../components/icons/MoveThoughtUpIcon'
 import getThoughtBefore from '../selectors/getThoughtBefore'
 import prevSibling from '../selectors/prevSibling'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const moveThoughtUpCommand = {
   id: 'moveThoughtUp',

@@ -8,8 +8,8 @@ import scrollTo from '../device/scrollTo'
 import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isMultiEditing from '../selectors/isMultiEditing'
-import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
 import thoughtCursor from '../selectors/thoughtCursor'
+import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
 
 const cursorBackCommand = {
   id: 'cursorBack',

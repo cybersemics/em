@@ -4,6 +4,7 @@ import Thunk from '../@types/Thunk'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import getThoughtById from '../selectors/getThoughtById'
 import selectionOffsets from '../selectors/selectionOffsets'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import equalPath from '../util/equalPath'
@@ -12,7 +13,6 @@ import splitFormattedValue from '../util/splitFormattedValue'
 import alert from './alert'
 import categorize from './categorize'
 import editThought from './editThought'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface extractCategoryPayload {
   /** The character offset of the start of the selection within the cursor thought's value. */

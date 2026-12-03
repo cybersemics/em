@@ -5,9 +5,9 @@ import attributeEquals from '../selectors/attributeEquals'
 import hasMulticursor from '../selectors/hasMulticursor'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const toggleTableViewCommand = {
   id: 'toggleTableView',

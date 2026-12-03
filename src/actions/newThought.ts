@@ -41,6 +41,7 @@ import getSortedRank from '../selectors/getSortedRank'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import createId from '../util/createId'
@@ -52,7 +53,6 @@ import once from '../util/once'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import unroot from '../util/unroot'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface NewThoughtPayload {
   /** The Path which the new thought is inserted after, unless insertBefore or insertNewSubthought are specified. */

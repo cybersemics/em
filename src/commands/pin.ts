@@ -7,8 +7,8 @@ import { HOME_PATH } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import simplifyPath from '../selectors/simplifyPath'
-import head from '../util/head'
 import thoughtCursor from '../selectors/thoughtCursor'
+import head from '../util/head'
 
 const pinCommand = {
   id: 'pin',

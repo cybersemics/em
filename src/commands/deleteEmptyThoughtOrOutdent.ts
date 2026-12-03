@@ -13,11 +13,11 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isMultiEditing from '../selectors/isMultiEditing'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns true if the cursor is on an empty though or divider that can be deleted. */
 const canExecuteDeleteEmptyThought = (state: State): boolean => {

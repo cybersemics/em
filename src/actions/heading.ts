@@ -5,10 +5,10 @@ import setDescendant from '../actions/setDescendant'
 import { HeadingLevel } from '../commands/headings'
 import { filterAllChildren } from '../selectors/getChildren'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Set or remove a heading on the cursor. */
 const heading = (state: State, { level }: { level: HeadingLevel }): State => {

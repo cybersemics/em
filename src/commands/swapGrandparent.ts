@@ -2,8 +2,8 @@ import Command from '../@types/Command'
 import { swapGrandparentActionCreator } from '../actions/swapGrandparent'
 import SwapGrandparentIcon from '../components/icons/SwapGrandparentIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
-import isDocumentEditable from '../util/isDocumentEditable'
 import thoughtCursor from '../selectors/thoughtCursor'
+import isDocumentEditable from '../util/isDocumentEditable'
 
 const swapGrandparent = {
   id: 'swapGrandparent',

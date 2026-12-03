@@ -13,10 +13,10 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import nextContext from '../selectors/nextContext'
 import nextSibling from '../selectors/nextSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns the first thought in the col2 of the next table row, skipping rows with an empty col2. Returns null if no subsequent row has a col2 thought. */
 const nextCol2 = (state: State, rowPath: Path): { row: Thought; col2: Thought } | null => {

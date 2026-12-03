@@ -5,9 +5,9 @@ import { splitSentencesActionCreator as splitSentences } from '../actions/splitS
 import SplitSentencesIcon from '../components/icons/SplitSentencesIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
 import selectionOffsets from '../selectors/selectionOffsets'
+import thoughtCursor from '../selectors/thoughtCursor'
 import headValue from '../util/headValue'
 import splitSentence from '../util/splitSentence'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const splitSentencesCommand = {
   id: 'splitSentences',

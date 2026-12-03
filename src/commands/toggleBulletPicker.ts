@@ -4,9 +4,9 @@ import BulletStyleWithPicker from '../components/icons/BulletStyleWithPicker'
 import getBulletStyle from '../selectors/getBulletStyle'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const toggleBulletPickerCommand = {
   id: 'toggleBulletPicker',

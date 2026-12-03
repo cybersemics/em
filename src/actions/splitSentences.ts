@@ -9,11 +9,11 @@ import setCursor from '../actions/setCursor'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 import splitSentence from '../util/splitSentence'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface splitSentencesPayload {
   /** The plain text offset of a collapsed selection within the cursor thought's value. A thought that none of the delimiters split is split at this offset into a main thought and a child instead. Null or undefined when there is no collapsed selection in the thought. */

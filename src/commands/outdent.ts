@@ -2,9 +2,9 @@ import Command from '../@types/Command'
 import { outdentActionCreator as outdent } from '../actions/outdent'
 import OutdentIcon from '../components/icons/OutdentIcon'
 import selectedPaths from '../selectors/selectedPaths'
+import thoughtCursor from '../selectors/thoughtCursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 import moveCursorBackward from './moveCursorBackward'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const outdentCommand = {
   id: 'outdent',

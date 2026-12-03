@@ -15,12 +15,12 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isPending from '../selectors/isPending'
 import simplifyPath from '../selectors/simplifyPath'
 import someDescendants from '../selectors/someDescendants'
+import thoughtCursor from '../selectors/thoughtCursor'
 import exportPhrase from '../util/exportPhrase'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import strip from '../util/strip'
 import trimBullet from '../util/trimBullet'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Pulls any pending descendants for the given thought IDs, exports them to plain text, copies to clipboard, and returns data for constructing the alert message. */
 const copyThoughts = async (ids: ThoughtId[], dispatch: Dispatch, getState: () => State): Promise<string> => {

@@ -5,10 +5,10 @@ import { TUTORIAL_STEP_START } from '../constants'
 import { firstVisibleChild } from '../selectors/getChildren'
 import getRootPath from '../selectors/getRootPath'
 import getSetting from '../selectors/getSetting'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /**
  * Creates a new grandchild at the first visible subthought of the cursor. When there is no cursor, the root stands in for it, so the new thought is created in the first visible child of the root.

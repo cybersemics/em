@@ -5,12 +5,12 @@ import { importFilesActionCreator as importFiles } from '../actions/importFiles'
 import ImportIcon from '../components/icons/ImportIcon'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
+import thoughtCursor from '../selectors/thoughtCursor'
 import conjunction from '../util/conjunction'
 import head from '../util/head'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** The file extensions that importFiles reads as markdown, html, rtf, or plain or indented text. */
 const EXTENSIONS = ['.txt', '.text', '.md', '.markdown', '.html', '.htm', '.rtf']

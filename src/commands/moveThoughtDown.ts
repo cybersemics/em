@@ -2,10 +2,10 @@ import Command from '../@types/Command'
 import { moveThoughtDownActionCreator as moveThoughtDown } from '../actions/moveThoughtDown'
 import MoveThoughtDownIcon from '../components/icons/MoveThoughtDownIcon'
 import nextSibling from '../selectors/nextSibling'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const moveThoughtDownCommand = {
   id: 'moveThoughtDown',

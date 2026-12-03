@@ -4,10 +4,10 @@ import Thunk from '../@types/Thunk'
 import setDescendant from '../actions/setDescendant'
 import * as selection from '../device/selection'
 import pathToThought from '../selectors/pathToThought'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import stripTags from '../util/stripTags'
 import deleteAttribute from './deleteAttribute'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Sets the bullet color of the cursor. */
 const bulletColor = (

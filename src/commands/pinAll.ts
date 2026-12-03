@@ -14,10 +14,10 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns true if =children contains child attribute settings other than =pin. */
 const hasNonPinChildrenAttribute = (state: State, childrenAttributeId: ThoughtId | null) =>

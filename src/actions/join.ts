@@ -8,6 +8,7 @@ import getNextRank from '../selectors/getNextRank'
 import getThoughtById from '../selectors/getThoughtById'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -18,7 +19,6 @@ import deleteThought from './deleteThought'
 import editThought from './editThought'
 import editableRender from './editableRender'
 import moveThought from './moveThought'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Trailing hyphen that should be removed when joining block formatted text from print or pdf. */
 const REGEX_HYPHEN = /-$/

@@ -17,12 +17,12 @@ import isTableCol2 from '../selectors/isTableCol2'
 import prevSibling from '../selectors/prevSibling'
 import prevTableCousin from '../selectors/prevTableCousin'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
 import parentOf from '../util/parentOf'
 import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const cursorUpCommand = {
   id: 'cursorUp',

@@ -4,8 +4,8 @@ import { addMulticursorActionCreator as addMulticursor } from '../actions/addMul
 import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import NewSubthoughtAboveIcon from '../components/icons/NewSubthoughtAboveIcon'
-import isDocumentEditable from '../util/isDocumentEditable'
 import thoughtCursor from '../selectors/thoughtCursor'
+import isDocumentEditable from '../util/isDocumentEditable'
 
 const exec = newThought({ insertNewSubthought: true, insertBefore: true })
 

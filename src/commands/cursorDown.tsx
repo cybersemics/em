@@ -18,12 +18,12 @@ import nextSibling from '../selectors/nextSibling'
 import nextTableCousin from '../selectors/nextTableCousin'
 import nextThought from '../selectors/nextThought'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
 import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const cursorDownCommand = {
   id: 'cursorDown',

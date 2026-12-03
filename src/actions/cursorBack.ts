@@ -7,12 +7,12 @@ import searchReducer from '../actions/search'
 import setCursor from '../actions/setCursor'
 import expandThoughts from '../selectors/expandThoughts'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import isAbsolute from '../util/isAbsolute'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import toggleAbsoluteContext from './toggleAbsoluteContext'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Replaces the multiselect with the parents of each selected thought. Parents shared by multiple selected thoughts are selected once, since the multicursor set is keyed by path. */
 const multicursorBack = (state: State): State => {

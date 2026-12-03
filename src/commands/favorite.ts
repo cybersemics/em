@@ -6,10 +6,10 @@ import FavoritesIcon from '../components/icons/FavoritesIcon'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const favorite = {
   id: 'favorite',

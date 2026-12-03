@@ -6,12 +6,12 @@ import { TUTORIAL2_STEP_CONTEXT_VIEW_TOGGLE } from '../constants'
 import expandThoughts from '../selectors/expandThoughts'
 import getContexts from '../selectors/getContexts'
 import getSetting from '../selectors/getSetting'
+import thoughtCursor from '../selectors/thoughtCursor'
 import heldKeysStore from '../stores/heldKeysStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import hashPath from '../util/hashPath'
 import headValue from '../util/headValue'
 import reducerFlow from '../util/reducerFlow'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Toggles the context view on a given thought. */
 const toggleContextView = (state: State): State => {

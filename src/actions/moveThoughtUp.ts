@@ -11,13 +11,13 @@ import getRankBefore from '../selectors/getRankBefore'
 import getThoughtBefore from '../selectors/getThoughtBefore'
 import prevSibling from '../selectors/prevSibling'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface moveThoughtUpPayload {
   /** The caret offset within the cursor thought, read from the document before the move. */

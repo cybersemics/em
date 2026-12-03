@@ -5,9 +5,9 @@ import { HOME_PATH } from '../constants'
 import attributeEquals from '../selectors/attributeEquals'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const proseViewCommand = {
   id: 'proseView',

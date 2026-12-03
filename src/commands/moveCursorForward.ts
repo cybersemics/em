@@ -6,9 +6,9 @@ import { getAllChildren } from '../selectors/getChildren'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 interface CursorDown {
   type: 'cursorDown'

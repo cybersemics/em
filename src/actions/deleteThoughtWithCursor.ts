@@ -7,6 +7,7 @@ import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import hashPath from '../util/hashPath'
@@ -16,7 +17,6 @@ import once from '../util/once'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Given a path to a thought within the context view (a/m~/b), find the associated thought (b/m). This is nontrivial since the associated thought (b/m) is a different Lexeme instance than the context view thought (a/m). */
 const getContext = (state: State, path: Path) => {

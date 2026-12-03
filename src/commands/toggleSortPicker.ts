@@ -5,10 +5,10 @@ import { getChildrenRanked, getSortComparator, isVisible } from '../selectors/ge
 import getSortPreference from '../selectors/getSortPreference'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isEmptyOrEmojiOnly from '../util/isEmptyOrEmojiOnly'
 import isRoot from '../util/isRoot'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 const toggleSortCommand = {
   id: 'toggleSortPicker',

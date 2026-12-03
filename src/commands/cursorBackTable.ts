@@ -3,10 +3,10 @@ import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import BackIcon from '../components/icons/BackIcon'
 import * as selection from '../device/selection'
 import isTableCol2 from '../selectors/isTableCol2'
+import thoughtCursor from '../selectors/thoughtCursor'
 import heldKeysStore from '../stores/heldKeysStore'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Moves the cursor from a table column-two thought to its parent (column one) when ArrowLeft is pressed with the caret at the beginning of the thought. The caret lands at the end of the column-one thought, continuing the leftward motion. Otherwise permits the default browser caret movement within the thought. */
 const cursorBackTableCommand = {

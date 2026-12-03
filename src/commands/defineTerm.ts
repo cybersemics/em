@@ -16,12 +16,12 @@ import getPrevRank from '../selectors/getPrevRank'
 import getThoughtById from '../selectors/getThoughtById'
 import selectedPaths from '../selectors/selectedPaths'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import requestAiDisclosure from '../util/aiDisclosure'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import strip from '../util/strip'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** The immutable input captured for one thought in a Define Term request. */
 interface DefinitionRequest {

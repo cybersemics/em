@@ -15,6 +15,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import ellipsize from '../util/ellipsize'
@@ -28,7 +29,6 @@ import reducerFlow from '../util/reducerFlow'
 import archiveThought from './archiveThought'
 import { errorActionCreator as error } from './error'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Deletes an empty thought or merges two siblings if deleting from the beginning of a thought. */
 const deleteEmptyThought = (state: State): State => {

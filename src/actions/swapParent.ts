@@ -8,6 +8,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import keyValueBy from '../util/keyValueBy'
@@ -15,7 +16,6 @@ import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import alert from './alert'
 import setCursor from './setCursor'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Meta attributes that describe the thought they belong to rather than its children, so they stay with their thought when it swaps with its parent instead of keeping their position. Every other attribute (=note, =pin, =sort, =view, ...) keeps its position, since it shapes the tree and its expansion. =done marks the thought as completed (#6005), and =favorite lists the thought itself in Favorites (#3725). */
 const ATTRIBUTES_KEPT_WITH_THOUGHT = new Set(['=done', '=favorite'])

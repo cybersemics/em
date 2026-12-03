@@ -5,6 +5,7 @@ import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import getThoughtById from '../selectors/getThoughtById'
 import selectionOffsets from '../selectors/selectionOffsets'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
@@ -12,7 +13,6 @@ import splitFormattedValue from '../util/splitFormattedValue'
 import alert from './alert'
 import editThought from './editThought'
 import newThought from './newThought'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Extract the selection as child thought. */
 export interface extractSubthoughtPayload {

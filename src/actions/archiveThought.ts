@@ -20,6 +20,7 @@ import nextSibling from '../selectors/nextSibling'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import splitChain from '../selectors/splitChain'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import equalThoughtValue from '../util/equalThoughtValue'
@@ -32,7 +33,6 @@ import pathToContext from '../util/pathToContext'
 import reducerFlow from '../util/reducerFlow'
 import unroot from '../util/unroot'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Returns path to the archive of the given context. */
 export const pathAndRankToArchive = (

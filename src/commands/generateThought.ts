@@ -18,6 +18,7 @@ import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import requestAiDisclosure from '../util/aiDisclosure'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
@@ -25,7 +26,6 @@ import isDocumentEditable from '../util/isDocumentEditable'
 import isURL from '../util/isURL'
 import parentOf from '../util/parentOf'
 import pathToContext from '../util/pathToContext'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Fetches the title of a webpage from its URL. */
 const fetchWebpageTitle = async (url: string): Promise<string | null> => {
@@ -316,7 +316,9 @@ const generateThought = {
   // A thought already generating cannot be generated again. Checked here rather than in exec so that the invocation does not count as a success. Each multicursor thought already generating is skipped by generateThoughtAtPaths instead.
   canExecute: state => {
     const cursor = thoughtCursor(state)
-    return isDocumentEditable() && (hasMulticursor(state) || (!!cursor && !getThoughtById(state, head(cursor))?.generating))
+    return (
+      isDocumentEditable() && (hasMulticursor(state) || (!!cursor && !getThoughtById(state, head(cursor))?.generating))
+    )
   },
   exec: async (dispatch, getState, e, commandContext) => {
     const state = getState()

@@ -11,6 +11,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import createId from '../util/createId'
@@ -28,7 +29,6 @@ import alert from './alert'
 import createThought from './createThought'
 import moveThought from './moveThought'
 import setCursor from './setCursor'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 export interface categorizePayload {
   /** The value of the new category. Default: '' (an empty category for the user to fill in). */

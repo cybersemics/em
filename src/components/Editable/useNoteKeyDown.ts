@@ -10,9 +10,10 @@ import commandEmitter from '../../stores/commandEmitter'
  *
  * - Escape and ArrowUp return the caret to the end of the thought the note belongs to.
  * - ArrowDown moves the cursor on from the thought the note belongs to, to its first child or the next thought.
- * - Backspace in an empty note deletes the note and returns the caret to the thought. In a non-empty note it only edits
- *   the note's text, which the browser does natively, so it is kept from the global Backspace command, which would
- *   otherwise merge, delete, or outdent (#6345).
+ * - Backspace in an empty note deletes the note and returns the caret to the thought.
+ *
+ * Backspace in a non-empty note only edits the note's text, which the browser does natively, so it is kept from the
+ * global Backspace command, which would otherwise merge, delete, or outdent (#6345).
  *
  * Only unmodified keys are handled. A chord that includes a command modifier belongs to a command (e.g. Cmd + Shift +
  * ArrowDown is Move Thought Down), which executeCommand runs on the thought the note belongs to (#4954).

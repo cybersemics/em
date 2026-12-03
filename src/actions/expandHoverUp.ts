@@ -5,13 +5,13 @@ import Thunk from '../@types/Thunk'
 import Timer from '../@types/Timer'
 import { AlertType, EXPAND_HOVER_DELAY, LongPressState } from '../constants'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import visibleDistanceAboveCursor from '../selectors/visibleDistanceAboveCursor'
 import ministore from '../stores/ministore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import equalPath from '../util/equalPath'
 import isDescendantPath from '../util/isDescendantPath'
 import parentOf from '../util/parentOf'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Set status of hover expand top. */
 const expandHoverUp = (state: State, { path }: { path?: Path | null }): State => ({

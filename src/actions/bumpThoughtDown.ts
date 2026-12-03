@@ -17,6 +17,7 @@ import getRankBefore from '../selectors/getRankBefore'
 import getSortedRank from '../selectors/getSortedRank'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
@@ -28,7 +29,6 @@ import reducerFlow from '../util/reducerFlow'
 import splitEmojiPrefix from '../util/splitEmojiPrefix'
 import alert from './alert'
 import categorize from './categorize'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Clears a thought's text, moving it to its first child. If multiple thoughts are selected, bumps their parent down and moves the selected thoughts into the new thought. */
 const bumpThoughtDown = (state: State, { paths, simplePath }: { paths?: Path[]; simplePath?: SimplePath }): State => {

@@ -4,9 +4,9 @@ import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } f
 import { showModalActionCreator as showModal } from '../actions/showModal'
 import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import requestAiDisclosure from '../util/aiDisclosure'
 import isDocumentEditable from '../util/isDocumentEditable'
-import thoughtCursor from '../selectors/thoughtCursor'
 
 /** Generates and cycles emoji for the current thought using AI. */
 const generateEmoji = {
