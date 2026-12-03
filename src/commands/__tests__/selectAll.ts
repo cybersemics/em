@@ -9,6 +9,7 @@ import indentCommand from '../indent'
 import outdentCommand from '../outdent'
 import selectAllCommand from '../selectAll'
 import swapGrandparentCommand from '../swapGrandparent'
+import swapNoteCommand from '../swapNote'
 import swapParentCommand from '../swapParent'
 
 beforeEach(initStore)
@@ -85,6 +86,23 @@ describe('chained commands', () => {
 
     const selectAllSwapGrandparent = chainCommand(selectAllCommand, swapGrandparentCommand)
     expect(selectAllSwapGrandparent.canExecute!(store.getState())).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('disables Swap Note when there are several siblings', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - p
+            - a
+            - b
+        `,
+      }),
+      setCursor(['p', 'b']),
+    ])
+
+    const selectAllSwapNote = chainCommand(selectAllCommand, swapNoteCommand)
+    expect(selectAllSwapNote.canExecute!(store.getState())).toBe(false)
   })
 
   it('enables Outdent on a nested level', () => {
