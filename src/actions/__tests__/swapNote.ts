@@ -251,3 +251,30 @@ it('keeps duplicate siblings when note is converted to an identical thought (no 
 
   expectPathToEqual(stateNew, stateNew.cursor, ['a', 'b'])
 })
+
+it.each([
+  { attribute: '=readonly', restriction: 'read-only' },
+  { attribute: '=uneditable', restriction: 'unextendable' },
+])('keeps both thoughts whole in the $restriction alert when converting to a note', ({ attribute, restriction }) => {
+  const text = `
+  - a parent thought far longer than sixteen characters
+    - ${attribute}
+    - a child thought far longer than sixteen characters`
+
+  const stateNew = reducerFlow([
+    importText({ text }),
+    setCursor([
+      'a parent thought far longer than sixteen characters',
+      'a child thought far longer than sixteen characters',
+    ]),
+    swapNote,
+  ])(initialState())
+
+  expect(stateNew.alert?.value).toEqual([
+    '"',
+    { thought: 'a parent thought far longer than sixteen characters' },
+    `" is ${restriction} so "`,
+    { thought: 'a child thought far longer than sixteen characters' },
+    '" cannot be converted to a note.',
+  ])
+})
