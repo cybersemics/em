@@ -281,8 +281,13 @@ const findUniqueTags = (nodes: Element[]): string[] => {
 /** Generates dynamic regex expression. */
 const generateRegexToMatchTags = (tags: string[]): RegExp => new RegExp(`</?(?:${tags.join('|')})>`, 'gim')
 
+/** Matches the start of a list whose first <li> is followed by another <li> without being closed. Chrome adds the extra <li> when copying a list whose last bullet is empty. */
+const REGEX_UNCLOSED_FIRST_LI = /(<[uo]l\b[^>]*>\s*)<li\b[^>]*>\s*(?=<li\b)/gi
+
 /** Parses input HTML and saves in JSON array using Himalaya. */
-const htmlToJson = (html: string) => {
+const htmlToJson = (htmlOriginal: string) => {
+  // This must be done before parsing, since himalaya closes the <li>, after which it is the same as an empty bullet (#2826).
+  const html = htmlOriginal.replace(REGEX_UNCLOSED_FIRST_LI, '$1')
   const nodes = parse(html) as Element[]
 
   const tags = findUniqueTags(nodes)

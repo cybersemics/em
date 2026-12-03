@@ -72,6 +72,21 @@ it('import a list item that contains only a line break as an empty thought', asy
 `)
 })
 
+// https://github.com/cybersemics/em/issues/2826
+// Chrome starts the HTML of a copied list whose last bullet is empty with an extra, unclosed <li>.
+it('import a list with an empty last bullet copied from Chrome on Windows', async () => {
+  const actual = await importExport(`<html>
+<body>
+<!--StartFragment--><ul style="color: rgb(0, 0, 0); font-size: medium;"><li><li>a</li><li>b</li><li><br></li></ul><!--EndFragment-->
+</body>
+</html>`)
+  expect(actual).toBe(`
+- a
+- b
+- ${''}
+`)
+})
+
 it('alternating nested lists', async () => {
   const actual = await importExport(`
 <li>a
