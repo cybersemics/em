@@ -9,8 +9,8 @@ import getRankAfter from '../selectors/getRankAfter'
 import isContextViewActive from '../selectors/isContextViewActive'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
+import alertMessage from '../util/alertMessage'
 import appendToPath from '../util/appendToPath'
-import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import isEM from '../util/isEM'
@@ -36,11 +36,11 @@ const outdent = (state: State, { selectionOffset }: outdentPayload = {}): State 
   // cancel if parent is readonly or unextendable
   else if (findDescendant(state, head(parentOf(cursor)), '=readonly')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" is read-only so "${ellipsize(headValue(state, cursor))}" may not be de-indented.`,
+      value: alertMessage`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" may not be de-indented.`,
     })
   } else if (findDescendant(state, head(parentOf(cursor)), '=unextendable')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" is unextendable so "${ellipsize(headValue(state, cursor))}" may not be de-indented.`,
+      value: alertMessage`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" may not be de-indented.`,
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {
