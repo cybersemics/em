@@ -28,6 +28,7 @@ const AlertMessage: FC<{ parts: AlertPart[] }> = ({ parts }) => (
       ) : (
         <span
           key={i}
+          data-testid='alert-thought'
           className={css({
             flexShrink: 1,
             minWidth: 0,
