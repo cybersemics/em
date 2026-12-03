@@ -8,6 +8,7 @@ import { toggleMulticursorAtFirstMatchActionCreator as toggleMulticursor } from 
 import indentCommand from '../indent'
 import outdentCommand from '../outdent'
 import selectAllCommand from '../selectAll'
+import swapGrandparentCommand from '../swapGrandparent'
 import swapNoteCommand from '../swapNote'
 import swapParentCommand from '../swapParent'
 
@@ -67,6 +68,24 @@ describe('chained commands', () => {
 
     const selectAllSwapParent = chainCommand(selectAllCommand, swapParentCommand)
     expect(selectAllSwapParent.canExecute!(store.getState())).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('disables Swap Grandparent when there are several siblings', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - g
+            - p
+              - a
+              - b
+        `,
+      }),
+      setCursor(['g', 'p', 'b']),
+    ])
+
+    const selectAllSwapGrandparent = chainCommand(selectAllCommand, swapGrandparentCommand)
+    expect(selectAllSwapGrandparent.canExecute!(store.getState())).toBe(false)
   })
 
   // https://github.com/cybersemics/em/issues/5874
