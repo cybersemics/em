@@ -8,6 +8,7 @@ import { DELETE_VIBRATE_DURATION } from '../constants'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteOwner from '../selectors/noteOwner'
 import resolveNotePath from '../selectors/resolveNotePath'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
@@ -15,7 +16,6 @@ import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
-import noteOwner from '../selectors/noteOwner'
 
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState) => {
@@ -27,15 +27,14 @@ const exec: Command['exec'] = (dispatch, getState) => {
   if (cursor) {
     if (isEM(cursor) || isRoot(cursor)) {
       dispatch(error({ value: `The "${isEM(cursor) ? 'em' : 'home'} context" cannot be archived.` }))
-    } else if (findDescendant(state, head(cursor), '=readonly')) {
-      const cursorThought = getThoughtById(state, head(cursor))
+    } else if (findDescendant(state, head(owner ?? cursor), '=readonly')) {
+      const cursorThought = getThoughtById(state, head(owner ?? cursor))
       if (!cursorThought) return
       dispatch(error({ value: `"${ellipsize(cursorThought.value)}" is read-only and cannot be archived.` }))
     } else if (owner) {
-      const path = owner
       // At a minimum, this resolves to a path when =note is present.
       // If =path is present, this resolves to a path with =note/=path structure.
-      const targetPath = resolveNotePath(state, path)
+      const targetPath = resolveNotePath(state, owner)
       if (!targetPath) return
 
       dispatch(archiveThought({ path: targetPath }))

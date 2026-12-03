@@ -1,9 +1,12 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
 import { executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
+import noteCursorPath from '../../selectors/noteCursorPath'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
+import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import archiveCommand from '../archive'
@@ -11,6 +14,74 @@ import archiveCommand from '../archive'
 beforeEach(initStore)
 
 describe('archive', () => {
+  describe('caret in a note', () => {
+    /** Imports the text, moves the caret into the note of the thought in the given context, and executes Archive. */
+    const archiveFromNote = (text: string, context: string[]) => {
+      store.dispatch(importText({ text }))
+      const state = store.getState()
+      store.dispatch(setCursorByPath({ path: noteCursorPath(state, contextToPathOrThrow(state, context, 'archive')) }))
+      executeCommandWithMulticursor(archiveCommand, { store })
+    }
+
+    it('archives the note rather than the thought it belongs to', () => {
+      archiveFromNote(
+        `
+          - a
+            - =note
+              - Note
+        `,
+        ['a'],
+      )
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - =archive
+      - =note
+        - Note`)
+    })
+
+    it.each([
+      [
+        'a literal note',
+        `- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - Note`,
+        ['a'],
+      ],
+      [
+        'a path-based note',
+        `- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - =path
+        - b
+    - b
+      - Note`,
+        ['a'],
+      ],
+      [
+        'an inherited note',
+        `- ${HOME_TOKEN}
+  - p
+    - =children
+      - =note
+        - Note
+    - a
+      - =readonly`,
+        ['p', 'a'],
+      ],
+    ])('does not archive %s of a read-only thought', (_description, text, context) => {
+      // Import the outline without its root, which is kept in the expected export.
+      archiveFromNote(text.split('\n').slice(1).join('\n'), context)
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(text)
+      expect(store.getState().error).toBe('"a" is read-only and cannot be archived.')
+    })
+  })
+
   describe('multicursor', () => {
     it('archives multiple thoughts', async () => {
       store.dispatch([
