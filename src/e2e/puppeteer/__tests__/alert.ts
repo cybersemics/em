@@ -35,7 +35,37 @@ describe('alert', () => {
 
     expect(cancelCenter).toBeCloseTo(alertCenter, 0)
   })
-  it('shrinks only the thoughts when an alert with two thoughts is wider than a narrow screen', async () => {
+
+  it('shows short thoughts in full in a two-thought alert on a narrow screen', async () => {
+    await page.setViewport({ width: 375, height: 812 })
+    await paste(`
+      - Trip
+        - =readonly
+        - a
+        - Book dinner
+    `)
+
+    await clickThought('Book dinner')
+    await press('Tab')
+    await waitForAlert('may not be indented.')
+
+    const { alertRight, text, thoughtsClipped, viewportWidth } = await page.evaluate(() => {
+      const content = document.querySelector('[data-testid="alert-content"]')!
+      const thoughts = Array.from(content.querySelectorAll('[data-testid="alert-thought"]'))
+      return {
+        alertRight: content.parentElement!.getBoundingClientRect().right,
+        text: content.textContent,
+        thoughtsClipped: thoughts.map(thought => thought.scrollWidth > thought.clientWidth),
+        viewportWidth: window.innerWidth,
+      }
+    })
+
+    expect(text).toBe('"Trip" is read-only so "Book dinner" may not be indented.')
+    expect(thoughtsClipped).toEqual([false, false])
+    expect(alertRight).toBeLessThanOrEqual(viewportWidth)
+  })
+
+  it('cuts each long thought to one line in a two-thought alert on a narrow screen', async () => {
     await page.setViewport({ width: 375, height: 812 })
     await paste(`
       - a parent thought that is far too long to fit on a narrow screen
@@ -48,21 +78,21 @@ describe('alert', () => {
     await press('Tab')
     await waitForAlert('may not be indented.')
 
-    const { alertRight, lineOverflows, thoughtsClipped, viewportWidth } = await page.evaluate(() => {
+    const { alertRight, fontSize, thoughtHeights, thoughtsClipped, viewportWidth } = await page.evaluate(() => {
       const content = document.querySelector('[data-testid="alert-content"]')!
-      const line = content.querySelector('[data-alert-line]')!
       const thoughts = Array.from(content.querySelectorAll('[data-testid="alert-thought"]'))
       return {
         alertRight: content.parentElement!.getBoundingClientRect().right,
-        lineOverflows: line.scrollWidth > line.clientWidth,
+        fontSize: parseFloat(getComputedStyle(content).fontSize),
+        thoughtHeights: thoughts.map(thought => thought.getBoundingClientRect().height),
         thoughtsClipped: thoughts.map(thought => thought.scrollWidth > thought.clientWidth),
         viewportWidth: window.innerWidth,
       }
     })
 
-    // Both thoughts shrink, and the line does not overflow, so the text around them stays whole.
+    // Each thought is cut with an ellipsis instead of wrapping, so it is one line high, well under two lines of text.
     expect(thoughtsClipped).toEqual([true, true])
-    expect(lineOverflows).toBe(false)
+    thoughtHeights.forEach(height => expect(height).toBeLessThan(fontSize * 2))
     expect(alertRight).toBeLessThanOrEqual(viewportWidth)
   })
 })
