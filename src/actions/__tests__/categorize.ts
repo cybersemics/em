@@ -369,7 +369,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toBe(`"m" is ${restriction} so "x" cannot be categorized.`)
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'x' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
   })
@@ -394,7 +400,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toBe(`"m" is ${restriction} so "x" cannot be categorized.`)
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'x' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     // Only the alert may change: preserve the tree, cursor, selection, and active Context Views.
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
@@ -420,7 +432,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toBe(`"m" is ${restriction} so "y" cannot be categorized.`)
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'y' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
   })
@@ -448,7 +466,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toBe(`"m" is ${restriction} so "x" cannot be categorized.`)
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'x' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
   })
