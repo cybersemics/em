@@ -17,7 +17,7 @@ const touchStore = ministore({
   pressInEmptyThought: false,
   /** Whether the user is touchmoving, so that a touchend can be told apart from a tap or a drag. Not related to react-dnd. */
   touching: false,
-  /** Set when a completed touch has already handled its intended cursor behavior, and cleared on the next touchstart. While set, cursor-producing events on an editable belong to the completed touch: browsers can synthesize them after touchend called preventDefault, or after drag cleanup has finished. A legitimate tap always begins with a new touchstart, which clears the flag first. */
+  /** Set when a completed touch has already handled its intended cursor behavior, and cleared on the next touchstart or mouse or pen pointerdown. While set, cursor-producing events on an editable or a bullet belong to the completed touch: browsers can synthesize them after touchend called preventDefault, or after drag cleanup has finished. A legitimate tap always begins with a new touchstart, and a legitimate click with a mouse or pen pointerdown, either of which clears the flag first. */
   suppressCursorAfterTouch: false,
 })
 

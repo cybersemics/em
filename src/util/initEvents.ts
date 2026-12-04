@@ -458,9 +458,14 @@ const initEvents = (store: Store<State, any>) => {
    * rejected by the tap and mousedown handlers and the cursor could no longer be moved. The terminating
    * tap/click of a multi-touch gesture is unaffected, because the compatibility mousedown/click a touch
    * synthesizes is dispatched without a preceding pointerdown of type mouse. See #4233.
+   *
+   * For the same reason it clears the cursor-event suppression that a completed touch leaves behind (see
+   * touchStore.suppressCursorAfterTouch), which is otherwise only cleared by the next touchstart.
    */
   const onPointerDown = (e: PointerEvent) => {
-    if (e.pointerType !== 'touch') multitouchStore.update(false)
+    if (e.pointerType === 'touch') return
+    multitouchStore.update(false)
+    touchStore.update({ suppressCursorAfterTouch: false })
   }
 
   /** The geometry of the last viewport entry written to the debug log, so that resize events that change nothing it records do not flood the log. */

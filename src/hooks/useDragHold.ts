@@ -5,8 +5,10 @@ import SimplePath from '../@types/SimplePath'
 import { alertActionCreator as alert } from '../actions/alert'
 import { longPressActionCreator as longPress } from '../actions/longPress'
 import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/toggleMulticursor'
+import { isTouch } from '../browser'
 import { AlertType, LongPressState } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
+import touchStore from '../stores/touchStore'
 import debugLog from '../util/debugLog'
 import isCommandKey from '../util/isCommandKey'
 import useLongPress from './useLongPress'
@@ -60,6 +62,13 @@ const useDragHold = ({
         })
 
         if (state.longPress === LongPressState.DragHold) {
+          // A press that outlasts the long press delay but not the browser's own long press timeout is still a tap to the
+          // browser, which dispatches its compatibility click after touchend. That click can arrive after this deferred
+          // callback has already ended DragHold and selected the thought, so dragHold alone cannot identify it, and a
+          // click on the bullet or the thought would toggle the new selection straight off again (#6468). Suppress cursor
+          // events until the next touchstart, as endDrag does for a drag release.
+          if (isTouch) touchStore.update({ suppressCursorAfterTouch: true })
+
           if (!hasMulticursor(state)) dispatch(alert(null))
           if (toggleMulticursorOnLongPress && !multiselectModifier && !cancelled)
             dispatch(toggleMulticursor({ path: simplePath }))
