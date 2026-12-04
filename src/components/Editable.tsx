@@ -732,6 +732,11 @@ const Editable = ({
         // e.preventDefault() does not work
         // disabled={readonly} removes contenteditable property
 
+        // An input that changes nothing saved, such as whitespace typed at either end, is discarded first by Undo (#6347).
+        editableSyncStore.update({
+          unsavedInput: newValue === oldValue ? { undoPatches: state.undoPatches, offset: cursorOffset } : null,
+        })
+
         if (newValue === oldValue) {
           if (contentRef.current) {
             contentRef.current.style.opacity = '1.0'
@@ -915,6 +920,9 @@ const Editable = ({
       // re-render of the editable (e.g. undoing the autocorrect) leaves the caret at the beginning of the thought
       // (#4692).
       if (editableSyncStore.getState().suppressBlurSync) return
+
+      // Leaving the editable drops its unsaved input below, so Undo has none to discard.
+      editableSyncStore.update({ unsavedInput: null })
 
       // update the ContentEditable if the new scrubbed value is different (i.e. stripped, space after emoji added, etc)
       // they may intentionally become out of sync during editing if the value is modified programmatically (such as trim) in order to avoid reseting the caret while the user is still editing
