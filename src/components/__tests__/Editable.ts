@@ -75,6 +75,26 @@ it('"paste" from clipboard app with a trailing blank line', async () => {
     - n`)
 })
 
+// https://github.com/cybersemics/em/issues/2826
+it('"paste" from clipboard app with a blank line between subthoughts', async () => {
+  act(() => {
+    windowEvent('keydown', { key: 'Enter' })
+  })
+
+  const editable = (await findThoughtByText(''))!
+  expect(editable).toBeVisible()
+
+  editable.innerHTML = '- a<div>  - m</div><div><br></div><div>  - n</div>'
+  fireEvent.input(editable, { bubbles: true })
+  await act(vi.runAllTimersAsync)
+
+  const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+  expect(exported).toEqual(`- ${HOME_TOKEN}
+  - a
+    - m
+    - n`)
+})
+
 it('"paste" from clipboard app into non-empty thought', async () => {
   act(() => {
     windowEvent('keydown', { key: 'Enter' })

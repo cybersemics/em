@@ -281,13 +281,27 @@ const findUniqueTags = (nodes: Element[]): string[] => {
 /** Generates dynamic regex expression. */
 const generateRegexToMatchTags = (tags: string[]): RegExp => new RegExp(`</?(?:${tags.join('|')})>`, 'gim')
 
-/** Matches the start of a list whose first <li> is followed by another <li> without being closed. Chrome adds the extra <li> when copying a list whose last bullet is empty. */
-const REGEX_UNCLOSED_FIRST_LI = /(<[uo]l\b[^>]*>\s*)<li\b[^>]*>\s*(?=<li\b)/gi
+/** Removes the empty <li> that Chrome adds to the start of a copied list whose last bullet is empty. Chrome's own empty bullets contain a <br>, so an <li> without one is not a bullet. */
+const removeStrayFirstLi = (nodes: HimalayaNode[]): HimalayaNode[] =>
+  nodes.map(node => {
+    if (node.type !== 'element') return node
+    const children = removeStrayFirstLi(node.children)
+    const first = children[0]
+    const last = children[children.length - 1]
+    const isStray =
+      (node.tagName === 'ul' || node.tagName === 'ol') &&
+      first?.type === 'element' &&
+      first.tagName === 'li' &&
+      first.children.length === 0 &&
+      last.type === 'element' &&
+      last.tagName === 'li' &&
+      last.children.length > 0 &&
+      last.children.every(isBr)
+    return { ...node, children: isStray ? children.slice(1) : children }
+  })
 
 /** Parses input HTML and saves in JSON array using Himalaya. */
-const htmlToJson = (htmlOriginal: string) => {
-  // This must be done before parsing, since himalaya closes the <li>, after which it is the same as an empty bullet (#2826).
-  const html = htmlOriginal.replace(REGEX_UNCLOSED_FIRST_LI, '$1')
+const htmlToJson = (html: string) => {
   const nodes = parse(html) as Element[]
 
   const tags = findUniqueTags(nodes)
@@ -300,7 +314,7 @@ const htmlToJson = (htmlOriginal: string) => {
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(removeEmptyNodesAndComments(parse(strippedHtml)))
+  const blocks = himalayaToBlock(removeStrayFirstLi(removeEmptyNodesAndComments(parse(strippedHtml))))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 
