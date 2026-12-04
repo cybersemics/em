@@ -29,6 +29,7 @@ const useHideBullet = ({
   env,
   hideBulletProp,
   isEditing: isEditingNode,
+  owner: ownerProp,
   path: pathOfNode,
   simplePath: simplePathOfNode,
   isInContextView,
@@ -38,13 +39,15 @@ const useHideBullet = ({
   env: LazyEnv | undefined
   hideBulletProp: boolean | undefined
   isEditing: boolean
+  /** The thought a note belongs to, or null if the path is not rendered as a note. Read from the state if omitted. */
+  owner?: Path | null
   path: Path
   simplePath: SimplePath
   isInContextView: boolean
   thoughtId: ThoughtId
 }) => {
   const hideBullet = useSelector(state => {
-    const owner = noteOwner(state, pathOfNode)
+    const owner = ownerProp === undefined ? noteOwner(state, pathOfNode) : ownerProp
     const path = owner ?? pathOfNode
     const simplePath = owner ? simplifyPath(state, owner) : simplePathOfNode
     const thoughtId = owner ? head(owner) : thoughtIdOfNode

@@ -35,7 +35,6 @@ import getStyle from '../selectors/getStyle'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import isMultiEditing from '../selectors/isMultiEditing'
-import noteOwner from '../selectors/noteOwner'
 import rootedParentOf from '../selectors/rootedParentOf'
 import col1MaxWidthStore from '../stores/col1MaxWidthStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
@@ -87,6 +86,8 @@ export interface ThoughtContainerProps {
   isHeader?: boolean
   isHovering?: boolean
   isMultiColumnTable?: boolean
+  /** True for the text of a literal note, which is rendered as a thought of its own beneath the thought it belongs to (see TreeThought). */
+  isNote?: boolean
   isPublishChild?: boolean
   // See: ThoughtProps['isVisible']
   isVisible?: boolean
@@ -258,6 +259,7 @@ const ThoughtContainer = ({
   env,
   hideBullet: hideBulletProp,
   isContextPending,
+  isNote,
   isVisible,
   leaf,
   path,
@@ -271,6 +273,10 @@ const ThoughtContainer = ({
 }: ThoughtContainerProps) => {
   const dispatch = useDispatch()
   const thoughtId = head(simplePath)
+  // The thought a note belongs to. A note's path is [thought, =note, text].
+  // Use the path rather than noteOwner, since an archived note is no longer a note in the state while it animates out, and would be rendered as an ordinary thought with a bullet (#5491).
+  const owner = isNote ? parentOf(parentOf(path)) : null
+  const ownerSimplePath = isNote ? parentOf(parentOf(simplePath)) : simplePath
   const children = useSelector<Thought[]>(
     state => (childrenForced ? childIdsToThoughts(state, childrenForced) : getChildrenRanked(state, head(simplePath))),
     // only compare id, value, and rank for re-renders
@@ -318,30 +324,21 @@ const ThoughtContainer = ({
   const publish = useSelector(state => !state.search && publishMode())
   // A note is laid out in the column of the thought it belongs to.
   const isTableCol1 = useSelector(state =>
-    attributeEquals(state, head(rootedParentOf(state, noteOwner(state, simplePath) ?? simplePath)), '=view', 'Table'),
+    attributeEquals(state, head(rootedParentOf(state, ownerSimplePath)), '=view', 'Table'),
   )
   const isTableCol2 = useSelector(state =>
-    attributeEquals(
-      state,
-      head(rootedParentOf(state, parentOf(noteOwner(state, simplePath) ?? simplePath))),
-      '=view',
-      'Table',
-    ),
+    attributeEquals(state, head(rootedParentOf(state, parentOf(ownerSimplePath))), '=view', 'Table'),
   )
   const isInContextView = useSelector(state => isContextViewActive(state, parentOf(path)))
 
-  // The text of a literal note is rendered as a thought of its own, beneath the thought it belongs to (#5491).
-  const isNote = useSelector(state => !!noteOwner(state, path))
   // A note shimmers while the thought it belongs to is generating, e.g. with Define Term.
-  const isOwnerGenerating = useSelector(state => {
-    const owner = noteOwner(state, path)
-    return !!owner && !!getThoughtById(state, head(owner))?.generating
-  })
+  const isOwnerGenerating = useSelector(state => !!owner && !!getThoughtById(state, head(owner))?.generating)
   const hideBulletOfThought = useHideBullet({
     children,
     env,
     hideBulletProp,
     isEditing,
+    owner,
     path,
     simplePath,
     isInContextView,

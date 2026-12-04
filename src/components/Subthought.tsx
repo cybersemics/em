@@ -34,6 +34,7 @@ const Subthought = ({
   depth,
   env,
   isMultiColumnTable,
+  isNote,
   leaf,
   updateSize,
   path,
@@ -50,6 +51,7 @@ const Subthought = ({
   env?: LazyEnv
   indexDescendant: number
   isMultiColumnTable?: boolean
+  isNote?: boolean
   leaf?: boolean
   updateSize?: () => void
   path: Path
@@ -169,6 +171,7 @@ const Subthought = ({
           // isHeader={isHeader}
           isHeader={false}
           isMultiColumnTable={isMultiColumnTable}
+          isNote={isNote}
           isVisible={isVisible}
           updateSize={updateSize}
           path={path}

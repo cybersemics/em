@@ -26,6 +26,7 @@ const TreeNode = ({
   indexDescendant,
   isCursor,
   isEmpty,
+  isNote,
   isTableCol1,
   isTableCol2,
   thoughtKey,
@@ -212,6 +213,7 @@ const TreeNode = ({
             env={env}
             indexDescendant={indexDescendant}
             isMultiColumnTable={false}
+            isNote={isNote}
             leaf={leaf}
             onResize={onResize}
             path={path}

@@ -60,6 +60,7 @@ const VirtualThought = ({
   env,
   indexDescendant,
   isMultiColumnTable,
+  isNote,
   leaf,
   onResize,
   path,
@@ -84,6 +85,7 @@ const VirtualThought = ({
   env?: LazyEnv
   indexDescendant: number
   isMultiColumnTable?: boolean
+  isNote?: boolean
   leaf: boolean
   path: Path
   prevChildId?: ThoughtId
@@ -260,6 +262,7 @@ const VirtualThought = ({
           env={env}
           indexDescendant={indexDescendant}
           isMultiColumnTable={isMultiColumnTable}
+          isNote={isNote}
           leaf={leaf}
           updateSize={updateSize}
           path={path}

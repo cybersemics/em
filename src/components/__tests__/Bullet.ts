@@ -1,10 +1,12 @@
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { isMac } from '../../browser'
+import { executeCommand } from '../../commands'
+import archiveCommand from '../../commands/archive'
 import { HOME_TOKEN, TIMEOUT_LONG_PRESS_THOUGHT } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import { exportContext } from '../../selectors/exportContext'
@@ -276,6 +278,48 @@ describe('render', () => {
 
     // The bullet of a column 1 thought is hidden unless it has the cursor, and a caret in the thought's note counts as the cursor on the thought.
     expect(getBulletByContext(['a', 'b'])).toBeInTheDocument()
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('do not render a bullet on a note while it animates out after being archived', async () => {
+    await dispatch([
+      importText({
+        text: `
+        - a
+          - =note
+            - Note
+      `,
+      }),
+      setCursor(['a', '=note', 'Note']),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      executeCommand(archiveCommand, { store })
+    })
+
+    // The note is still rendered, since its exit animation has not finished.
+    expect(screen.getByText('Note').closest('[aria-label="note"]')).toBeInTheDocument()
+    // Only a has a bullet.
+    expect(document.querySelectorAll('[aria-label="bullet"]').length).toBe(1)
+  })
+
+  it('render a bullet on the text of a note when hidden thoughts are shown', async () => {
+    await dispatch([
+      importText({
+        text: `
+        - a
+          - =note
+            - Note
+      `,
+      }),
+      toggleHiddenThoughts(),
+      setCursor(['a', '=note', 'Note']),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // a, =note, and Note are each rendered as a thought.
+    expect(document.querySelectorAll('[aria-label="bullet"]').length).toBe(3)
   })
 
   // https://github.com/cybersemics/em/issues/3062
