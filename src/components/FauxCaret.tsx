@@ -8,6 +8,7 @@ import { isSafari, isTouch } from '../browser'
 import { getBoundingClientRect } from '../device/selection'
 import useLayoutAnimationFrameEffect from '../hooks/useLayoutAnimationFrameEffect'
 import attributeEquals from '../selectors/attributeEquals'
+import noteComponentOwner from '../selectors/noteComponentOwner'
 import editingValueStore from '../stores/editingValueStore'
 import equalPath from '../util/equalPath'
 
@@ -45,7 +46,10 @@ const FauxCaret = ({
     left?: CSSProperties['left']
   }>(() => (isTouch && isSafari() && caretType === 'positioned' ? { display: 'none' } : {}))
 
-  const isEditingCursor = useSelector(state => state.isKeyboardOpen && equalPath(path, state.cursor))
+  // The caret in a path-based or inherited note is shown by the node of the thought it belongs to (see noteComponentOwner).
+  const isEditingCursor = useSelector(
+    state => state.isKeyboardOpen && equalPath(path, noteComponentOwner(state, state.cursor) ?? state.cursor),
+  )
   const isTableCol1 = useSelector(state => path && attributeEquals(state, head(path), '=view', 'Table'))
 
   // Hide the positioned faux caret when typing occurs.
