@@ -1,5 +1,7 @@
+import { GestureResponderEvent } from 'react-native'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { chainCommand, executeCommand } from '../../commands'
+import { chainCommand, executeCommand, handleGestureEnd } from '../../commands'
+import { AlertType } from '../../constants'
 import store from '../../stores/app'
 import initStore from '../../test-helpers/initStore'
 import multicursorValues from '../../test-helpers/multicursorValues'
@@ -153,5 +155,27 @@ describe('chained commands', () => {
 
     const selectAllOutdent = chainCommand(selectAllCommand, outdentCommand)
     expect(selectAllOutdent.canExecute!(store.getState())).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/6455
+  it('alerts the selected thoughts that block Select All + Indent', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+          - c
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    // Select All (ldr) + Indent (rlr)
+    handleGestureEnd({ sequence: 'ldrlr', e: {} as GestureResponderEvent })
+
+    expect(store.getState().alert).toMatchObject({
+      alertType: AlertType.MulticursorError,
+      value: 'Select All + Indent cannot be executed on 1 of the selected thoughts: "a"',
+    })
   })
 })

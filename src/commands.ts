@@ -963,6 +963,19 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
           }),
         )
         recordLastCommand(secondCommand, commandMetadata, store.getState())
+      } else {
+        // The second command never runs, so it cannot raise its own blocker alert. Judge it against the state that the first command would have left behind, and alert under the chain's label in place of the gesture hint (#6455).
+        const chainedState =
+          chainableCommandInProgressExclusive.chainedState && !chainableCommandInProgressExclusive.isActive?.(state)
+            ? chainableCommandInProgressExclusive.chainedState(state)
+            : state
+        const alerted = store.dispatch(
+          alertCommandBlockers({ ...secondCommand, label: command.label }, { state: chainedState }),
+        )
+        // No thought blocks it on its own, so the selection as a whole does
+        if (!alerted) {
+          store.dispatch(alert(`${command.label} cannot be executed`, { alertType: AlertType.MulticursorError }))
+        }
       }
     } else {
       executeCommandWithMulticursor(command, { event: e, type: 'gesture', store })
