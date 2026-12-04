@@ -137,7 +137,7 @@ A gesture is also always a **single finger**. `MultiGesture` follows only the fi
 
 - **Mobile Command Universe.** If the sequence ends with the `openMobileCommandUniverse` gesture, that command runs.
 - **Chained commands.** If the sequence *starts* with a gesture for a command that has `isChainable` and continues with another command's gesture, and that command's `isChainable` accepts the second command, the two are chained and executed together. The canonical example: `selectAll` chains into any multicursor command, so `<selectAll-gesture><archive-gesture>` archives all selected thoughts in one motion. `newThought` chains only into `outdent`, so New Thought followed by any other command's gesture runs nothing. The gesture menu applies the same check, so it offers exactly the chains that run on release. When the second command's gesture starts with the swipe the first one ends with, the shared swipe is collapsed, so the end of a sequence can name two commands: Select All + Swap Parent (`ldr` + `ul`) collapses to `rul`, the gesture of New Thought (above). The collapsed match is preferred, and the uncollapsed one is used only when the first command does not chain into the collapsed match; `selectAll` excludes `newThoughtAbove` for this reason, so that `ldrul` runs Select All + Swap Parent. `chainCommand(c1, c2)` synthesizes a `Command` whose gesture and label combine both. Both commands execute inside one command transaction whose metadata identifies the combined command, so they produce one undo patch. The chaining code is general; what a chain does around the second command is declared on the first:
-  - **`chainedState`** is the state the first command leaves behind, as a pure function. The chained command's `canExecute` evaluates the second command against it, since the gesture menu previews the chain before the first command has run. For `selectAll` it is `addAllMulticursor`, so a chain that cannot do anything with every sibling selected, such as Select All + Indent, is listed in the gesture menu as disabled and runs neither command on release.
+  - **`chainedState`** is the state the first command leaves behind, as a pure function. The chained command's `canExecute` evaluates the second command against it, since the gesture menu previews the chain before the first command has run. For `selectAll` it is `addAllMulticursor`, so a chain that cannot do anything with every sibling selected, such as Select All + Indent, is listed in the gesture menu as disabled and runs neither command on release. A chain is disabled only through the second command's own `canExecute`: a command whose behavior makes no sense with every sibling selected, such as Indent or Table View, rejects that state whether Select All or a manual selection produced it.
   - **`isActive`** skips the first command when it is already active, since running it again would toggle it off — Select All with every sibling already selected would Deselect All on touch.
   - **`afterChain`** runs after the second command, inside the transaction. `selectAll` clears the multicursor there.
 
@@ -799,6 +799,8 @@ Display subthoughts of the current thought as indented paragraphs.
 Display the current list as a table, with subthoughts rendered in the second column.
 
 Run it with the cursor on one of the list's children, not on the list thought itself: it sets `=view/Table` on the cursor's parent.
+
+It is disabled when every sibling is selected, since it would toggle their shared parent once, the same as Table View alone.
 
 <kbd>Option + Shift + T</kbd>
 
