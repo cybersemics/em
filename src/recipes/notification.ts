@@ -1,4 +1,5 @@
 import { defineSlotRecipe } from '@pandacss/dev'
+import { TOOLBAR_BUTTON_PADDING_TOP } from '../constants'
 
 /** The positioned blur, glow, and content layers shared by notifications. */
 const notificationRecipe = defineSlotRecipe({
@@ -113,6 +114,100 @@ const notificationRecipe = defineSlotRecipe({
           alignItems: 'flex-end',
           textAlign: 'right',
           paddingBottom: '1.5rem',
+        },
+      },
+      // The alert's anchor on a phone: a full-width band at the top of the screen, over the toolbar. It is not
+      // responsive, so it can style the glow slot directly as well as set the rainbow glow's placement variables.
+      top: {
+        container: {
+          top: 0,
+          bottom: 'auto',
+          // There is no blur: the scrim is opaque over the toolbar, so a blur beneath it would cost a backdrop-filter
+          // and show nothing. The scrim blacks out the toolbar, then falls off over the topmost thoughts so the alert
+          // does not crowd them.
+          '& [data-notification-gradient]': {
+            bottom: '-3rem',
+            background: 'linear-gradient(180deg, {colors.bg} 65%, {colors.bgTransparent} 100%)',
+          },
+          '--notification-glow-flip': 'none',
+          '--notification-glow-width': 'calc(100vw + 16px)',
+          '--notification-glow-bottom': 'auto',
+          '--notification-glow-left': 'auto',
+          '--notification-glow-right': '-8px',
+        },
+        // The glow does not follow the content height. It hangs from above the screen so that only the lower part of
+        // the image shows, and from lg it is feathered out at its bottom edge.
+        glow: {
+          top: { base: '-120px', lg: '-180px' },
+          height: {
+            base: 'calc(286px + max({spacing.safeAreaTop}, 32px))',
+            lg: '500px',
+            xl: '800px',
+            '2xl': '62.5vw',
+          },
+          backgroundSize: '200% auto',
+          backgroundPosition: '80% bottom',
+          mixBlendMode: 'screen',
+          mask: {
+            lg: 'linear-gradient(to bottom, black 25%, transparent 80%)',
+            xl: 'linear-gradient(to bottom, black 25%, transparent 42.5%)',
+            '2xl': 'linear-gradient(to bottom, black min(15vw, 256px), transparent min(33vw, 420px))',
+          },
+        },
+        content: {
+          flex: 1,
+          alignItems: 'center',
+          textAlign: 'center',
+          gap: 0,
+          paddingTop: 'calc(max({spacing.safeAreaTop}, 0.75rem) + 0.5rem)',
+          paddingBottom: '1.5rem',
+        },
+      },
+      // The alert's anchor on a tablet or larger, where the toolbar stays in view and usable: the alert sits in the
+      // top-left corner beside it. The container shrinks to the content, so the only region that takes pointer events
+      // is the alert's own text, and the toolbar to its right can still be clicked.
+      'top-left': {
+        container: {
+          top: 0,
+          bottom: 'auto',
+          right: 'auto',
+          // The scrim has no shape of its own here. Alert draws one fitted to its text as the surface's backdrop, which
+          // is rendered in this layer so it fades with the scrim and sits beneath the glow.
+          '& [data-notification-gradient]': {
+            background: 'none',
+          },
+          // The Tip's glow, mirrored so its blue end lights the corner behind the text and it fades through teal to a
+          // dim magenta on the right.
+          '--notification-glow-flip': 'scaleX(-1)',
+          '--notification-glow-width': 'calc(100vw + 16px)',
+          '--notification-glow-bottom': 'auto',
+          '--notification-glow-left': '-8px',
+          '--notification-glow-right': 'auto',
+        },
+        // The glow spans the full width of the screen, over the toolbar, though the content does not. The image is
+        // oversized and hangs from above the screen so that the band through its middle crosses the top of the screen;
+        // its transparent end, which would leave the right side unlit, is pushed offscreen. The mask both dims it to a
+        // faint wash and fades it out downward, since the glow's own opacity is driven inline by the surface's dim.
+        // Matched by pixel samples to the design at 1200×768.
+        glow: {
+          top: '-200px',
+          height: '460px',
+          backgroundSize: '120% auto',
+          backgroundPosition: 'right center',
+          mixBlendMode: 'screen',
+          mask: 'linear-gradient(to bottom, rgb(0 0 0 / 0.6) 45%, transparent 100%)',
+        },
+        content: {
+          alignItems: 'flex-start',
+          textAlign: 'left',
+          gap: 0,
+          // The title starts as far down as the toolbar's icons, which sit below each toolbar button's top padding.
+          // Its line is about as tall as an icon, and both scale with the font size, so their centres stay level at
+          // every font size.
+          paddingTop: `calc({spacing.safeAreaTop} + ${TOOLBAR_BUTTON_PADDING_TOP}px)`,
+          paddingLeft: '50px',
+          paddingRight: '1.5rem',
+          paddingBottom: '1rem',
         },
       },
     },

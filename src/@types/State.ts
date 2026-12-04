@@ -24,7 +24,7 @@ import Tip from './TipId'
 
 interface State {
   absoluteContextTime?: Timestamp
-  /** A dismissable informational popup. See actions/alert.ts and components/Alert.tsx. */
+  /** A dismissable informational popup. See actions/alert.ts and components/Notifications/Alert.tsx. */
   alert?: Alert | null
   archived?: boolean
   authenticated: boolean
