@@ -156,6 +156,7 @@ const initialState = (created: Timestamp = timestamp()) => {
     showUndoSlider: false,
     showDesktopCommandUniverse: false,
     showMobileCommandUniverse: false,
+    showFormattingBar: storageModel.get('formattingBarOpen'),
     showGestureMenu: false,
     showFindBar: false,
     remoteSearch: false,
