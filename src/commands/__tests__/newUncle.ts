@@ -14,6 +14,41 @@ import newUncleCommand from '../newUncle'
 
 beforeEach(initStore)
 
+describe('canExecute', () => {
+  // https://github.com/cybersemics/em/issues/5874
+  it('cannot execute when every selected thought is at the root', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+        `,
+      }),
+      setCursor(['a']),
+      addMulticursor(['a']),
+      addMulticursor(['b']),
+    ])
+
+    expect(newUncleCommand.canExecute!(store.getState())).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('cannot execute when the caret is in the note of a thought at the root', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - Note
+        `,
+      }),
+      setCursor(['a', '=note', 'Note']),
+    ])
+
+    expect(newUncleCommand.canExecute!(store.getState())).toBe(false)
+  })
+})
+
 describe('multicursor', () => {
   it('creates an empty uncle for each selected sibling', () => {
     store.dispatch([
