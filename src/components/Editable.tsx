@@ -169,16 +169,6 @@ const cursorOffsetInitializedStore = ministore(false)
 // catch the synthesized click and short enough that the next tap of a double tap is never mistaken for one.
 const TAP_CLICK_TIMEOUT = 100
 
-/** Converts the HTML that a clipboard app inserts for plain text back to lines of text. Each line after the first is a <div>, and a blank line is a <div> that contains only a <br>. */
-const clipboardInsertToText = (html: string): string => {
-  // A template's content is inert, so it does not run scripts or load images.
-  const template = document.createElement('template')
-  template.innerHTML = html
-  template.content.querySelectorAll('div > br:only-child').forEach(br => br.remove())
-  template.content.querySelectorAll('div').forEach(div => div.replaceWith('\n', ...div.childNodes))
-  return template.innerHTML
-}
-
 /**
  * An editable thought with throttled editing.
  * Use rank instead of headRank(simplePath) as it will be different for context view.
@@ -666,8 +656,8 @@ const Editable = ({
       if (isClipboardInsert) {
         // When inserting plain text, the clipboard app replaces newlines with divs. This results in a mixed format that looks like HTML, but it actually plain text with meaningful whitespace.
         // TODO: What happens when actual HTML is inserted from the clipboard app? It needs to be differentiated from plain text with divs.
-        // TODO: Consider handling this in importData or textToHtml, as onChangeHandler should not contain import logic. Just need to make sure it does not introduce regressions.
-        const text = clipboardInsertToText(incomingValue.slice(oldValue.length))
+        // importData converts the divs back to newlines.
+        const text = incomingValue.slice(oldValue.length)
         debugLog.log('change', () => ({
           branch: 'clipboard',
           isClipboardInsert,
@@ -681,6 +671,7 @@ const Editable = ({
             text,
             rawDestValue: strip(contentRef.current!.innerHTML, { preventTrim: true }),
             transient,
+            isClipboardInsert,
           }),
         )
         return
