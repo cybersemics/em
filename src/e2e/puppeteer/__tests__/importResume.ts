@@ -79,12 +79,13 @@ it('resumes a paste into an empty thought before its next sibling', async () => 
   await press('Enter')
   await waitForEditable('')
 
-  // A single thought is pasted before y, with the rest nested under it. Pasting several thoughts before the same sibling
-  // would put them in reverse order after the refresh (#5471).
-  await setClipboard({ text: `- a\n${outline(children, 1)}` })
+  // Only a is imported before y ahead of the refresh, and its sibling b after it. Importing several thoughts before the
+  // same sibling ahead of the refresh would put them in reverse order (#5471).
+  await setClipboard({ text: `- a\n${outline(children, 1)}\n- b` })
   await press('Insert', { shift: true })
-  // refresh as soon as the first child is shown, while the rest are still being imported
-  await waitForEditable('t1', { timeout: 20000 })
+  // Refresh partway through the children of a, so that both the rest of them and b are imported after the refresh. An
+  // import interrupted after its first thought is covered by the #6298 test.
+  await waitForEditable('t3', { timeout: 20000 })
 
   // Reload on a slow CPU, so that the import resumes before a is loaded. The resumed import then has to load a itself
   // to put the remaining children into it. The resume starts on a timer, which the throttling does not slow down.
@@ -95,7 +96,7 @@ it('resumes a paste into an empty thought before its next sibling', async () => 
     await waitForAlert('Importing from clipboard', { timeout: 60000 })
     // The few thoughts left import quickly enough that the final progress alert can be cleared before it is seen, so
     // wait for the last thought instead.
-    await waitForEditable('t10', { timeout: 90000 })
+    await waitForEditable('b', { timeout: 90000 })
   } finally {
     await page.emulateCPUThrottling(null)
   }
@@ -104,6 +105,7 @@ it('resumes a paste into an empty thought before its next sibling', async () => 
 - x
 - a
 ${outline(children, 1)}
+- b
 - y
 `)
   // the throttled reload and import take longer than the other tests
