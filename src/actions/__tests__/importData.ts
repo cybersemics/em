@@ -87,6 +87,30 @@ it('import a list with an empty last bullet copied from Chrome on Windows', asyn
 `)
 })
 
+// https://github.com/cybersemics/em/issues/2826
+// Only the <li> that Chrome adds is removed, which has no closing tag in a list whose last bullet is closed.
+it.each([
+  ['closing tags', '<ul><li></li><li>a</li><li><br></li></ul>'],
+  ['omitted closing tags', '<ul><li><li>a<li><br></ul>'],
+])('preserve an empty first bullet in a list with %s and an empty last bullet', async (_, html) => {
+  const actual = await importExport(html)
+  expect(actual).toBe(`
+- ${''}
+- a
+- ${''}
+`)
+})
+
+// https://github.com/cybersemics/em/issues/2826
+it('preserve an empty first bullet in a list with omitted closing tags', async () => {
+  const actual = await importExport('<ul><li><li>a<li>b</ul>')
+  expect(actual).toBe(`
+- ${''}
+- a
+- b
+`)
+})
+
 it('alternating nested lists', async () => {
   const actual = await importExport(`
 <li>a
