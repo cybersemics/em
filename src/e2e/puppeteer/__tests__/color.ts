@@ -584,12 +584,13 @@ it('A thought and a note can have the same background color', async () => {
   // set the background color on the thought
   await clickThought('a')
   await clickToolbar('Text Color', 'background color swatches', 'green')
+  // read the thought while it is being edited, before the caret moves into its note
+  const thought = await getEditingText()
 
   // set the background color on the note
   await clickFirstNote()
   await click('[aria-label="background color swatches"] [aria-label="green"]')
 
-  const thought = await getEditingText()
   expect(thought).toBe('<font color="#000000" style="background-color: rgb(0, 214, 136);">a</font>')
 
   const note = await getFirstNoteText()

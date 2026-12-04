@@ -20,6 +20,7 @@ import nextSibling from '../selectors/nextSibling'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import splitChain from '../selectors/splitChain'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import equalThoughtValue from '../util/equalThoughtValue'
@@ -65,7 +66,7 @@ const archiveThought = (
     showAlert?: boolean
   },
 ): State => {
-  const path = pathOption || state.cursor
+  const path = pathOption || thoughtCursor(state)
 
   if (!path) return state
 

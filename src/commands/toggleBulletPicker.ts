@@ -4,6 +4,7 @@ import BulletStyleWithPicker from '../components/icons/BulletStyleWithPicker'
 import getBulletStyle from '../selectors/getBulletStyle'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
 
@@ -17,14 +18,16 @@ const toggleBulletPickerCommand = {
   svg: BulletStyleWithPicker,
   exec: (dispatch, getState) => {
     const state = getState()
-    if (!state.cursor || isRoot(state.cursor)) return
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return
 
     // Toggle the bullet picker dropdown
     dispatch(toggleDropdown({ dropDownType: 'bulletPicker' }))
   },
   isActive: state => {
-    if (!state.cursor || isRoot(state.cursor)) return false
-    const simplePath = simplifyPath(state, rootedParentOf(state, state.cursor))
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return false
+    const simplePath = simplifyPath(state, rootedParentOf(state, cursor))
     return getBulletStyle(state, head(simplePath)) !== null
   },
   isDropdownOpen: state => !!state.showBulletPicker,

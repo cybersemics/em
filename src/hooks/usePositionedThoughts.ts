@@ -130,7 +130,9 @@ const usePositionedThoughts = (
     // Unlike other tables, the root is never rendered as a node in linearizeTree, so it never gets visibleChildrenKeys and its col1 width is never registered below.
     // Register it here, keyed by HOME_TOKEN, from the measured widths of the visible top-level col1 thoughts, so its col2 descendants can be shifted right (see ancestorTableWidths).
     const homeTableCol1Width = treeThoughts.reduce(
-      (accum, node) => (node.depth === 0 && node.isTableCol1 ? Math.max(accum, widths[node.key] || 0) : accum),
+      // A note wraps within the column, so it does not count towards its width.
+      (accum, node) =>
+        node.depth === 0 && node.isTableCol1 && !node.isNote ? Math.max(accum, widths[node.key] || 0) : accum,
       0,
     )
     if (homeTableCol1Width > 0) {
@@ -145,7 +147,12 @@ const usePositionedThoughts = (
       tableCol1Widths.set(HOME_TOKEN, Math.min(homeTableCol1Width, col1MaxWidth))
     }
 
+    // The y and height of the last thought in table col1, so that its note can continue the col1 cell beneath it.
+    let col1Cell: { y: number; height: number } | null = null
+
     const treeThoughtsPositioned = treeThoughts.map((node, i) => {
+      // A note is laid out at the place of the thought it belongs to (see linearizeTree), which is two levels up its path.
+      const layoutPath = node.isNote ? parentOf(parentOf(node.path)) : node.path
       const prev = treeThoughts[i - 1] as TreeThought | undefined
       const prevCliff = prev ? heights[prev.key]?.cliff : 0
       const next = treeThoughts[i + 1] as TreeThought | undefined
@@ -163,7 +170,7 @@ const usePositionedThoughts = (
       // sum ancestor table widths
       // ignore thought and parent since horizontal shift should begin with col 2, and tableCol1Widths is keyed by the thought with =table
       // Prepend HOME_TOKEN so that a table on the root context (which is never rendered as a node and thus never appears in a Path) is treated as a virtual ancestor and still shifts its col2 descendants right.
-      const pathWithHome = [HOME_TOKEN, ...node.path]
+      const pathWithHome = [HOME_TOKEN, ...layoutPath]
       const ancestorTableWidths = pathWithHome.reduce(
         (accum, id, i) => accum + (tableCol1Widths.get(pathWithHome[i - 2]) || 0),
         0,
@@ -219,9 +226,12 @@ const usePositionedThoughts = (
         // table col2
         ancestorTableWidths
 
+      // A note of a thought in table col1 continues the col1 cell beneath the thought, which col2 is positioned beside.
+      const isCol1Note = node.isNote && node.isTableCol1 && !!col1Cell
+
       // Set yaccum to the bottom of the previous row's col1 if it is higher than col2.
       // See: ycol1Ancestors
-      if (ycol1Ancestors[ycol1Ancestors.length - 1]?.depth >= node.depth) {
+      if (!isCol1Note && ycol1Ancestors[ycol1Ancestors.length - 1]?.depth >= node.depth) {
         const ycol1 = ycol1Ancestors.pop()!
         if (ycol1.y > yaccum) {
           yaccum = ycol1.y
@@ -249,7 +259,7 @@ const usePositionedThoughts = (
         (prevCliff === undefined || prevCliff < 0)
 
       // Capture the y position of the current thought before it is incremented by its own height for the next thought.
-      const y = yaccum - (isNewCliff ? cliffPadding : 0)
+      const y = isCol1Note ? col1Cell!.y + col1Cell!.height : yaccum - (isNewCliff ? cliffPadding : 0)
 
       // In the normal case, increase yaccum by the height of the current thought so that the next thought is positioned below it.
       if (!node.isTableCol1) {
@@ -260,8 +270,13 @@ const usePositionedThoughts = (
       // Push the col1 thought's y and depth onto the ycol1Ancestors stack so that its next sibling fully clears the height of the col1 thought in case col2 is shorter.
       // This is used to position the next thought below the col1 thought if it has a greater height than col2.
       // See: ycol1Ancestors
-      if (node.isTableCol1) {
+      if (isCol1Note) {
+        // the next row clears the thought and its note
+        const top = ycol1Ancestors[ycol1Ancestors.length - 1]
+        if (top) top.y = Math.max(top.y, y + height)
+      } else if (node.isTableCol1) {
         ycol1Ancestors.push({ y: yaccum + height, depth: node.depth })
+        col1Cell = { y, height }
       }
 
       const isLastVisible =
@@ -290,7 +305,7 @@ const usePositionedThoughts = (
         cliff,
         height,
         singleLineHeightWithCliff,
-        width: tableCol1Widths.get(head(parentOf(node.path)) ?? HOME_TOKEN),
+        width: tableCol1Widths.get(head(parentOf(layoutPath)) ?? HOME_TOKEN),
         isLastVisible,
         x,
         y,

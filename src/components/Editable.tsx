@@ -48,6 +48,7 @@ import hasMulticursorSelector from '../selectors/hasMulticursor'
 import isMultiEditing from '../selectors/isMultiEditing'
 import isMulticursorPath from '../selectors/isMulticursorPath'
 import isUndoEnabled from '../selectors/isUndoEnabled'
+import noteOwner from '../selectors/noteOwner'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import thoughtToPath from '../selectors/thoughtToPath'
@@ -67,6 +68,7 @@ import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
 import haptics from '../util/haptics'
 import head from '../util/head'
+import headValue from '../util/headValue'
 import isCommandKey from '../util/isCommandKey'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -78,6 +80,7 @@ import trimHtml from '../util/trimHtml'
 import unwrapGeneratingEmoji from '../util/unwrapGeneratingEmoji'
 import ContentEditable, { ContentEditableEvent } from './ContentEditable'
 import useEditMode from './Editable/useEditMode'
+import useNoteKeyDown from './Editable/useNoteKeyDown'
 import useOnCopy from './Editable/useOnCopy'
 import useOnCut from './Editable/useOnCut'
 import useOnPaste from './Editable/useOnPaste'
@@ -199,6 +202,10 @@ const Editable = ({
   // it is possible that the thought is deleted and the Editable is re-rendered before it unmounts, so guard against undefined thought
   const value = useSelector(state => getThoughtById(state, head(simplePath))?.value || '')
   const generating = useSelector(state => !!getThoughtById(state, head(simplePath))?.generating)
+  // The text of a literal note is edited as a thought of its own (#5491).
+  const owner = useSelector(state => noteOwner(state, path), shallowEqual)
+  const isNote = !!owner
+  const onNoteKeyDown = useNoteKeyDown(owner)
   const rank = useSelector(state => getThoughtById(state, head(simplePath))?.rank || 0)
   const isCursorCleared = useSelector(
     // A thought is displayed as cleared when clearThought is active and it is either the cursor thought (single clear)
@@ -263,9 +270,9 @@ const Editable = ({
   const contentRef = editableRef || nullRef
   const isCursor = useSelector(state => equalPath(path, state.cursor))
   const editingOrOnCursor = useSelector(state => isCursor || state.isKeyboardOpen)
-  // Stop dragover events from propagating up on non-cursor thoughts or notes, otherwise text selection drag-and-drop will be canceled by
+  // Stop dragover events from propagating up on non-cursor thoughts, otherwise text selection drag-and-drop will be canceled by
   // react-dnd on desktop.
-  const stopDragOver = useSelector(state => !isCursor || state.noteFocus)
+  const stopDragOver = !isCursor
 
   // Disable contenteditable during drag-and-drop, otherwise thought text will become selected on mobile Safari.
   // On desktop Chrome, disabled is used to allow dragover events to avoid disrupting drag-and-drop behavior.
@@ -306,7 +313,13 @@ const Editable = ({
     contentRef.current.classList[value ? 'add' : 'remove'](invalidOptionRecipe())
   }
 
+  // Undo, redo and other forced renders replace the editable's contents with the value in state (see editableRender).
+  const editableNonce = useSelector(state => state.editableNonce)
+
   // side effect to set old value ref to head value from updated simplePath. Also update editing value, if it is different from current value.
+  // Also after a forced render, which can restore a value that state held before a throttled edit was saved in the same
+  // tick, e.g. an edit saved and undone by one Undo. The value is then unchanged from the last render, but oldValueRef
+  // holds the edit's value, so typing that value again would be taken as no change and never saved.
   useEffect(
     () => {
       oldValueRef.current = value
@@ -315,7 +328,7 @@ const Editable = ({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [value],
+    [value, editableNonce],
   )
 
   /** Set or reset invalid state. */
@@ -415,6 +428,7 @@ const Editable = ({
         // This will have no effect on useEditMode, which does not subscribe to state.cursorOffset reactively.
         cursorOffset: cursorOffset ?? selection.offsetThought() ?? undefined,
         force,
+        ...(isNote ? { undoLabel: 'Edit Note' } : null),
       }),
     )
 
@@ -628,11 +642,12 @@ const Editable = ({
   }, [contentRef, rank, simplePath])
 
   useEffect(() => {
-    // if there is a multicursor, blur the contentRef
-    if (hasMulticursor && contentRef.current && contentRef.current === document.activeElement) {
+    // If there is a multicursor, blur the contentRef. A note keeps the caret, so that the Note command run on a
+    // multiselection leaves the caret in the note it puts it in.
+    if (hasMulticursor && !isNote && contentRef.current && contentRef.current === document.activeElement) {
       contentRef.current.blur()
     }
-  }, [hasMulticursor, contentRef])
+  }, [hasMulticursor, contentRef, isNote])
 
   /** Performs meta validation and calls thoughtChangeHandler immediately or using throttled reference. */
   const onChangeHandler = useCallback(
@@ -698,7 +713,8 @@ const Editable = ({
               ? applyOuterTags(incomingValue, pendingFormatValue)
               : incomingValue
         const trimmedWrappedValue = trimHtml(wrappedValue)
-        const valueWithEmojiSpace = addEmojiSpace(trimmedWrappedValue)
+        // A note gets no space after a leading emoji, as it has always been edited (#5491).
+        const valueWithEmojiSpace = isNote ? trimmedWrappedValue : addEmojiSpace(trimmedWrappedValue)
         const newValue = stripEmptyFormattingTags(valueWithEmojiSpace)
         const emojiSpaceAdded = valueWithEmojiSpace !== trimmedWrappedValue
         const emojiSpaceInsertionIndex = emojiSpaceAdded ? valueWithEmojiSpace.indexOf(' ') : null
@@ -966,6 +982,11 @@ const Editable = ({
         // (#5260).
         if (isTouch && !state.showCommandCenter && isMulticursorPath(state, path)) dispatch(clearMulticursors())
 
+        // Leaving a note returns the cursor to the end of the thought it belongs to, as it has always done (#5491).
+        if (owner && equalPath(state.cursor, path)) {
+          dispatch(setCursor({ path: owner, offset: headValue(state, owner)?.length, preserveMulticursor: true }))
+        }
+
         // temporary states such as duplicate error states and cursorCleared are reset on blur
         dispatch(cursorCleared({ value: false }))
 
@@ -973,7 +994,7 @@ const Editable = ({
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [simplePath, path],
+    [simplePath, path, owner],
   )
 
   /**
@@ -1116,7 +1137,6 @@ const Editable = ({
           // Edit mode and caret as Redux has them, beside the element the browser has focused, so a false edit mode
           // or caret can be traced to the tap where Redux and the DOM first disagree.
           isKeyboardOpen: state.isKeyboardOpen,
-          noteFocus: state.noteFocus,
           cursorOffset: state.cursorOffset,
           activeElement: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
         }))
@@ -1273,8 +1293,10 @@ const Editable = ({
       disabled={disabled}
       stopDragOver={stopDragOver}
       innerRef={contentRef}
-      aria-label={'editable-' + head(path)}
+      aria-label={isNote ? 'note-editable' : 'editable-' + head(path)}
       data-editable
+      data-thought-id={head(path)}
+      onKeyDown={isNote ? onNoteKeyDown : undefined}
       // A thought that autofocus hides is still rendered, faded out, but the cursor cannot be set on it (see onFocus), so
       // the find bar does not match it.
       data-invisible={!isVisible || undefined}

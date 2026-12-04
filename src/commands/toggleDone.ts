@@ -4,6 +4,7 @@ import Icon from '../components/icons/Check'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 
@@ -19,18 +20,19 @@ const toggleDone = {
   multicursor: true,
   canExecute: state => {
     if (!isDocumentEditable()) return false
-    if (!state.cursor && !hasMulticursor(state)) return false
+    const cursor = thoughtCursor(state)
+    if (!cursor && !hasMulticursor(state)) return false
     // do not allow marking empty thoughts as done
-    if (state.cursor && getThoughtById(state, head(state.cursor))?.value === '') return false
+    if (cursor && getThoughtById(state, head(cursor))?.value === '') return false
     return true
   },
   isActive: state => {
-    const cursor = state.cursor
+    const cursor = thoughtCursor(state)
     return !!cursor && !!findDescendant(state, head(cursor), ['=done'])
   },
   exec: (dispatch, getState) => {
     const state = getState()
-    const cursor = state.cursor!
+    const cursor = thoughtCursor(state)!
     dispatch(
       toggleThought({
         path: cursor,

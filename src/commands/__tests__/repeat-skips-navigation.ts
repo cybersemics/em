@@ -1,5 +1,5 @@
+import { cursorBeforeSearchActionCreator as cursorBeforeSearch } from '../../actions/cursorBeforeSearch'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { setNoteFocusActionCreator as setNoteFocus } from '../../actions/setNoteFocus'
 import { executeCommand } from '../../commands'
 import store from '../../stores/app'
 import initStore from '../../test-helpers/initStore'
@@ -17,10 +17,10 @@ vi.mock('../../util/throttleByAnimationFrame', () => ({
 beforeEach(initStore)
 
 it('ignore a navigation command that is the first change in the undo history', () => {
-  // Blurring a note while there is no cursor is undoable and navigational, but every property it touches is already at
-  // its default, so it is the last action seen by the undo history without adding a patch of its own. The cursor
-  // movements that follow are then the first patch in the history, with no earlier patch to be adjoined to.
-  store.dispatch(setNoteFocus({ value: false }))
+  // Storing an empty cursor before search when there is none is undoable and navigational, but the property it touches is
+  // already at its default, so it is the last action seen by the undo history without adding a patch of its own. The
+  // cursor movements that follow are then the first patch in the history, with no earlier patch to be adjoined to.
+  store.dispatch(cursorBeforeSearch({ value: null }))
 
   store.dispatch([
     importText({

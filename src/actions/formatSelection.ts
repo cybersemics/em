@@ -7,6 +7,8 @@ import { ColorToken } from '../colors.config'
 import * as selection from '../device/selection'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteComponentOwner from '../selectors/noteComponentOwner'
+import noteOwner from '../selectors/noteOwner'
 import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
 import pathToThought from '../selectors/pathToThought'
@@ -17,10 +19,10 @@ import { updateCommandState } from '../stores/commandStateStore'
 import editableSyncStore from '../stores/editableSyncStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import formatSelectionHtml, { FormatCommand } from '../util/formatSelectionHtml'
+import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 import editThought from './editThought'
 import setDescendant from './setDescendant'
-import setNoteFocus from './setNoteFocus'
 import updateThoughts from './updateThoughts'
 
 /** The single placeholder character that carries the formatting applied to an empty thought, whose own value has no
@@ -34,10 +36,8 @@ export interface formatSelectionPayload {
   color?: ColorToken
   /** The plain-text range of the cursor thought or note to format. Omitted to format the whole value. */
   range?: { start: number; end: number }
-  /** The caret offset to restore in the cursor thought after the edit. */
-  cursorOffset?: number
-  /** The caret offset to restore in the note after the edit, since overwriting its value drops the caret (#4630). */
-  noteOffset?: number | null
+  /** The caret offset to restore in the cursor thought or note after the edit. Overwriting a note's value drops its caret, so it must be placed back (#4630). */
+  cursorOffset?: number | null
   /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
   undoLabel?: string
 }
@@ -81,10 +81,7 @@ const holdFormat = (state: State, id: ThoughtId, options: ReturnType<typeof form
 
 /** Formats the cursor thought or note, over the given range or in full, or colors every thought of a multiselection in
  * full. An empty thought holds the formatting until text is typed into it. */
-const formatSelection = (
-  state: State,
-  { command, color, range, cursorOffset, noteOffset }: formatSelectionPayload,
-): State => {
+const formatSelection = (state: State, { command, color, range, cursorOffset }: formatSelectionPayload): State => {
   // Multicursor: apply the color to each selected thought in full, since there is no browser selection. A single
   // action is a single undo step, so the selected thoughts do not have to be undone individually (#4841).
   if (hasMulticursor(state) && (command === 'foreColor' || command === 'backColor')) {
@@ -115,27 +112,41 @@ const formatSelection = (
   const thought = pathToThought(state, state.cursor)
   if (!thought) return state
 
+  // Every note has the default color of a note, but only a path-based or inherited note is edited by the Note component,
+  // with its cursor on the =note it is read from (see noteCursorPath). A literal note is formatted like any thought.
+  // Formatting a path-based note can overwrite the children it is assembled from (#6453).
+  const isNote = !!noteOwner(state, state.cursor)
+  const noteComponentPath = noteComponentOwner(state, state.cursor)
+
   // The current value of the note or thought being formatted (#3901).
-  const value = state.noteFocus ? (noteValue(state, state.cursor) ?? '') : thought.value
-  const options = formatOptions(state, { command, color, note: state.noteFocus })
+  const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
+  const options = formatOptions(state, { command, color, note: isNote })
 
   if (value.length === 0) {
     // A note's formatting is held on the thought that holds its text, which noteThought resolves. It is null for a
     // note assembled from several thoughts (=children/=note/=path), which has nowhere to hold it.
-    const target = state.noteFocus ? noteThought(state, state.cursor) : thought
+    const target = noteComponentPath ? noteThought(state, noteComponentPath) : thought
     return target ? holdFormat(state, target.id, options) : state
   }
 
   const newValue = formatSelectionHtml(value, { ...range, ...options })
-  const path = state.noteFocus ? resolveNotePath(state, state.cursor) : state.cursor
+  const path = noteComponentPath ? resolveNotePath(state, noteComponentPath) : state.cursor
   if (newValue === value || !path) return state
 
   return reducerFlow(
-    state.noteFocus
-      ? [setDescendant({ path, values: [newValue] }), setNoteFocus({ value: true, offset: noteOffset ?? null })]
+    noteComponentPath
+      ? [
+          setDescendant({ path, values: [newValue] }),
+          // Have the Note component place the caret back, since overwriting the note's value drops it (#4630).
+          (state: State) => ({
+            ...state,
+            cursorOffset: cursorOffset ?? state.cursorOffset,
+            editableNonce: state.editableNonce + 1,
+          }),
+        ]
       : [
           editThought({
-            cursorOffset,
+            cursorOffset: cursorOffset ?? undefined,
             oldValue: value,
             newValue,
             path: simplifyPath(state, path),
@@ -210,14 +221,17 @@ export const formatSelectionActionCreator =
     const thought = pathToThought(state, state.cursor)
     if (!thought) return
 
+    // Every note has the default color of a note, but only a path-based or inherited note is edited by the Note component.
+    const isNote = !!noteOwner(state, state.cursor)
+    const noteComponentPath = noteComponentOwner(state, state.cursor)
     const contentEditable = document.querySelector(
-      state.noteFocus
-        ? `[aria-label="note-editable"][data-thought-id="${thought.id}"]`
-        : `[aria-label="editable-${thought.id}"]`,
+      noteComponentPath
+        ? `[aria-label="note-editable"][data-thought-id="${head(noteComponentPath)}"]`
+        : `[data-editable][data-thought-id="${thought.id}"]`,
     ) as HTMLElement | null
     if (!contentEditable) return
 
-    const value = state.noteFocus ? (noteValue(state, state.cursor) ?? '') : thought.value
+    const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
 
     // An empty thought has no selection to read, and the reducer holds the formatting rather than changing the value.
     if (value.length === 0) {
@@ -240,15 +254,14 @@ export const formatSelectionActionCreator =
     // well as in the reducer.
     const newValue = formatSelectionHtml(value, {
       ...range,
-      ...formatOptions(state, { command, color, note: state.noteFocus }),
+      ...formatOptions(state, { command, color, note: isNote }),
     })
     if (newValue === value) return
 
-    // Capture the caret's plain-text offset within the note before overwriting its value. Overwriting
-    // re-renders the note's ContentEditable, which drops the caret; restoring the offset via setNoteFocus
-    // places it back where the user left off instead of jumping to the start/end of the note (#4630).
-    // noteFocus is only true when the caret is on a note, so it's not necessary to check whether the keyboard is open.
-    const noteOffset = state.noteFocus ? selection.offsetFromNode(contentEditable) : null
+    // Capture the caret's plain-text offset within a path-based or inherited note before overwriting its value.
+    // Overwriting re-renders the note's ContentEditable, which drops the caret; restoring the offset places it back
+    // where the user left off instead of jumping to the start/end of the note (#4630).
+    const cursorOffset = noteComponentPath ? selection.offsetFromNode(contentEditable) : offsets?.end
 
     // Only call document.execCommand when the keyboard is open and the caret is on a thought.
     // This avoids messy and buggy focus-management logic.
@@ -256,7 +269,7 @@ export const formatSelectionActionCreator =
 
     // Keep partial thought formatting synchronous with the live editable. Restoring the range immediately after the
     // write preserves the logical selection.
-    if (range && !state.noteFocus) {
+    if (range && !noteComponentPath) {
       contentEditable.innerHTML = newValue
       selection.setRange(contentEditable, range)
     }
@@ -266,8 +279,7 @@ export const formatSelectionActionCreator =
       command,
       color,
       range,
-      cursorOffset: offsets?.end,
-      noteOffset,
+      cursorOffset,
     })
 
     // Update the toolbar command state when formatting a sub-range (the whole-thought state is derived from the caret).

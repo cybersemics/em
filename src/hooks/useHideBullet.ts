@@ -9,9 +9,13 @@ import attribute from '../selectors/attribute'
 import attributeEquals from '../selectors/attributeEquals'
 import findDescendant from '../selectors/findDescendant'
 import findFirstEnvContextWithZoom from '../selectors/findFirstEnvContextWithZoom'
+import { getAllChildrenAsThoughts } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import isMulticursorPath from '../selectors/isMulticursorPath'
+import noteOwner from '../selectors/noteOwner'
 import rootedParentOf from '../selectors/rootedParentOf'
+import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import equalPath from '../util/equalPath'
 import head from '../util/head'
 import stripTags from '../util/stripTags'
@@ -19,27 +23,36 @@ import stripTags from '../util/stripTags'
 /** Gets a globally defined bullet. */
 const getGlobalBullet = (key: string) => GLOBAL_STYLE_ENV[key as keyof typeof GLOBAL_STYLE_ENV]?.bullet
 
-/** A hook that returns true if the bullet should be hidden based on the =bullet attribute and table view. */
+/** A hook that returns true if the bullet should be hidden based on the =bullet attribute and table view. A note has no bullet of its own, so for a note it returns whether the bullet of the thought it belongs to is hidden, which places the note's text beneath its thought's text. */
 const useHideBullet = ({
-  children,
+  children: childrenOfNode,
   env,
   hideBulletProp,
-  isEditing,
-  path,
-  simplePath,
+  isEditing: isEditingNode,
+  owner: ownerProp,
+  path: pathOfNode,
+  simplePath: simplePathOfNode,
   isInContextView,
-  thoughtId,
+  thoughtId: thoughtIdOfNode,
 }: {
   children: Thought[]
   env: LazyEnv | undefined
   hideBulletProp: boolean | undefined
   isEditing: boolean
+  /** The thought a note belongs to, or null if the path is not rendered as a note. Read from the state if omitted. */
+  owner?: Path | null
   path: Path
   simplePath: SimplePath
   isInContextView: boolean
   thoughtId: ThoughtId
 }) => {
   const hideBullet = useSelector(state => {
+    const owner = ownerProp === undefined ? noteOwner(state, pathOfNode) : ownerProp
+    const path = owner ?? pathOfNode
+    const simplePath = owner ? simplifyPath(state, owner) : simplePathOfNode
+    const thoughtId = owner ? head(owner) : thoughtIdOfNode
+    const children = owner ? getAllChildrenAsThoughts(state, thoughtId) : childrenOfNode
+    const isEditing = owner ? equalPath(thoughtCursor(state), owner) : isEditingNode
     const thought = getThoughtById(state, thoughtId)
     // bullet may be set from =children or =grandchildren and passed as a prop
     if (hideBulletProp) return true
@@ -60,7 +73,8 @@ const useHideBullet = ({
     const hideBulletTable = () => {
       return (
         !isInContextView &&
-        !equalPath(simplePath, state.cursor) &&
+        // With the caret in a note, the bullet of the thought it belongs to is shown, as for the cursor.
+        !equalPath(simplePath, thoughtCursor(state)) &&
         !isMulticursorPath(state, path) &&
         attributeEquals(state, head(rootedParentOf(state, simplePath)), '=view', 'Table')
       )

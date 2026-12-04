@@ -477,7 +477,6 @@ const format = (state?: State): string => {
           cursor: state.cursor,
           cursorOffset: state.cursorOffset,
           isKeyboardOpen: state.isKeyboardOpen,
-          noteFocus: state.noteFocus,
           expanded: Object.keys(state.expanded).length,
           multicursors: Object.keys(state.multicursors).length,
           undo: state.undoPatches.length,

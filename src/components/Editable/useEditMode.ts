@@ -16,6 +16,7 @@ import usePrevious from '../../hooks/usePrevious'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import isMultiEditing from '../../selectors/isMultiEditing'
 import isMulticursorPath from '../../selectors/isMulticursorPath'
+import noteOwner from '../../selectors/noteOwner'
 import multitouchStore from '../../stores/multitouchStore'
 import osVersionStore from '../../stores/osVersionStore'
 import touchStore from '../../stores/touchStore'
@@ -43,13 +44,13 @@ const useEditMode = ({
   style: React.CSSProperties | undefined
   transient: boolean | undefined
 }) => {
-  // must re-render when noteFocus changes in order to set the selection
-  const hasNoteFocus = useSelector(state => state.noteFocus && equalPath(state.cursor, path))
   const editing = useSelector(state => state.isKeyboardOpen)
   const isMulticursor = useSelector(hasMulticursor)
+  // A note keeps the caret while thoughts are selected, so that the Note command run on a multiselection leaves the caret
+  // in the note it puts it in (#5491).
+  const isNote = useSelector(state => !!noteOwner(state, path))
   const isCursorCleared = useSelector(state => state.cursorCleared)
   const wasCursorCleared = usePrevious(isCursorCleared)
-  const noteFocus = useSelector(state => state.noteFocus)
   const dragHold = useSelector(state => state.longPress === LongPressState.DragHold)
   const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
   const disabledRef = useRef(false)
@@ -111,13 +112,12 @@ const useEditMode = ({
         transient ||
         (isEditing &&
           editMode &&
-          !noteFocus &&
           contentRef.current &&
           (cursorOffset !== null || !selection.isThought()) &&
           // Normally the selection is not set while a multiselection is active. However, when clearing multiple
           // thoughts, the caret must be placed on the first (cursor) thought so the user can type. Only the cursor
           // thought reaches this point (guarded by isEditing above); the other cleared thoughts show a faux caret.
-          (!isMulticursor || isCursorCleared) &&
+          (!isMulticursor || isCursorCleared || isNote) &&
           !dragHold &&
           !dragInProgress &&
           !disabledRef.current)
@@ -183,9 +183,7 @@ const useEditMode = ({
       isMulticursor,
       // update selection when entering the cleared state so the caret is placed on the first thought of a multiselection
       isCursorCleared,
-      hasNoteFocus,
       dragInProgress,
-      noteFocus,
       // Must subscribe to isKeyboardOpen and not when keyboard is open for some reason.
       // Otherwise it breaks selection offset persistence on refresh on desktop.
       editing,

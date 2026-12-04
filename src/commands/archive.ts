@@ -4,10 +4,11 @@ import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
 import { errorActionCreator as error } from '../actions/error'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
-import { DELETE_VIBRATE_DURATION, HOME_PATH } from '../constants'
+import { DELETE_VIBRATE_DURATION } from '../constants'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteOwner from '../selectors/noteOwner'
 import resolveNotePath from '../selectors/resolveNotePath'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
@@ -19,20 +20,21 @@ import isRoot from '../util/isRoot'
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState) => {
   const state = getState()
-  const { cursor, noteFocus } = state
+  const { cursor } = state
+  // With the caret in a note, the note is archived rather than the thought it belongs to.
+  const owner = noteOwner(state, cursor)
 
   if (cursor) {
     if (isEM(cursor) || isRoot(cursor)) {
       dispatch(error({ value: `The "${isEM(cursor) ? 'em' : 'home'} context" cannot be archived.` }))
-    } else if (findDescendant(state, head(cursor), '=readonly')) {
-      const cursorThought = getThoughtById(state, head(cursor))
+    } else if (findDescendant(state, head(owner ?? cursor), '=readonly')) {
+      const cursorThought = getThoughtById(state, head(owner ?? cursor))
       if (!cursorThought) return
       dispatch(error({ value: `"${ellipsize(cursorThought.value)}" is read-only and cannot be archived.` }))
-    } else if (noteFocus) {
-      const path = state.cursor || HOME_PATH
+    } else if (owner) {
       // At a minimum, this resolves to a path when =note is present.
       // If =path is present, this resolves to a path with =note/=path structure.
-      const targetPath = resolveNotePath(state, path)
+      const targetPath = resolveNotePath(state, owner)
       if (!targetPath) return
 
       dispatch(archiveThought({ path: targetPath }))

@@ -35,8 +35,6 @@ const setCursor = (
     cursorHistoryClear,
     cursorHistoryPop,
     isKeyboardOpen,
-    noteFocus = false,
-    noteOffset = null,
     offset,
     path,
     replaceContextViews,
@@ -46,8 +44,6 @@ const setCursor = (
     cursorHistoryClear?: boolean
     cursorHistoryPop?: boolean
     isKeyboardOpen?: boolean | null
-    noteFocus?: boolean
-    noteOffset?: number | null
     offset?: number | null
     path: Path | null
     replaceContextViews?: Index<boolean>
@@ -151,8 +147,6 @@ const setCursor = (
     cursorCleared: state.isMulticursorExecuting ? state.cursorCleared : false,
     cursorOffset: updatedOffset,
     expanded,
-    noteFocus,
-    noteOffset,
     cursorInitialized: true,
     ...(!preserveMulticursor
       ? {

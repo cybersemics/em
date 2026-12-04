@@ -37,10 +37,8 @@ it('ending a multiselect after reselecting a different anchor does not throw (Er
   // long press c, then tap aa to add it to the multiselect
   store.dispatch([toggleMulticursor(['x', 'c']), toggleMulticursor(['x', 'aa'])])
 
-  // tap the note of b, which ends the multiselect
-  store.dispatch((dispatch, getState) =>
-    dispatch(setCursorPath({ path: contextToPath(getState(), ['x', 'b'])!, noteFocus: true })),
-  )
+  // tap b, which ends the multiselect
+  store.dispatch((dispatch, getState) => dispatch(setCursorPath({ path: contextToPath(getState(), ['x', 'b'])! })))
 
   // long press aa, then tap c to add it to the multiselect
   store.dispatch([toggleMulticursor(['x', 'aa']), toggleMulticursor(['x', 'c'])])

@@ -5,6 +5,7 @@ import { getChildrenRanked, getSortComparator, isVisible } from '../selectors/ge
 import getSortPreference from '../selectors/getSortPreference'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isEmptyOrEmojiOnly from '../util/isEmptyOrEmojiOnly'
 import isRoot from '../util/isRoot'
@@ -19,15 +20,17 @@ const toggleSortCommand = {
   svg: Icon,
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    if (!state.cursor || isRoot(state.cursor)) return
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return
 
     // Toggle the sort picker dropdown
     dispatch(toggleDropdown({ dropDownType: 'sortPicker' }))
   },
   isActive: state => {
-    if (!state.cursor || isRoot(state.cursor)) return false
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return false
 
-    const path = simplifyPath(state, rootedParentOf(state, state.cursor))
+    const path = simplifyPath(state, rootedParentOf(state, cursor))
     const sortPreference = getSortPreference(state, head(path))
     return ['Alphabetical', 'Created', 'Updated', 'Note'].includes(sortPreference.type)
   },
@@ -35,9 +38,10 @@ const toggleSortCommand = {
   // Show an error if the ranks do not match the sort condition.
   // This is only needed for migrating to permasort, and can be removed after the migration is complete.
   error: state => {
-    if (!state.cursor || isRoot(state.cursor)) return null
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return null
 
-    const simplePath = simplifyPath(state, rootedParentOf(state, state.cursor))
+    const simplePath = simplifyPath(state, rootedParentOf(state, cursor))
     const id = head(simplePath)
     const sortPreference = getSortPreference(state, id)
     if (sortPreference.type === 'None') return null

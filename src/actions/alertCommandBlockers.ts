@@ -6,6 +6,7 @@ import { AlertType } from '../constants'
 import documentSort from '../selectors/documentSort'
 import filterCursors from '../selectors/filterCursors'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import ellipsize from '../util/ellipsize'
 import hashPath from '../util/hashPath'
 import headValue from '../util/headValue'
@@ -26,9 +27,10 @@ export const alertCommandBlockersActionCreator =
     if (!command.canExecute || !command.multicursor) return false
 
     if (!hasMulticursor(state)) {
-      if (!state.cursor || command.canExecute(state)) return false
+      const cursor = thoughtCursor(state)
+      if (!cursor || command.canExecute(state)) return false
       dispatch(
-        alert(`${command.label} cannot be executed on ${thoughtLabel(headValue(state, state.cursor))}`, {
+        alert(`${command.label} cannot be executed on ${thoughtLabel(headValue(state, cursor))}`, {
           alertType: AlertType.MulticursorError,
         }),
       )

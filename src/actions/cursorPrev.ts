@@ -13,6 +13,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import prevContext from '../selectors/prevContext'
 import { prevSibling } from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import parentOf from '../util/parentOf'
@@ -28,7 +29,7 @@ const prevCol2 = (state: State, rowPath: Path): { row: Thought; col2: Thought } 
 /** Moves the cursor to the previous sibling, ignoring descendants. In table view, moves to the prevous row.*/
 export const cursorPrevActionCreator = (): Thunk => (dispatch, getState) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) {
     const children = getChildrenSorted(state, HOME_TOKEN)

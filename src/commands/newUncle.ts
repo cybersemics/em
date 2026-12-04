@@ -2,6 +2,7 @@ import Command from '../@types/Command'
 import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import NewSubthoughtNextIcon from '../components/icons/NewSubthoughtNextIcon'
 import selectedPaths from '../selectors/selectedPaths'
+import thoughtCursor from '../selectors/thoughtCursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 import parentOf from '../util/parentOf'
 
@@ -25,7 +26,7 @@ const newUncleCommand = {
     return isDocumentEditable() && selectedPaths(state).some(path => path.length > 1)
   },
   exec: (dispatch, getState) => {
-    const { cursor } = getState()
+    const cursor = thoughtCursor(getState())
     if (!cursor) return
     dispatch(newThought({ at: parentOf(cursor) }))
   },

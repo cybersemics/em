@@ -29,6 +29,7 @@ import sort from '../util/sort'
 import unroot from '../util/unroot'
 import childIdsToThoughts from './childIdsToThoughts'
 import getThoughtById from './getThoughtById'
+import thoughtCursor from './thoughtCursor'
 
 // use global instance of empty array so object reference doesn't change
 const NO_CHILDREN: Thought[] = []
@@ -151,18 +152,21 @@ export const filterAllChildren = (state: State, id: ThoughtId, predicate: (child
 /** Checks if a child lies within the cursor path. */
 const isChildInCursor = (state: State, path: Path, child: Thought): boolean => {
   const childPath = unroot([...path, child.id])
-  return !!state.cursor && state.cursor[childPath.length - 1] === child.id
+  // A cursor in a note does not reveal the =note it is in. The note is rendered after the thought it belongs to.
+  const cursor = thoughtCursor(state)
+  return !!cursor && cursor[childPath.length - 1] === child.id
 }
 
 /** Check if the cursor is a meta attribute && the given Path is the descendant of the cursor.  */
 const isDescendantOfMetaCursor = (state: State, path: Path): boolean => {
-  if (!state.cursor) return false
-  const thought = getThoughtById(state, head(state.cursor))
+  const cursor = thoughtCursor(state)
+  if (!cursor) return false
+  const thought = getThoughtById(state, head(cursor))
   if (!thought) return false
 
   const { value: cursorValue } = thought
 
-  return isAttribute(cursorValue) && isDescendantPath(path, state.cursor)
+  return isAttribute(cursorValue) && isDescendantPath(path, cursor)
 }
 
 /** Checks if the child is visible or if the child lies within the cursor or is descendant of the meta cursor. */

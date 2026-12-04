@@ -17,6 +17,7 @@ import isTableCol2 from '../selectors/isTableCol2'
 import prevSibling from '../selectors/prevSibling'
 import prevTableCousin from '../selectors/prevTableCousin'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
@@ -38,7 +39,7 @@ const cursorUpCommand = {
   multicursor: false,
   svg: CursorUpIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
 
     if (!cursor) return true
 
@@ -54,10 +55,11 @@ const cursorUpCommand = {
   exec: throttleByAnimationFrame((dispatch: Dispatch, getState: () => State, e: KeyboardEvent) => {
     if (e.shiftKey) {
       const state = getState()
+      // With the caret in a note, the selection is extended from the thought the note belongs to.
+      const cursor = thoughtCursor(state)
       const isMulticursorEmpty = !hasMulticursor(state)
-      const isCurrentCursorMulticursor = state.cursor && isMulticursorPath(state, state.cursor)
+      const isCurrentCursorMulticursor = cursor && isMulticursorPath(state, cursor)
 
-      const { cursor } = state
       const path = cursor || HOME_PATH
       const pathParent = rootedParentOf(state, path)
 
@@ -92,8 +94,8 @@ const cursorUpCommand = {
           // New multicursor set
           if (isMulticursorEmpty) {
             // Add the current cursor to the multicursor, if it exists
-            if (state.cursor) {
-              dispatch(addMulticursor({ path: state.cursor }))
+            if (cursor) {
+              dispatch(addMulticursor({ path: cursor }))
             }
 
             // Add the previous cursor to the multicursor, if it exists
@@ -111,8 +113,8 @@ const cursorUpCommand = {
           }
 
           // Remove the previous cursor from the multicursor set
-          if (isCurrentCursorMulticursor && isPrevPathMulticursor && state.cursor) {
-            dispatch(removeMulticursor({ path: state.cursor }))
+          if (isCurrentCursorMulticursor && isPrevPathMulticursor && cursor) {
+            dispatch(removeMulticursor({ path: cursor }))
             return
           }
         },

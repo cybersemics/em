@@ -49,6 +49,8 @@ describe('space-to-indent', () => {
     await press('n', { meta: true, alt: true })
     await waitForNoteFocus()
     await keyboard.type('The only')
+    // Leave the note, which saves what was typed, as leaving a thought does.
+    await press('Escape')
 
     const exported = await exportThoughts()
     expect(exported).toBe(`
@@ -70,6 +72,8 @@ describe('space-to-indent', () => {
     await press('n', { meta: true, alt: true })
     await waitForNoteFocus()
     await keyboard.type('The only')
+    // Leave the note, which saves what was typed, as leaving a thought does.
+    await press('Escape')
 
     const exported = await exportThoughts()
     expect(exported).toBe(`

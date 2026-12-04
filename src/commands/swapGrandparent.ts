@@ -3,6 +3,7 @@ import { swapGrandparentActionCreator } from '../actions/swapGrandparent'
 import SwapGrandparentIcon from '../components/icons/SwapGrandparentIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
 import selectedPaths from '../selectors/selectedPaths'
+import thoughtCursor from '../selectors/thoughtCursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 
 const swapGrandparent = {
@@ -17,7 +18,7 @@ const swapGrandparent = {
     const parentIds = selectedPaths(state).map(path => path[path.length - 2])
     return (
       isDocumentEditable() &&
-      ((state.cursor?.length ?? 0) >= 3 || hasMulticursor(state)) &&
+      ((thoughtCursor(state)?.length ?? 0) >= 3 || hasMulticursor(state)) &&
       new Set(parentIds).size === parentIds.length
     )
   },

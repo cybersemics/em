@@ -10,6 +10,7 @@ import newThought from '../actions/newThought'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -25,7 +26,7 @@ import trimHtml from '../util/trimHtml'
  * @param offset   The index within the thought at which to split. Defaults to the browser selection offset.
  */
 const splitThought = (state: State, { path, splitResult }: { path?: Path; splitResult: SplitResult }) => {
-  path = path || (state.cursor as Path)
+  path = path || (thoughtCursor(state) as Path)
 
   const simplePath = simplifyPath(state, path)
 

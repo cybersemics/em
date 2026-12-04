@@ -7,6 +7,7 @@ import { HOME_PATH } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 
 const pinCommand = {
@@ -29,7 +30,7 @@ const pinCommand = {
   },
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     // if the user used the keyboard to activate the command, show an alert describing the sort direction
@@ -42,7 +43,7 @@ const pinCommand = {
     dispatch(pin())
   },
   isActive: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
     return !!isPinned(state, head(path))
   },

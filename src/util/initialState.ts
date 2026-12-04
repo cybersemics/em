@@ -140,8 +140,6 @@ const initialState = (created: Timestamp = timestamp()) => {
     multicursorAnchor: null,
     multicursorRange: {},
     multicursors: {},
-    noteFocus: false,
-    noteOffset: null,
     recentlyEdited: {},
     redoPatches: [],
     rootContext: [HOME_TOKEN],

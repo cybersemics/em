@@ -26,6 +26,7 @@ const TreeNode = ({
   indexDescendant,
   isCursor,
   isEmpty,
+  isNote,
   isTableCol1,
   isTableCol2,
   thoughtKey,
@@ -212,6 +213,7 @@ const TreeNode = ({
             env={env}
             indexDescendant={indexDescendant}
             isMultiColumnTable={false}
+            isNote={isNote}
             leaf={leaf}
             onResize={onResize}
             path={path}
@@ -222,7 +224,10 @@ const TreeNode = ({
             // Add a bit of space after a cliff to give nested lists some breathing room.
             // Do this as padding instead of y, otherwise there will be a gap between drop targets.
             // In Table View, we need to set the cliff padding on col1 so it matches col2 padding, otherwise there will be a gap during drag-and-drop.
-            style={cliff < 0 || isTableCol1 ? cliffPaddingStyle : undefined}
+            // A note continues its thought's col1 cell, so the padding goes after the note instead of between the thought and its note.
+            style={
+              cliff < 0 || (isTableCol1 && !treeThoughtsPositioned[index + 1]?.isNote) ? cliffPaddingStyle : undefined
+            }
             crossContextualKey={thoughtKey}
             cliff={cliff}
             prevCliff={treeThoughtsPositioned[index - 1]?.cliff}

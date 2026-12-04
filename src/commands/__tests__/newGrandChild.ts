@@ -172,6 +172,26 @@ describe('multicursor', () => {
     })
   })
 
+  it('alerts the thought a note belongs to when the caret is in the note', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - Note
+        `,
+      }),
+      setCursor(['a', '=note', 'Note']),
+    ])
+
+    executeCommandWithMulticursor(newGrandChildCommand, { store, type: 'gesture' })
+
+    expect(store.getState().alert).toMatchObject({
+      alertType: AlertType.MulticursorError,
+      value: 'New Grandchild cannot be executed on "a"',
+    })
+  })
+
   it('alerts the cursor thought when it has no visible child', () => {
     store.dispatch([
       importText({

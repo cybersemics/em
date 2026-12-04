@@ -9,6 +9,7 @@ import { getChildrenRanked } from '../selectors/getChildren'
 import getNextRank from '../selectors/getNextRank'
 import isContextViewActive from '../selectors/isContextViewActive'
 import prevSibling from '../selectors/prevSibling'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import ellipsize from '../util/ellipsize'
@@ -25,7 +26,7 @@ export interface indentPayload {
 
 /** Increases the indentation level of the thought, i.e. Moves it to the end of its previous sibling. */
 const indent = (state: State, { selectionOffset }: indentPayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 
@@ -75,7 +76,7 @@ const indent = (state: State, { selectionOffset }: indentPayload = {}): State =>
  * reaching outside of state. It must be read before the move, since moveThought re-renders the editable.
  */
 export const indentActionCreator = (): Thunk => (dispatch, getState) => {
-  const { cursor } = getState()
+  const cursor = thoughtCursor(getState())
   const selectionOffset =
     cursor && selection.isOnEditable(head(cursor)) && selection.isText() ? (selection.offset() ?? 0) : null
   dispatch({ type: 'indent', selectionOffset })

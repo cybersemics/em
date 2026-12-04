@@ -7,7 +7,7 @@ import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursorFirstMatch } from '../../test-helpers/setCursorFirstMatch'
 import { formatLetterCaseActionCreator as formatLetterCase } from '../formatLetterCase'
 import { importTextActionCreator as importText } from '../importText'
-import { setCursorActionCreator as setCursor } from '../setCursor'
+import { toggleNoteActionCreator as toggleNote } from '../toggleNote'
 
 beforeEach(initStore)
 
@@ -44,9 +44,8 @@ it('applies letter case to the note when the caret is on the note', async () => 
       `,
     }),
     setCursorFirstMatch(['Hello World']),
+    toggleNote(),
   ])
-
-  await dispatch(setCursor({ path: store.getState().cursor, noteFocus: true }))
 
   await dispatch(formatLetterCase('UpperCase'))
 
@@ -57,25 +56,4 @@ it('applies letter case to the note when the caret is on the note', async () => 
   - Hello World
     - =note
       - HELLO NOTE`)
-})
-
-it('preserves note focus after applying letter case to the note', async () => {
-  await dispatch([
-    importText({
-      text: `
-        - Hello World
-          - =note
-            - Hello Note
-      `,
-    }),
-    setCursorFirstMatch(['Hello World']),
-  ])
-
-  await dispatch(setCursor({ path: store.getState().cursor, noteFocus: true }))
-
-  await dispatch(formatLetterCase('UpperCase'))
-
-  await act(vi.runOnlyPendingTimersAsync)
-
-  expect(store.getState().noteFocus).toBe(true)
 })

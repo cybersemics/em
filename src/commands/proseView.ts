@@ -5,6 +5,7 @@ import { HOME_PATH } from '../constants'
 import attributeEquals from '../selectors/attributeEquals'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 
@@ -22,7 +23,7 @@ const proseViewCommand = {
   },
   exec: (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const simplePath = simplifyPath(state, cursor)
@@ -35,7 +36,7 @@ const proseViewCommand = {
     )
   },
   isActive: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
     return attributeEquals(state, head(path), '=view', 'Prose')
   },

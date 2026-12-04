@@ -16,6 +16,7 @@ import getPrevRank from '../selectors/getPrevRank'
 import getThoughtById from '../selectors/getThoughtById'
 import selectedPaths from '../selectors/selectedPaths'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import requestAiDisclosure from '../util/aiDisclosure'
 import head from '../util/head'
@@ -234,7 +235,7 @@ const defineTerm = {
     return isDocumentEditable() && paths.length > 0 && paths.every(path => canDefineTermAtPath(state, path))
   },
   exec: async (dispatch, getState, event, commandContext) => {
-    const cursor = getState().cursor
+    const cursor = thoughtCursor(getState())
     if (!cursor) return
 
     if (requestAiDisclosure(() => defineTerm.exec(dispatch, getState, event, commandContext))) {

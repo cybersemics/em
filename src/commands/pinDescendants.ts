@@ -15,6 +15,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 
@@ -56,7 +57,7 @@ const pinDescendantsCommand = {
   },
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const simplePath = simplifyPath(state, cursor)
@@ -107,7 +108,7 @@ const pinDescendantsCommand = {
     )
   },
   isActive: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
     return !!isPinned(state, findDescendant(state, head(path), '=descendants'))
   },

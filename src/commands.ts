@@ -43,6 +43,7 @@ import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
+import noteOwner from './selectors/noteOwner'
 import splitChain from './selectors/splitChain'
 import thoughtToPath from './selectors/thoughtToPath'
 import store from './stores/app'
@@ -1029,8 +1030,9 @@ export const handleNativeHistory = (type: 'undo' | 'redo') => {
  * the thought's note, where the space belongs to the note (#5969). */
 export const beforeInput = (e: InputEvent) => {
   const keyCommandId = keyCommandIdStore.getState().id
-  // editingValueStore holds the cursor thought's value even when the caret is in its note, so space-to-indent is excluded under noteFocus and the space is inserted into the note (#5969).
-  const isSpaceToIndent = editingValueStore.getState() === '' && !store.getState().noteFocus
+  // A space typed into an empty note is text, so space-to-indent is excluded with the caret in a note (#5969).
+  const state = store.getState()
+  const isSpaceToIndent = editingValueStore.getState() === '' && !noteOwner(state, state.cursor)
   if (keyCommandId === 'newThought' || (keyCommandId === 'indent' && isSpaceToIndent)) {
     e.preventDefault()
     return
@@ -1096,9 +1098,9 @@ export const keyDown = (e: KeyboardEvent) => {
   if (!command || state.showMobileCommandUniverse || (state.showModal && !command.allowExecuteFromModal)) return
 
   // A space typed in a note is text. Space-to-indent applies only when the caret is in the thought itself, so reject it
-  // here rather than in indent's exec: executeCommandWithMulticursor sets the cursor on each selected thought before
-  // exec runs, which clears noteFocus, so the empty thought would be indented and the space dropped (#5969).
-  if (command.id === 'indent' && state.noteFocus) return
+  // here rather than in indent's exec, which would otherwise indent the thought the note belongs to and drop the space
+  // (#5969).
+  if (command.id === 'indent' && noteOwner(state, state.cursor)) return
 
   // execute the command
   commandEmitter.trigger('command', command)
