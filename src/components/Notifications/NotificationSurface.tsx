@@ -1,8 +1,9 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
-import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle } from 'react'
+import { CSSProperties, ReactNode, Ref, useCallback, useEffect, useImperativeHandle } from 'react'
+import { useSelector } from 'react-redux'
 import { cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
-import { NOTIFICATION_EASING } from '../../constants'
+import { DEFAULT_FONT_SIZE, NOTIFICATION_EASING } from '../../constants'
 import useSwipeToClear from '../../hooks/useSwipeToClear'
 import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
@@ -84,6 +85,8 @@ const NotificationSurface = ({
     return () => controls.stop()
   }, [dimmed, dimOpacity])
   const slots = notificationRecipe({ anchor, glow })
+  // How many times larger than the default the user's font size is. 1 at the default 16px. The recipe scales the rainbow glow by it.
+  const fontScale = useSelector(state => state.fontSize) / DEFAULT_FONT_SIZE
 
   useEffect(() => {
     if (!onOpacityChange) return
@@ -107,7 +110,7 @@ const NotificationSurface = ({
   }, [isVisible, reset, visibilityOpacity])
 
   return (
-    <div className={slots.container}>
+    <div className={slots.container} style={{ '--notification-font-scale': fontScale } as CSSProperties}>
       {/* ProgressiveBlur keeps its own opacity so Safari can animate backdrop-filter correctly. */}
       <div data-notification-blur=''>
         <div data-notification-blur-mobile=''>
