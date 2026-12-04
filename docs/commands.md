@@ -137,7 +137,7 @@ A gesture is also always a **single finger**. `MultiGesture` follows only the fi
 
 - **Mobile Command Universe.** If the sequence ends with the `openMobileCommandUniverse` gesture, that command runs.
 - **Chained commands.** If the sequence *starts* with a gesture for a command that has `isChainable` and continues with another command's gesture, and that command's `isChainable` accepts the second command, the two are chained and executed together. The canonical example: `selectAll` chains into any multicursor command, so `<selectAll-gesture><archive-gesture>` archives all selected thoughts in one motion. `newThought` chains only into `outdent`, so New Thought followed by any other command's gesture runs nothing. The gesture menu applies the same check, so it offers exactly the chains that run on release. When the second command's gesture starts with the swipe the first one ends with, the shared swipe is collapsed, so the end of a sequence can name two commands: Select All + Swap Parent (`ldr` + `ul`) collapses to `rul`, the gesture of New Thought (above). The collapsed match is preferred, and the uncollapsed one is used only when the first command does not chain into the collapsed match; `selectAll` excludes `newThoughtAbove` for this reason, so that `ldrul` runs Select All + Swap Parent. `chainCommand(c1, c2)` synthesizes a `Command` whose gesture and label combine both. Both commands execute inside one command transaction whose metadata identifies the combined command, so they produce one undo patch. The chaining code is general; what a chain does around the second command is declared on the first:
-  - **`chainedState`** is the state the first command leaves behind, as a pure function. The chained command's `canExecute` evaluates the second command against it, since the gesture menu previews the chain before the first command has run. For `selectAll` it is `addAllMulticursor`, so a chain that cannot do anything with every sibling selected, such as Select All + Indent, is listed in the gesture menu as disabled and runs neither command on release. Its gesture replaces the gesture hint with an alert, so the chain's label does not read as if it ran: the alert names the selected thoughts that block the second command in that state, or, when no thought in particular blocks it, says that the chain cannot be executed. Since the second command never runs, it cannot raise its own blocker alert, so the chain raises it in place of the gesture hint: [`alertCommandBlockers`](../src/actions/alertCommandBlockers.ts) judges the second command against the `chainedState` and names the thoughts that block it under the chain's label, e.g. `Select All + Indent cannot be executed on 1 of the selected thoughts: "a"`. When no thought blocks it on its own, the alert reads `<chain> cannot be executed`.
+  - **`chainedState`** is the state the first command leaves behind, as a pure function. The chained command's `canExecute` evaluates the second command against it, since the gesture menu previews the chain before the first command has run. For `selectAll` it is `addAllMulticursor`, so a chain that cannot do anything with every sibling selected, such as Select All + Indent, is listed in the gesture menu as disabled and runs neither command on release. A chain is disabled only through the second command's own `canExecute`: a command whose behavior makes no sense with every sibling selected, such as Indent, rejects that state whether Select All or a manual selection produced it. Its gesture replaces the gesture hint with an alert, so the chain's label does not read as if it ran: the alert names the selected thoughts that block the second command in that state, or, when no thought in particular blocks it, says that the chain cannot be executed. Since the second command never runs, it cannot raise its own blocker alert, so the chain raises it in place of the gesture hint: [`alertCommandBlockers`](../src/actions/alertCommandBlockers.ts) judges the second command against the `chainedState` and names the thoughts that block it under the chain's label, e.g. `Select All + Indent cannot be executed on 1 of the selected thoughts: "a"`. When no thought blocks it on its own, the alert reads `<chain> cannot be executed`.
   - **`isActive`** skips the first command when it is already active, since running it again would toggle it off — Select All with every sibling already selected would Deselect All on touch.
   - **`afterChain`** runs after the second command, inside the transaction. `selectAll` clears the multicursor there.
 
@@ -444,7 +444,7 @@ https://github.com/user-attachments/assets/0ca1a77b-e174-4884-9606-739a94cde039
 
 ### Swap Grandparent
 
-Swap the current thought with its grandparent, leaving the parent in between where it is. The two thoughts exchange places in the tree and each adopts the other's children.
+Swap the current thought with its grandparent, leaving the parent in between where it is. The two thoughts exchange places in the tree and each adopts the other's children. Swap Grandparent is disabled when two or more selected thoughts are siblings, since swapping each of them with the grandparent in turn would scramble the subtree. Selected thoughts with different parents are each swapped with their own grandparent.
 
 ### Command Universe
 
@@ -531,6 +531,8 @@ https://github.com/user-attachments/assets/8fbe2754-dcff-4874-803d-149352585986
 ### New Subthought (next)
 
 Add a new thought one level up. Same as creating a new thought and then outdenting it.
+
+It is disabled at the root, which has no level up.
 
 <kbd>Command + Option + Enter</kbd>
 
@@ -773,6 +775,8 @@ Convert a thought to a note.
 https://github.com/user-attachments/assets/60f34371-9fac-4394-a4fd-6f9ccd0f363d
 
 When activated on a thought that already has a note, converts the note to a thought instead.
+
+Swap Note is disabled when two or more selected thoughts are siblings. Converting siblings to notes would overwrite their shared parent's note, since a thought holds only one note. When the selected thoughts have different parents, Swap Note applies to each thought individually.
 
 Swap Note only converts literal notes. Path-based notes reference existing thoughts and cannot be swapped; use Note to edit their content. A thought in the home context with a path-based note retains the home-context conversion restriction.
 
