@@ -40,6 +40,28 @@ describe('archive', () => {
         - Note`)
     })
 
+    // Only what is visible is asserted, since the inherited =note is left in both =children and the archive of the thought.
+    it('does not archive the thought or its siblings when the note is inherited', () => {
+      archiveFromNote(
+        `
+          - p
+            - =children
+              - =note
+                - Note
+            - a
+            - b
+        `,
+        ['p', 'a'],
+      )
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain', { excludeArchived: true, excludeMeta: true }))
+        .toEqual(`- ${HOME_TOKEN}
+  - p
+    - a
+    - b`)
+      expect(store.getState().alert?.value).toBe('Deleted note Note')
+    })
+
     it.each([
       [
         'a literal note',
