@@ -1,6 +1,17 @@
+import type {} from 'vitest/jsdom'
 import viewportStore from '../../stores/viewportStore'
 import debugLog from '../../util/debugLog'
 import MultiGesture from '../MultiGesture'
+
+vi.mock('../../browser', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../browser')>()
+  return { ...actual, isTouch: true, isSafari: () => true }
+})
+
+interface TouchPoint {
+  clientX: number
+  clientY: number
+}
 
 /**
  * A point within the gesture zone of the default jsdom viewport (1024×768).
@@ -11,7 +22,7 @@ const gestureZonePoint = { clientX: 100, clientY: 400 }
 const secondFingerPoint = { clientX: 140, clientY: 440 }
 
 /** Dispatches a synthetic touch event on document.body with the given touch points. */
-const dispatchTouch = (type: 'touchstart' | 'touchmove', touches: { clientX: number; clientY: number }[]): Event => {
+const dispatchTouch = (type: 'touchstart' | 'touchmove', touches: TouchPoint[]): Event => {
   const event = new Event(type, { bubbles: true, cancelable: true })
   // jsdom does not construct TouchEvent.touches, so attach the touch list directly. MultiGesture only
   // reads touches.length and touches[0].clientX/clientY.
@@ -20,14 +31,14 @@ const dispatchTouch = (type: 'touchstart' | 'touchmove', touches: { clientX: num
   return event
 }
 
-/** Dispatches a synthetic touchend on window with every finger up. */
-const dispatchTouchEnd = () => {
-  const touchend = new Event('touchend')
+/** Dispatches a synthetic touchend with every finger up. */
+const dispatchTouchEnd = (changedTouches: TouchPoint[] = []) => {
+  const touchend = new Event('touchend', { bubbles: true })
   // jsdom does not construct TouchEvent.changedTouches or touches, which the touchend listener reads. An empty
   // touches list means every finger is up.
-  Object.defineProperty(touchend, 'changedTouches', { value: [] })
+  Object.defineProperty(touchend, 'changedTouches', { value: changedTouches })
   Object.defineProperty(touchend, 'touches', { value: [] })
-  window.dispatchEvent(touchend)
+  document.body.dispatchEvent(touchend)
 }
 
 /**
@@ -62,6 +73,46 @@ describe('MultiGesture', () => {
     const move = dispatchTouch('touchmove', [gestureZonePoint, secondFingerPoint])
     // With two fingers the gesture is abandoned, so scroll is not disabled and no trace/menu/command is triggered.
     expect(move.defaultPrevented).toBe(false)
+  })
+
+  describe('Safari edge taps', () => {
+    const edgePoint = { clientX: 9, clientY: 30 }
+    const onClick = vi.fn()
+
+    beforeEach(() => {
+      // MouseEvent requires the jsdom Window as its view. Vitest aliases window to the Node global.
+      vi.stubGlobal('window', jsdom.window)
+      const button = document.createElement('button')
+      button.addEventListener('click', onClick)
+      document.body.appendChild(button)
+      // jsdom has no layout or hit testing.
+      Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [button] })
+      onClick.mockClear()
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(document, 'elementsFromPoint')
+      document.body.replaceChildren()
+    })
+
+    it('replays an edge tap with slight finger movement', () => {
+      const nextPoint = { ...edgePoint, clientX: 12 }
+      dispatchTouch('touchstart', [edgePoint])
+      dispatchTouch('touchmove', [nextPoint])
+      dispatchTouchEnd([nextPoint])
+
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not replay an edge swipe that returns to its starting point as a tap', () => {
+      dispatchTouch('touchstart', [edgePoint])
+      dispatchTouch('touchmove', [{ ...edgePoint, clientX: 89 }])
+      dispatchTouch('touchmove', [edgePoint])
+      dispatchTouchEnd([edgePoint])
+
+      expect(onClick).not.toHaveBeenCalled()
+    })
   })
 
   describe('debug log', () => {

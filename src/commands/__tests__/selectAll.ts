@@ -9,6 +9,9 @@ import indentCommand from '../indent'
 import newUncleCommand from '../newUncle'
 import outdentCommand from '../outdent'
 import selectAllCommand from '../selectAll'
+import swapGrandparentCommand from '../swapGrandparent'
+import swapNoteCommand from '../swapNote'
+import swapParentCommand from '../swapParent'
 
 beforeEach(initStore)
 
@@ -82,6 +85,58 @@ describe('chained commands', () => {
 
     const selectAllNewUncle = chainCommand(selectAllCommand, newUncleCommand)
     expect(selectAllNewUncle.canExecute!(store.getState())).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('disables Swap Parent when there are several siblings', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+            - b
+        `,
+      }),
+      setCursor(['x', 'b']),
+    ])
+
+    const selectAllSwapParent = chainCommand(selectAllCommand, swapParentCommand)
+    expect(selectAllSwapParent.canExecute!(store.getState())).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('disables Swap Grandparent when there are several siblings', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - g
+            - p
+              - a
+              - b
+        `,
+      }),
+      setCursor(['g', 'p', 'b']),
+    ])
+
+    const selectAllSwapGrandparent = chainCommand(selectAllCommand, swapGrandparentCommand)
+    expect(selectAllSwapGrandparent.canExecute!(store.getState())).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('disables Swap Note when there are several siblings', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - p
+            - a
+            - b
+        `,
+      }),
+      setCursor(['p', 'b']),
+    ])
+
+    const selectAllSwapNote = chainCommand(selectAllCommand, swapNoteCommand)
+    expect(selectAllSwapNote.canExecute!(store.getState())).toBe(false)
   })
 
   it('enables Outdent on a nested level', () => {
