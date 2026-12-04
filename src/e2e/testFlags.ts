@@ -7,6 +7,8 @@ type TestFlags = {
   logMultigesture: boolean
   /** Delay in ms before expanding the hovering thought. */
   expandHoverDelay: number | null
+  /** Overrides IMPORT_RESUMABLE_THRESHOLD, the length at which pasted content is imported resumably, so that a test can interrupt and resume a paste short enough to type out. */
+  importResumableThreshold: number | null
   /** Delay in ms to mock data replication, for simulating network latency in tests. */
   replicationDelay: number
   /** Prevent automatic app initialization on page load. */
@@ -33,6 +35,7 @@ const testFlags: TestFlags = {
   logActions: false,
   logMultigesture: false,
   expandHoverDelay: null,
+  importResumableThreshold: preloadedTestFlags?.importResumableThreshold ?? null,
   replicationDelay: preloadedTestFlags?.replicationDelay ?? 0,
   preventInitialize: preloadedTestFlags?.preventInitialize ?? false,
   initialize: null,
