@@ -81,6 +81,8 @@ const describeCommandInvocation = (patch: Patch): string => {
       return `${command.label} (${Array.from(gestureString(command), direction => ARROWS[direction] ?? direction).join('')}).`
     case 'toolbar':
       return `Tap the ${command.label} button.`
+    case 'formattingBar':
+      return `Tap the ${command.label} button in the Formatting Bar.`
     case 'commandCenter':
       return `Tap ${command.label} in the Command Center.`
     case 'desktopCommandUniverse':
