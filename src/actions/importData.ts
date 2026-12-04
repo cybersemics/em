@@ -16,11 +16,28 @@ interface ImportDataPayload {
   rawDestValue?: string
   transient?: boolean
   isEmText?: boolean
+  isClipboardInsert?: boolean
 }
 
 /** Matches a single line of content within a body tag. This is a special for copying small bits of text from PDF's. See more below at usage. */
 const REGEX_HTML_SINGLE_LINE =
   /<body[^>]*>\s*(?:<p[^>]*>)?([^\n]*?)(?:<\/p>)?\s*<\/body>|^<meta charset=\'utf-8\'>([^\n]*)$/is
+
+/**
+ * Clipboard app quirk: Converts the HTML that a clipboard app inserts for plain text back to lines of text.
+ * Each line after the first is a <div>, and a blank line is a <div> that contains only a <br>.
+ *
+ * @example
+ * - a<div>  - b</div><div><br></div>
+ */
+const clipboardInsertToText = (html: string): string => {
+  // A template's content is inert, so it does not run scripts or load images.
+  const template = document.createElement('template')
+  template.innerHTML = html
+  template.content.querySelectorAll('div > br:only-child').forEach(br => br.remove())
+  template.content.querySelectorAll('div').forEach(div => div.replaceWith('\n', ...div.childNodes))
+  return template.innerHTML
+}
 
 /** Action-creator for importData. This is an action that handles importing content
  * into the application, choosing between importText and importFiles based on the content type.
@@ -46,6 +63,7 @@ const REGEX_HTML_SINGLE_LINE =
  * @param payload.rawDestValue - The untrimmed destination value to preserve whitespace when combining with existing content.
  * @param payload.transient - If true, creates a new empty thought before importing the text.
  * @param payload.isEmText - If true, the HTML was copied from em and its formatting is preserved. Otherwise, HTML that is inserted inside a thought is sanitized to basic formatting within the text. Default: false.
+ * @param payload.isClipboardInsert - If true, text is the HTML that a clipboard app inserted into the thought for plain text, and is converted back to plain text. Default: false.
  *
  * @returns A Thunk that handles importing the data based on whether it is multiline.
  */
@@ -57,6 +75,7 @@ export const importDataActionCreator = ({
   transient,
   // TODO: May need to be rewritten to avoid converting from HTML -> JSON -> text -> HTML. See commit.
   isEmText = false,
+  isClipboardInsert = false,
 }: ImportDataPayload): Thunk => {
   return (dispatch, getState) => {
     const state = getState()
@@ -83,8 +102,8 @@ export const importDataActionCreator = ({
     // match <body>...</body> on Windows or <meta>... on Mac desktop Chrome
     const singleLineHtml = match ? match[1] || match[2] : null
 
-    const processedText =
-      singleLineHtml ?? (cleanedHtml ? cleanedHtml.replace(/\n\s*\n+/g, '\n') : (text?.trim() ?? ''))
+    const plainText = (isClipboardInsert ? clipboardInsertToText(text ?? '') : text)?.trim() ?? ''
+    const processedText = singleLineHtml ?? (cleanedHtml ? cleanedHtml.replace(/\n\s*\n+/g, '\n') : plainText)
     const multiline =
       !singleLineHtml &&
       (cleanedHtml ? REGEX_NONFORMATTING_HTML.test(cleanedHtml) : !!processedText?.trim().includes('\n'))
