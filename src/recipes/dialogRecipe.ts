@@ -67,10 +67,8 @@ const dialogRecipe = defineSlotRecipe({
       borderRadius: '32px',
       // One layer only. A blur that varied down the glass took eight masked layers, and redrawing them as the glass
       // scaled and faded dropped patches of the screen for a frame at a time.
-      backdropFilter:
-        'blur(var(--cu-glass-blur, 6px)) saturate(var(--cu-glass-saturate, 1)) brightness(var(--cu-glass-brightness, 1)) contrast(var(--cu-glass-contrast, 1))',
-      WebkitBackdropFilter:
-        'blur(var(--cu-glass-blur, 6px)) saturate(var(--cu-glass-saturate, 1)) brightness(var(--cu-glass-brightness, 1)) contrast(var(--cu-glass-contrast, 1))',
+      backdropFilter: 'blur(6px) saturate(1) brightness(1) contrast(1)',
+      WebkitBackdropFilter: 'blur(6px) saturate(1) brightness(1) contrast(1)',
       pointerEvents: 'none',
       display: 'none',
       lg: { display: 'block' },
@@ -90,8 +88,7 @@ const dialogRecipe = defineSlotRecipe({
         // measured down from the glass's top edge in glass heights. The colour stops run from the centre (0%) to the
         // radius (100%): half dark at the glass's centre, darkest around its edge, easing off beyond it; past the last stop
         // its colour carries on to the edges of the screen.
-        // TEMPORARY: --cu-scrim-* are dialed by CommandUniverseGlassDebugPanel.
-        'radial-gradient(calc(var(--cu-glass-width, 650px) * var(--cu-scrim-rx, 1.55)) calc(var(--cu-glass-height, 540px) * var(--cu-scrim-ry, 1.71)) at calc(var(--cu-glass-centre-x, 50%) + var(--cu-glass-width, 650px) * var(--cu-scrim-cx, 0)) calc(var(--cu-glass-top, 10.8vh) + var(--cu-glass-height, 540px) * var(--cu-scrim-cy, 0.5)), var(--cu-scrim-stops, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.8) 33.49%, rgba(0, 0, 0, 0.8) 61.1%, rgba(0, 0, 0, 0.39) 83.82%))',
+        'radial-gradient(calc(var(--cu-glass-width, 650px) * 1.55) calc(var(--cu-glass-height, 540px) * 1.71) at calc(var(--cu-glass-centre-x, 50%) + var(--cu-glass-width, 650px) * 0) calc(var(--cu-glass-top, 10.8vh) + var(--cu-glass-height, 540px) * 0.5), rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.8) 33.49%, rgba(0, 0, 0, 0.8) 61.1%, rgba(0, 0, 0, 0.39) 83.82%)',
 
       display: 'none',
       lg: { display: 'block' },
@@ -272,9 +269,9 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
         background: 'none',
         overflow: 'hidden',
         // The second layer is a flat floor that the fill never fades below (mask layers add).
-        opacity: 'var(--cu-glass-fill-opacity, 1)',
-        maskImage: `${desktopLightMaskOnGlass}, linear-gradient(rgba(0, 0, 0, var(--cu-glass-fill-floor, 0)), rgba(0, 0, 0, var(--cu-glass-fill-floor, 0)))`,
-        WebkitMaskImage: `${desktopLightMaskOnGlass}, linear-gradient(rgba(0, 0, 0, var(--cu-glass-fill-floor, 0)), rgba(0, 0, 0, var(--cu-glass-fill-floor, 0)))`,
+        opacity: '1',
+        maskImage: `${desktopLightMaskOnGlass}, linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))`,
+        WebkitMaskImage: `${desktopLightMaskOnGlass}, linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))`,
         '&::before': {
           content: '""',
           position: 'absolute',
@@ -304,14 +301,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       inset: 0,
       borderRadius: '32px',
       pointerEvents: 'none',
-      // TEMPORARY: --cu-border-* are dialed by CommandUniverseGlassDebugPanel. At their defaults this is the shared
-      // falloff (desktopLightMaskOnGlass); --cu-border-reach stretches it and --cu-border-floor is the least the edge
-      // fades to (mask layers add).
       lg: {
         maskImage:
-          'radial-gradient(calc(125.07% * var(--cu-border-reach, 1)) calc(141.6% * var(--cu-border-reach, 1)) at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%), linear-gradient(rgba(0, 0, 0, var(--cu-border-floor, 0)), rgba(0, 0, 0, var(--cu-border-floor, 0)))',
+          'radial-gradient(calc(125.07% * 1) calc(141.6% * 1) at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%), linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))',
         WebkitMaskImage:
-          'radial-gradient(calc(125.07% * var(--cu-border-reach, 1)) calc(141.6% * var(--cu-border-reach, 1)) at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%), linear-gradient(rgba(0, 0, 0, var(--cu-border-floor, 0)), rgba(0, 0, 0, var(--cu-border-floor, 0)))',
+          'radial-gradient(calc(125.07% * 1) calc(141.6% * 1) at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%), linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))',
       },
       maskImage:
         'radial-gradient(94.3% 90.61% at 46.96% 13.01%, {colors.white} 0%, {colors.dialogGlassMaskFade} 94.3%)',
@@ -328,10 +322,9 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       borderWidth: '1px',
       // Past lg, a slate-blue to light-grey edge; glassStrokeMask fades it out below the light.
       lg: {
-        background:
-          'linear-gradient(180deg, var(--cu-border-top, rgb(127, 139, 175)) 0%, var(--cu-border-bottom, rgb(240, 240, 240)) 100%) border-box',
-        borderWidth: 'var(--cu-border-width, 1px)',
-        opacity: 'var(--cu-border-opacity, 1)',
+        background: 'linear-gradient(180deg, rgb(127, 139, 175) 0%, rgb(240, 240, 240) 100%) border-box',
+        borderWidth: '1px',
+        opacity: '1',
       },
       background:
         'linear-gradient(180deg, {colors.dialogGlassStrokeMuted} 0%, {colors.dialogGlassStrokeMuted} 76%, {colors.dialogGlassStrokeBright} 100%) border-box',
