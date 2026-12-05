@@ -6,7 +6,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ABSOLUTE_TOKEN** — Sentinel `ThoughtId` (`'__ABSOLUTE__'`) for the absolute root, the parallel root used for the absolute context view. See [`constants.ts`](../src/constants.ts).
 
-**absolute context** — A second root context whose ordering reflects recency rather than the home tree. `state.absoluteContextTime` is the timestamp captured when the absolute context was last entered; it shifts visibility for newly added thoughts so they surface in the absolute view. See `childrenFilterPredicate` in [`getChildren.ts`](../src/selectors/getChildren.ts).
+**absolute context** — A second root context, apart from the home tree, for thoughts captured without choosing where they go. The Quick Add command (<kbd>Command + Control + a</kbd>) toggles it, and it renders all of its thoughts in place of the home context's. Back with no cursor leaves it, and Home does too. See [`toggleAbsoluteContext`](../src/actions/toggleAbsoluteContext.ts) and [data-model.md → Special tokens](data-model.md#special-tokens).
 
 **accessToken** — Per-device 21-char nanoid stored in `localStorage`. The device's secret: *clientId* (and from it the *replicaId*) is derived from it, and it keys the device's entry in *permissionsStore*. Override with `?auth=<token>`. See [persistence.md → Identity & sharing](persistence.md#identity--sharing).
 

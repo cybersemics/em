@@ -3,8 +3,9 @@ import archiveThought from '../../actions/archiveThought'
 import cursorUp from '../../actions/cursorUp'
 import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
+import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
-import { HOME_TOKEN } from '../../constants'
+import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import getContexts from '../../selectors/getContexts'
@@ -220,6 +221,20 @@ describe('normal view', () => {
   - =archive
     - ${'' /* prevent trim_trailing_whitespace */}
       - b
+  - a`)
+  })
+
+  // https://github.com/cybersemics/em/issues/5193
+  it('archive a thought in the absolute context into the absolute context', () => {
+    const steps = [newThought('a'), toggleAbsoluteContext, newThought('x'), newThought('y'), archiveThought({})]
+
+    const stateNew = reducerFlow(steps)(initialState())
+
+    expect(exportContext(stateNew, [ABSOLUTE_TOKEN], 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}
+  - =archive
+    - y
+  - x`)
+    expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a`)
   })
 })
