@@ -138,7 +138,7 @@
     "motion": "^14.9.1",
     "murmurhash3js": "^3.0.1",
     "nanoid": "^6.0.1",
-    "openai": "^7.25.0",
+    "openai": "^7.68.0",
     "page-lifecycle": "^0.1.2",
     "pixi.js": "^8.21.0",
     "pluralize": "^8.0.0",

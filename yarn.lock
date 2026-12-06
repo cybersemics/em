@@ -8984,7 +8984,7 @@ __metadata:
     cors: "npm:^2.8.6"
     emoji-regex: "npm:^11.0.0"
     express: "npm:^5.3.0"
-    openai: "npm:^7.25.0"
+    openai: "npm:^7.68.0"
     tsx: "npm:^4.23.15"
     typescript: "npm:@typescript/typescript6@6.0.2"
     zod: "npm:^4.6.5"
@@ -11580,7 +11580,7 @@ __metadata:
   resolution: "em-estimate@workspace:scripts/estimate"
   dependencies:
     dotenv: "npm:^18.0.5"
-    openai: "npm:^7.25.0"
+    openai: "npm:^7.68.0"
     prettier: "npm:^3.10.1"
     typescript: "npm:7.0.2"
     zod: "npm:^4.6.5"
@@ -11719,7 +11719,7 @@ __metadata:
     murmurhash3js: "npm:^3.0.1"
     nanoid: "npm:^6.0.1"
     npm-run-all2: "npm:^9.0.3"
-    openai: "npm:^7.25.0"
+    openai: "npm:^7.68.0"
     page-lifecycle: "npm:^0.1.2"
     pixi.js: "npm:^8.21.0"
     pluralize: "npm:^8.0.0"
@@ -18444,13 +18444,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openai@npm:^7.25.0":
-  version: 7.25.0
-  resolution: "openai@npm:7.25.0"
+"openai@npm:^7.68.0":
+  version: 7.68.0
+  resolution: "openai@npm:7.68.0"
   peerDependencies:
     "@aws-sdk/credential-provider-node": ">=3.972.0 <4"
     "@smithy/hash-node": ">=4.3.0 <5"
     "@smithy/signature-v4": ">=5.4.0 <6"
+    google-auth-library: ">=9.15.1 <12"
     undici: ">=5 <9"
     ws: ^8.21.0
     zod: ^3.25 || ^4.0
@@ -18461,13 +18462,15 @@ __metadata:
       optional: true
     "@smithy/signature-v4":
       optional: true
+    google-auth-library:
+      optional: true
     undici:
       optional: true
     ws:
       optional: true
     zod:
       optional: true
-  checksum: 10c0/3ec11d0b4055b366dab3c5140f056a00148a7d615a46197ce1c4b4ffec9223cc1b0c620e6e7f3f4057e9c6673e8bdac2583c20a686b874ed9dd5e32d5d02e50a
+  checksum: 10c0/2ebfe815873e687645ee7ec74615d05e4b9fde178f73f449c717deefeca4521efbf63d74b5c7a5f4d1e6dc1803f297ff733c109f082c5343f1ceeec2d5998c7c
   languageName: node
   linkType: hard
 
