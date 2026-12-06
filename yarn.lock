@@ -8289,9 +8289,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@wdio/browserstack-service@npm:^10.0.0":
-  version: 10.0.0
-  resolution: "@wdio/browserstack-service@npm:10.0.0"
+"@wdio/browserstack-service@npm:^10.0.1":
+  version: 10.0.1
+  resolution: "@wdio/browserstack-service@npm:10.0.1"
   dependencies:
     "@bufbuild/protobuf": "npm:^2.5.2"
     "@grpc/grpc-js": "npm:~1.13.5"
@@ -8317,7 +8317,7 @@ __metadata:
     yauzl: "npm:^3.4.0"
   peerDependencies:
     "@wdio/cli": ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
-  checksum: 10c0/0d7d7995d4521ca65a2549eb9103e67407b8fcc9d0ebff57e2221bfeca93eeddca016bb2643fbfdadd1e8c81d517dd7adad705a62e085c45c0f0b1da24122a6b
+  checksum: 10c0/fbea0064e2f5bc2ec0153a7bb530a174f587605d2264bd8e97312b7977a7d9b0a6cff99f9ec385a6de4dc1dc073e0faddd9b66a68f09507fd7d4db1d5df9d6a7
   languageName: node
   linkType: hard
 
@@ -11572,7 +11572,7 @@ __metadata:
     "@typescript/native": "npm:typescript@7.0.2"
     "@vitejs/plugin-basic-ssl": "npm:^2.3.0"
     "@vitejs/plugin-react": "npm:^6.3.1"
-    "@wdio/browserstack-service": "npm:^10.0.0"
+    "@wdio/browserstack-service": "npm:^10.0.1"
     "@wdio/cli": "npm:^10.2.0"
     "@wdio/globals": "npm:^10.2.0"
     "@wdio/local-runner": "npm:^10.2.0"
