@@ -1,4 +1,4 @@
-import { Element, HimalayaNode, Text, parse } from 'himalaya'
+import { Element, HimalayaNode, Text, parse, parseDefaults } from 'himalaya'
 import _ from 'lodash'
 import Block from '../@types/Block'
 import { ALLOWED_TAGS, REGEX_PLAINTEXT_BULLET } from '../constants'
@@ -223,7 +223,8 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
             : // Preserve an empty <li> (e.g. an empty thought in a copied series) as an empty Block rather than
               // dropping it. Also avoids a crash when a bare empty array breaks the sibling join below.
               // See https://github.com/cybersemics/em/issues/4448.
-              node.tagName === 'li' && node.children.length === 0
+              // An <li> that contains only <br> is also empty, since <br> is otherwise filtered out (#2826).
+              node.tagName === 'li' && node.children.every(isBr)
               ? { scope: '', children: [] }
               : node.tagName === 'li' && node.children.length === 1
                 ? liToBlock(node)
@@ -280,6 +281,41 @@ const findUniqueTags = (nodes: Element[]): string[] => {
 /** Generates dynamic regex expression. */
 const generateRegexToMatchTags = (tags: string[]): RegExp => new RegExp(`</?(?:${tags.join('|')})>`, 'gim')
 
+/** Returns true if an <li> has a closing tag in the HTML it was parsed from. HTML allows the closing tag to be omitted, and himalaya parses the <li> the same way with or without it, so only the source tells them apart. */
+const isClosedLi = (node: Element, html: string): boolean =>
+  html.slice(node.position!.start.index, node.position!.end.index).toLowerCase().endsWith('</li>')
+
+/**
+ * Chrome quirk: Removes the stray <li> that Chrome adds to the start of a copied list whose last bullet is empty.
+ * The stray <li> is empty and has no closing tag, and the last <li> is closed and contains only a <br>.
+ * A list written that way on purpose loses its empty first bullet, since the two are identical.
+ *
+ * @example
+ * <ul><li><li>a</li><li><br></li></ul>
+ *
+ * @param nodes Nodes parsed with includePositions, without empty nodes and comments.
+ * @param html The HTML that the nodes were parsed from.
+ */
+const removeStrayFirstLi = (nodes: HimalayaNode[], html: string): HimalayaNode[] =>
+  nodes.map(node => {
+    if (node.type !== 'element') return node
+    const children = removeStrayFirstLi(node.children, html)
+    const first = children[0]
+    const last = children[children.length - 1]
+    const hasStrayFirstLi =
+      (node.tagName === 'ul' || node.tagName === 'ol') &&
+      first?.type === 'element' &&
+      first.tagName === 'li' &&
+      first.children.length === 0 &&
+      !isClosedLi(first, html) &&
+      last.type === 'element' &&
+      last.tagName === 'li' &&
+      last.children.length > 0 &&
+      last.children.every(isBr) &&
+      isClosedLi(last, html)
+    return { ...node, children: hasStrayFirstLi ? children.slice(1) : children }
+  })
+
 /** Parses input HTML and saves in JSON array using Himalaya. */
 const htmlToJson = (html: string) => {
   const nodes = parse(html) as Element[]
@@ -294,7 +330,8 @@ const htmlToJson = (html: string) => {
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(removeEmptyNodesAndComments(parse(strippedHtml)))
+  const strippedNodes = removeEmptyNodesAndComments(parse(strippedHtml, { ...parseDefaults, includePositions: true }))
+  const blocks = himalayaToBlock(removeStrayFirstLi(strippedNodes, strippedHtml))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 

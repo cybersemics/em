@@ -656,8 +656,8 @@ const Editable = ({
       if (isClipboardInsert) {
         // When inserting plain text, the clipboard app replaces newlines with divs. This results in a mixed format that looks like HTML, but it actually plain text with meaningful whitespace.
         // TODO: What happens when actual HTML is inserted from the clipboard app? It needs to be differentiated from plain text with divs.
-        // TODO: Consider handling this in importData or textToHtml, as onChangeHandler should not contain import logic. Just need to make sure it does not introduce regressions.
-        const text = incomingValue.slice(oldValue.length).replace(/<div>/g, '\n')
+        // importData converts the divs back to newlines.
+        const text = incomingValue.slice(oldValue.length)
         debugLog.log('change', () => ({
           branch: 'clipboard',
           isClipboardInsert,
@@ -671,6 +671,7 @@ const Editable = ({
             text,
             rawDestValue: strip(contentRef.current!.innerHTML, { preventTrim: true }),
             transient,
+            isClipboardInsert,
           }),
         )
         return
