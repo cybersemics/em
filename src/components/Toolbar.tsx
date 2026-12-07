@@ -262,6 +262,7 @@ const Toolbar: FC<ToolbarProps> = ({ customize, onSelect, selected }) => {
         }}
       >
         <div
+          data-testid='toolbar-backdrop'
           className={css({
             position: 'absolute',
             /* sometimes the body peeks through with top:0 */
