@@ -77,6 +77,7 @@ import stripTags from '../util/stripTags'
 import trimHtml from '../util/trimHtml'
 import unwrapGeneratingEmoji from '../util/unwrapGeneratingEmoji'
 import ContentEditable, { ContentEditableEvent } from './ContentEditable'
+import useCaretBeforeEdit from './Editable/useCaretBeforeEdit'
 import useEditMode from './Editable/useEditMode'
 import useOnCopy from './Editable/useOnCopy'
 import useOnCut from './Editable/useOnCut'
@@ -410,6 +411,8 @@ const Editable = ({
     [dispatch, path, setCursorOnThought],
   )
 
+  const caretBeforeEdit = useCaretBeforeEdit(contentRef)
+
   /**
    * Dispatches editThought and has tutorial logic.
    * Debounced from onChangeHandler.
@@ -452,6 +455,7 @@ const Editable = ({
         // Otherwise, the selection offset will not be restored correctly on undo/redo.
         // This will have no effect on useEditMode, which does not subscribe to state.cursorOffset reactively.
         cursorOffset: cursorOffset ?? selection.offsetThought() ?? undefined,
+        cursorOffsetBefore: caretBeforeEdit.take(),
         force,
       }),
     )
@@ -925,7 +929,10 @@ const Editable = ({
             newValue,
             cursorOffset: cursorOffsetWithEmojiSpace,
           })
-          throttledChangeRef.current(newValue, { rank, simplePath })
+          caretBeforeEdit.markPending()
+          // Pass the caret as typing left it. The edit is saved when the throttle fires, by which time the caret may have
+          // moved (#6395).
+          throttledChangeRef.current(newValue, { rank, simplePath, cursorOffset: cursorOffsetWithEmojiSpace })
         }
       })
     },
