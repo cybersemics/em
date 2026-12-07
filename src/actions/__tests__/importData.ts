@@ -677,8 +677,8 @@ describe('importText and importFiles import the same outline', () => {
 
 // https://github.com/cybersemics/em/issues/2712
 // A resumed import continues from the number of thoughts recorded in the resume manifest. Duplicates are not merged,
-// so a count that falls behind the thoughts actually imported would import them a second time. Recording the count
-// after every thought keeps it from falling behind.
+// so a count that falls more than one thought behind those actually imported would import them a second time. Recording
+// the count after every thought keeps it from falling further behind.
 it('records the progress of an import after every imported thought', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
@@ -712,6 +712,41 @@ it('records the progress of an import after every imported thought', async () =>
 
   // the manifest is deleted once the import is complete
   expect(thoughtsImported).toEqual([[0], [1], [2], [3], []])
+})
+
+// https://github.com/cybersemics/em/issues/6465
+// A thought is saved before the number of thoughts imported is recorded, so an import interrupted in between resumes
+// from a number that is one behind.
+it('does not import a thought again when an import is resumed from before it was recorded', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // b is repeated so that the resumed thought must be told apart from an identical sibling
+  const text = `
+- a
+  - b
+  - b
+    - c
+- d`
+  const file = { id: 'test', lastModified: 0, name: 'test', path: HOME_PATH, size: text.length, text }
+
+  // import up to the second b, then resume the import as if it had been interrupted before the second b was recorded
+  store.dispatch(importFiles({ resume: [{ ...file, text: '- a\n  - b\n  - b', thoughtsImported: 0 }] }))
+  await vi.runOnlyPendingTimersAsync()
+  store.dispatch(importFiles({ resume: [{ ...file, thoughtsImported: 2 }] }))
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+  - b
+  - b
+    - c
+- d
+`)
 })
 
 // https://github.com/cybersemics/em/issues/2712
