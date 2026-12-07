@@ -260,7 +260,12 @@ const ThoughtAnnotationContainer = React.memo(
           profileName: 'numContexts',
           transformArgs: ([state]) => {
             const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-            return [resolveArray(getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value))]
+            return [
+              resolveArray(getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)),
+              // isVisibleContext depends on showHiddenThoughts and on each context's ancestors. The ancestors of a context, such as the =note of a note, may finish loading after its Lexeme, without changing the list of contexts, so the count must be recalculated when the thoughtIndex changes.
+              state.showHiddenThoughts,
+              state.thoughts.thoughtIndex,
+            ]
           },
         },
       ),
