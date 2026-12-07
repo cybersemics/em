@@ -196,7 +196,8 @@ const linearizeTree = (
             isEmpty: noteText.value === '',
             isInSortedContext: false,
             isNote: true,
-            key: crossContextualKey(contextChainNew, noteText.id),
+            // With the cursor in a descendant of the note, its text is also rendered as a thought under =note, so the note row needs a key of its own.
+            key: `${crossContextualKey(contextChainNew, noteText.id)}|note`,
             leaf: true,
             path: notePath,
             prevChild: noteText,

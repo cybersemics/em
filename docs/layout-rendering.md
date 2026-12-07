@@ -38,6 +38,8 @@ const crossContextualKey = (contextChain, id) =>
 
 So the key is the concatenation of every context-view boundary's `id` plus the thought's own `id`. The `heights` map and TreeThought entries are both keyed this way.
 
+The row of a literal note appends `|note` to the key of its text. With the cursor in a descendant of the note, `=note` and the note's text are also rendered as ordinary thoughts, and the two rows of the same thought need different keys.
+
 ## `linearizeTree` (the in-order traversal)
 
 [`linearizeTree`](../src/selectors/linearizeTree.ts) recursively walks the visible tree. For each visit it produces a `TreeThought` with everything the second pass needs.

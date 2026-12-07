@@ -63,6 +63,9 @@ export type DropValidationResult = {
 
 /** Returns true if the thought can be dragged. */
 const canDrag = (props: ThoughtContainerProps) => {
+  // A note cannot be dragged, as on main, where a note is not a thought (#5491).
+  if (props.isNote) return false
+
   const hasSelectionRange = selectionRangeStore.getState()
   if (isTouch && hasSelectionRange) return false
 
@@ -143,6 +146,9 @@ const dropRejection = (props: ThoughtContainerProps, monitor: DropTargetMonitor)
 
   // dragInProgress can be set to false to abort the drag (e.g. by shaking)
   if (state.longPress !== LongPressState.DragInProgress) return 'dragInactive'
+
+  // A note cannot be dropped on, as on main, where a note is not a thought (#5491).
+  if (props.isNote) return 'note'
 
   const item = monitor.getItem() as DragThoughtOrFiles
   const draggedItems = isDraggedFile(item) ? [] : item

@@ -9,6 +9,7 @@ import useFauxCaretNodeProvider from '../hooks/useFauxCaretCssVars'
 import isContextViewActive from '../selectors/isContextViewActive'
 import scrollTopStore from '../stores/scrollTopStore'
 import isDescendantPath from '../util/isDescendantPath'
+import parentOf from '../util/parentOf'
 import DropCliff from './DropCliff'
 import FadeTransition from './FadeTransition'
 import FauxCaret from './FauxCaret'
@@ -248,7 +249,8 @@ const TreeNode = ({
             <DropCliff
               cliff={cliff}
               depth={depth}
-              path={path}
+              // The drops at the end of each list after a cliff go into the contexts of the thought a note belongs to, not into its =note.
+              path={isNote ? parentOf(parentOf(path)) : path}
               isTableCol2={isTableCol2}
               isLastVisible={isLastVisible}
               prevWidth={treeThoughtsPositioned[index - 1]?.width}

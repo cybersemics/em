@@ -310,6 +310,7 @@ const ThoughtContainer = ({
   } = useDragAndDropThought({
     path,
     simplePath,
+    isNote,
     isVisible,
     isCursorParent,
     hoverZone: DropThoughtZone.ThoughtDrop,

@@ -273,7 +273,8 @@ const VirtualThought = ({
         />
       )}
 
-      {isVisible && (
+      {/* A note cannot be dropped into, as on main, where a note is not a thought (#5491). */}
+      {isVisible && !isNote && (
         <DropChild
           depth={depth}
           // In context view, we need to pass the source simplePath in order to add dragged thoughts to the correct lexeme instance.

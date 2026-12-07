@@ -92,3 +92,23 @@ describe('cursor in a note', () => {
     expect(belowCursor).toEqual(['d'])
   })
 })
+
+// https://github.com/cybersemics/em/issues/5491
+it('gives the note row a key of its own when the text of the note is also shown as a thought', () => {
+  // With the cursor in a descendant of a note, =note and its text are rendered as thoughts, as well as the note row.
+  const state = reducerFlow([
+    importText({
+      text: `
+      - a
+        - =note
+          - Note
+            - b
+    `,
+    }),
+    setCursor(['a', '=note', 'Note', 'b']),
+  ])(initialState())
+  const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+  expect(tree.map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual(['a', 'Note', '=note', 'Note', 'b'])
+  expect(new Set(tree.map(node => node.key)).size).toBe(tree.length)
+})
