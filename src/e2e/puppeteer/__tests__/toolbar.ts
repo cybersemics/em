@@ -7,7 +7,7 @@ vi.setConfig({ testTimeout: 20000, hookTimeout: 60000 })
 deviceEmulation.useForSuite(KnownDevices['iPhone 15 Pro'])
 
 // https://github.com/cybersemics/em/issues/6463
-it.skip('the toolbar backdrop below the toolbar buttons is hit-testable', async () => {
+it('the toolbar backdrop below the toolbar buttons is hit-testable', async () => {
   const hit = await page.evaluate(() => {
     const backdrop = document.querySelector('[data-testid="toolbar-backdrop"]')
     if (!backdrop) throw new Error('Toolbar backdrop not found')
