@@ -60,7 +60,10 @@ const findMatches = (query: string): Match[] => {
   const content = document.getElementById('content')
   if (!query || !content) return []
   const pattern = new RegExp(_.escapeRegExp(query), 'gi')
-  return [...content.querySelectorAll<HTMLElement>('[data-editable]:not([data-invisible])')].flatMap(editable =>
+  // A note is left out, as on main, where a note is not an editable thought, until notes are first-class in search (#5491).
+  return [
+    ...content.querySelectorAll<HTMLElement>('[data-editable]:not([data-invisible]):not([aria-label="note-editable"])'),
+  ].flatMap(editable =>
     [...(editable.textContent ?? '').matchAll(pattern)].flatMap(found => {
       const end = found.index + found[0].length
       const start = selection.offsetFromClosestParent(editable, found.index)

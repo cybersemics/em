@@ -3,6 +3,7 @@ import { act } from 'react'
 import { archiveThoughtActionCreator as archiveThought } from '../../actions/archiveThought'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { showModalActionCreator as showModal } from '../../actions/showModal'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import store from '../../stores/app'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
@@ -152,4 +153,27 @@ it('renders the thought in the export phrase as visible text', async () => {
 
   const exportPhraseElement = (await screen.findAllByText('Download'))[0]
   expect(exportPhraseElement.textContent).toEqual('Download "<b>a</b> b" as Plain Text')
+})
+
+// https://github.com/cybersemics/em/issues/5491
+it('exports the thought whose note has the caret', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a
+          - =note
+            - Note
+          - b
+      `,
+    }),
+    setCursor(['a']),
+    toggleNote(),
+    showModal({ id: 'export' }),
+  ])
+
+  await act(vi.runOnlyPendingTimersAsync)
+
+  // get the first match since there is a Download button also
+  const exportPhraseElement = (await screen.findAllByText('Download'))[0]
+  expect(exportPhraseElement.textContent).toEqual('Download "a" and 2 subthoughts as Plain Text')
 })

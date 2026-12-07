@@ -37,6 +37,7 @@ import getDescendantThoughtIds from '../../selectors/getDescendantThoughtIds'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import simplifyPath from '../../selectors/simplifyPath'
 import theme from '../../selectors/theme'
+import thoughtCursor from '../../selectors/thoughtCursor'
 import ellipsize from '../../util/ellipsize'
 import equalPath from '../../util/equalPath'
 import exportPhrase from '../../util/exportPhrase'
@@ -793,10 +794,12 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
  */
 const ModalExportWrapper = () => {
   const simplePaths = useSelector(
-    state =>
-      hasMulticursor(state)
-        ? Object.values(state.multicursors).map(cursor => simplifyPath(state, cursor))
-        : [state.cursor ? simplifyPath(state, state.cursor) : HOME_PATH],
+    state => {
+      if (hasMulticursor(state)) return Object.values(state.multicursors).map(cursor => simplifyPath(state, cursor))
+      // With the caret in a note, the thought the note belongs to is exported (#5491).
+      const cursor = thoughtCursor(state)
+      return [cursor ? simplifyPath(state, cursor) : HOME_PATH]
+    },
     (a, b) => a.length === b.length && a.every((p, i) => equalPath(p, b[i])),
   )
 
