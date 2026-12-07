@@ -41,6 +41,7 @@ describe('archive', () => {
     })
 
     // Only what is visible is asserted, since the inherited =note is left in both =children and the archive of the thought.
+    // Remove with =children/=note (#5491).
     it('does not archive the thought or its siblings when the note is inherited', () => {
       archiveFromNote(
         `

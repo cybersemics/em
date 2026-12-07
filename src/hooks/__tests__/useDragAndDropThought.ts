@@ -161,7 +161,8 @@ it('renders home as the destination in the move alert when a thought is dropped 
   expect(screen.getByTestId('alert-content').textContent).toBe('"b" moved to home.')
 })
 
-// A note is drawn as a row of its own, but on main it could neither be dragged nor dropped on, so it cannot here either (#5491).
+// A note is drawn as a row of its own, but on main it could neither be dragged nor dropped on, so it cannot here either.
+// Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
 describe('note row', () => {
   /** Wires up the drag source and drop target of the row at the given path, and returns whether it can be dragged and whether x can be dropped on it. */
   const dragAndDrop = (context: string[], { isNote }: { isNote: boolean }) => {

@@ -21,7 +21,7 @@ afterEach(() => {
 const childAndEndDropTargets = () =>
   [...document.querySelectorAll('[data-drop-over]:not([aria-label="child"])')].map(el => el.textContent).sort()
 
-// https://github.com/cybersemics/em/issues/5491
+// Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
 it('offers no drop into a note, or at the end of its =note, as on main where a note is not a thought', async () => {
   testFlags.simulateDrop = true
   await dispatch([
