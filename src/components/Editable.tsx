@@ -713,8 +713,7 @@ const Editable = ({
               ? applyOuterTags(incomingValue, pendingFormatValue)
               : incomingValue
         const trimmedWrappedValue = trimHtml(wrappedValue)
-        // A note gets no space after a leading emoji, as it has always been edited (#5491).
-        const valueWithEmojiSpace = isNote ? trimmedWrappedValue : addEmojiSpace(trimmedWrappedValue)
+        const valueWithEmojiSpace = addEmojiSpace(trimmedWrappedValue)
         const newValue = stripEmptyFormattingTags(valueWithEmojiSpace)
         const emojiSpaceAdded = valueWithEmojiSpace !== trimmedWrappedValue
         const emojiSpaceInsertionIndex = emojiSpaceAdded ? valueWithEmojiSpace.indexOf(' ') : null
