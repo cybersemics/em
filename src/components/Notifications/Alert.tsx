@@ -142,7 +142,7 @@ const Alert: FC = () => {
           },
         }
       : // Touch devices swipe the alert away instead.
-        !isTouch && alert?.clearDelay != null
+        !isTouch && alert?.userCanDismiss
         ? { label: isLargeDevice ? 'Clear' : 'Close', onClick: onClose }
         : null
 
@@ -159,8 +159,8 @@ const Alert: FC = () => {
           animation: alertType === AlertType.ImportFile ? 'pulseLight 2s ease-in-out infinite alternate' : undefined,
         })}
         isVisible={!!alert && !!value}
-        // A multiselect is cancelled with its Cancel link, not by swiping the alert away.
-        swipeToDismiss={!multicursor}
+        // An alert that the app clears itself, such as a drag hint or the multiselect count, cannot be swiped away.
+        swipeToDismiss={!!alert?.userCanDismiss}
         pointerEventsPassThrough={isDragging}
         onDismiss={onClose}
         // Beside the toolbar, the text sits on a dark shape fitted to it, so it stays legible over the toolbar's icons

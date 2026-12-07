@@ -33,6 +33,15 @@ const finishFade = () =>
     processFrame(time.now() + 1000)
   })
 
+/** Swipes the alert 200px sideways with one finger, which is further than the distance that dismisses it. */
+const swipeAlert = () =>
+  act(async () => {
+    const alertContent = screen.getByTestId('alert-content')
+    fireEvent.touchStart(alertContent, { touches: [{ pageX: 200, pageY: 20, clientY: 20 }] })
+    fireEvent.touchMove(alertContent, { touches: [{ pageX: 0, pageY: 20, clientY: 20 }] })
+    fireEvent.touchEnd(alertContent, { touches: [] })
+  })
+
 // https://github.com/cybersemics/em/issues/3789
 it('auto-dismisses on touch after a tap synthesizes mouseover', async () => {
   await dispatch(alert('Permanently deleted a', { clearDelay: 1000 }))
@@ -62,4 +71,24 @@ it('pauses the auto-dismiss timer while the alert is being touched', async () =>
   await act(vi.runAllTimersAsync)
   await finishFade()
   expect(screen.queryByTestId('alert-content')).toBeNull()
+})
+
+it('swipes away an alert that the user can dismiss', async () => {
+  await dispatch(alert('Permanently deleted a'))
+  render(createElement(Provider, { store, children: createElement(Alert) }))
+
+  await swipeAlert()
+  await finishFade()
+
+  expect(screen.queryByTestId('alert-content')).toBeNull()
+})
+
+it('does not swipe away an alert that the user cannot dismiss', async () => {
+  await dispatch(alert('Loading thoughts...', { clearDelay: null, userCanDismiss: false }))
+  render(createElement(Provider, { store, children: createElement(Alert) }))
+
+  await swipeAlert()
+  await finishFade()
+
+  expect(screen.getByTestId('alert-content').textContent).toBe('Loading thoughts...')
 })

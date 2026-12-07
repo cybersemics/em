@@ -29,6 +29,7 @@ export const dragCommandActionCreator =
         ? alert(AlertText.DragAndDropToolbar, {
             alertType: AlertType.DragAndDropToolbarHint,
             clearDelay: null,
+            userCanDismiss: false,
           })
         : alertType === AlertType.ToolbarButtonRemoveHint ||
             alertType === AlertType.DragAndDropToolbarAdd ||

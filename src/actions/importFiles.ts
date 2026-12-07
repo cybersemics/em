@@ -261,6 +261,8 @@ export const importFilesActionCreator =
                 alertType: AlertType.ImportFile,
                 // Don't auto-dismiss intermediate progress alerts, but do auto-dismiss the final one
                 clearDelay: i === numThoughts - 1 ? undefined : null,
+                // Likewise, only the final one can be dismissed. The import's Cancel link is offered either way.
+                userCanDismiss: i === numThoughts - 1,
                 importFileId: file.id,
               }),
             )
