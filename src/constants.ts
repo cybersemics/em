@@ -186,6 +186,9 @@ export const MAX_EXPAND_DEPTH = 10
 /** The “3 em” minimum content width for a thought node. */
 export const MIN_CONTENT_WIDTH_EM = 3
 
+/** Default number of characters ellipsize keeps, counting its trailing '...'. */
+export const ELLIPSIZE_MAX_CHARS = 16
+
 // command ids of default buttons that appear in the toolbar
 // otherwise read from Settings thought
 export const TOOLBAR_DEFAULT_COMMANDS: CommandId[] = [
