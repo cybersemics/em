@@ -55,13 +55,11 @@ const Alert: FC = () => {
   const valueText =
     typeof alertValue === 'string' ? alertValue : Array.isArray(alertValue) ? alertMessageText(alertValue) : null
   const AlertValue = typeof alertValue === 'function' ? alertValue : null
-  // A message with no thought has nothing to shrink, so it renders as plain text, which wraps on a narrow screen.
-  const value =
-    Array.isArray(alertValue) && alertValue.some(part => typeof part !== 'string') ? (
-      <AlertMessage parts={alertValue} />
-    ) : (
-      (valueText ?? (AlertValue ? <AlertValue /> : null))
-    )
+  const value = Array.isArray(alertValue) ? (
+    <AlertMessage parts={alertValue} />
+  ) : (
+    (valueText ?? (AlertValue ? <AlertValue /> : null))
+  )
   const transitionKey =
     valueText !== null ? valueText : AlertValue ? AlertValue.name || alert?.alertType || 'alert' : ''
   const iconSize = useSelector(state => 0.78 * state.fontSize)

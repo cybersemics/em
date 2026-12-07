@@ -8,6 +8,7 @@ import { longPressActionCreator as longPress } from '../../actions/longPress'
 import { LongPressState } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import store from '../../stores/app'
+import viewportStore from '../../stores/viewportStore'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import Alert from '../Alert'
@@ -22,9 +23,13 @@ vi.mock('react-dnd', async importOriginal => {
   }
 })
 
-beforeEach(initStore)
+beforeEach(() => {
+  viewportStore.update({ innerWidth: window.innerWidth })
+  return initStore()
+})
 
-it('shows the whole dragged thought in the hover alert, with its markup stripped', async () => {
+it('shows the whole dragged thought in the hover alert on a wide screen, with its markup stripped', async () => {
+  viewportStore.update({ innerWidth: 1920 })
   const value = '<b>A long thought</b> that does not fit in sixteen characters'
   await dispatch(importText({ text: `- ${value}` }))
   const simplePath = contextToPath(store.getState(), [value]) as SimplePath
