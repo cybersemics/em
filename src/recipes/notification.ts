@@ -205,7 +205,8 @@ const notificationRecipe = defineSlotRecipe({
           // Its line is about as tall as an icon, and both scale with the font size, so their centres stay level at
           // every font size.
           paddingTop: `calc({spacing.safeAreaTop} + ${TOOLBAR_BUTTON_PADDING_TOP}px)`,
-          paddingLeft: '50px',
+          // The alert covers the menu button, so its text starts in the corner rather than beside the button.
+          paddingLeft: '24px',
           paddingRight: '1.5rem',
           paddingBottom: '1rem',
         },
