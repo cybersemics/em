@@ -952,7 +952,7 @@ describe('scroll at edge', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6281
-  it('moves the drop target onto the thoughts that scroll under a finger held still at the bottom edge', async () => {
+  it('moves the drop target onto the thoughts that scroll under a finger held still on the alert at the bottom edge', async () => {
     await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
     await waitForEditable('40')
     await page.evaluate(() => window.scrollTo(0, 0))
