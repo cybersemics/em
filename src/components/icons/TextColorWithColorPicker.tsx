@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux'
-import { css } from '../../../styled-system/css'
+import { css, cx } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import IconType from '../../@types/IconType'
 import ColorPicker from '../ColorPicker'
@@ -18,7 +18,10 @@ const TextColorWithColorPicker = ({ size = 18, style, fill, className }: IconTyp
       <TextColorIcon
         size={size}
         style={style}
-        className={className}
+        // `flex: none` cancels iconRecipe's `flex: 1`. In this flex column that would size the icon from its content,
+        // which is empty for a moment when the picker opens, so the icon would collapse to 0px and the picker would be
+        // measured too high.
+        className={cx(className, css({ flex: 'none' }))}
         animated={showColorPicker}
         fill={style?.fill || fill || token('colors.fg')}
       />
