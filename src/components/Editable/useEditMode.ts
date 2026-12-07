@@ -67,7 +67,8 @@ const useEditMode = ({
 
   // focus on the ContentEditable element if editing or on desktop
   const editMode = !isTouch || editing
-  const editingOrOnCursor = isCursor || editing
+  // A note is edited on the first tap, as in Editable (#5491).
+  const editingOrOnCursor = isCursor || editing || isNote
 
   useCaretRestore({ editableRef: contentRef, enabled: isCursor && !!editing })
   useRevertCorrection({ editableRef: contentRef, enabled: isCursor && !!editing })

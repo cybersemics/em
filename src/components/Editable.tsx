@@ -269,7 +269,9 @@ const Editable = ({
   const nullRef = useRef<HTMLInputElement>(null)
   const contentRef = editableRef || nullRef
   const isCursor = useSelector(state => equalPath(path, state.cursor))
-  const editingOrOnCursor = useSelector(state => isCursor || state.isKeyboardOpen)
+  // A tap on a note is left to the browser, which focuses it and so enters edit mode, as on main, where a note is a
+  // contenteditable of its own. A thought instead takes a first tap to become the cursor and a second to be edited (#5491).
+  const editingOrOnCursor = useSelector(state => isCursor || state.isKeyboardOpen || isNote)
   // Stop dragover events from propagating up on non-cursor thoughts, otherwise text selection drag-and-drop will be canceled by
   // react-dnd on desktop.
   const stopDragOver = !isCursor
