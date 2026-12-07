@@ -1,7 +1,5 @@
-import { KnownDevices } from 'puppeteer'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
-import deviceEmulation from '../helpers/deviceEmulation'
 import paste from '../helpers/paste'
 import waitForAlert from '../helpers/waitForAlert'
 import { page } from '../session'
@@ -11,7 +9,10 @@ vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
 describe('alert', () => {
   // The alert is centred across the top of a phone. On a tablet or larger it sits in the top-left corner beside the
   // toolbar, with its Cancel on a row of its own, so there is nothing to centre.
-  deviceEmulation.useForSuite(KnownDevices['iPhone 15 Pro'])
+  // EXPERIMENT: narrow non-touch viewport instead of touch emulation
+  beforeEach(async () => {
+    await page.setViewport({ width: 400, height: 800 })
+  })
 
   // https://github.com/cybersemics/em/issues/6233
   it('centers the Cancel label in the multiselect alert', async () => {
