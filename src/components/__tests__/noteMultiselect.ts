@@ -90,3 +90,70 @@ describe('a multiselect click on a note acts on the thought it belongs to', () =
     expect(multicursorValues()).toEqual(['a', 'b', 'c'])
   })
 })
+
+// Path-based and inherited notes are rendered by the Note component, within the row of the thought they belong to.
+describe.each([
+  [
+    'a path-based note',
+    `
+      - b
+      - c
+        - =note
+          - =path
+            - x
+        - x
+          - Note C
+    `,
+    [] as string[],
+  ],
+  [
+    'an inherited note',
+    `
+      - p
+        - =children
+          - =note
+            - Note C
+        - b
+        - c
+    `,
+    ['p'],
+  ],
+])('a multiselect click on %s acts on the thought it belongs to', (_description, text, context) => {
+  /** Returns the editable of the note of c. */
+  const noteOfC = () => {
+    const notes = [...document.querySelectorAll<HTMLElement>('[aria-label="note-editable"]')]
+    const note = notes.find(
+      note => note.closest('[aria-label="child"]')?.querySelector('[data-editable]')?.textContent === 'c',
+    )
+    if (!note) throw new Error('The note of c is not rendered.')
+    return note
+  }
+
+  beforeEach(async () => {
+    await dispatch([importText({ text }), addMulticursor([...context, 'b'])])
+    await act(vi.runOnlyPendingTimersAsync)
+  })
+
+  // https://github.com/cybersemics/em/issues/6501
+  it('Ctrl + click adds the thought to the multiselection', async () => {
+    const note = noteOfC()
+    await act(async () => {
+      if (fireEvent.mouseDown(note, { ctrlKey: true })) note.focus()
+      fireEvent.click(note, { ctrlKey: true })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(multicursorValues()).toEqual(['b', 'c'])
+  })
+
+  it('Shift + click selects the thoughts up to the thought', async () => {
+    const note = noteOfC()
+    await act(async () => {
+      if (fireEvent.mouseDown(note, { shiftKey: true })) note.focus()
+      fireEvent.click(note, { shiftKey: true })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(multicursorValues()).toEqual(['b', 'c'])
+  })
+})

@@ -32,6 +32,7 @@ import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
 import head from '../util/head'
 import headValue from '../util/headValue'
+import isCommandKey from '../util/isCommandKey'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
 import useCaretRestore from './Editable/useCaretRestore'
@@ -269,7 +270,18 @@ const Note = React.memo(
       [dispatch, path],
     )
 
-    const onMouseDown = useCallback(() => preventAutoscroll(noteRef.current), [noteRef])
+    const onMouseDown = useCallback(
+      (e: React.MouseEvent) => {
+        // Cmd/Ctrl + Click and Shift + Click select the thought the note belongs to (see handleMultiselect in Thought), so
+        // the note is not focused, which would set the cursor in it and end the multiselection (#6501).
+        if (e.shiftKey || isCommandKey(e)) {
+          e.preventDefault()
+          return
+        }
+        preventAutoscroll(noteRef.current)
+      },
+      [noteRef],
+    )
 
     const onCopy = useCallback((e: React.ClipboardEvent) => {
       const html = selection.html()
