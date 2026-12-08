@@ -19,32 +19,45 @@ const addToAbsoluteContext =
       dispatch(createThought({ path: ABSOLUTE_PATH, value, rank: getNextRank(getState(), ABSOLUTE_TOKEN) })),
     )
 
-/** Takes the captures that desktop/src/quick_add.rs has queued and adds them to the absolute context. */
-const takeCaptures = async () => {
+/** Adds the captures that desktop/src/quick_add.rs has queued to the absolute context, then removes them from its queue. They are removed only once they are stored, so a capture is not lost if storing fails, and it is added on the next attempt instead. */
+const addCaptures = async () => {
   try {
-    const values = await invoke<string[]>('take_quick_add_captures')
+    const values = await invoke<string[]>('quick_add_captures')
     if (values.length === 0) return
     // The absolute context's children are not loaded unless it has been open. Load them first, so that each capture
     // is ranked and stored after them rather than before.
     await store.dispatch(pull([ABSOLUTE_TOKEN], { force: true, maxDepth: 1 }))
     store.dispatch(addToAbsoluteContext(values))
+    await invoke('remove_quick_add_captures', { count: values.length })
   } catch (error) {
-    console.error('Failed to take the Global Quick Add captures', error)
+    console.error('Failed to add the Global Quick Add captures', error)
   }
+}
+
+/** The captures being added, which the next addition waits for. Additions run one at a time, so that captures made in quick succession are added in the order they were made, and none is added twice. */
+let adding: Promise<void> = Promise.resolve()
+
+/** Adds the queued captures once the additions already under way are done. */
+const addCapturesInTurn = () => {
+  adding = adding.then(addCaptures)
 }
 
 /** Connects the desktop app's Global Quick Add box, which desktop/src/quick_add.rs opens from a global shortcut, to the absolute context. */
 const globalQuickAdd = {
-  /** Adds the thoughts captured in the box to the absolute context whenever the box reports one, and once the listener is registered for any captured while the page was not listening. Call it once the thoughtspace is initialized, since the captures are stored as soon as they are taken. */
+  /** Adds the thoughts captured in the box to the absolute context whenever the box reports one, and once the listener is registered for any captured while the page was not listening. Call it once the thoughtspace is initialized, since the captures are stored as soon as they are read. */
   init: () => {
     if (listener) return
-    listener = listen('global-quick-add', takeCaptures)
-    listener.then(takeCaptures)
+    listener = listen('global-quick-add', addCapturesInTurn)
+    listener
+      .catch(error => console.error('Failed to listen for Global Quick Add captures', error))
+      // Add the captures made while the page was not listening, even if the listener could not be registered.
+      .finally(addCapturesInTurn)
   },
   /** Removes the capture event listener. Removes it once registration resolves, so that a destroy that beats the pending registration still takes effect. */
   destroy: () => {
-    listener?.then(unlisten => unlisten())
+    listener?.then(unlisten => unlisten()).catch(() => {})
     listener = null
+    adding = Promise.resolve()
   },
 }
 

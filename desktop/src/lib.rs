@@ -1,6 +1,7 @@
 mod menu;
 mod quick_add;
 
+#[cfg(target_os = "macos")]
 use tauri::Manager;
 
 /// Builds and runs the em desktop application.
@@ -23,7 +24,8 @@ pub fn run() {
             menu::update_system_menu,
             quick_add::submit_quick_add,
             quick_add::close_quick_add,
-            quick_add::take_quick_add_captures
+            quick_add::quick_add_captures,
+            quick_add::remove_quick_add_captures
         ])
         .menu(menu::build)
         .on_menu_event(menu::on_event)
@@ -38,7 +40,7 @@ pub fn run() {
         .expect("error while building em")
         .run(|app, event| {
             // The main window hides instead of closing on macOS (see quick_add::keep_main_window), so clicking the Dock
-            // icon shows it again.
+            // icon shows it again, or brings it back from the Dock if it was minimized.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen {
                 has_visible_windows: false,
@@ -46,6 +48,7 @@ pub fn run() {
             } = event
             {
                 if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
                     let _ = window.show();
                     let _ = window.set_focus();
                 }

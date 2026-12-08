@@ -13,13 +13,15 @@ input.addEventListener('keydown', e => {
   // Enter that confirms an IME composition belongs to the composition.
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault()
-    const text = input.value
-    input.value = ''
-    invoke('submit_quick_add', { text })
+    // The box closes once the text is captured, which clears it (see the blur handler). If the capture fails, the box
+    // stays open with the text, so that the user can try again.
+    invoke('submit_quick_add', { text: input.value }).catch(error =>
+      console.error('Failed to capture the Quick Add text', error),
+    )
   } else if (e.key === 'Escape') {
     e.preventDefault()
     input.value = ''
-    invoke('close_quick_add')
+    invoke('close_quick_add').catch(error => console.error('Failed to close the Quick Add box', error))
   }
 })
 

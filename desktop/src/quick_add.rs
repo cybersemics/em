@@ -7,10 +7,10 @@
 //! without making em the frontmost app or raising the main window. Hiding it gives the keyboard back to the app that had
 //! it.
 //!
-//! A captured text is queued here, and the main window is told to take the queue (see src/device/globalQuickAdd.ts).
-//! The main window takes it again when its page loads, so a capture made while the page is not listening, e.g. while it
-//! is still loading, waits for it rather than being lost. On macOS the main window hides instead of closing, so there is
-//! always a page to take the queue.
+//! A captured text is queued here, and the main window is told to read the queue (see src/device/globalQuickAdd.ts).
+//! A capture stays queued until the page confirms it has stored it, so a capture is not lost when storing fails, and the
+//! page reads the queue again when it loads, so a capture made while the page was not listening, e.g. while it was still
+//! loading, waits for it. On macOS the main window hides instead of closing, so there is always a page to read the queue.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -20,8 +20,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 /// The label of the capture box's window.
 pub const WINDOW_LABEL: &str = "quick-add";
 
-/// The event that tells the main window that captures are waiting. It carries no payload: the page takes them with
-/// `take_quick_add_captures`.
+/// The event that tells the main window that captures are waiting. It carries no payload: the page reads them with
+/// `quick_add_captures`.
 const CAPTURE_EVENT: &str = "global-quick-add";
 
 /// The captured texts that the main window has not taken yet, oldest first.
@@ -43,13 +43,24 @@ impl Captures {
         true
     }
 
-    /// Removes and returns every queued text, oldest first.
-    fn take(&self) -> Vec<String> {
+    /// Returns every queued text, oldest first, without removing them.
+    fn peek(&self) -> Vec<String> {
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .drain(..)
+            .iter()
+            .cloned()
             .collect()
+    }
+
+    /// Removes the oldest `count` texts, which the page has stored.
+    fn remove(&self, count: usize) {
+        let mut queue = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let count = count.min(queue.len());
+        queue.drain(..count);
     }
 }
 
@@ -83,14 +94,22 @@ pub fn close_quick_add<R: Runtime>(app: AppHandle<R>) {
     hide_box(&app);
 }
 
-/// Hands the queued captures to the main window, which adds them to the absolute context.
+/// Hands the queued captures to the main window, which adds them to the absolute context. They stay queued until the
+/// page confirms them with `remove_quick_add_captures`.
 #[tauri::command]
-pub fn take_quick_add_captures(captures: State<'_, Captures>) -> Vec<String> {
-    captures.take()
+pub fn quick_add_captures(captures: State<'_, Captures>) -> Vec<String> {
+    captures.peek()
+}
+
+/// Removes the oldest `count` captures, which the main window has stored.
+#[tauri::command]
+pub fn remove_quick_add_captures(captures: State<'_, Captures>, count: usize) {
+    captures.remove(count);
 }
 
 /// Whether the capture box has the keyboard. The system menu ignores its command items then, so that a shortcut typed
-/// into the box, such as Command + Z, does not run a command in the main window.
+/// into the box, such as Command + Z, does not run a command in the main window. That includes an item clicked in the
+/// menu bar while the box is open over em, which is left to run once the box is closed.
 pub fn has_keyboard<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.get_webview_window(WINDOW_LABEL)
         .is_some_and(|window| window.is_focused().unwrap_or(false))
@@ -109,7 +128,7 @@ mod macos {
         NSWindowStyleMask,
     };
     use tauri::{
-        AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Runtime, WebviewUrl,
+        AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Runtime, WebviewUrl,
         WebviewWindow, WebviewWindowBuilder, WindowEvent,
     };
     use tauri_plugin_global_shortcut::{ShortcutEvent, ShortcutState};
@@ -133,8 +152,8 @@ mod macos {
     define_class!(
         // SAFETY:
         // - NSPanel has no subclassing requirements beyond those of NSWindow, which this class does not break.
-        // - The class has no instance variables and does not implement Drop, so swapping it in for the class of a window
-        //   that is already allocated changes only which methods it answers (see make_panel).
+        // - The class has no instance variables and does not implement Drop. make_panel swaps it in for the class of a
+        //   window that is already allocated only when the window's memory is at least as large as it needs.
         #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
         #[thread_kind = MainThreadOnly]
         #[name = "EmQuickAddPanel"]
@@ -168,10 +187,25 @@ mod macos {
                     return;
                 }
             };
-            // SAFETY: ns_window is the window's NSWindow, which outlives this closure since the window is held, and
-            // QuickAddPanel adds no instance variables, so the object's memory is valid for the new class. This runs on
-            // the main thread, where AppKit objects must be used.
+            // SAFETY: ns_window is the window's NSWindow, which outlives this closure since the window is held. This runs
+            // on the main thread, where AppKit objects must be used.
+            //
+            // The window's class is tao's TaoWindow, an NSWindow subclass. Swapping in QuickAddPanel is how a window that
+            // tao created becomes an NSPanel, as the tauri-nspanel plugin does it. The object's memory must be large
+            // enough for NSPanel's instance variables, which is checked first. Swapping drops what TaoWindow adds:
+            // - its canBecomeKeyWindow and canBecomeMainWindow, which QuickAddPanel answers itself;
+            // - its sendEvent:, which only drags a window that is movable by its background, which the box is not;
+            // - its `focusable` instance variable, which tao reads only in set_focusable. Nothing calls set_focusable on
+            //   the box, and it must not, since tao would not find the variable on QuickAddPanel.
             unsafe {
+                let current = (*ns_window).class();
+                if QuickAddPanel::class().instance_size() > current.instance_size() {
+                    eprintln!(
+                        "The Quick Add box stays a normal window, since its {} is smaller than an NSPanel",
+                        current.name().to_string_lossy()
+                    );
+                    return;
+                }
                 AnyObject::set_class(&*ns_window, QuickAddPanel::class());
                 let panel = &*(ns_window as *const NSPanel);
                 panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
@@ -235,13 +269,15 @@ mod macos {
         else {
             return Ok(());
         };
+        // Position in points, which macOS lays out displays in, so that no display's scale factor is applied to
+        // another's coordinates.
         let scale = monitor.scale_factor();
-        let size = monitor.size();
-        let origin = monitor.position();
+        let size = monitor.size().to_logical::<f64>(scale);
+        let origin = monitor.position().to_logical::<f64>(scale);
         window.set_size(LogicalSize::new(WIDTH, HEIGHT))?;
-        window.set_position(PhysicalPosition::new(
-            origin.x + ((size.width as f64 - WIDTH * scale) / 2.0) as i32,
-            origin.y + ((size.height as f64 - HEIGHT * scale) / 2.0) as i32,
+        window.set_position(LogicalPosition::new(
+            origin.x + (size.width - WIDTH) / 2.0,
+            origin.y + (size.height - HEIGHT) / 2.0,
         ))
     }
 
@@ -298,19 +334,46 @@ mod tests {
     use super::Captures;
 
     #[test]
-    fn captures_are_taken_oldest_first_and_only_once() {
+    fn captures_are_read_oldest_first() {
         let captures = Captures::default();
         assert!(captures.push("buy milk"));
         assert!(captures.push("call Sam"));
-        assert_eq!(captures.take(), ["buy milk", "call Sam"]);
-        assert!(captures.take().is_empty());
+        assert_eq!(captures.peek(), ["buy milk", "call Sam"]);
+    }
+
+    #[test]
+    fn captures_stay_queued_until_they_are_removed() {
+        let captures = Captures::default();
+        captures.push("buy milk");
+        assert_eq!(captures.peek(), ["buy milk"]);
+        assert_eq!(captures.peek(), ["buy milk"]);
+        captures.remove(1);
+        assert!(captures.peek().is_empty());
+    }
+
+    #[test]
+    fn removing_leaves_a_capture_made_after_the_read() {
+        let captures = Captures::default();
+        captures.push("first");
+        let read = captures.peek();
+        captures.push("second");
+        captures.remove(read.len());
+        assert_eq!(captures.peek(), ["second"]);
+    }
+
+    #[test]
+    fn removing_more_than_is_queued_empties_the_queue() {
+        let captures = Captures::default();
+        captures.push("buy milk");
+        captures.remove(5);
+        assert!(captures.peek().is_empty());
     }
 
     #[test]
     fn a_capture_is_trimmed() {
         let captures = Captures::default();
         assert!(captures.push("  buy milk \n"));
-        assert_eq!(captures.take(), ["buy milk"]);
+        assert_eq!(captures.peek(), ["buy milk"]);
     }
 
     #[test]
@@ -318,6 +381,6 @@ mod tests {
         let captures = Captures::default();
         assert!(!captures.push(""));
         assert!(!captures.push(" \t\n"));
-        assert!(captures.take().is_empty());
+        assert!(captures.peek().is_empty());
     }
 }

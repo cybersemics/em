@@ -16,8 +16,11 @@ let mockReportCapture: (() => void) | null = null
 
 vi.mock('@tauri-apps/api/core', async importOriginal => ({
   ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
-  invoke: (command: string) =>
-    Promise.resolve(command === 'take_quick_add_captures' ? mockCaptures.splice(0) : undefined),
+  invoke: (command: string, args?: { count: number }) => {
+    if (command === 'quick_add_captures') return Promise.resolve([...mockCaptures])
+    if (command === 'remove_quick_add_captures') mockCaptures.splice(0, args!.count)
+    return Promise.resolve()
+  },
 }))
 
 vi.mock('@tauri-apps/api/event', () => ({
@@ -80,4 +83,21 @@ it('adds the thoughts captured before the page was listening once it is', async 
   expect(exportContext(store.getState(), [ABSOLUTE_TOKEN], 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}
   - first
   - second`)
+})
+
+it('adds captures made in quick succession in the order they were made, each once', async () => {
+  globalQuickAdd.init()
+  await vi.runAllTimersAsync()
+
+  // Report two captures before the first has been added.
+  mockCaptures.push('first')
+  mockReportCapture!()
+  mockCaptures.push('second')
+  mockReportCapture!()
+  await vi.runAllTimersAsync()
+
+  expect(exportContext(store.getState(), [ABSOLUTE_TOKEN], 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}
+  - first
+  - second`)
+  expect(mockCaptures).toEqual([])
 })
