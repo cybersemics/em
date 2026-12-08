@@ -256,11 +256,12 @@ const CommandCenter = () => {
               })}
             >
               <div
+                // Keep the buttons and gaps at their default dimensions so changing the font size only scales the content.
                 className={css({
                   display: 'flex',
                   flexDirection: 'column',
-                  margin: '0 1.333rem calc(1.333rem + env(safe-area-inset-bottom)) 1.333rem',
-                  gap: '0.889rem',
+                  margin: '0 21px calc(21px + env(safe-area-inset-bottom))',
+                  gap: '14px',
                 })}
               >
                 <div
@@ -268,6 +269,7 @@ const CommandCenter = () => {
                     display: 'flex',
                     alignItems: 'flex-end',
                     justifyContent: 'space-between',
+                    gap: '14px',
                   })}
                 >
                   <MultiselectMessage />
@@ -276,7 +278,9 @@ const CommandCenter = () => {
                     data-testid='command-center-done'
                     className={css({
                       all: 'unset',
-                      fontSize: '0.85em',
+                      flex: 'none',
+                      // Grows with the font size only as far as 17px, its size at font size 20, so that it leaves the room beside it to the message, which is what the user is reading.
+                      fontSize: 'min(0.85rem, 17px)',
                       fontWeight: 500,
                       letterSpacing: '-0.011em',
                       color: 'fg',
@@ -296,8 +300,7 @@ const CommandCenter = () => {
                     gridTemplateColumns: 'repeat(4, 1fr)',
                     gridTemplateRows: 'auto',
                     gridAutoFlow: 'row',
-                    gap: '0.622rem',
-                    gridRowGap: '0.889rem',
+                    gap: '14px 10px',
                   })}
                 >
                   <PanelCommand command={{ ...copyCursorCommand, label: 'Copy' }} size='small' />
