@@ -2,7 +2,8 @@
 //! into it to the absolute context.
 //!
 //! The box is a second window, labeled `quick-add`, that loads `quick-add.html`: one text input and none of the em
-//! interface (see src/device/quickAddBox.ts). It is created hidden at startup, so that the shortcut only has to show it.
+//! interface (see src/components/GlobalQuickAddBox.tsx). It is created hidden at startup, so that the shortcut only has
+//! to show it, and its page has loaded by the time it does.
 //! On macOS it is turned into a non-activating panel, the kind Spotlight and Alfred use, so that it takes the keyboard
 //! without making em the frontmost app or raising the main window. Hiding it gives the keyboard back to the app that had
 //! it.
@@ -146,8 +147,9 @@ mod macos {
     const WIDTH: f64 = 640.0;
     const HEIGHT: f64 = 64.0;
 
-    /// The radius of the capture box's corners, in points. quick-add.html rounds its glass edge to the same radius.
-    const RADIUS: f64 = 20.0;
+    /// The radius of the capture box's corners, in points. The box's page draws the glass sheet of em's dialogs
+    /// (src/recipes/dialogRecipe.ts), whose corners have this radius.
+    const RADIUS: f64 = 32.0;
 
     define_class!(
         // SAFETY:
