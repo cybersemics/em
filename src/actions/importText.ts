@@ -47,6 +47,20 @@ const SEPARATING_ELEMENTS =
 /** Returns the descendants of a node in document order. */
 const descendants = (node: Node): Node[] => [...node.childNodes].flatMap(child => [child, ...descendants(child)])
 
+/** Removes the comments from parsed HTML, such as the fragment markers that Chrome on Windows wraps around the HTML it copies (#6289). A thought's value has no use for a comment. Returns true if there were any. */
+const removeComments = (fragment: DocumentFragment): boolean => {
+  const comments = descendants(fragment).filter(node => node.nodeType === Node.COMMENT_NODE)
+  comments.forEach(comment => comment.parentNode?.removeChild(comment))
+  return comments.length > 0
+}
+
+/** Removes the comments from single-line HTML copied from em before it is inserted inside a thought. HTML without comments is returned as it is rather than serialized again, so that em's own markup is inserted unchanged. */
+const removeHtmlComments = (html: string): string => {
+  const template = document.createElement('template')
+  template.innerHTML = html
+  return removeComments(template.content) ? template.innerHTML : html
+}
+
 /**
  * Sanitizes single-line HTML copied from outside em, such as from a web page, before it is inserted inside a thought (#4161). Only the basic formatting tags in EXTERNAL_FORMATTING_TAGS are kept, without their attributes, along with <s> and <del> as <strike>, and every other element is unwrapped to its contents. A formatting tag that covers all of the text, such as a heading's bold or the <b style="font-weight:normal"> that Google Docs wraps around every copy, is unwrapped too, since it is unlikely to be intentional. Formatting within the text, such as a bold word, is kept.
  *
@@ -60,9 +74,7 @@ const sanitizeExternalHtml = (html: string): string => {
   const fragment = template.content
 
   fragment.querySelectorAll('script, style, title').forEach(element => element.remove())
-  descendants(fragment)
-    .filter(node => node.nodeType === Node.COMMENT_NODE)
-    .forEach(comment => comment.parentNode?.removeChild(comment))
+  removeComments(fragment)
   fragment.querySelectorAll(SEPARATING_ELEMENTS).forEach(element => element.after(' '))
   // <s> and <del> are kept as <strike>, the strikethrough tag that em supports
   fragment.querySelectorAll('s, del').forEach(element => {
@@ -191,7 +203,8 @@ const importText = (
         : destValue
 
     // Formatting is only preserved as is when the HTML was copied from em (#4161), whose colors are its own (#6055).
-    const insertedText = isHtml && !isEmText ? sanitizeExternalHtml(text) : text
+    // Comments are removed either way, since a clipboard can wrap even em's own HTML in them (#6289).
+    const insertedText = isHtml ? (isEmText ? removeHtmlComments(text) : sanitizeExternalHtml(text)) : text
     const insertOffset = replaceStart ?? caretPosition
     const combinedValue = insertHtmlAtTextOffset(replacedDestValue, insertOffset, insertedText, {
       ownColor: isHtml && isEmText,

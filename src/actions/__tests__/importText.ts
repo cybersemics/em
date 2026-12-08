@@ -1164,6 +1164,25 @@ describe('single-line paste into a thought', () => {
     )
   })
 
+  // https://github.com/cybersemics/em/issues/6289
+  it('does not insert the clipboard fragment markers of Chrome on Windows into a thought', () => {
+    const value = 'aaaa bbbb cccc'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      // between "bbbb " and "cccc"
+      importTextAtFirstMatch({
+        at: [value],
+        text: '<!--StartFragment-->eee <!--EndFragment-->',
+        caretPosition: 10,
+        isEmText: true,
+        isHtml: true,
+      }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe('aaaa bbbb eee cccc')
+  })
+
   it('applies the color at the caret to text pasted from outside em', () => {
     const value = '<font color="#00d26a">aaa bbb ccc</font>'
     const stateNew = reducerFlow([
