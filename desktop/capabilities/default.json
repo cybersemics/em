@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default capabilities for the main em window.",
   "windows": ["main"],
-  "permissions": ["core:default", "opener:default"]
+  "permissions": ["core:default", "core:window:allow-set-theme", "opener:default"]
 }

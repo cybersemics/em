@@ -1,5 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
+import { isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import _ from 'lodash'
 import React, { FC, PropsWithChildren, useEffect, useLayoutEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
@@ -194,6 +196,16 @@ const AppComponent: FC = () => {
       }
     }
   }, [colors, dark])
+
+  // The desktop app's window draws its title bar in its own appearance, which follows the system's unless it is set. On
+  // macOS, a light window over the dark theme draws a grey bar above the toolbar (#6332), so the window takes the app's
+  // theme instead.
+  useEffect(() => {
+    if (!isTauri()) return
+    getCurrentWindow()
+      .setTheme(dark ? 'dark' : 'light')
+      .catch(error => console.error('Failed to set the window theme', error))
+  }, [dark])
 
   if (showModal && !modals[showModal]) {
     throw new Error(`Missing component for Modal type: ${showModal}`)
