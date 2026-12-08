@@ -33,7 +33,6 @@ const useEditMode = ({
   isEditing,
   path,
   style,
-  transient,
 }: {
   // expect all arguments to be passed, even if undefined
   // otherwise the hook will not be able to determine all conditions
@@ -41,7 +40,6 @@ const useEditMode = ({
   isEditing: boolean
   path: Path
   style: React.CSSProperties | undefined
-  transient: boolean | undefined
 }) => {
   // must re-render when noteFocus changes in order to set the selection
   const hasNoteFocus = useSelector(state => state.noteFocus && equalPath(state.cursor, path))
@@ -106,21 +104,19 @@ const useEditMode = ({
         }
       }
 
-      // allow transient editable to have focus on render
       const shouldSetSelection =
-        transient ||
-        (isEditing &&
-          editMode &&
-          !noteFocus &&
-          contentRef.current &&
-          (cursorOffset !== null || !selection.isThought()) &&
-          // Normally the selection is not set while a multiselection is active. However, when clearing multiple
-          // thoughts, the caret must be placed on the first (cursor) thought so the user can type. Only the cursor
-          // thought reaches this point (guarded by isEditing above); the other cleared thoughts show a faux caret.
-          (!isMulticursor || isCursorCleared) &&
-          !dragHold &&
-          !dragInProgress &&
-          !disabledRef.current)
+        isEditing &&
+        editMode &&
+        !noteFocus &&
+        contentRef.current &&
+        (cursorOffset !== null || !selection.isThought()) &&
+        // Normally the selection is not set while a multiselection is active. However, when clearing multiple
+        // thoughts, the caret must be placed on the first (cursor) thought so the user can type. Only the cursor
+        // thought reaches this point (guarded by isEditing above); the other cleared thoughts show a faux caret.
+        (!isMulticursor || isCursorCleared) &&
+        !dragHold &&
+        !dragInProgress &&
+        !disabledRef.current
 
       if (shouldSetSelection) {
         const shouldAsyncFocus =
@@ -136,7 +132,6 @@ const useEditMode = ({
           thoughtId: head(path),
           offset: cursorOffset,
           asyncFocus: shouldAsyncFocus,
-          transient: !!transient,
           hidden: style?.visibility === 'hidden',
         }))
 
@@ -191,7 +186,6 @@ const useEditMode = ({
       editing,
       editableNonce,
       store,
-      transient,
     ],
   )
 

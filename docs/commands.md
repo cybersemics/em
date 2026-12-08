@@ -352,7 +352,7 @@ The full list of user-facing commands. For the canonical, always-up-to-date set,
 
 ### Back
 
-Move the cursor up a level. If Clear Thought is active, cancel it instead and leave the cursor where it is. When thoughts are selected, deselect them and select the parent of each selected thought instead — except on desktop, where <kbd>Escape</kbd> clears the selection rather than moving it.
+Move the cursor up a level. If Clear Thought is active, cancel it instead and leave the cursor where it is. When thoughts are selected, deselect them and select the parent of each selected thought instead — except on desktop, where <kbd>Escape</kbd> clears the selection rather than moving it. With no cursor in [Quick Add](#quick-add), leave it and restore the cursor from before it was opened.
 
 <kbd>Escape</kbd>
 
@@ -492,7 +492,7 @@ https://github.com/user-attachments/assets/39430230-e460-4644-82fc-fb4b4c0efcf7
 
 ### Home
 
-Navigate to Home.
+Navigate to Home. In [Quick Add](#quick-add), leave it for the home context.
 
 <kbd>Command + Option + h</kbd>
 
@@ -511,6 +511,12 @@ https://github.com/user-attachments/assets/a45722e9-efad-421c-80fd-bb71e65398fb
 Create a new thought immediately above the current thought.
 
 https://github.com/user-attachments/assets/bbeb1798-468d-49a9-b9de-de5bcf7d52de
+
+### Quick Add
+
+Toggle the absolute context, a separate list for jotting down thoughts quickly without choosing where they go. It shows every thought in the absolute context, and new thoughts created without a cursor go there. Opening it clears the cursor, and closing it restores the cursor from before it was opened. Back with no cursor, or Home, also closes it.
+
+<kbd>Command + Control + a</kbd>
 
 ### New Subthought
 
