@@ -11,6 +11,7 @@ import doubleTapWord from '../helpers/doubleTapWord'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
 import getSelection from '../helpers/getSelection'
+import longPressBullet from '../helpers/longPressBullet'
 import longPressThought from '../helpers/longPressThought'
 import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
@@ -145,6 +146,24 @@ describe('multiselect', () => {
 
     expect(highlightedBullets.length).toBe(2)
     expect(alertContent).toContain('2 thoughts selected')
+  })
+
+  // https://github.com/cybersemics/em/issues/6270
+  it.skip('removes the caret from the thought when a long press on its bullet starts a multiselect', async () => {
+    await paste(`
+        - aaa
+        - bbb
+        - ccc
+        `)
+
+    await clickThought('aaa')
+    await waitForCursor('aaa')
+
+    await longPressBullet(await waitForEditable('aaa'))
+    await longPressBullet(await waitForEditable('bbb'))
+    await waitForMultiselect(['aaa', 'bbb'])
+
+    expect(await getSelection().focusNode?.textContent).toBeUndefined()
   })
 
   // https://github.com/cybersemics/em/issues/3993
