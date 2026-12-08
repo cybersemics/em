@@ -50,7 +50,10 @@ const GlobalQuickAddBox = () => {
 
   return (
     // The glass sheet fills the window, whose corners quick_add.rs rounds natively to the sheet's radius (RADIUS).
-    <div className={cx(dialog.glassSheet, css({ position: 'fixed', inset: 0, maxHeight: 'none' }))}>
+    // It clips rather than hides its overflow, so that it can never be scrolled. Its rainbow layer is wider than the
+    // window, and with overflow hidden, WebKit would scroll the whole sheet sideways to reveal the input's caret, and it
+    // would stay scrolled for the next time the box opens.
+    <div className={cx(dialog.glassSheet, css({ position: 'fixed', inset: 0, maxHeight: 'none', overflow: 'clip' }))}>
       {/* Soft color glow behind the glass. */}
       <div className={dialog.backgroundGlow} />
       {/* Muted-purple radial fill concentrated near the top of the glass. */}
@@ -75,6 +78,8 @@ const GlobalQuickAddBox = () => {
         onKeyDown={onKeyDown}
         className={css({
           position: 'relative',
+          // Fits the padding inside the window's width, so that long text scrolls within the input itself.
+          boxSizing: 'border-box',
           width: '100%',
           height: '100%',
           paddingInline: '28px',
