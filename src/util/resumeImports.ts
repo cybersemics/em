@@ -2,6 +2,7 @@ import * as idb from 'idb-keyval'
 import _ from 'lodash'
 import Index from '../@types/IndexType'
 import ResumeImport from '../@types/ResumeImport'
+import ThoughtId from '../@types/ThoughtId'
 import abandonImportStore from '../stores/abandonImportStore'
 import parseJsonSafe from './parseJsonSafe'
 import storage from './storage'
@@ -46,13 +47,27 @@ const manager = (file: ResumeImport) => {
     )
   }
 
+  /** Records the block about to be imported and the children of its parent that already have its value. Cleared by the next update, once the thought is saved. */
+  const importing = (index: number, existing: ThoughtId[]) => {
+    if (abandonImportStore.getState()) return
+
+    const resumeImports = parseJsonSafe<Index<ResumeImport>>(storage.getItem(RESUME_IMPORTS_KEY) || '{}', {})
+    const resumeImport = resumeImports[file.id]
+    if (!resumeImport) return
+
+    storage.setItem(
+      RESUME_IMPORTS_KEY,
+      JSON.stringify({ ...resumeImports, [file.id]: { ...resumeImport, importing: { index, existing } } }),
+    )
+  }
+
   /** Initializes the ResumeImport file manifest and raw file in IDB. */
   const init = async (text: string) => {
     await update(0)
     await idb.set(resumeImportKey(file.id), text)
   }
 
-  return { del: () => deleteResumeImport(file.id), init, update }
+  return { del: () => deleteResumeImport(file.id), importing, init, update }
 }
 
 /** Lists the unfinished imports recorded in the manifest. Synchronous, since the manifest is in localStorage, so that their names are known before their raw text has been read. */
@@ -60,6 +75,7 @@ const list = (): ResumeImport[] => {
   const resumeImports = parseJsonSafe<Index<ResumeImport>>(storage.getItem(RESUME_IMPORTS_KEY) || '{}', {})
   return Object.values(resumeImports).map(resumeImport => ({
     id: resumeImport.id,
+    importing: resumeImport.importing,
     insertBefore: resumeImport.insertBefore,
     lastModified: resumeImport.lastModified,
     thoughtsImported: resumeImport.thoughtsImported,

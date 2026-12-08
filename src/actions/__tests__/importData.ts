@@ -1,5 +1,6 @@
 import { act } from 'react'
 import MimeType from '../../@types/MimeType'
+import ResumeImport from '../../@types/ResumeImport'
 import { EMPTY_SPACE, EM_TOKEN, HOME_PATH, HOME_TOKEN } from '../../constants'
 import testFlags from '../../e2e/testFlags'
 import { initialize } from '../../initialize'
@@ -7,6 +8,7 @@ import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import getThoughtById from '../../selectors/getThoughtById'
 import store from '../../stores/app'
+import freeThoughtsThresholdStore from '../../stores/freeThoughtsThresholdStore'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import getChildrenRankedByContext from '../../test-helpers/getChildrenRankedByContext'
 import importDataAtFirstMatch from '../../test-helpers/importDataAtFirstMatch'
@@ -18,6 +20,7 @@ import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 import head from '../../util/head'
 import removeHome from '../../util/removeHome'
 import { clearActionCreator as clear } from '../clear'
+import { freeThoughtsActionCreator as freeThoughts } from '../freeThoughts'
 import importDataActionCreator from '../importData'
 import { importFilesActionCreator as importFiles } from '../importFiles'
 import { importTextActionCreator as importText } from '../importText'
@@ -700,19 +703,29 @@ it('records the progress of an import after every imported thought', async () =>
 
   await vi.runOnlyPendingTimersAsync()
 
-  // the number of thoughts imported, recorded in each write of the resume manifest
-  const thoughtsImported = setItem.mock.calls
+  // the number of thoughts imported and the index of the block being imported, recorded in each write of the resume manifest
+  const progress = setItem.mock.calls
     .filter(([key]) => key === 'resume-imports')
     .map(([, value]) =>
-      Object.values(JSON.parse(value) as Record<string, { thoughtsImported: number }>).map(
-        file => file.thoughtsImported,
-      ),
+      Object.values(JSON.parse(value) as Record<string, ResumeImport>).map(file => [
+        file.thoughtsImported,
+        file.importing?.index,
+      ]),
     )
 
   cleanup()
 
-  // the manifest is deleted once the import is complete
-  expect(thoughtsImported).toEqual([[0], [1], [2], [3], []])
+  // each block is recorded before its thought is created, and the manifest is deleted once the import is complete
+  expect(progress).toEqual([
+    [[0, undefined]],
+    [[0, 0]],
+    [[1, undefined]],
+    [[1, 1]],
+    [[2, undefined]],
+    [[2, 2]],
+    [[3, undefined]],
+    [],
+  ])
 })
 
 // https://github.com/cybersemics/em/issues/6465
@@ -721,6 +734,7 @@ it('records the progress of an import after every imported thought', async () =>
 it('does not import a thought again when an import is resumed from before it was recorded', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
 
   // b is repeated so that the resumed thought must be told apart from an identical sibling
   const text = `
@@ -731,10 +745,17 @@ it('does not import a thought again when an import is resumed from before it was
 - d`
   const file = { id: 'test', lastModified: 0, name: 'test', path: HOME_PATH, size: text.length, text }
 
-  // import up to the second b, then resume the import as if it had been interrupted before the second b was recorded
+  // import up to the second b
   store.dispatch(importFiles({ resume: [{ ...file, text: '- a\n  - b\n  - b', thoughtsImported: 0 }] }))
   await vi.runOnlyPendingTimersAsync()
-  store.dispatch(importFiles({ resume: [{ ...file, thoughtsImported: 2 }] }))
+
+  // resume the import from the manifest as it was recorded just before the second b was created, as if it had been
+  // interrupted after the second b was saved but before it was recorded
+  const manifest = setItem.mock.calls
+    .filter(([key]) => key === 'resume-imports')
+    .map(([, value]) => (JSON.parse(value) as Record<string, ResumeImport>)[file.id])
+    .find(resumeImport => resumeImport?.importing?.index === 2)!
+  store.dispatch(importFiles({ resume: [{ ...manifest, text }] }))
   await vi.runOnlyPendingTimersAsync()
 
   const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
@@ -747,6 +768,68 @@ it('does not import a thought again when an import is resumed from before it was
   - b
     - c
 - d
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6465
+// A resumed import finds the thought it created before the refresh as the child with its value that was not already
+// there. The existing children must be loaded when they are recorded, or one that is not loaded would be taken for it.
+it('does not mistake an existing sibling that is not loaded for the thought a resumed import created', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
+
+  store.dispatch(
+    importText({
+      text: `
+        - p
+          - x
+            - b
+        - y
+      `,
+    }),
+  )
+  await waitForThoughtspaceIdle()
+
+  // unload p/x/b, so that x is loaded but its child is not
+  // move the cursor away from b first, since freeThoughts keeps the thoughts around the cursor
+  const pathX = contextToPath(store.getState(), ['p', 'x'])!
+  const idB = head(contextToPath(store.getState(), ['p', 'x', 'b'])!)
+  store.dispatch(setCursor(['y']))
+  freeThoughtsThresholdStore.update(0)
+  store.dispatch(freeThoughts())
+  freeThoughtsThresholdStore.update(500)
+  expect(getThoughtById(store.getState(), idB)).toBeUndefined()
+
+  // import b into x, then resume the import from the manifest as it was recorded just before b was created, as if it
+  // had been interrupted after b was saved but before it was recorded
+  const text = `
+- b
+  - c`
+  store.dispatch(
+    importFiles({ path: pathX, files: [{ lastModified: 0, name: 'test', size: 3, text: async () => '- b' }] }),
+  )
+  await vi.runOnlyPendingTimersAsync()
+  const manifest = setItem.mock.calls
+    .filter(([key]) => key === 'resume-imports')
+    .flatMap(([, value]) => Object.values(JSON.parse(value) as Record<string, ResumeImport>))
+    .find(resumeImport => resumeImport.importing?.index === 0)!
+  store.dispatch(importFiles({ resume: [{ ...manifest, text }] }))
+  await vi.runOnlyPendingTimersAsync()
+
+  // load everything so the export shows the whole outline
+  await store.dispatch(pull([HOME_TOKEN], { maxDepth: Infinity }))
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- p
+  - x
+    - b
+    - b
+      - c
+- y
 `)
 })
 

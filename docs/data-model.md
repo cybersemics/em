@@ -99,7 +99,7 @@ A thought with `pending: true` is known to exist (its `id` is in `thoughtIndex`)
 type ThoughtId = string & Brand<'ThoughtId'>
 ```
 
-A `ThoughtId` is 32 lowercase hex characters — a 128-bit value in the format TreeCRDT requires for a node id. It is random, minted by [`createId`](../src/util/createId.ts), except for a thought imported by [`importFiles`](../src/actions/importFiles.ts), whose id is a hash of the import's id and the thought's position in the import. A resumed import derives the same id again, so it can tell whether the thought was already imported before the interruption. Strings are nominally branded ([`Brand.ts`](../src/@types/Brand.ts)) so a raw string can't accidentally be passed where a `ThoughtId` is expected without an explicit cast.
+A `ThoughtId` is 32 lowercase hex characters — a random 128-bit value minted by [`createId`](../src/util/createId.ts), in the format TreeCRDT requires for a node id. Strings are nominally branded ([`Brand.ts`](../src/@types/Brand.ts)) so a raw string can't accidentally be passed where a `ThoughtId` is expected without an explicit cast.
 
 ### Context
 
