@@ -6,11 +6,11 @@ import { cursorDownActionCreator as cursorDown } from '../actions/cursorDown'
 import { removeMulticursorActionCreator as removeMulticursor } from '../actions/removeMulticursor'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import CursorDownIcon from '../components/icons/CursorDownIcon'
-import { HOME_PATH, HOME_TOKEN } from '../constants'
 import * as selection from '../device/selection'
 import attributeEquals from '../selectors/attributeEquals'
 import documentSort from '../selectors/documentSort'
 import { getChildrenSorted } from '../selectors/getChildren'
+import getRootPath from '../selectors/getRootPath'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isMulticursorPath from '../selectors/isMulticursorPath'
 import isTableCol2 from '../selectors/isTableCol2'
@@ -58,15 +58,15 @@ const cursorDownCommand = {
     if (e.shiftKey) {
       const state = getState()
       const { cursor } = state
-      const path = cursor || HOME_PATH
+      const path = cursor || getRootPath(state)
       const isMulticursorEmpty = !hasMulticursor(state)
       const isCurrentCursorMulticursor = cursor && isMulticursorPath(state, cursor)
 
       const nextSiblingThought = cursor
         ? // if cursor exists, get the next sibling
           nextSibling(state, cursor)
-        : // otherwise, get the first thought in the home context
-          getChildrenSorted(state, HOME_TOKEN)[0]
+        : // otherwise, get the first thought in the root context
+          getChildrenSorted(state, head(getRootPath(state)))[0]
 
       const nextPath =
         // in the second column of a table view, extend to the next thought at the same depth (the next cousin), crossing col1 row boundaries instead of falling through to the next col1 row (uncle)

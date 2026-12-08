@@ -18,11 +18,12 @@ import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import { pullActionCreator as pull } from '../actions/pull'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { updateThoughtsActionCreator as updateThoughts } from '../actions/updateThoughts'
-import { AlertType, HOME_PATH, HOME_TOKEN } from '../constants'
+import { AlertType, HOME_TOKEN } from '../constants'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, findAnyChild, getAllChildren } from '../selectors/getChildren'
 import { getLexeme } from '../selectors/getLexeme'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import isPending from '../selectors/isPending'
 import nextSibling from '../selectors/nextSibling'
@@ -201,7 +202,7 @@ export const importFilesActionCreator =
     // allow aborting the import if there is an error
     let abort = false
     const stateStart = getState()
-    const importPath = path || HOME_PATH
+    const importPath = path || getRootPath(stateStart)
     // if the destination thought is empty, then it will get destroyed by importText, so we need to calculate a new insertBefore and path for subsequent thoughts
     // these will be saved to the ResumableFile but ignored on the first thought
     const destThought = getThoughtById(stateStart, head(importPath))

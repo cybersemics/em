@@ -6,6 +6,7 @@ import { importTextActionCreator as importTextAction } from '../../actions/impor
 import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
 import setCursorReducer from '../../actions/setCursor'
+import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
 import { executeCommand } from '../../commands'
 import newSubthoughtTopShortcut from '../../commands/newSubthoughtTop'
@@ -49,6 +50,21 @@ describe('normal view', () => {
     const stateNew = cursorDown(initialState())
 
     expect(stateNew.cursor).toBe(null)
+  })
+
+  // https://github.com/cybersemics/em/issues/5193
+  it('move to the first thought in the absolute context when there is no cursor', () => {
+    const steps = [
+      newThought('a'),
+      toggleAbsoluteContext,
+      newThought('x'),
+      newThought('y'),
+      setCursor(null),
+      cursorDown,
+    ]
+
+    const stateNew = reducerFlow(steps)(initialState())
+    expectPathToEqual(stateNew, stateNew.cursor, ['x'])
   })
 
   it('move cursor to next uncle', () => {

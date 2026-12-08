@@ -137,7 +137,7 @@ A gesture is also always a **single finger**. `MultiGesture` follows only the fi
 
 - **Mobile Command Universe.** If the sequence ends with the `openMobileCommandUniverse` gesture, that command runs.
 - **Chained commands.** If the sequence *starts* with a gesture for a command that has `isChainable` and continues with another command's gesture, and that command's `isChainable` accepts the second command, the two are chained and executed together. The canonical example: `selectAll` chains into any multicursor command, so `<selectAll-gesture><archive-gesture>` archives all selected thoughts in one motion. `newThought` chains only into `outdent`, so New Thought followed by any other command's gesture runs nothing. The gesture menu applies the same check, so it offers exactly the chains that run on release. When the second command's gesture starts with the swipe the first one ends with, the shared swipe is collapsed, so the end of a sequence can name two commands: Select All + Swap Parent (`ldr` + `ul`) collapses to `rul`, the gesture of New Thought (above). The collapsed match is preferred, and the uncollapsed one is used only when the first command does not chain into the collapsed match; `selectAll` excludes `newThoughtAbove` for this reason, so that `ldrul` runs Select All + Swap Parent. `chainCommand(c1, c2)` synthesizes a `Command` whose gesture and label combine both. Both commands execute inside one command transaction whose metadata identifies the combined command, so they produce one undo patch. The chaining code is general; what a chain does around the second command is declared on the first:
-  - **`chainedState`** is the state the first command leaves behind, as a pure function. The chained command's `canExecute` evaluates the second command against it, since the gesture menu previews the chain before the first command has run. For `selectAll` it is `addAllMulticursor`, so a chain that cannot do anything with every sibling selected, such as Select All + Indent, is listed in the gesture menu as disabled and runs neither command on release.
+  - **`chainedState`** is the state the first command leaves behind, as a pure function. The chained command's `canExecute` evaluates the second command against it, since the gesture menu previews the chain before the first command has run. For `selectAll` it is `addAllMulticursor`, so a chain that cannot do anything with every sibling selected, such as Select All + Indent, is listed in the gesture menu as disabled and runs neither command on release. A chain is disabled only through the second command's own `canExecute`: a command whose behavior makes no sense with every sibling selected, such as Indent, rejects that state whether Select All or a manual selection produced it.
   - **`isActive`** skips the first command when it is already active, since running it again would toggle it off — Select All with every sibling already selected would Deselect All on touch.
   - **`afterChain`** runs after the second command, inside the transaction. `selectAll` clears the multicursor there.
 
@@ -352,7 +352,7 @@ The full list of user-facing commands. For the canonical, always-up-to-date set,
 
 ### Back
 
-Move the cursor up a level. If Clear Thought is active, cancel it instead and leave the cursor where it is. When thoughts are selected, deselect them and select the parent of each selected thought instead — except on desktop, where <kbd>Escape</kbd> clears the selection rather than moving it.
+Move the cursor up a level. If Clear Thought is active, cancel it instead and leave the cursor where it is. When thoughts are selected, deselect them and select the parent of each selected thought instead — except on desktop, where <kbd>Escape</kbd> clears the selection rather than moving it. With no cursor in [Quick Add](#quick-add), leave it and restore the cursor from before it was opened.
 
 <kbd>Escape</kbd>
 
@@ -492,7 +492,7 @@ https://github.com/user-attachments/assets/39430230-e460-4644-82fc-fb4b4c0efcf7
 
 ### Home
 
-Navigate to Home.
+Navigate to Home. In [Quick Add](#quick-add), leave it for the home context.
 
 <kbd>Command + Option + h</kbd>
 
@@ -511,6 +511,12 @@ https://github.com/user-attachments/assets/a45722e9-efad-421c-80fd-bb71e65398fb
 Create a new thought immediately above the current thought.
 
 https://github.com/user-attachments/assets/bbeb1798-468d-49a9-b9de-de5bcf7d52de
+
+### Quick Add
+
+Toggle the absolute context, a separate list for jotting down thoughts quickly without choosing where they go. It shows every thought in the absolute context, and new thoughts created without a cursor go there. Opening it clears the cursor, and closing it restores the cursor from before it was opened. Back with no cursor, or Home, also closes it.
+
+<kbd>Command + Control + a</kbd>
 
 ### New Subthought
 
@@ -531,6 +537,8 @@ https://github.com/user-attachments/assets/8fbe2754-dcff-4874-803d-149352585986
 ### New Subthought (next)
 
 Add a new thought one level up. Same as creating a new thought and then outdenting it.
+
+It is disabled at the root, which has no level up.
 
 <kbd>Command + Option + Enter</kbd>
 
