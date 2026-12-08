@@ -11,7 +11,7 @@ import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
 beforeEach(createTestApp)
 afterEach(cleanupTestApp)
 
-// https://github.com/cybersemics/em/issues/5491
+// Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
 it('a click on a note during a multiselection edits the note and ends the multiselection', async () => {
   await dispatch([
     importText({

@@ -408,7 +408,7 @@ describe('multiselect', () => {
     expect(await textCursors()).toEqual(['pointer', 'pointer'])
   })
 
-  // https://github.com/cybersemics/em/issues/5491
+  // Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
   it('shows the text cursor on a note during a multiselection, since a click on it edits the note', async () => {
     await paste(`
         - a
