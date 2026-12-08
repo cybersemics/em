@@ -1,12 +1,15 @@
 import { fireEvent } from '@testing-library/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleAbsoluteContextActionCreator as toggleAbsoluteContext } from '../../actions/toggleAbsoluteContext'
 import { toggleDropdownActionCreator as toggleDropdown } from '../../actions/toggleDropdown'
 import * as selection from '../../device/selection'
 import store from '../../stores/app'
 import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
+import queryThoughtByText from '../../test-helpers/queries/queryThoughtByText'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
 beforeEach(createTestApp)
@@ -44,6 +47,22 @@ it('render EmptyThoughtspace when there are only invisible thoughts in the root 
   await act(vi.runOnlyPendingTimersAsync)
 
   expect(document.querySelector('[aria-label="empty-thoughtspace"]')).toBeTruthy()
+})
+
+// https://github.com/cybersemics/em/issues/5193
+it('render the thoughts of the absolute context in place of the thoughts of the home context', async () => {
+  await dispatch([
+    newThought({ value: 'a' }),
+    toggleAbsoluteContext(),
+    newThought({ value: 'x' }),
+    newThought({ value: 'y' }),
+  ])
+
+  await act(vi.runOnlyPendingTimersAsync)
+
+  expect(await queryThoughtByText('x')).toBeTruthy()
+  expect(await queryThoughtByText('y')).toBeTruthy()
+  expect(await queryThoughtByText('a')).toBeNull()
 })
 
 // The text selector and its context menu must be dismissed along with the keyboard. Covered here rather than in the
