@@ -8193,10 +8193,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vercel/firewall@npm:^1.2.5":
-  version: 1.2.5
-  resolution: "@vercel/firewall@npm:1.2.5"
-  checksum: 10c0/2128fac9a702a9df3a2a283236a53a6ef521d528c88e0a2668373f84b803621100dc8e2a41d0a0049f2e4fe968d76ea81e5257597397bdbd44acaa81d084fff0
+"@vercel/firewall@npm:^1.2.6":
+  version: 1.2.6
+  resolution: "@vercel/firewall@npm:1.2.6"
+  checksum: 10c0/d8f92b2917ff435e45f7844eeec0c6eb2a8d3b66a942730d38d65ff0945c903206b8051693d63c80715d2109abe154ad6f88d9a9093c45d948561a41610454df
   languageName: node
   linkType: hard
 
@@ -8880,7 +8880,7 @@ __metadata:
     "@types/cors": "npm:^2.8.19"
     "@types/express": "npm:^5.0.6"
     "@typescript/native": "npm:typescript@7.0.2"
-    "@vercel/firewall": "npm:^1.2.5"
+    "@vercel/firewall": "npm:^1.2.6"
     body-parser: "npm:^2.4.0"
     cors: "npm:^2.8.6"
     emoji-regex: "npm:^11.0.0"
