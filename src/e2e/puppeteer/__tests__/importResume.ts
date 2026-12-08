@@ -140,3 +140,35 @@ it('resumes a paste interrupted after its first thought into the thought it was 
 ${outline(values)}
 `)
 })
+
+// https://github.com/cybersemics/em/issues/6499
+it('resumes the children of a thought into it when an earlier sibling has the same value', async () => {
+  const children = Array.from({ length: 10 }, (_, i) => `u${i + 1}`)
+
+  await press('Enter')
+  await waitForEditable('')
+
+  await setClipboard({ text: `- a\n- a\n${outline(children, 1)}` })
+  await press('Insert', { shift: true })
+  // Refresh partway through the children of the second a. They are not shown while it is collapsed, so time the refresh
+  // from the progress alert instead. u3 is the 5th of 12 thoughts, so it is recorded at 41.7%.
+  await page.waitForFunction(
+    () => {
+      const match = document.querySelector('[data-testid="alert-content"]')?.textContent?.match(/([\d.]+)%/)
+      return !!match && Number(match[1]) >= 40
+    },
+    { timeout: 20000, polling: 'mutation' },
+  )
+
+  // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
+  await refresh({ immediate: true })
+  await waitForAlert('Importing from clipboard', { timeout: 20000 })
+  // The cursor is set on the first thought the resumed import creates, which shows the rest as they are imported.
+  await waitForEditable('u10', { timeout: 30000 })
+
+  expect(await exportThoughts()).toBe(`
+- a
+- a
+${outline(children, 1)}
+`)
+})
