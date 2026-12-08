@@ -3,7 +3,9 @@ import { act, createElement } from 'react'
 import { Provider } from 'react-redux'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import contextToPath from '../../selectors/contextToPath'
+import hasMulticursor from '../../selectors/hasMulticursor'
 import store from '../../stores/app'
+import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
@@ -70,4 +72,31 @@ describe('a single tap with the keyboard closed', () => {
     expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a', '=note', 'Note']))
     expect(store.getState().isKeyboardOpen).toBe(true)
   })
+})
+
+// https://github.com/cybersemics/em/issues/5491
+it('a tap on a note during a multiselection edits the note and ends the multiselection', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a
+          - =note
+            - Note
+        - b
+        - c
+      `,
+    }),
+    addMulticursor(['b']),
+    addMulticursor(['c']),
+  ])
+  render(
+    createElement(Provider, { store, children: createElement(DragAndDropContext, null, createElement(LayoutTree)) }),
+  )
+  await act(vi.runOnlyPendingTimersAsync)
+
+  expect(await tap((await findThoughtByText('Note'))!)).toBe(true)
+
+  expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a', '=note', 'Note']))
+  expect(store.getState().isKeyboardOpen).toBe(true)
+  expect(hasMulticursor(store.getState())).toBe(false)
 })

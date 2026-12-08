@@ -1,0 +1,47 @@
+import { fireEvent } from '@testing-library/react'
+import { act } from 'react'
+import { importTextActionCreator as importText } from '../../actions/importText'
+import hasMulticursor from '../../selectors/hasMulticursor'
+import store from '../../stores/app'
+import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
+import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import dispatch from '../../test-helpers/dispatch'
+import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
+
+beforeEach(createTestApp)
+afterEach(cleanupTestApp)
+
+// https://github.com/cybersemics/em/issues/5491
+it('a click on a note during a multiselection edits the note and ends the multiselection', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a
+        - b
+        - c
+          - =note
+            - Note C
+        - d
+      `,
+    }),
+    addMulticursor(['a']),
+    addMulticursor(['b']),
+    addMulticursor(['d']),
+  ])
+  await act(vi.runOnlyPendingTimersAsync)
+
+  // A note on main is a contenteditable of its own, which the browser focuses on mousedown before the click.
+  const note = (await findThoughtByText('Note C'))!
+  let mouseDownAllowed = false
+  await act(async () => {
+    mouseDownAllowed = fireEvent.mouseDown(note)
+    if (mouseDownAllowed) note.focus()
+    fireEvent.click(note)
+  })
+  await act(vi.runOnlyPendingTimersAsync)
+
+  expect(mouseDownAllowed).toBe(true)
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('note-editable')
+  expect(store.getState().isKeyboardOpen).toBe(true)
+  expect(hasMulticursor(store.getState())).toBe(false)
+})

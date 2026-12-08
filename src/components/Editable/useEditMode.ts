@@ -325,7 +325,8 @@ const useEditMode = ({
 
       // If editing or the cursor is on the thought, allow the default browser selection or perform manual caret positioning so the offset is correct.
       // See: #981
-      if (editingOrOnCursor && (!isMulticursor || multiEditing)) {
+      // A note is placed in edit mode even during a multiselection, which the click then ends (see Editable) (#5491).
+      if (editingOrOnCursor && (!isMulticursor || multiEditing || isNote)) {
         const { inVoidArea, offset } = getCaretOffset(editable, {
           clientX: e.clientX,
           clientY: e.clientY,
@@ -424,6 +425,7 @@ const useEditMode = ({
     editingOrOnCursor,
     isCursor,
     isMulticursor,
+    isNote,
     fontSize,
     allowDefaultSelection,
     path,

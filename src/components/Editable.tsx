@@ -1154,6 +1154,13 @@ const Editable = ({
         // multiselection is being edited a touch that moved is a caret or text selection drag, which is left alone.
         if (tapTouchMovedRef.current && hasMulticursorSelector(state) && !isMultiEditing(state)) return
 
+        // A note is never part of a multiselection, as on main, where a note is not a thought. A tap on it ends the
+        // multiselection and is left to the browser, which focuses the note and so enters edit mode (#5491).
+        if (isNote && hasMulticursorSelector(state) && !isMultiEditing(state)) {
+          dispatch(clearMulticursors())
+          return
+        }
+
         if (
           // disable editing when multicursor is enabled, unless the multiselection is being edited (Clear Thought), in
           // which case a tap moves the caret as usual
@@ -1194,7 +1201,7 @@ const Editable = ({
         }
       })
     },
-    [disabled, dispatch, editingOrOnCursor, isVisible, path, setCursorOnThought],
+    [disabled, dispatch, editingOrOnCursor, isNote, isVisible, path, setCursorOnThought],
   )
 
   /** Registers native event listeners for tap behavior (touchstart, click, and touchend). */
