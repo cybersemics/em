@@ -1,5 +1,6 @@
 import { act } from 'react'
 import MimeType from '../../@types/MimeType'
+import ResumeImport from '../../@types/ResumeImport'
 import { EMPTY_SPACE, EM_TOKEN, HOME_PATH, HOME_TOKEN } from '../../constants'
 import { initialize } from '../../initialize'
 import contextToPath from '../../selectors/contextToPath'
@@ -699,19 +700,29 @@ it('records the progress of an import after every imported thought', async () =>
 
   await vi.runOnlyPendingTimersAsync()
 
-  // the number of thoughts imported, recorded in each write of the resume manifest
-  const thoughtsImported = setItem.mock.calls
+  // the number of thoughts imported and the index of the block being imported, recorded in each write of the resume manifest
+  const progress = setItem.mock.calls
     .filter(([key]) => key === 'resume-imports')
     .map(([, value]) =>
-      Object.values(JSON.parse(value) as Record<string, { thoughtsImported: number }>).map(
-        file => file.thoughtsImported,
-      ),
+      Object.values(JSON.parse(value) as Record<string, ResumeImport>).map(file => [
+        file.thoughtsImported,
+        file.importing?.index,
+      ]),
     )
 
   cleanup()
 
-  // the manifest is deleted once the import is complete
-  expect(thoughtsImported).toEqual([[0], [1], [2], [3], []])
+  // each block is recorded before its thought is created, and the manifest is deleted once the import is complete
+  expect(progress).toEqual([
+    [[0, undefined]],
+    [[0, 0]],
+    [[1, undefined]],
+    [[1, 1]],
+    [[2, undefined]],
+    [[2, 2]],
+    [[3, undefined]],
+    [],
+  ])
 })
 
 // https://github.com/cybersemics/em/issues/6465
@@ -720,6 +731,7 @@ it('records the progress of an import after every imported thought', async () =>
 it('does not import a thought again when an import is resumed from before it was recorded', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
 
   // b is repeated so that the resumed thought must be told apart from an identical sibling
   const text = `
@@ -730,10 +742,17 @@ it('does not import a thought again when an import is resumed from before it was
 - d`
   const file = { id: 'test', lastModified: 0, name: 'test', path: HOME_PATH, size: text.length, text }
 
-  // import up to the second b, then resume the import as if it had been interrupted before the second b was recorded
+  // import up to the second b
   store.dispatch(importFiles({ resume: [{ ...file, text: '- a\n  - b\n  - b', thoughtsImported: 0 }] }))
   await vi.runOnlyPendingTimersAsync()
-  store.dispatch(importFiles({ resume: [{ ...file, thoughtsImported: 2 }] }))
+
+  // resume the import from the manifest as it was recorded just before the second b was created, as if it had been
+  // interrupted after the second b was saved but before it was recorded
+  const manifest = setItem.mock.calls
+    .filter(([key]) => key === 'resume-imports')
+    .map(([, value]) => (JSON.parse(value) as Record<string, ResumeImport>)[file.id])
+    .find(resumeImport => resumeImport?.importing?.index === 2)!
+  store.dispatch(importFiles({ resume: [{ ...manifest, text }] }))
   await vi.runOnlyPendingTimersAsync()
 
   const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
