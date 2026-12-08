@@ -149,7 +149,7 @@ describe('multiselect', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6270
-  it.skip('removes the caret from the thought when a long press on its bullet starts a multiselect', async () => {
+  it('removes the caret from the thought when a long press on its bullet starts a multiselect', async () => {
     await paste(`
         - aaa
         - bbb
