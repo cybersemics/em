@@ -1136,7 +1136,9 @@ const Editable = ({
         // A note is never part of a multiselection, as on main, where a note is not a thought. A tap on it ends the
         // multiselection and is left to the browser, which focuses the note and so enters edit mode (#5491).
         if (isNote && hasMulticursorSelector(state) && !isMultiEditing(state)) {
-          dispatch(clearMulticursors())
+          // Shift + Click and Cmd/Ctrl + Click select the thought the note belongs to instead (see handleMultiselect in
+          // Thought), which keeps the multiselection.
+          if (!e.shiftKey && !isCommandKey(e)) dispatch(clearMulticursors())
           return
         }
 

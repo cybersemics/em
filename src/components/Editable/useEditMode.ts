@@ -281,6 +281,13 @@ const useEditMode = ({
         return
       }
 
+      // Shift + Click on a note selects the thought it belongs to (see handleMultiselect in Thought), so the caret is not
+      // placed in the note, which would end the multiselection (#5491).
+      if (isNote && e.shiftKey) {
+        e.preventDefault()
+        return
+      }
+
       // Ignore synthesized mouse events that are part of a multi-touch gesture (e.g. pinch): the caret must
       // not move to the touch. preventDefault also blocks the native focus/caret change. See #4233.
       if (multitouchStore.getState()) {

@@ -6,6 +6,7 @@ import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
+import multicursorValues from '../../test-helpers/multicursorValues'
 import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
 
 beforeEach(createTestApp)
@@ -44,4 +45,48 @@ it('a click on a note during a multiselection edits the note and ends the multis
   expect(document.activeElement?.getAttribute('aria-label')).toBe('note-editable')
   expect(store.getState().isKeyboardOpen).toBe(true)
   expect(hasMulticursor(store.getState())).toBe(false)
+})
+
+describe('a multiselect click on a note acts on the thought it belongs to', () => {
+  beforeEach(async () => {
+    await dispatch([
+      importText({
+        text: `
+          - a
+          - b
+          - c
+            - =note
+              - Note C
+        `,
+      }),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+  })
+
+  // https://github.com/cybersemics/em/issues/6501
+  it('Ctrl + click on a note adds the thought it belongs to to the multiselection', async () => {
+    await dispatch(addMulticursor(['b']))
+
+    const note = (await findThoughtByText('Note C'))!
+    await act(async () => {
+      fireEvent.mouseDown(note, { ctrlKey: true })
+      fireEvent.click(note, { ctrlKey: true })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(multicursorValues()).toEqual(['b', 'c'])
+  })
+
+  it('Shift + click on a note selects the thoughts up to the thought it belongs to', async () => {
+    await dispatch(addMulticursor(['a']))
+
+    const note = (await findThoughtByText('Note C'))!
+    await act(async () => {
+      fireEvent.mouseDown(note, { shiftKey: true })
+      fireEvent.click(note, { shiftKey: true })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(multicursorValues()).toEqual(['a', 'b', 'c'])
+  })
 })

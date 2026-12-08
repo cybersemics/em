@@ -561,10 +561,12 @@ const ThoughtContainer = ({
 
         // Shift + Click selects all thoughts between the clicked thought and the previously selected thought, while
         // Cmd/Ctrl + Click toggles the clicked thought in the multicursor selection.
-        dispatch(mouseEvent.shiftKey ? selectBetween({ path }) : toggleMulticursor({ path }))
+        // A note is never selected itself, so a click on it selects the thought it belongs to (#5491, #6501).
+        const target = owner ?? path
+        dispatch(mouseEvent.shiftKey ? selectBetween({ path: target }) : toggleMulticursor({ path: target }))
       })
     },
-    [dispatch, path],
+    [dispatch, owner, path],
   )
 
   // Use custom hook for col1 alignment
