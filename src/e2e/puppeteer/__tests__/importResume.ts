@@ -142,7 +142,7 @@ ${outline(values)}
 })
 
 // https://github.com/cybersemics/em/issues/6499
-it.skip('resumes the children of a thought into it when an earlier sibling has the same value', async () => {
+it('resumes the children of a thought into it when an earlier sibling has the same value', async () => {
   const children = Array.from({ length: 10 }, (_, i) => `u${i + 1}`)
 
   await press('Enter')

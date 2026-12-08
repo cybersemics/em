@@ -1,6 +1,7 @@
 import * as idb from 'idb-keyval'
 import _ from 'lodash'
 import Index from '../@types/IndexType'
+import Path from '../@types/Path'
 import ResumeImport from '../@types/ResumeImport'
 import ThoughtId from '../@types/ThoughtId'
 import abandonImportStore from '../stores/abandonImportStore'
@@ -23,10 +24,10 @@ const deleteResumeImport = async (id: string) => {
 
 /** Creates a small object that can be used to manage the persistence of a ResumeImport while it is being imported. */
 const manager = (file: ResumeImport) => {
-  /** Updates the persisted ResumeImport file to the latest number of imported thoughts. */
+  /** Updates the persisted ResumeImport file to the latest number of imported thoughts and the Path of the last of them. */
   // Not throttled: a resumed import continues from thoughtsImported, and duplicates are not merged on import, so a count
   // that falls behind the thoughts actually imported would import them a second time (#2712).
-  const update = async (thoughtsImported: number) => {
+  const update = async (thoughtsImported: number, lastImported?: Path | null) => {
     if (abandonImportStore.getState()) return
 
     const resumeImports = parseJsonSafe<Index<ResumeImport>>(storage.getItem(RESUME_IMPORTS_KEY) || '{}', {})
@@ -37,6 +38,7 @@ const manager = (file: ResumeImport) => {
         [file.id]: {
           id: file.id,
           insertBefore: file.insertBefore,
+          lastImported: lastImported ?? undefined,
           lastModified: file.lastModified,
           thoughtsImported,
           name: file.name,
@@ -77,6 +79,7 @@ const list = (): ResumeImport[] => {
     id: resumeImport.id,
     importing: resumeImport.importing,
     insertBefore: resumeImport.insertBefore,
+    lastImported: resumeImport.lastImported,
     lastModified: resumeImport.lastModified,
     thoughtsImported: resumeImport.thoughtsImported,
     name: resumeImport.name,

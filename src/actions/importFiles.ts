@@ -98,6 +98,21 @@ const descendantPath = (state: State, basePath: Path, values: string[]): Path | 
     return accum && child ? appendToPath(accum, child.id) : null
   }, basePath)
 
+/** Returns the depth of the block at an index of a depth-first traversal of the blocks, with the root blocks at depth 0, or null if there are not that many blocks. */
+const blockDepth = (blocks: Block[], index: number): number | null => {
+  let i = 0
+  /** Visits the blocks in order until the index is reached. */
+  const visit = (blocks: Block[], depth: number): number | null => {
+    for (const block of blocks) {
+      if (i++ === index) return depth
+      const found = visit(block.children, depth + 1)
+      if (found !== null) return found
+    }
+    return null
+  }
+  return visit(blocks, 0)
+}
+
 /** Action-creator for importFiles. */
 export const importFilesActionCreator =
   ({ files, path, resume }: ImportFilesPayload): Thunk<Promise<void>> =>
@@ -159,7 +174,7 @@ export const importFilesActionCreator =
         (dispatch: Dispatch, getState: () => State) =>
         async (): Promise<Path | null> => {
           /** Updates importProgress alert and resumeImports. */
-          const updateImportProgress = async () => {
+          const updateImportProgress = async (pathImported: Path | null) => {
             // update resumeImports with thoughtsImported
             const importProgress = (i + 1) / numThoughts
             const importProgressString = (Math.floor(importProgress * 1000) / 10).toFixed(1)
@@ -173,7 +188,7 @@ export const importFilesActionCreator =
               }),
             )
 
-            await manager.update(i + 1)
+            await manager.update(i + 1, pathImported)
           }
 
           const path = resume ? file.path : ancestors.length === 0 ? importPath : pathNew
@@ -192,7 +207,15 @@ export const importFilesActionCreator =
           const basePath =
             file.insertBefore || (destEmpty && ancestors.length === 0) ? rootedParentOf(getState(), path) : path
 
-          if ((ancestors.length > 0 && !ancestorPath) || isMeta) {
+          // The Path of a parent recorded by a previous session may not be loaded yet, or may name a thought that was
+          // deleted since. Load it, and walk by value instead if it no longer exists.
+          let parentImported = ancestorPath
+          if (ancestorPath && !getThoughtById(getState(), head(ancestorPath))) {
+            await dispatch(pull([head(ancestorPath)], { maxDepth: 0 }))
+            if (!getThoughtById(getState(), head(ancestorPath))) parentImported = null
+          }
+
+          if ((ancestors.length > 0 && !parentImported) || isMeta) {
             await dispatch(pullDuplicateDescendants(head(basePath), [...relativeAncestorContext, block.scope]))
           }
 
@@ -200,12 +223,12 @@ export const importFilesActionCreator =
           const baseContext = pathToContext(stateAfterPull, basePath)
           const parentContext =
             ancestors.length === 0 ? baseContext : [...unroot(baseContext), ...relativeAncestorContext]
-          // Prefer the Path of the parent thought as it was actually imported. Fall back to walking by value when the
-          // parent was imported by a previous resume session and so its id is not known to this one.
+          // Prefer the Path of the parent thought as it was actually imported. Fall back to walking by value when its
+          // Path is not known, as for an import recorded before Paths were.
           const parentPath =
             ancestors.length === 0
               ? basePath
-              : (ancestorPath ?? descendantPath(stateAfterPull, basePath, relativeAncestorContext))
+              : (parentImported ?? descendantPath(stateAfterPull, basePath, relativeAncestorContext))
 
           // validate parentPath
           if (!parentPath) {
@@ -290,7 +313,7 @@ export const importFilesActionCreator =
             /** Updates the progress and resolves the task with the Path of the imported thought. */
             const updateAndResolve = () => {
               const pathImported = importedPath(getState())
-              return updateImportProgress().then(() => resolve(pathImported))
+              return updateImportProgress(pathImported).then(() => resolve(pathImported))
             }
 
             dispatch([
@@ -398,14 +421,28 @@ export const importFilesActionCreator =
       // The in-order index of the block being imported, which drives the progress alert and the resume index.
       let index = 0
 
+      // The depth of the last block whose progress was recorded by a previous session. Its Path, recorded with the
+      // progress, holds the Paths of all its ancestors.
+      const lastImportedDepth =
+        file.lastImported && file.thoughtsImported > 0 ? blockDepth(json, file.thoughtsImported - 1) : null
+
+      /** Returns the Path of a block at the given depth that was imported by a previous session, taken from the Path of the last block it recorded, or null if it is not known. Only the blocks on the last block's ancestor chain still have descendants to import, and the prefix of its Path at their depth is their own Path. A block off that chain gets the Path of the chain's block at the same depth instead, which is harmless, since all of its descendants were imported before the last block. */
+      const resumedPath = (depth: number): Path | null =>
+        file.lastImported && lastImportedDepth !== null && depth <= lastImportedDepth
+          ? (file.lastImported.slice(0, file.lastImported.length - (lastImportedDepth - depth)) as Path)
+          : null
+
       /** Recursively imports a list of blocks as children of ancestorPath, serially and depth-first. Each block's Path is handed down to its children rather than derived from their Context, as a Context resolves a value to the first matching thought and would thus attach the descendants of duplicate siblings to the first duplicate. A null ancestorPath means the blocks are root blocks of the import, or that their parent was not imported by this session. */
       const importBlocks = async (blocks: Block[], ancestors: Block[], ancestorPath: Path | null): Promise<void> => {
         for (const block of blocks) {
           const i = index++
           // Blocks before the resume index were imported by a previous session. Descend into them to import their
-          // remaining descendants, but do not import them again.
+          // remaining descendants, but do not import them again. Their Paths come from the Path recorded by that
+          // session, since walking down by value would take the first thought with a repeated value (#6499).
           const pathImported =
-            i < file.thoughtsImported ? null : await dispatch(importBlock({ block, ancestors, ancestorPath, i }))()
+            i < file.thoughtsImported
+              ? resumedPath(ancestors.length)
+              : await dispatch(importBlock({ block, ancestors, ancestorPath, i }))()
           if (abort) return
           await importBlocks(block.children, [...ancestors, block], pathImported)
         }

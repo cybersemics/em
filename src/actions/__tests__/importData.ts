@@ -770,6 +770,48 @@ it('does not import a thought again when an import is resumed from before it was
 `)
 })
 
+// https://github.com/cybersemics/em/issues/6499
+// A resumed import does not import the thoughts of a previous session again, so it needs their Paths to import their
+// remaining descendants into them. Walking down by value would take the first a.
+it('resumes the children of a thought into it when an earlier sibling has the same value', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
+
+  const text = `
+- a
+- a
+  - u1
+  - u2`
+
+  // import up to u1, then resume the import from the manifest as it was recorded just before u1 was created, as if it
+  // had been interrupted after u1 was saved but before it was recorded
+  store.dispatch(
+    importFiles({
+      path: HOME_PATH,
+      files: [{ lastModified: 0, name: 'test', size: 0, text: async () => '- a\n- a\n  - u1' }],
+    }),
+  )
+  await vi.runOnlyPendingTimersAsync()
+  const manifest = setItem.mock.calls
+    .filter(([key]) => key === 'resume-imports')
+    .flatMap(([, value]) => Object.values(JSON.parse(value) as Record<string, ResumeImport>))
+    .find(resumeImport => resumeImport.importing?.index === 2)!
+  store.dispatch(importFiles({ resume: [{ ...manifest, text }] }))
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+- a
+  - u1
+  - u2
+`)
+})
+
 // https://github.com/cybersemics/em/issues/6465
 // A resumed import finds the thought it created before the refresh as the child with its value that was not already
 // there. The existing children must be loaded when they are recorded, or one that is not loaded would be taken for it.
