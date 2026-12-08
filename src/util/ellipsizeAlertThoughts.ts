@@ -1,10 +1,5 @@
 import type { AlertPart } from '../@types/Alert'
-import {
-  ALERT_MAX_WIDTH_RATIO,
-  ALERT_THOUGHT_CUT_STEP,
-  APPROXIMATE_CHAR_WIDTH_EM,
-  ELLIPSIZE_MAX_CHARS,
-} from '../constants'
+import { ALERT_MAX_WIDTH_RATIO, APPROXIMATE_CHAR_WIDTH_EM, ELLIPSIZE_MAX_CHARS } from '../constants'
 import alertMessageText from './alertMessageText'
 import ellipsize from './ellipsize'
 import toVisibleText from './toVisibleText'
@@ -13,8 +8,7 @@ import toVisibleText from './toVisibleText'
  * Cuts the thoughts in an alert message only as much as it takes to fit the message on one line, and returns every
  * thought as visible text (see toVisibleText).
  * - A message that fits on one line is returned in full.
- * - Otherwise every thought is cut to the same length, starting at 90% of the longest thought.
- * - Each attempt that still does not fit cuts ALERT_THOUGHT_CUT_STEP more of the longest thought.
+ * - Otherwise every thought is cut to the same length: the longest that still fits, found by binary search.
  * - A thought is never cut below ELLIPSIZE_MAX_CHARS. If the message still does not fit at that length, it wraps.
  *
  * The line length is estimated from the screen width and APPROXIMATE_CHAR_WIDTH_EM instead of measured, so it causes
@@ -33,10 +27,10 @@ const ellipsizeAlertThoughts = (
   },
 ): AlertPart[] => {
   /** How many characters fit on one line of the alert. */
-  const maxChars = Math.floor((innerWidth * ALERT_MAX_WIDTH_RATIO) / (APPROXIMATE_CHAR_WIDTH_EM * fontSize))
+  const maxLineChars = Math.floor((innerWidth * ALERT_MAX_WIDTH_RATIO) / (APPROXIMATE_CHAR_WIDTH_EM * fontSize))
 
   /** Returns the message with every thought cut to at most charLimit characters, or in full if charLimit is omitted. */
-  const cutThoughts = (charLimit?: number): AlertPart[] =>
+  const ellipsizeThoughts = (charLimit?: number): AlertPart[] =>
     parts.map(part =>
       typeof part === 'string'
         ? part
@@ -47,23 +41,42 @@ const ellipsizeAlertThoughts = (
     )
 
   /** Returns true if the message fits on one line. */
-  const fits = (message: AlertPart[]) => Array.from(alertMessageText(message)).length <= maxChars
+  const fitsOnOneLine = (message: AlertPart[]) => Array.from(alertMessageText(message)).length <= maxLineChars
 
-  const full = cutThoughts()
-  if (fits(full)) return full
+  const fullMessage = ellipsizeThoughts()
+  // Return the full message without ellipsizing if it fits on one line.
+  if (fitsOnOneLine(fullMessage)) return fullMessage
 
-  const longest = Math.max(0, ...full.map(part => (typeof part === 'string' ? 0 : Array.from(part.thought).length)))
+  // find the longest thought's length to set the initial upper bound for the thought character limit before ellipsizing.
+  // Ideally, the length of thought before ellipsizing should be consistent if there are multiple thought in an alert.
+  // This is to prevent one thought from being disproportionately truncated compared to others.
+  const longestThoughtLength = Math.max(
+    0,
+    ...fullMessage.map(part => (typeof part === 'string' ? 0 : Array.from(part.thought).length)),
+  )
 
-  // Steps through 90%, 80% … 10% of the longest thought. Counting steps instead of adding up ratios avoids floating
-  // point drift such as 0.1 + 0.2.
-  const steps = Math.round(1 / ALERT_THOUGHT_CUT_STEP)
-  for (let step = 1; step < steps; step++) {
-    const charLimit = Math.max(ELLIPSIZE_MAX_CHARS, Math.floor(longest * (1 - step * ALERT_THOUGHT_CUT_STEP)))
-    const cut = cutThoughts(charLimit)
-    if (fits(cut) || charLimit === ELLIPSIZE_MAX_CHARS) return cut
+  // Since the full message doesn't fit on a single line, the goal is to 
+  // find the maximum thought length that can still fit within the full width. 
+  // Binary search is used to figure this out.
+  
+  // In each iteration, it checks whether the rendered text exceeds the available width
+  // with the current thought character limit. It also checks whether too many characters
+  // are being ellipsized while there's still room to show more text.
+
+  // The iteration stops once it finds the optimal render: showing as many thought 
+  // characters as possible without exceeding the full width, or reaching 
+  // the minimum ellipsized character limit.
+
+  let minLimit = ELLIPSIZE_MAX_CHARS
+  let maxLimit = longestThoughtLength - 1
+  while (minLimit < maxLimit) {
+    const candidateLimit = Math.ceil((minLimit + maxLimit) / 2)
+    // Check whether the message fits when each thought is ellipsized to the candidate limit.
+    if (fitsOnOneLine(ellipsizeThoughts(candidateLimit))) minLimit = candidateLimit
+    else maxLimit = candidateLimit - 1
   }
 
-  return cutThoughts(ELLIPSIZE_MAX_CHARS)
+  return ellipsizeThoughts(minLimit)
 }
 
 export default ellipsizeAlertThoughts
