@@ -4,7 +4,7 @@ import type SimplePath from './SimplePath'
 
 /**
  * One piece of an alert message built with `alertMessage`. A plain string is fixed text. A `{ thought }` piece holds a
- * thought value, which AlertMessage shrinks with an ellipsis when the line is wider than the screen.
+ * thought value, which AlertMessage cuts with an ellipsis when the message would not fit on one line of the screen.
  */
 export type AlertPart =
   | string

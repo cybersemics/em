@@ -189,8 +189,11 @@ export const MIN_CONTENT_WIDTH_EM = 3
 /** Default number of characters ellipsize keeps, counting its trailing '...'. */
 export const ELLIPSIZE_MAX_CHARS = 16
 
-/** Share of the screen width that one thought in an alert may take before it is cut. */
-export const ALERT_THOUGHT_MAX_WIDTH_RATIO = 0.3
+/** Share of the screen width an alert's text may fill on one line before its thoughts are cut. */
+export const ALERT_MAX_WIDTH_RATIO = 0.95
+
+/** How much shorter, as a share of the longest thought, each attempt to fit an alert on one line cuts its thoughts. */
+export const ALERT_THOUGHT_CUT_STEP = 0.1
 
 /**
  * Approximate width of one character of text, in em. This is 1ch in Helvetica, the app font: the "0" glyph is 556 of
