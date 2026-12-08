@@ -408,6 +408,23 @@ describe('multiselect', () => {
     expect(await textCursors()).toEqual(['pointer', 'pointer'])
   })
 
+  // https://github.com/cybersemics/em/issues/5491
+  it('shows the text cursor on a note during a multiselection, since a click on it edits the note', async () => {
+    await paste(`
+        - a
+          - =note
+            - Note
+        - b
+        `)
+
+    await waitForEditable('b')
+
+    await multiselectThoughts('b')
+    await waitForHighlightedBullets(1)
+
+    expect(await page.$eval('[aria-label="note-editable"]', el => getComputedStyle(el).cursor)).toBe('auto')
+  })
+
   it('shows the text cursor on the thought text while the multiselection is being edited', async () => {
     await paste(`
         - a

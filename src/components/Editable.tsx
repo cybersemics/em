@@ -1320,7 +1320,8 @@ const Editable = ({
         editableRecipe(),
         // While a multiselect is active, a click toggles the thought's selection rather than placing the caret in its
         // text (see handleTapBehavior), so the text advertises a pointer rather than the text cursor.
-        hasMulticursor && !multiEditing && css({ cursor: 'pointer' }),
+        // A click on a note edits it rather than toggling its selection, so it keeps the text cursor (#5491).
+        hasMulticursor && !multiEditing && !isNote && css({ cursor: 'pointer' }),
         className,
       )}
       html={html}
