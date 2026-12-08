@@ -9,7 +9,6 @@ import deleteThought from '../actions/deleteThought'
 import moveThought from '../actions/moveThought'
 import setCursor from '../actions/setCursor'
 import setDescendant from '../actions/setDescendant'
-import { HOME_PATH } from '../constants'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import { findAnyChild, getAllChildren } from '../selectors/getChildren'
 import getPrevRank from '../selectors/getPrevRank'
@@ -83,7 +82,7 @@ const archiveThought = (
     ])(state)
   }
 
-  const pathParent = simplePath.length > 1 ? parentOf(simplePath) : HOME_PATH
+  const pathParent = rootedParentOf(state, simplePath)
   const context = pathToContext(state, pathParent)
   const thought = getThoughtById(state, head(simplePath))
 

@@ -4,10 +4,10 @@ import Thunk from '../@types/Thunk'
 import addMulticursor from '../actions/addMulticursor'
 import removeMulticursor from '../actions/removeMulticursor'
 import setCursor from '../actions/setCursor'
-import { HOME_PATH } from '../constants'
 import expandThoughts from '../selectors/expandThoughts'
 import { firstVisibleChild, getChildrenSorted } from '../selectors/getChildren'
 import getContextsSortedAndRanked from '../selectors/getContextsSortedAndRanked'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isContextViewActive from '../selectors/isContextViewActive'
@@ -56,7 +56,7 @@ const cursorForward = (state: State): State => {
   if (hasMulticursor(state)) return multicursorForward(state)
 
   const cursorFromHistory = last(state.cursorHistory)
-  const cursor = thoughtCursor(state) || HOME_PATH
+  const cursor = thoughtCursor(state) || getRootPath(state)
   const showContexts = isContextViewActive(state, cursor)
 
   // context view

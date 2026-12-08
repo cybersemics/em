@@ -26,6 +26,7 @@ import unroot from '../util/unroot'
 import childIdsToThoughts from './childIdsToThoughts'
 import { anyChild, getAllChildrenAsThoughts } from './getChildren'
 import getContexts from './getContexts'
+import getRootPath from './getRootPath'
 import pinned from './isPinned'
 import noteOwner from './noteOwner'
 import rootedParentOf from './rootedParentOf'
@@ -208,7 +209,8 @@ function expandThoughts(state: State, pathArg: Path | null): Index<Path | Contex
   // case while a multiselect is being extended with Shift+ArrowUp/ArrowDown. A cursor that is not
   // selected expands normally.
   // https://github.com/cybersemics/em/issues/4738
-  const cursorExpansionPath = path && isMulticursorPath(state, path) ? rootedParentOf(state, path) : path || HOME_PATH
+  const rootPath = getRootPath(state)
+  const cursorExpansionPath = path && isMulticursorPath(state, path) ? rootedParentOf(state, path) : path || rootPath
 
   return [
     cursorExpansionPath,
@@ -216,7 +218,7 @@ function expandThoughts(state: State, pathArg: Path | null): Index<Path | Contex
   ].reduce(
     (acc, expansionPath) => ({
       ...acc,
-      ...expandThoughtsRecursive(state, expansionPath, HOME_PATH),
+      ...expandThoughtsRecursive(state, expansionPath, rootPath),
     }),
     {} as Index<Path | Context>,
   )

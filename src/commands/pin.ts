@@ -3,7 +3,7 @@ import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { pinActionCreator as pin } from '../actions/pin'
 import PinIcon from '../components/icons/PinIcon'
-import { HOME_PATH } from '../constants'
+import getRootPath from '../selectors/getRootPath'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import simplifyPath from '../selectors/simplifyPath'
@@ -44,7 +44,7 @@ const pinCommand = {
   },
   isActive: state => {
     const cursor = thoughtCursor(state)
-    const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
+    const path = cursor ? simplifyPath(state, cursor) : getRootPath(state)
     return !!isPinned(state, head(path))
   },
 } satisfies Command

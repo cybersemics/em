@@ -132,8 +132,6 @@ export const ABSOLUTE_TOKEN = '00000000000000000000000000000003' as ThoughtId
 export const SETTINGS_TOKEN = '00000000000000000000000000000004' as ThoughtId
 export const SETTINGS_VALUE = 'Settings'
 
-export const TRANSIENT_THOUGHT_ID = '00000000000000000000000000ffffff' as ThoughtId
-
 export const ROOT_CONTEXTS = [HOME_TOKEN, ABSOLUTE_TOKEN]
 
 export const HOME_PATH = [HOME_TOKEN] as SimplePath
@@ -544,7 +542,7 @@ export const COMMAND_DIFFICULTIES = [
       {
         id: 'creatingThoughts',
         title: 'Creating Thoughts',
-        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop'],
+        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop', 'quickAdd'],
       },
       {
         id: 'navigation',

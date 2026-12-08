@@ -2,7 +2,9 @@ import { screen } from '@testing-library/dom'
 import { act } from 'react'
 import { archiveThoughtActionCreator as archiveThought } from '../../actions/archiveThought'
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { showModalActionCreator as showModal } from '../../actions/showModal'
+import { toggleAbsoluteContextActionCreator as toggleAbsoluteContext } from '../../actions/toggleAbsoluteContext'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import store from '../../stores/app'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
@@ -92,6 +94,24 @@ it('Export buffered thoughts', async () => {
   const exportPhraseElement = await screen.findByTestId('export-phrase-container')
 
   expect(exportPhraseElement.textContent).toEqual('Download all 6 thoughts as Plain Text')
+})
+
+// https://github.com/cybersemics/em/issues/5193
+it('Export the thoughts of Quick Add without its root when there is no cursor', async () => {
+  await dispatch([
+    newThought({ value: 'a' }),
+    toggleAbsoluteContext(),
+    newThought({ value: 'x' }),
+    newThought({ value: 'y' }),
+    setCursor(null),
+    showModal({ id: 'export' }),
+  ])
+
+  await act(vi.runOnlyPendingTimersAsync)
+
+  expect(screen.getByRole('textbox')).toHaveValue(`- x
+- y
+`)
 })
 
 // https://github.com/cybersemics/em/issues/4078

@@ -4,7 +4,6 @@ import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
 import Thought from '../@types/Thought'
-import ThoughtContext from '../@types/ThoughtContext'
 import ThoughtId from '../@types/ThoughtId'
 import getSortPreference from '../selectors/getSortPreference'
 import appendToPath from '../util/appendToPath'
@@ -21,7 +20,6 @@ import {
   makeOrderedComparator,
 } from '../util/compareThought'
 import head from '../util/head'
-import isAbsolute from '../util/isAbsolute'
 import isAttribute from '../util/isAttribute'
 import isDescendantPath from '../util/isDescendantPath'
 import isEmptyOrEmojiOnly from '../util/isEmptyOrEmojiOnly'
@@ -169,8 +167,8 @@ const isDescendantOfMetaCursor = (state: State, path: Path): boolean => {
   return isAttribute(cursorValue) && isDescendantPath(path, cursor)
 }
 
-/** Checks if the child is visible or if the child lies within the cursor or is descendant of the meta cursor. */
-const isChildVisibleWithCursorCheck = _.curry(
+/** Children filter predicate used for rendering. Checks if the child is visible or if the child lies within the cursor or is descendant of the meta cursor. */
+export const childrenFilterPredicate = _.curry(
   (state: State, path: SimplePath, thought: Thought): boolean =>
     state.showHiddenThoughts ||
     isVisible(state, thought) ||
@@ -179,27 +177,6 @@ const isChildVisibleWithCursorCheck = _.curry(
   3,
 )
 
-/** Checks if the child is created after latest absolute context toggle. */
-const isCreatedAfterAbsoluteToggle = _.curry((state: State, child: ThoughtId | ThoughtContext): boolean => {
-  const thought = getThoughtById(state, child)
-  return (
-    !!thought && !!thought.lastUpdated && !!state.absoluteContextTime && thought.lastUpdated > state.absoluteContextTime
-  )
-})
-
-/**
- * Children filter predicate used for rendering.
- *
- * 1. Checks if the child is visible.
- * 2. Checks if child is within cursor.
- * 3. Checks if child is created after latest absolute context toggle if starting context is absolute.
- */
-export const childrenFilterPredicate = _.curry((state: State, parentPath: SimplePath, child: Thought): boolean => {
-  return (
-    isChildVisibleWithCursorCheck(state, parentPath, child) &&
-    (!isAbsolute(state.rootContext) || isCreatedAfterAbsoluteToggle(state, child.id))
-  )
-}, 3)
 /** Gets all children of a Context sorted by rank or sort preference. */
 export const getAllChildrenSorted = (state: State, id: ThoughtId, options: { sortEmpty?: boolean } = {}): Thought[] => {
   const comparator = getSortComparator(state, id, options)
@@ -218,6 +195,6 @@ export const firstVisibleChild = (state: State, id: ThoughtId): Thought | undefi
 /** Returns the first visible child (with cursor check) of a context. */
 export const firstVisibleChildWithCursorCheck = (state: State, path: SimplePath) => {
   const children = getAllChildrenSorted(state, head(path))
-  return (state.showHiddenThoughts ? children : children.filter(isChildVisibleWithCursorCheck(state, path)))[0]
+  return (state.showHiddenThoughts ? children : children.filter(childrenFilterPredicate(state, path)))[0]
 }
 export default getChildren

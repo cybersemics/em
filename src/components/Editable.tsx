@@ -15,7 +15,6 @@ import importData from '../actions/importData'
 import { importSpeechToTextActionCreator as importSpeechToText } from '../actions/importSpeechToText'
 import { setInvalidStateActionCreator as setInvalidState } from '../actions/invalidState'
 import { keyboardOpenActionCreator } from '../actions/keyboardOpen'
-import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/toggleMulticursor'
 import { tutorialNextActionCreator as tutorialNext } from '../actions/tutorialNext'
@@ -97,11 +96,6 @@ interface EditableProps {
   style?: React.CSSProperties
   className?: string
   simplePath: SimplePath
-  /* If transient is true:
-    1. Instead of calling exisitingThoughtChange, it calls newThought to add the given child to the state.
-    2. It also sets focus to itself on render.
-  */
-  transient?: boolean
   onEdit?: (args: { path: Path; oldValue: string; newValue: string }) => void
 }
 
@@ -187,7 +181,6 @@ const Editable = ({
   simplePath,
   style,
   className,
-  transient,
 }: EditableProps) => {
   const dispatch = useDispatch()
   const thoughtId = head(simplePath)
@@ -292,7 +285,6 @@ const Editable = ({
   //   path,
   //   simplePath,
   //   style,
-  //   transient,
   //   value,
   //   rank,
   //   fontSize,
@@ -352,7 +344,7 @@ const Editable = ({
 
         // A drop into a collapsed context removes the dragged Editable before its trailing click fires. Ignore the
         // event if this component's path no longer points to the thought's current location. (#4680)
-        if (!transient && !equalPath(thoughtToPath(state, head(simplePath)), simplePath)) return
+        if (!equalPath(thoughtToPath(state, head(simplePath)), simplePath)) return
 
         // do not set cursor if it is unchanged and we are not entering when keyboard is open
         if ((!isKeyboardOpen || state.isKeyboardOpen) && equalPath(state.cursor, path)) return
@@ -384,7 +376,7 @@ const Editable = ({
     },
     // When isEditing changes, we need to reset the cursor on the thought.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dispatch, isEditing, path, simplePath, transient],
+    [dispatch, isEditing, path, simplePath],
   )
 
   /**
@@ -405,17 +397,6 @@ const Editable = ({
     invalidStateError(null)
 
     const oldValue = oldValueRef.current
-
-    if (transient) {
-      dispatch((dispatch, getState) => {
-        const state = getState()
-        return newThought({
-          at: rootedParentOf(state, path),
-          value: newValue,
-        })
-      })
-      return
-    }
 
     // Log the value transition at the point the edit is committed to Redux. Correlates with the 'change' branch that queued it.
     debugLog.log('edit', { oldValue, newValue, rank })
@@ -467,7 +448,7 @@ const Editable = ({
   // using useRef hook to store throttled function so that it can persist even between component re-renders, so that throttle.flush method can be used properly
   const throttledChangeRef = useRef(_.throttle(thoughtChangeHandler, EDIT_THROTTLE, { leading: false }))
 
-  useEditMode({ contentRef, isEditing, path, style, transient })
+  useEditMode({ contentRef, isEditing, path, style })
 
   useEffect(() => {
     /** Flushes pending edits. */
@@ -687,7 +668,6 @@ const Editable = ({
             path: simplePath,
             text,
             rawDestValue: strip(contentRef.current!.innerHTML, { preventTrim: true }),
-            transient,
           }),
         )
         return
@@ -867,7 +847,6 @@ const Editable = ({
           !isUndoEnabled(state) ||
           wrappedValue !== incomingValue ||
           emojiSpaceAdded ||
-          transient ||
           contextLengthChange ||
           urlChange ||
           formattingChange ||
@@ -910,11 +889,11 @@ const Editable = ({
     // thoughtChangeHandler and invalidStateError are redefined on every render, but read nothing beyond these values
     // and stable refs, so the copies captured with them are equally fresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dispatch, onEdit, options, path, rank, readonly, simplePath, transient, uneditable],
+    [dispatch, onEdit, options, path, rank, readonly, simplePath, uneditable],
   )
 
   /** Imports text that is pasted onto the thought. */
-  const onPaste = useOnPaste({ contentRef, simplePath, transient })
+  const onPaste = useOnPaste({ contentRef, simplePath })
   const onCopy = useOnCopy({ thoughtId })
   const onCut = useOnCut()
   /** Flushes edits and updates certain state variables on blur. */

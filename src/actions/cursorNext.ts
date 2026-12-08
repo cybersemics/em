@@ -5,10 +5,10 @@ import Thought from '../@types/Thought'
 import Thunk from '../@types/Thunk'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { suppressExpansionActionCreator as suppressExpansion } from '../actions/suppressExpansion'
-import { HOME_TOKEN } from '../constants'
 import attributeEquals from '../selectors/attributeEquals'
 import findDescendant from '../selectors/findDescendant'
 import { getChildrenSorted } from '../selectors/getChildren'
+import getRootPath from '../selectors/getRootPath'
 import isContextViewActive from '../selectors/isContextViewActive'
 import nextContext from '../selectors/nextContext'
 import nextSibling from '../selectors/nextSibling'
@@ -32,7 +32,7 @@ export const cursorNextActionCreator = (): Thunk => (dispatch, getState) => {
   const cursor = thoughtCursor(state)
 
   if (!cursor) {
-    const children = getChildrenSorted(state, HOME_TOKEN)
+    const children = getChildrenSorted(state, head(getRootPath(state)))
     if (children.length > 0) {
       dispatch(setCursor({ path: [children[0].id] }))
     }

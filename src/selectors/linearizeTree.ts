@@ -6,7 +6,6 @@ import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import TreeThought from '../@types/TreeThought'
-import { HOME_PATH } from '../constants'
 import calculateAutofocus from '../selectors/calculateAutofocus'
 import findDescendant from '../selectors/findDescendant'
 import getChildren, {
@@ -16,6 +15,7 @@ import getChildren, {
   hasChildren,
 } from '../selectors/getChildren'
 import getContextsSortedAndRanked from '../selectors/getContextsSortedAndRanked'
+import getRootPath from '../selectors/getRootPath'
 import getStyle from '../selectors/getStyle'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
@@ -48,7 +48,7 @@ const crossContextualKey = (contextChain: Path[] | undefined, id: ThoughtId) =>
 const linearizeTree = (
   state: State,
   {
-    // Base path to start the traversal. Defaults to HOME_PATH.
+    // Base path to start the traversal. Defaults to the root of the current root context (HOME_PATH, or ABSOLUTE_PATH in the absolute context).
     basePath,
     /** Used to set belowCursor in recursive calls. Once true, all remaining thoughts will have belowCursor: true. See: TreeThought.belowCursor. */
     belowCursor,
@@ -82,7 +82,7 @@ const linearizeTree = (
   },
   getAutofocus = calculateAutofocus(state),
 ): TreeThought[] => {
-  const path = basePath || HOME_PATH
+  const path = basePath || getRootPath(state)
   const hashedPath = hashPath(path)
   if (!isRoot(path) && !state.expanded[hashedPath] && !equalPath(state.expandHoverDownPath, path)) return []
 

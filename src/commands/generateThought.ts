@@ -13,10 +13,10 @@ import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } f
 import { showModalActionCreator as showModal } from '../actions/showModal'
 import { updateThoughtsActionCreator as updateThoughts } from '../actions/updateThoughts'
 import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
-import { HOME_TOKEN } from '../constants'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import thoughtCursor from '../selectors/thoughtCursor'
 import requestAiDisclosure from '../util/aiDisclosure'
@@ -93,7 +93,7 @@ const buildInput = (state: State, { simplePath, thought }: GenerationTarget): st
   // the device. The target is kept even when it is an attribute, otherwise the outline would have no [x] to replace.
   // Ancestors are not filtered: an attribute in the path to the target is the context the target actually lives in,
   // and dropping it would place the target under a parent that is not its own.
-  const siblings = getChildrenRanked(state, head(parentOf(simplePath)) ?? HOME_TOKEN).filter(
+  const siblings = getChildrenRanked(state, head(rootedParentOf(state, simplePath))).filter(
     sibling => sibling.id === thought.id || !isAttribute(sibling.value),
   )
   const ancestorLines = ancestors.map((ancestor, index) => `${'  '.repeat(index)}[]${ancestor ? ` ${ancestor}` : ''}`)

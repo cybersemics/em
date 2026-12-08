@@ -6,11 +6,11 @@ import { cursorUpActionCreator as cursorUp } from '../actions/cursorUp'
 import { removeMulticursorActionCreator as removeMulticursor } from '../actions/removeMulticursor'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import CursorUpIcon from '../components/icons/CursorUp'
-import { HOME_PATH, HOME_TOKEN } from '../constants'
 import * as selection from '../device/selection'
 import attributeEquals from '../selectors/attributeEquals'
 import documentSort from '../selectors/documentSort'
 import { getChildrenSorted } from '../selectors/getChildren'
+import getRootPath from '../selectors/getRootPath'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isMulticursorPath from '../selectors/isMulticursorPath'
 import isTableCol2 from '../selectors/isTableCol2'
@@ -60,14 +60,14 @@ const cursorUpCommand = {
       const isMulticursorEmpty = !hasMulticursor(state)
       const isCurrentCursorMulticursor = cursor && isMulticursorPath(state, cursor)
 
-      const path = cursor || HOME_PATH
+      const path = cursor || getRootPath(state)
       const pathParent = rootedParentOf(state, path)
 
       const prevThought = cursor
         ? // if cursor exists, get the previous sibling
           prevSibling(state, cursor)
-        : // otherwise, get the last thought in the home context
-          getChildrenSorted(state, HOME_TOKEN).slice(-1)[0]
+        : // otherwise, get the last thought in the root context
+          getChildrenSorted(state, head(getRootPath(state))).slice(-1)[0]
 
       const prevPath =
         // in the second column of a table view, extend to the previous thought at the same depth (the previous cousin), crossing col1 row boundaries instead of falling through to the col1 parent

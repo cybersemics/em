@@ -1,8 +1,8 @@
 import Path from '../@types/Path'
 import State from '../@types/State'
-import { HOME_PATH } from '../constants'
 import { firstVisibleChild } from '../selectors/getChildren'
 import getContextsSortedAndRanked from '../selectors/getContextsSortedAndRanked'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import nextSibling from '../selectors/nextSibling'
@@ -58,7 +58,7 @@ const nextUncle = (state: State, path: Path): Path | null => {
  * @param ignoreChildren Used to ignore the subthoughts if they have been traversed already. Useful for finding the next uncle.
  */
 const nextThought = (state: State, path?: Path, { ignoreChildren }: { ignoreChildren?: boolean } = {}): Path | null => {
-  path = path || thoughtCursor(state) || HOME_PATH
+  path = path || thoughtCursor(state) || getRootPath(state)
   const pathParent = rootedParentOf(state, path)
   const showContexts = isContextViewActive(state, path)
   const showContextsParent = isContextViewActive(state, pathParent)
