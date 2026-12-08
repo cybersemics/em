@@ -11,7 +11,7 @@ import waitUntil from '../helpers/waitUntil'
 
 describe('Footer', () => {
   // https://github.com/cybersemics/em/issues/6487
-  it.skip('stays hidden below the keyboard when scrolled to the bottom', async () => {
+  it('stays hidden below the keyboard when scrolled to the bottom', async () => {
     await newThought()
 
     // Swipe up in the scroll zone on the right, which scrolls the page instead of activating a gesture.

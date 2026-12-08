@@ -18,6 +18,10 @@ While the keyboard is up, iOS pans the visual viewport within the layout viewpor
 - **Panning the visual viewport fires `scroll` on `window.visualViewport`, not on `window`.** A listener that must see every scroll has to listen on both, as `initEvents` does.
 - **`visualViewport` fires `resize` repeatedly while the user scrolls with the keyboard up**, not only when the keyboard opens and closes. Anything hooked to that event runs mid-scroll. Work that should happen once per keyboard open or close belongs on the app's keyboard state (`state.isKeyboardOpen`) changing, after the keyboard animation has finished.
 
+## The end of the document can be panned above the keyboard
+
+The viewport meta tag sets `interactive-widget=overlays-content`, so in Mobile Chrome the keyboard covers the bottom of the page and nothing beneath it can be scrolled into view; the Capacitor app behaves the same. Safari ignores that setting and pans the visual viewport down to the end of the document, so whatever is laid out last is drawn just above the keyboard. While editing on touch, the nav bar is in normal flow rather than sticky and the footer comes after it, so both would end up above the keyboard ([#6487](https://github.com/cybersemics/em/issues/6487)). The [`Footer`](../src/components/Footer.tsx) is therefore `visibility: hidden` while `state.isKeyboardOpen` is true on touch devices. It keeps its box, because its height feeds the space below the thoughts (see [layout rendering](layout-rendering.md#usenavandfooterheight-and-spacebelow)); removing it would change the document height whenever the keyboard opens or closes.
+
 ## Rubber-band overscroll uncovers what is below a fixed background
 
 When the user bounces past the end of the page, the visual viewport moves below the bottom of the layout viewport (`offsetTop` beyond `clientHeight - visualViewport.height`), with the keyboard open or closed. A full-screen fixed background ends at the layout viewport's bottom, so the bounce uncovers a band of plain page background beneath it. That band is a visible defect, not acceptable platform behaviour.
