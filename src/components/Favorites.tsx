@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
 import { dropHoverRecipe } from '../../styled-system/recipes'
@@ -7,6 +7,7 @@ import { token } from '../../styled-system/tokens'
 import DragThoughtZone from '../@types/DragThoughtZone'
 import SimplePath from '../@types/SimplePath'
 import { toggleUserSettingActionCreator as toggleUserSetting } from '../actions/toggleUserSetting'
+import { isTouch } from '../browser'
 import { Settings } from '../constants'
 import useDragAndDropFavorites from '../hooks/useDragDropFavorites'
 import useDragHold from '../hooks/useDragHold'
@@ -17,6 +18,7 @@ import thoughtToPath from '../selectors/thoughtToPath'
 import dndRef from '../util/dndRef'
 import fastClick from '../util/fastClick'
 import head from '../util/head'
+import isRoot from '../util/isRoot'
 import nonNull from '../util/nonNull'
 import Checkbox from './Checkbox'
 import SlideTransition from './SlideTransition'
@@ -40,14 +42,35 @@ const DragAndDropFavorite = ({
     simplePath,
     path: simplePath,
   })
+  const [longPressed, setLongPressed] = useState(false)
   const dragHoldResult = useDragHold({ simplePath, sourceZone: DragThoughtZone.Favorites })
+
+  // Mark the row once the press becomes a hold, so the drawer can consume the release click after the hold state has cleared.
+  useEffect(() => {
+    if (dragHoldResult.isPressed) setLongPressed(true)
+  }, [dragHoldResult.isPressed])
+  // Link stops mousedown from propagating, so the row starts a desktop hold in capture.
+  const { onMouseDown: startLongPress, ...dragHoldProps } = dragHoldResult.props
+
+  /** Clears the mark on the next press. On touch, the release's compatibility mousedown still belongs to the hold. */
+  const resetLongPressed = () => setLongPressed(false)
 
   return (
     // Set display:flow-root to create a new block formatting context so the drop target fully wraps its contents.
     // Otherwise the context-breadcrumbs margin-top will leak out and create a dead zone where the favorite cannot be dropped.
     // Note: overflow:auto also creates a BFC but causes a scrollbar on empty thoughts (#3817). overflow:hidden clips content.
     <div
-      {...dragHoldResult.props}
+      {...dragHoldProps}
+      onTouchStartCapture={isTouch ? resetLongPressed : undefined}
+      onMouseDownCapture={
+        isTouch
+          ? undefined
+          : e => {
+              resetLongPressed()
+              startLongPress?.(e)
+            }
+      }
+      data-favorite-long-pressed={longPressed ? '' : undefined}
       className={css({ display: 'flow-root' })}
       data-testid='drag-and-drop-favorite'
       ref={dndRef(node => dragSource(dropTarget(node)))}
@@ -178,9 +201,12 @@ const Favorites = ({ disableDragAndDrop }: { disableDragAndDrop?: boolean }) => 
     return (getLexeme(state, '=favorite')?.contexts || [])
       .map(id => {
         const thought = getThoughtById(state, id)
-        if (!thought) return null
+        // The Lexeme is keyed by the normalized value, so it also lists formatted values such as <b>=favorite</b>, which
+        // are normal thoughts rather than attributes.
+        if (thought?.value !== '=favorite') return null
         const path = thoughtToPath(state, thought.parentId)
-        return path
+        // A =favorite moved directly under the root, e.g. by outdent, would otherwise list the root by its id.
+        return isRoot(path) ? null : path
       })
       .filter(nonNull)
   }, _.isEqual)
@@ -205,7 +231,7 @@ const Favorites = ({ disableDragAndDrop }: { disableDragAndDrop?: boolean }) => 
         ) : (
           <div className={css({ marginTop: '1em', maxWidth: 450 })}>
             To add a thought to your favorites list, set the cursor on a thought and tap{' '}
-            <FavoritesIcon cssRaw={css.raw({ verticalAlign: 'text-bottom' })} /> in the toolbar.
+            <FavoritesIcon className={css({ verticalAlign: 'text-bottom' })} /> in the toolbar.
           </div>
         )}
         <DropEnd disableDragAndDrop={disableDragAndDrop} />

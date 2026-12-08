@@ -3,16 +3,23 @@ import { useSelector } from 'react-redux'
 import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import Command from '../../@types/Command'
-import { isBrowser } from '../../browser'
 import { gestureString } from '../../commands'
 import openMobileCommandUniverseCommand from '../../commands/openMobileCommandUniverse'
+import * as selection from '../../device/selection'
 import useFilteredCommands from '../../hooks/useFilteredCommands'
+import useGestureMenuLayout, {
+  COLUMN_GAP_REM,
+  HEADER_BLOCK_MARGIN_BOTTOM_REM,
+  HEADER_FONT_SIZE_REM,
+  HEADER_TITLE_MARGIN_BOTTOM_REM,
+  ROW_GAP_REM,
+} from '../../hooks/useGestureMenuLayout'
 import gestureStore, {
   onGestureMenuEntered,
   onGestureMenuExited,
   startGestureMenuEnter,
   startGestureMenuExit,
-} from '../../stores/gesture'
+} from '../../stores/gestureStore'
 import storageModel from '../../stores/storageModel'
 import FadeTransition from '../FadeTransition'
 import PopupBase from '../PopupBase'
@@ -32,8 +39,51 @@ const GestureMenu: FC<{
 
   const hasMatchingCommand = commands.some(cmd => (gestureInProgress as string) === gestureString(cmd))
 
-  const mainCommands = commands.filter(cmd => cmd.id !== 'cancel' && cmd.id !== 'openMobileCommandUniverse')
-  const persistentCommands = commands.filter(cmd => cmd.id === 'cancel' || cmd.id === 'openMobileCommandUniverse')
+  const {
+    columnCount,
+    maxColumns,
+    columnWidth,
+    dividerWidth,
+    horizontalPaddingRem,
+    paddingTopRem,
+    verticalPaddingRem,
+    rowsPerColumn,
+    visibleCommandCount,
+    isMultiColumn,
+  } = useGestureMenuLayout(commands.length)
+
+  // Only the grid trims; the single-column stack renders every command and scrolls instead.
+  const visibleCommands = isMultiColumn ? commands.slice(0, visibleCommandCount) : commands
+
+  /**
+   * Whether a command's row renders as selected. Every command is selected by an exact gesture match;
+   * Cancel and Command Universe additionally answer to the states that have no exact match of their
+   * own — Command Universe to its gesture appearing as a *suffix* of the gesture in progress, and
+   * Cancel to a gesture that matches nothing at all. They are ordinary rows in every other respect.
+   */
+  const isSelected = (command: Command) => {
+    if (gestureInProgress === gestureString(command)) return true
+    const mobileCommandUniverseInProgress = gestureInProgress
+      ?.toString()
+      .endsWith(gestureString(openMobileCommandUniverseCommand))
+    if (command.id === 'openMobileCommandUniverse') return !!mobileCommandUniverseInProgress
+    if (command.id === 'cancel') return !hasMatchingCommand && !mobileCommandUniverseInProgress
+    return false
+  }
+
+  /** Renders command rows. Auto-scroll is only enabled in the single-column (scrolling) layout. */
+  const renderCommands = (items: Command[]) =>
+    items.map((command, index) => (
+      <GestureMenuItem
+        gestureInProgress={gestureInProgress as string}
+        key={command.id}
+        selected={isSelected(command)}
+        command={command}
+        isFirstCommand={index === 0}
+        isLastCommand={index === items.length - 1}
+        autoScroll={!isMultiColumn}
+      />
+    ))
 
   return (
     <div
@@ -53,7 +103,6 @@ const GestureMenu: FC<{
           textAlign: 'left',
           maxWidth: '100%',
           maxHeight: '100%',
-          width: '45.889rem',
           cursor: 'default',
           display: 'flex',
           flexDirection: 'column',
@@ -63,84 +112,84 @@ const GestureMenu: FC<{
         {gestureInProgress && (
           <div
             data-testid='gesture-menu-content'
-            className={css({
-              padding: '2.25rem',
-              paddingLeft: `calc(2.25rem + ${token.var('spacing.safeAreaLeft')})`,
-            })}
-            style={!isBrowser ? { paddingTop: '0.75rem' } : undefined}
+            style={{
+              paddingBlock: `${verticalPaddingRem}rem`,
+              paddingInline: `${horizontalPaddingRem}rem`,
+              paddingTop: `${paddingTopRem}rem`,
+              paddingLeft: `calc(${horizontalPaddingRem}rem + ${token.var('spacing.safeAreaLeft')})`,
+            }}
           >
             {/* Header */}
-            <div className={css({ marginBottom: '1.389rem' })}>
+            <div style={{ marginBottom: `${HEADER_BLOCK_MARGIN_BOTTOM_REM}rem` }}>
               <div
-                className={css({
-                  color: 'gestureMenuLabel',
-                  marginBottom: '0.444rem',
-                  fontSize: '0.9rem',
+                style={{
+                  color: token('colors.gestureMenuLabel'),
+                  marginBottom: `${HEADER_TITLE_MARGIN_BOTTOM_REM}rem`,
+                  fontSize: `${HEADER_FONT_SIZE_REM}rem`,
                   fontWeight: 500,
-                })}
+                }}
               >
                 Gestures
               </div>
               <div
                 className={css({
                   height: '1px',
-                  width: '100%',
+                  // eslint-disable-next-line @pandacss/prefer-token -- every color in the gradient is a token reference
                   background: 'linear-gradient(90deg, {colors.gestureMenuDivider} 0%, {colors.bgTransparent} 100%)',
                 })}
+                style={{ width: dividerWidth }}
               />
             </div>
 
-            {/* Main commands */}
-            <div
-              className={css({
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1.2rem',
-              })}
-            >
-              {mainCommands.map((command, index) => (
-                <GestureMenuItem
-                  gestureInProgress={gestureInProgress as string}
-                  key={command.id}
-                  selected={gestureInProgress === gestureString(command)}
-                  command={command}
-                  isFirstCommand={index === 0}
-                  isLastCommand={index === mainCommands.length - 1}
-                />
-              ))}
-            </div>
-            {/* Cancel / Cheatsheet block */}
-            {persistentCommands.length > 0 && (
+            {isMultiColumn ? (
+              /* Multi-column grid: commands flow top-to-bottom then left-to-right and own every column.
+                 Cancel and Command Universe are simply the last two entries, so they land wherever the
+                 packing puts them — including split across a column boundary. */
               <div
-                className={css({
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1.2rem',
-                })}
-                style={{ marginTop: !mainCommands.length ? 0 : '2.15rem' }}
+                style={{
+                  display: 'grid',
+                  // Track count comes from what fits, not what's used, so the tracks keep their width
+                  // as commands drop away; unused tracks simply render empty.
+                  gridTemplateColumns: `repeat(${maxColumns}, minmax(0, 1fr))`,
+                  columnGap: `${COLUMN_GAP_REM}rem`,
+                }}
               >
-                {persistentCommands.map((command, index) => {
-                  const mobileCommandUniverseInProgress = gestureInProgress
-                    ?.toString()
-                    .endsWith(gestureString(openMobileCommandUniverseCommand))
-                  const isMobileCommandUniverseMatch =
-                    command.id === 'openMobileCommandUniverse' && mobileCommandUniverseInProgress
-                  const isCancelMatch =
-                    command.id === 'cancel' && !hasMatchingCommand && !mobileCommandUniverseInProgress
-
-                  return (
-                    <GestureMenuItem
-                      gestureInProgress={gestureInProgress as string}
-                      key={command.id}
-                      selected={
-                        isMobileCommandUniverseMatch || gestureInProgress === gestureString(command) || isCancelMatch
-                      }
-                      command={command}
-                      isFirstCommand={index === 0}
-                      isLastCommand={index === persistentCommands.length - 1}
-                    />
-                  )
-                })}
+                {/* Split the commands into column-major chunks (top-to-bottom then left-to-right)
+                   and render each column as its own nested grid. Per-column row tracks — rather
+                   than one shared set of tracks — keep a selected command's description from
+                   inflating the matching row in sibling columns. */}
+                {Array.from({ length: columnCount }, (_, columnIndex) =>
+                  visibleCommands.slice(columnIndex * rowsPerColumn, (columnIndex + 1) * rowsPerColumn),
+                ).map((columnCommands, columnIndex) => (
+                  <div key={columnIndex} style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        // Auto rows (rather than a fixed repeat(rowsPerColumn)) so a short last column
+                        // is only as tall as its own items, with no trailing empty tracks.
+                        gridAutoRows: 'min-content',
+                        rowGap: `${ROW_GAP_REM}rem`,
+                      }}
+                    >
+                      {renderCommands(columnCommands)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              /* Single column: a plain flex stack rather than a grid. Above md it is held to the same
+                 columnWidth the grid tracks use, so collapsing from two columns to one leaves the
+                 surviving column exactly where and how wide it was. */
+              <div style={{ width: columnWidth }}>
+                <div
+                  className={css({
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '1.2rem',
+                  })}
+                >
+                  {renderCommands(visibleCommands)}
+                </div>
               </div>
             )}
           </div>
@@ -154,7 +203,6 @@ const GestureMenu: FC<{
 function Glow() {
   return (
     <div
-      data-testid='glow-background'
       className={css({
         position: 'absolute',
         pointerEvents: 'none',
@@ -164,6 +212,7 @@ function Glow() {
       })}
     >
       <div
+        data-testid='glow-background'
         className={css({
           backgroundImage: 'url(/img/gesture-menu/glow.avif)',
           backgroundRepeat: 'no-repeat',
@@ -193,6 +242,7 @@ function Overlay() {
       className={css({
         pointerEvents: 'none',
         position: 'absolute',
+        // eslint-disable-next-line @pandacss/prefer-token -- every color in the gradient is a token reference
         background: 'linear-gradient(180deg, {colors.black} 0%, {colors.bgOverlay80} 60%, {colors.bgOverlay50} 100%)',
         top: 0,
         width: '100%',
@@ -200,6 +250,23 @@ function Overlay() {
       })}
     />
   )
+}
+
+/** Hides the native text selection (and the iOS selection callout / edit menu) while the gesture menu is onscreen, then restores it when the menu is dismissed. The range is removed rather than cleared so that focus and the editor state (e.g. the mobile keyboard) are preserved, and saved so a cancelled gesture leaves the selection exactly as it was. */
+const useHideSelection = (hide: boolean) => {
+  // Holds the text selection range while the gesture menu is open so it can be restored when the menu is dismissed.
+  const savedRangeRef = useRef<selection.SavedRange | null>(null)
+
+  useEffect(() => {
+    if (hide) {
+      // Only a non-collapsed selection renders the callout. Removing a collapsed caret would disturb the editor mid-gesture, which on iOS aborts the gesture before its command executes.
+      savedRangeRef.current = selection.isCollapsed() ? null : selection.saveRange()
+      if (savedRangeRef.current) selection.removeRanges()
+    } else if (savedRangeRef.current) {
+      selection.restoreRange(savedRangeRef.current)
+      savedRangeRef.current = null
+    }
+  }, [hide])
 }
 
 /** A GestureMenu component that fades in and out based on state.showGestureMenu. */
@@ -217,7 +284,7 @@ const GestureMenuWithTransition: FC = () => {
     sortActiveCommandsFirst: true,
   })
 
-  const [isGlowBackgroundLoaded, setIsGlowBackgroundLoaded] = useState(false)
+  useHideSelection(showGestureMenu)
 
   // Sync Redux showGestureMenu to gestureStore animation state
   useEffect(() => {
@@ -238,17 +305,6 @@ const GestureMenuWithTransition: FC = () => {
     }
   }, [animationState])
 
-  useEffect(() => {
-    /** Prefetch the gesture menu glow background image to improve initial menu appearance. */
-    const prefetchGlowBackground = async () => {
-      const img = new Image()
-      img.src = '/img/gesture-menu/glow.avif'
-      await img.decode()
-    }
-
-    prefetchGlowBackground().finally(() => setIsGlowBackgroundLoaded(true))
-  }, [])
-
   // fadeIn is true only when 'visible' - this gives CSSTransition a frame with in={false} when mounting
   const fadeIn = animationState === 'visible'
 
@@ -257,49 +313,52 @@ const GestureMenuWithTransition: FC = () => {
 
   return (
     <>
-      <PopupBase background='transparent' ref={popupRef} fullScreen>
-        <div
-          data-testid='popup-value'
-          className={css({
-            boxSizing: 'border-box',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'start',
-            alignItems: 'center',
-            width: '100%',
-            position: 'absolute',
-            top: 0,
-          })}
-        >
-          {/* Apply the fade transition only to the glow, overlay, and gesture menu contents
+      {/* The gesture menu is a display, never a touch target. It closes once a gesture ends, so a new touch can begin over it just before or while it fades out, and the browser pins a touch to its touchstart target: when the menu unmounts, the touch's remaining touchmoves and touchend go to the detached tree and its swipe is never recognized. Touches pass through to the content beneath, which is inside MultiGesture, so a gesture traced over the menu is still recognized. */}
+      <div className={css({ pointerEvents: 'none' })}>
+        <PopupBase background='transparent' ref={popupRef} fullScreen layer='gestureMenu'>
+          <div
+            data-testid='popup-value'
+            className={css({
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'start',
+              alignItems: 'center',
+              width: '100%',
+              position: 'absolute',
+              top: 0,
+            })}
+          >
+            {/* Apply the fade transition only to the glow, overlay, and gesture menu contents
             to prevent them from appearing only after the animation ends. */}
-          <FadeTransition nodeRef={overlayRef} in={fadeIn} type='fast' unmountOnExit onExited={onGestureMenuExited}>
-            <div
-              ref={overlayRef}
-              className={css({
-                position: 'relative',
-                // prevent mix-blend-mode and backdrop-filter from affecting each other
-                isolation: 'isolate',
-                width: '100%',
-                maxHeight: '100dvh',
-                // Keeps the compositor layer alive so Android WebView doesn't drop the subtree for a
-                // frame at fade end, flashing the sibling GestureContentBlur blur through the menu.
-                willChange: 'opacity',
-                paddingBottom: '11.111rem',
-              })}
-            >
-              <Overlay />
-              {isGlowBackgroundLoaded && <Glow />}
-              <div style={{ position: 'relative', zIndex: 1 }}>
-                <GestureMenu commands={commands} />
+            <FadeTransition nodeRef={overlayRef} in={fadeIn} type='fast' unmountOnExit onExited={onGestureMenuExited}>
+              <div
+                ref={overlayRef}
+                className={css({
+                  position: 'relative',
+                  // prevent mix-blend-mode and backdrop-filter from affecting each other
+                  isolation: 'isolate',
+                  width: '100%',
+                  maxHeight: '100dvh',
+                  // Keeps the compositor layer alive so Android WebView doesn't drop the subtree for a
+                  // frame at fade end, flashing the sibling GestureContentBlur blur through the menu.
+                  willChange: 'opacity',
+                  paddingBottom: '11.111rem',
+                })}
+              >
+                <Overlay />
+                <Glow />
+                <div style={{ position: 'relative', zIndex: 1 }}>
+                  <GestureMenu commands={commands} />
+                </div>
               </div>
-            </div>
-          </FadeTransition>
-        </div>
-      </PopupBase>
+            </FadeTransition>
+          </div>
+        </PopupBase>
+      </div>
       {/* Sibling of PopupBase (not a child) so its gestureContentBlur z-index is ordered in the shared
           <View> stacking context — below the trace, above the content — rather than being trapped inside
-          PopupBase's higher 'popup' stacking context. */}
+          PopupBase's higher 'gestureMenu' stacking context. */}
       <GestureContentBlur />
     </>
   )

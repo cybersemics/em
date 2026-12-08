@@ -1,5 +1,7 @@
+import State from '../../@types/State'
 import { importText, toggleContextView } from '../../actions'
 import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
+import createTreecrdtThoughtspace from '../../data-providers/treecrdt/runtime'
 import contextToThoughtId from '../../selectors/contextToThoughtId'
 import exportContext from '../../selectors/exportContext'
 import { getLexeme } from '../../selectors/getLexeme'
@@ -330,6 +332,41 @@ describe('context view', () => {
     expectPathToEqual(stateNew, stateNew.cursor, ['a', 'm', ''])
   })
 
+  // https://github.com/cybersemics/em/issues/5445
+  it.skip('new subthought on a context view does not warn about a missing sibling', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const text = `
+      - a
+        - m
+          - x
+      - b
+        - m
+          - y
+    `
+    const steps = [
+      importText({ text }),
+      setCursor(['a', 'm']),
+      toggleContextView,
+      newThought({ insertNewSubthought: true }),
+    ]
+
+    const stateNew = reducerFlow(steps)(initialState())
+
+    // restore before asserting so a failure cannot leave console.warn mocked for the rest of the file
+    const warnings = [...consoleWarn.mock.calls]
+    consoleWarn.mockRestore()
+
+    // createThought's missing-children sweep must not report the context that newThought is in the middle of creating
+    expect(warnings).toEqual([])
+
+    // the new context must still be created, otherwise the absence of a warning proves nothing
+    const exportedAbs = exportContext(stateNew, [ABSOLUTE_TOKEN], 'text/plain')
+    expect(exportedAbs).toBe(`- ${ABSOLUTE_TOKEN}
+  - ${''}
+    - m`)
+  })
+
   it('new thought on a context adds a a new sibling context in the absolute context', () => {
     const text = `
       - a
@@ -404,5 +441,49 @@ describe('context view', () => {
 
     // cursor should be on the new context
     expectPathToEqual(stateNew, stateNew.cursor, ['a', 'm', 'a', ''])
+  })
+})
+
+// https://github.com/cybersemics/em/issues/5471
+describe('stored order', () => {
+  const thoughtspace = createTreecrdtThoughtspace()
+
+  afterEach(() => thoughtspace.drop())
+
+  /** Saves every queued batch of a state to TreeCRDT, as the pushQueue enhancer does, and returns the values of the thoughts in the home context in the order they are stored. */
+  const storedOrder = async (state: State): Promise<string[]> => {
+    await thoughtspace.init({ storage: 'memory' })
+    for (const { thoughtIndexUpdates, lexemeIndexUpdates, movePlacements } of state.pushQueue) {
+      await thoughtspace.db.updateThoughts({ thoughtIndexUpdates, lexemeIndexUpdates, movePlacements })
+    }
+    const home = await thoughtspace.db.getThoughtById(HOME_TOKEN)
+    const children = await thoughtspace.db.getThoughtsByIds(Object.values(home!.childrenMap))
+    return children.map(child => child!.value)
+  }
+
+  it('consecutive new thoughts are stored in the order they are inserted', async () => {
+    const state = reducerFlow([
+      newThought('a'),
+      newThought('b'),
+      setCursor(['a']),
+      newThought('x'),
+      newThought('y'),
+      newThought('z'),
+    ])(initialState())
+
+    expect(await storedOrder(state)).toEqual(['a', 'x', 'y', 'z', 'b'])
+  })
+
+  it('a new thought is stored after the cursor when a thought was inserted above it', async () => {
+    const state = reducerFlow([
+      newThought('a'),
+      newThought('b'),
+      setCursor(['a']),
+      newThought({ value: 'x', insertBefore: true }),
+      setCursor(['a']),
+      newThought('y'),
+    ])(initialState())
+
+    expect(await storedOrder(state)).toEqual(['x', 'a', 'y', 'b'])
   })
 })

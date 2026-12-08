@@ -1,10 +1,10 @@
 import _ from 'lodash'
-import { motion, useTransform } from 'motion/react'
+import { motion, useMotionTemplate, useTransform } from 'motion/react'
 import pluralize from 'pluralize'
 import { FC, useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetRef } from 'react-modal-sheet'
 import { useDispatch, useSelector } from 'react-redux'
-import { css } from '../../../styled-system/css'
+import { css, cx } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../../actions/clearMulticursors'
 import { toggleDropdownActionCreator as toggleDropdown } from '../../actions/toggleDropdown'
@@ -19,8 +19,10 @@ import outdent from '../../commands/outdent'
 import swapParent from '../../commands/swapParent'
 import uncategorize from '../../commands/uncategorize'
 import isTutorial from '../../selectors/isTutorial'
+import backgroundGlowStore from '../../stores/backgroundGlowStore'
 import durations from '../../util/durations'
 import fastClick from '../../util/fastClick'
+import backgroundGlowImageClassName from '../backgroundGlowImageClassName'
 import PanelCommand from './PanelCommand'
 import PanelCommandGroup from './PanelCommandGroup'
 
@@ -62,22 +64,6 @@ const MultiselectMessage: FC = () => {
         {displayNumMulticursors} {pluralize('thought', displayNumMulticursors, false)} selected
       </span>
     </div>
-  )
-}
-
-/**
- * A hidden pre-rendered overlay on mobile, used as a workaround for the
- * Command Center flicker caused by the overlay background only being loaded
- * when the Command Center opens.
- */
-const HiddenOverlay = () => {
-  return (
-    <div
-      className={css({
-        backgroundImage: 'url(/img/command-center/overlay.webp)',
-        visibility: 'hidden',
-      })}
-    />
   )
 }
 
@@ -127,6 +113,10 @@ const CommandCenter = () => {
   const isTutorialOn = useSelector(isTutorial)
   const sheetRef = useRef<SheetRef>(null)
   const { height, opacity, blurHeight } = useSheetTransforms(sheetRef)
+  const backgroundGlow = backgroundGlowStore.useState()
+
+  // Reveals the glow-mode falloff only within the sheet area, with the same soft 2.5rem top edge as the plain falloff gradient. Anchored to the bottom of the viewport since the sheet is bottom-anchored.
+  const backgroundGlowMask = useMotionTemplate`linear-gradient(to top, black calc(${height}px - 2.5rem), transparent ${height}px)`
 
   /** Prevent native page scroll when dragging the sheet. The page body is scrollable, and without this the browser scrolls the body on touchmove, stealing touch from the sheet's drag handler. React touch handlers are passive so we need a non-passive listener via addEventListener. */
   const preventTouchMoveRef = useCallback((el: HTMLDivElement | null) => {
@@ -169,7 +159,6 @@ const CommandCenter = () => {
             }}
           />
         )}
-        <HiddenOverlay />
         <Sheet
           data-testid='command-center-panel'
           ref={sheetRef}
@@ -187,20 +176,53 @@ const CommandCenter = () => {
           }}
           /** Fixes sheet shifting up on ios when it opens. */
           disableScrollLocking
+          /** Lifts the sheet above the keyboard only while it is open. On Chromium the lift tracks the live keyboard inset, so a keyboard that rises while the sheet is closing (e.g. after Note) would grow the sheet back up into view mid-tween. */
+          avoidKeyboard={isOpen}
         >
-          <motion.div
-            /** Falloff. */
-            className={css({
-              pointerEvents: 'none',
-              position: 'absolute',
-              background: 'linear-gradient(180deg, {colors.bgTransparent} 0%, {colors.bg} 1.2rem)',
-              paddingTop: '0.711rem',
-              bottom: 0,
-              width: '100%',
-              height: '100%',
-            })}
-            style={{ height }}
-          />
+          {backgroundGlow.image ? (
+            <motion.div
+              /** Falloff when a BackgroundGlow image is active. An exact copy of the app background (glow image at its opacity over the opaque background color), masked to the sheet area with a soft top edge. Because the layer is identical to the background behind the content, the masked blend is a pure crossfade: the thoughts fade out over the mask ramp while the glow brightness stays constant, with no dark seam. The fixed position and identical background sizing keep the image pixel-aligned with the BackgroundGlow layer behind the content. */
+              className={css({
+                position: 'fixed',
+                inset: 0,
+                pointerEvents: 'none',
+                backgroundColor: 'bg',
+              })}
+              style={{
+                maskImage: backgroundGlowMask,
+                WebkitMaskImage: backgroundGlowMask,
+              }}
+            >
+              <div
+                className={cx(
+                  backgroundGlowImageClassName[backgroundGlow.image],
+                  css({
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'bottom center',
+                    backgroundRepeat: 'no-repeat',
+                  }),
+                )}
+                style={{ opacity: backgroundGlow.opacity }}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              /** Falloff. Softly cuts off the content behind the sheet by fading to the opaque background color. */
+              className={css({
+                pointerEvents: 'none',
+                position: 'absolute',
+                // eslint-disable-next-line @pandacss/prefer-token -- every color in the gradient is a token reference
+                background: 'linear-gradient(180deg, {colors.bgTransparent} 0%, {colors.bg} 2.5rem)',
+                paddingTop: '0.711rem',
+                bottom: 0,
+                width: '100%',
+                height: '100%',
+              })}
+              style={{ height }}
+            />
+          )}
           <motion.div
             className={css({
               position: 'fixed',

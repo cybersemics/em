@@ -22,6 +22,8 @@ export type PopupBaseProps = PropsWithChildren<
     circledCloseButton?: boolean
     /** If true, the popup will take up the full width and height of the screen. */
     fullScreen?: boolean
+    /** The stacking layer for the popup. */
+    layer?: 'popup' | 'gestureMenu'
     /** If defined, will show a small x in the upper right corner. */
     onClose?: () => void
     padding?: string
@@ -41,12 +43,16 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
       children,
       circledCloseButton,
       fullScreen = false,
+      layer = 'popup',
       onClose,
       padding,
       showXOnHover,
       textAlign,
       onMouseOver,
       onMouseLeave,
+      onTouchStart,
+      onTouchEnd,
+      onTouchCancel,
     },
     ref,
   ) => {
@@ -76,12 +82,8 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
       swipeDown: true,
     })
 
-    const borderStyles = border
-      ? {
-          border: '1px solid {colors.panelBorder}',
-          borderRadius: '8px',
-        }
-      : {}
+    // disable swipe-to-dismiss when multicursor is active
+    const swipeProps: typeof useSwipeToDismissProps = multicursor ? {} : useSwipeToDismissProps
 
     const fullScreenStyles = fullScreen
       ? {
@@ -104,7 +106,7 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
         className={css({
           boxSizing: 'border-box',
           textAlign,
-          zIndex: 'popup',
+          zIndex: layer === 'gestureMenu' ? 'gestureMenu' : 'popup',
           // leave space so the circledCloseButton doesn't get cut off from the screen
           maxWidth: circledCloseButton ? 'calc(100% - 2rem)' : '100%',
           maxHeight: '100%',
@@ -112,17 +114,24 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
           left: 0,
           right: 0,
           width: 'max-content',
-          ...borderStyles,
+          // Ternaries instead of a spread from a variable, because PandaCSS does not extract styles spread from a variable.
+          border: border ? '1px solid {colors.panelBorder}' : undefined,
+          borderRadius: border ? '8px' : undefined,
           '&:hover': {
             '& [data-close-button]': {
               opacity: showXOnHover ? 1 : undefined,
             },
           },
-          /** It should be possible to drag elements through a popup without interference. */
-          pointerEvents: { _dragHold: 'none' },
+          /** It should be possible to drag elements through a popup without interference. During the drag too, since the
+           * touch backend finds the drop target under the finger with elementFromPoint, which would otherwise find the
+           * popup, such as the drag-and-drop alert at the bottom edge where scroll-at-edge scrolls (#6281). */
+          pointerEvents: { _dragHold: 'none', _dragInProgress: 'none' },
         })}
-        // disable swipe-to-dismiss when multicursor is active
-        {...(!multicursor && useSwipeToDismissProps)}
+        {...swipeProps}
+        // A drag held over a popup at the bottom of the screen, such as the drag-and-drop alert, drops just above it
+        // (see dropPoint in DragAndDropContext).
+        data-drop-above={anchorFromBottom && !fullScreen ? true : undefined}
+        // the hook measures the element whether or not swipe-to-dismiss is enabled, so its ref is always attached
         ref={useCombinedRefs([ref, innerRef, useSwipeToDismissProps.ref])}
         // merge style with useSwipeToDismissProps.style (transform, transition, and touchAction for sticking to user's touch)
         style={{
@@ -131,11 +140,23 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
           background,
           fontSize,
           padding,
-          // disable swipe-to-dismiss when multicursor is active
-          ...(!multicursor && useSwipeToDismissProps.style),
+          ...swipeProps.style,
         }}
         onMouseOver={onMouseOver}
         onMouseLeave={onMouseLeave}
+        // chained rather than spread, since swipeProps binds the same three events
+        onTouchStart={e => {
+          swipeProps.onTouchStart?.(e)
+          onTouchStart?.(e)
+        }}
+        onTouchEnd={e => {
+          swipeProps.onTouchEnd?.(e)
+          onTouchEnd?.(e)
+        }}
+        onTouchCancel={e => {
+          swipeProps.onTouchCancel?.(e)
+          onTouchCancel?.(e)
+        }}
       >
         {children}
         {onClose ? (

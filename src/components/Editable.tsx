@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import React, { FocusEventHandler, useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { FocusEventHandler, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
 import { editableRecipe, invalidOptionRecipe } from '../../styled-system/recipes'
@@ -7,6 +7,7 @@ import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import TutorialChoice from '../@types/TutorialChoice'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../actions/clearMulticursors'
+import { closeDropdownsActionCreator as closeDropdowns } from '../actions/closeDropdowns'
 import { cursorClearedActionCreator as cursorCleared } from '../actions/cursorCleared'
 import { editThoughtActionCreator as editThought } from '../actions/editThought'
 import { errorActionCreator as error } from '../actions/error'
@@ -14,17 +15,18 @@ import importData from '../actions/importData'
 import { importSpeechToTextActionCreator as importSpeechToText } from '../actions/importSpeechToText'
 import { setInvalidStateActionCreator as setInvalidState } from '../actions/invalidState'
 import { keyboardOpenActionCreator } from '../actions/keyboardOpen'
-import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
-import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
 import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/toggleMulticursor'
 import { tutorialNextActionCreator as tutorialNext } from '../actions/tutorialNext'
 import { isSafari, isTouch } from '../browser'
 import { commandEmitter } from '../commands'
 import {
   EDIT_THROTTLE,
+  EMOJI_REGEX,
   EM_TOKEN,
   LongPressState,
+  REGEX_EMOJI_GLOBAL,
+  TOUCH_SLOP,
   TUTORIAL2_STEP_CONTEXT1,
   TUTORIAL2_STEP_CONTEXT1_PARENT,
   TUTORIAL2_STEP_CONTEXT2,
@@ -36,7 +38,6 @@ import {
 import asyncFocus from '../device/asyncFocus'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
-import globals from '../globals'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, getAllChildrenAsThoughts } from '../selectors/getChildren'
 import getContexts from '../selectors/getContexts'
@@ -45,14 +46,20 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursorSelector from '../selectors/hasMulticursor'
 import isMultiEditing from '../selectors/isMultiEditing'
 import isMulticursorPath from '../selectors/isMulticursorPath'
+import isUndoEnabled from '../selectors/isUndoEnabled'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import thoughtToPath from '../selectors/thoughtToPath'
 import caretRectStore from '../stores/caretRectStore'
-import editingValueStore from '../stores/editingValue'
-import editingValueUntrimmedStore from '../stores/editingValueUntrimmed'
+import editableSyncStore from '../stores/editableSyncStore'
+import editingValueStore from '../stores/editingValueStore'
+import editingValueUntrimmedStore from '../stores/editingValueUntrimmedStore'
+import ministore from '../stores/ministore'
+import multitouchStore from '../stores/multitouchStore'
 import storageModel from '../stores/storageModel'
+import touchStore from '../stores/touchStore'
 import addEmojiSpace from '../util/addEmojiSpace'
+import applyOuterTags from '../util/applyOuterTags'
 import debugLog from '../util/debugLog'
 import ellipsize from '../util/ellipsize'
 import equalPath from '../util/equalPath'
@@ -67,6 +74,7 @@ import strip from '../util/strip'
 import stripEmptyFormattingTags from '../util/stripEmptyFormattingTags'
 import stripTags from '../util/stripTags'
 import trimHtml from '../util/trimHtml'
+import unwrapGeneratingEmoji from '../util/unwrapGeneratingEmoji'
 import ContentEditable, { ContentEditableEvent } from './ContentEditable'
 import useEditMode from './Editable/useEditMode'
 import useOnCopy from './Editable/useOnCopy'
@@ -85,33 +93,75 @@ interface EditableProps {
   style?: React.CSSProperties
   className?: string
   simplePath: SimplePath
-  /* If transient is true:
-    1. Instead of calling exisitingThoughtChange, it calls newThought to add the given child to the state.
-    2. It also sets focus to itself on render.
-  */
-  transient?: boolean
   onEdit?: (args: { path: Path; oldValue: string; newValue: string }) => void
 }
 
-/** If oldValue is wrapped in a formatting node, transfer that wrapper to the new value. */
-const applyOuterTag = (newValue: string, oldValue: string): string => {
-  const div = document.createElement('div')
-  div.innerHTML = oldValue
+/**
+ * Returns the visible text and the HTML index of each visible character. Formatting tags are skipped so emoji can be
+ * wrapped without including markup in the span.
+ */
+const getVisibleText = (html: string): { charStarts: number[]; text: string } => {
+  const charStarts: number[] = []
+  let text = ''
 
-  if (
-    div.childNodes.length > 1 ||
-    div.firstChild?.nodeType === Node.TEXT_NODE ||
-    !(div.firstChild instanceof HTMLElement)
-  )
-    return newValue
+  for (let i = 0; i < html.length;) {
+    if (html[i] === '<') {
+      const tagEnd = html.indexOf('>', i + 1)
+      if (tagEnd >= 0) {
+        i = tagEnd + 1
+        continue
+      }
+    }
 
-  div.firstChild.innerHTML = newValue
+    charStarts[text.length] = i
+    text += html[i]
+    i++
+  }
 
-  return div.firstChild.outerHTML
+  return { charStarts, text }
 }
 
-// this flag is used to ensure that the browser selection is not restored after the initial setCursorOnThought
-let cursorOffsetInitialized = false
+/**
+ * Wraps each emoji in a display-only span during generation. The stored thought value is not changed. Indices are applied from the end so earlier source offsets stay valid.
+ */
+const wrapGeneratingEmoji = (html: string): string => {
+  const { charStarts, text } = getVisibleText(html)
+  return [...text.matchAll(REGEX_EMOJI_GLOBAL)].reduceRight((result, match) => {
+    const start = match.index
+    if (start == null) return result
+    const htmlStart = charStarts[start]
+    const htmlEnd = htmlStart + match[0].length
+    return `${result.slice(0, htmlStart)}<span data-generating-emoji="">${result.slice(htmlStart, htmlEnd)}</span>${result.slice(htmlEnd)}`
+  }, html)
+}
+
+/** Applies or removes the generating emoji wrap on a live editable. Returns true when the HTML changed. */
+const applyGeneratingEmojiWrap = (editable: HTMLElement, generating: boolean): boolean => {
+  const next = generating
+    ? wrapGeneratingEmoji(unwrapGeneratingEmoji(editable.innerHTML))
+    : unwrapGeneratingEmoji(editable.innerHTML)
+  if (editable.innerHTML === next) return false
+  editable.innerHTML = next
+  return true
+}
+
+/** Restores a plain-text caret or range on an editable that still holds focus. */
+const restoreThoughtCaret = (editable: HTMLElement, range: { start: number; end: number } | null): void => {
+  if (!range || document.activeElement !== editable) return
+  if (range.start === range.end) {
+    selection.set(editable, { offset: range.start })
+    return
+  }
+  selection.setRange(editable, range)
+}
+
+/** Whether the cursor offset restored from storage has been applied, so that it is applied only on the initial setCursorOnThought. A ministore rather than a module variable so that each test starts with the restore still pending, as a fresh page load does. Read imperatively; nothing subscribes. */
+const cursorOffsetInitializedStore = ministore(false)
+
+// Maximum time between a tap's touchend and the click that the browser synthesizes from it. Debug logs of taps on
+// iOS Safari put that delay at 1-64 ms, and the fastest measured double tap at 100 ms, so this is long enough to
+// catch the synthesized click and short enough that the next tap of a double tap is never mistaken for one.
+const TAP_CLICK_TIMEOUT = 100
 
 /**
  * An editable thought with throttled editing.
@@ -128,7 +178,6 @@ const Editable = ({
   simplePath,
   style,
   className,
-  transient,
 }: EditableProps) => {
   const dispatch = useDispatch()
   const thoughtId = head(simplePath)
@@ -142,6 +191,7 @@ const Editable = ({
   }, shallowEqual)
   // it is possible that the thought is deleted and the Editable is re-rendered before it unmounts, so guard against undefined thought
   const value = useSelector(state => getThoughtById(state, head(simplePath))?.value || '')
+  const generating = useSelector(state => !!getThoughtById(state, head(simplePath))?.generating)
   const rank = useSelector(state => getThoughtById(state, head(simplePath))?.rank || 0)
   const isCursorCleared = useSelector(
     // A thought is displayed as cleared when clearThought is active and it is either the cursor thought (single clear)
@@ -161,9 +211,21 @@ const Editable = ({
       isMulticursorPath(state, state.cursor),
   )
 
+  // Formatting applied to the thought while it was empty is held on the thought until the user types (#3910). Style
+  // the placeholder with it so that the empty thought previews the formatting the typed text will take. A cleared
+  // thought keeps its own value's formatting, but only when it has a value to take it from — an empty thought that is
+  // also cleared has none, so the held formatting is used instead.
+  const pendingFormat = useSelector(state => getThoughtById(state, thoughtId)?.pendingFormat)
   const placeholderCommandState = useMemo(
-    () => (isCursorCleared ? getCommandState(value) : null),
-    [isCursorCleared, value],
+    () => (isCursorCleared && value ? getCommandState(value) : pendingFormat ? getCommandState(pendingFormat) : null),
+    [isCursorCleared, pendingFormat, value],
+  )
+  // Whether the cleared placeholder contains an emoji, which is the only case that takes the geometric slant instead of
+  // font-style (see panda.config.ts). The placeholder is derived from the thought in state, so it follows the throttled
+  // value rather than changing on every keystroke.
+  const isPlaceholderEmoji = useMemo(
+    () => isCursorCleared && EMOJI_REGEX.test(placeholder || ''),
+    [isCursorCleared, placeholder],
   )
   const placeholderForeColor =
     typeof placeholderCommandState?.foreColor === 'string' ? placeholderCommandState.foreColor : undefined
@@ -176,6 +238,7 @@ const Editable = ({
             ...(style || {}),
             ...(placeholderForeColor ? { '--placeholder-color': placeholderForeColor } : null),
             ...(placeholderBackColor ? { '--placeholder-background-color': placeholderBackColor } : null),
+            ...(placeholderForeColor || placeholderBackColor ? { '--placeholder-opacity': 0.5 } : null),
           }
         : style,
     [placeholderBackColor, placeholderForeColor, style],
@@ -188,6 +251,7 @@ const Editable = ({
   const multiEditing = caretRectStore.useSelector(caretRect => caretRect.x !== null)
   // store the old value so that we have a transcendental head when it is changed
   const oldValueRef = useRef(value)
+  const generatingCaretRef = useRef<{ start: number; end: number } | null>(null)
   const nullRef = useRef<HTMLInputElement>(null)
   const contentRef = editableRef || nullRef
   const isCursor = useSelector(state => equalPath(path, state.cursor))
@@ -212,7 +276,6 @@ const Editable = ({
   //   path,
   //   simplePath,
   //   style,
-  //   transient,
   //   value,
   //   rank,
   //   fontSize,
@@ -250,7 +313,7 @@ const Editable = ({
   /** Set or reset invalid state. */
   const invalidStateError = (invalidValue: string | null) => {
     const isInvalid = invalidValue != null
-    dispatch(error({ value: isInvalid ? `Invalid Value: "${invalidValue}"` : null }))
+    dispatch(error({ value: isInvalid ? `Invalid Value: "${ellipsize(invalidValue)}"` : null }))
     setInvalidState(isInvalid)
 
     // the Editable cannot connect to state.invalidState, as it would re-render during editing
@@ -266,7 +329,7 @@ const Editable = ({
 
         // A drop into a collapsed context removes the dragged Editable before its trailing click fires. Ignore the
         // event if this component's path no longer points to the thought's current location. (#4680)
-        if (!transient && !equalPath(thoughtToPath(state, head(simplePath)), simplePath)) return
+        if (!equalPath(thoughtToPath(state, head(simplePath)), simplePath)) return
 
         // do not set cursor if it is unchanged and we are not entering when keyboard is open
         if ((!isKeyboardOpen || state.isKeyboardOpen) && equalPath(state.cursor, path)) return
@@ -275,7 +338,7 @@ const Editable = ({
         let offset = null
 
         // if running for the first time, restore the offset if the path matches the restored cursor
-        if (!cursorOffsetInitialized) {
+        if (!cursorOffsetInitializedStore.getState()) {
           const restored: { path: Path | null; offset: number | null } = storageModel.get('cursor')
           if (path && restored.offset && equalPath(restored.path, path)) {
             offset = restored.offset || null
@@ -283,7 +346,7 @@ const Editable = ({
         }
 
         // Prevent the cursor offset from being restored after the initial setCursorOnThought.
-        cursorOffsetInitialized = true
+        cursorOffsetInitializedStore.update(true)
 
         dispatch(
           setCursor({
@@ -298,7 +361,7 @@ const Editable = ({
     },
     // When isEditing changes, we need to reset the cursor on the thought.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dispatch, isEditing, path, simplePath, transient],
+    [dispatch, isEditing, path, simplePath],
   )
 
   /**
@@ -319,17 +382,6 @@ const Editable = ({
     invalidStateError(null)
 
     const oldValue = oldValueRef.current
-
-    if (transient) {
-      dispatch((dispatch, getState) => {
-        const state = getState()
-        return newThought({
-          at: rootedParentOf(state, path),
-          value: newValue,
-        })
-      })
-      return
-    }
 
     // Log the value transition at the point the edit is committed to Redux. Correlates with the 'change' branch that queued it.
     debugLog.log('edit', { oldValue, newValue, rank })
@@ -380,7 +432,7 @@ const Editable = ({
   // using useRef hook to store throttled function so that it can persist even between component re-renders, so that throttle.flush method can be used properly
   const throttledChangeRef = useRef(_.throttle(thoughtChangeHandler, EDIT_THROTTLE, { leading: false }))
 
-  useEditMode({ contentRef, isEditing, path, style, transient })
+  useEditMode({ contentRef, isEditing, path, style })
 
   useEffect(() => {
     /** Flushes pending edits. */
@@ -405,7 +457,7 @@ const Editable = ({
     /** Snapshots the input event and editable state for the rolling log. `branch` names the code path that handled the event,
      * so the log distinguishes an ignored keystroke from the retarget path that runs after iOS autocomplete. */
     const logInput = (e: InputEvent, branch: string) =>
-      debugLog.log('input', {
+      debugLog.log('input', () => ({
         branch,
         inputType: e.inputType,
         data: e.data,
@@ -413,7 +465,7 @@ const Editable = ({
         value: editable.textContent,
         sel: selection.offsetThought() ?? selection.offset(),
         pending: pendingAutocompleteAt,
-      })
+      }))
 
     /** After iOS autocomplete (insertReplacementText) accepts a word, no touch events reach the DOM
      * in a "dead zone" beneath the word until focus is retargeted. Moving focus to the asyncFocus dummy input
@@ -473,12 +525,15 @@ const Editable = ({
         // asyncFocus dispatches blur synchronously, and focus returns to the editable a few lines below, so the user
         // is still typing. Suppress the blur handlers that resync the editable to the value in Redux, which by now
         // has been trimmed by onChangeHandler: they would swallow the space that committed the autocomplete (#4828).
-        globals.suppressBlurSync = true
+        // Neither focus may scroll: on iOS 27, focusing the dummy input and then the editable again scrolls the cursor
+        // thought to the center of the screen, even though it was already visible (#5676).
+        editableSyncStore.update({ suppressBlurSync: true })
         asyncFocus({ force: true })
-        globals.suppressBlurSync = false
+        editableSyncStore.update({ suppressBlurSync: false })
 
         debugLog.log('retarget', { step: 'preventAutoscroll', savedOffset: savedCharOffset })
         preventAutoscroll(editable)
+        editable.focus({ preventScroll: true })
         // Restore the selection offset captured when insertText(' ') arrived.
         debugLog.log('retarget', { step: 'selection.set', savedOffset: savedCharOffset })
         selection.set(editable, { offset: savedCharOffset })
@@ -506,25 +561,31 @@ const Editable = ({
     const onEditableCompositionEnd = (e: CompositionEvent) =>
       debugLog.log('composition', { phase: 'end', data: e.data })
 
-    /** Describes the currently focused element (tag + data-testid) so focus retargeting during autocomplete can be traced. */
-    const describeActiveElement = () => {
-      const el = document.activeElement
-      return { tag: el?.tagName ?? null, testid: el?.getAttribute?.('data-testid') ?? null }
-    }
+    /** Describes an element so focus retargeting during autocomplete can be traced. An editable's aria-label carries its thought id. Reads attributes only: isContentEditable would force a style recalculation. */
+    const describeElement = (el: Element | null) => ({
+      tag: el?.tagName ?? null,
+      testid: el?.getAttribute?.('data-testid') ?? null,
+      label: el?.getAttribute?.('aria-label') ?? null,
+      contenteditable: el?.getAttribute?.('contenteditable') ?? null,
+    })
     /** Logs when the editable gains focus, recording which element is now active. */
-    const onEditableFocus = () => debugLog.log('focus', describeActiveElement())
-    /** Logs when the editable loses focus, recording which element is now active (reveals the asyncFocus retarget target). */
-    const onEditableBlur = () => debugLog.log('blur', describeActiveElement())
+    const onEditableFocus = () => debugLog.log('focus', () => describeElement(document.activeElement))
+    /** Logs when the editable loses focus, recording which element is now active and which element focus is moving to (reveals the asyncFocus retarget target). */
+    const onEditableBlur = (e: FocusEvent) =>
+      debugLog.log('blur', () => ({
+        ...describeElement(document.activeElement),
+        relatedTarget: describeElement(e.relatedTarget instanceof Element ? e.relatedTarget : null),
+      }))
 
     /** Logs caret movement ONLY during the ~250ms autocomplete window (pendingAutocompleteAt != null) to trace the caret
      * entering the touch dead zone without flooding the log with every ordinary selection change. */
     const onSelectionChange = () => {
       if (pendingAutocompleteAt == null) return
-      debugLog.log('selectionchange', {
+      debugLog.log('selectionchange', () => ({
         anchor: selection.anchorOffset(),
         focus: selection.offset(),
         collapsed: selection.isCollapsed(),
-      })
+      }))
     }
 
     editable.addEventListener('input', onAutocompleteInput)
@@ -562,40 +623,40 @@ const Editable = ({
       // truth comes from the synchronous editThought dispatched by formatSelection; recording this DOM mutation would
       // create a duplicate undo step (WebKit re-serializes the inserted HTML, so it is not even value-identical). The
       // editThought's forced re-render restores the editable to the exact computed value (#4637).
-      if (globals.suppressChange) return
+      if (editableSyncStore.getState().suppressChange) return
 
       // make sure to get updated state
 
       // NOTE: When Subthought components are re-rendered on edit, change is called with identical old and new values (?) causing an infinite loop
       const oldValue = oldValueRef.current
+      const incomingValue = unwrapGeneratingEmoji(e.target.value)
 
       // Using a clipboard app such as Paste for iOS or the built-in clipboard viewer on Android directly modifies the innerHTML and triggers an onChange event on the contenteditable.
-      const isClipboardInsert = /<div>(?!<br>)/.test(e.target.value)
+      const isClipboardInsert = /<div>(?!<br>)/.test(incomingValue)
 
       if (isClipboardInsert) {
         // When inserting plain text, the clipboard app replaces newlines with divs. This results in a mixed format that looks like HTML, but it actually plain text with meaningful whitespace.
         // TODO: What happens when actual HTML is inserted from the clipboard app? It needs to be differentiated from plain text with divs.
         // TODO: Consider handling this in importData or textToHtml, as onChangeHandler should not contain import logic. Just need to make sure it does not introduce regressions.
-        const text = e.target.value.slice(oldValue.length).replace(/<div>/g, '\n')
-        debugLog.log('change', {
+        const text = incomingValue.slice(oldValue.length).replace(/<div>/g, '\n')
+        debugLog.log('change', () => ({
           branch: 'clipboard',
           isClipboardInsert,
           oldValue,
-          newValue: e.target.value,
+          newValue: incomingValue,
           cursorOffset: selection.offsetThought(),
-        })
+        }))
         dispatch(
           importData({
             path: simplePath,
             text,
             rawDestValue: strip(contentRef.current!.innerHTML, { preventTrim: true }),
-            transient,
           }),
         )
         return
       }
 
-      editingValueUntrimmedStore.update(e.target.value)
+      editingValueUntrimmedStore.update(incomingValue)
 
       dispatch((dispatch, getState) => {
         const state = getState()
@@ -603,7 +664,19 @@ const Editable = ({
         // When the cursor is cleared, there may be an existing style that wraps the entire thought.
         // That style should be re-applied once they type something. (#3673)
 
-        const wrappedValue = state.cursorCleared ? applyOuterTag(e.target.value, oldValue) : e.target.value
+        // Formatting applied to the thought while it was empty is held on the thought, since an empty value has no
+        // text to wrap. Transfer it onto the first text typed into the thought (#3910); editThought drops the held
+        // copy once the value carries it. The wrapped value takes the immediate, forced branch below, which re-renders
+        // the editable with the formatting so that the browser carries it through the rest of the typing.
+        // A cleared thought is handled first, but only when it has a value whose tags can be re-applied — an empty
+        // thought that is also cleared has none, so it falls through to the formatting held for it.
+        const pendingFormatValue = getThoughtById(state, head(simplePath))?.pendingFormat
+        const wrappedValue =
+          state.cursorCleared && oldValue.length > 0
+            ? applyOuterTags(incomingValue, oldValue)
+            : pendingFormatValue && oldValue.length === 0 && incomingValue.length > 0
+              ? applyOuterTags(incomingValue, pendingFormatValue)
+              : incomingValue
         const trimmedWrappedValue = trimHtml(wrappedValue)
         const valueWithEmojiSpace = addEmojiSpace(trimmedWrappedValue)
         const newValue = stripEmptyFormattingTags(valueWithEmojiSpace)
@@ -678,7 +751,7 @@ const Editable = ({
             newValue,
             cursorOffset: cursorOffsetWithEmojiSpace,
           })
-          dispatch(error({ value: `"${ellipsize(oldValueClean)}" is read-only and cannot be edited.` }))
+          dispatch(error({ value: `"${oldValueClean}" is read-only and cannot be edited.` }))
           throttledChangeRef.current.cancel() // see above
           return
         } else if (uneditable) {
@@ -689,7 +762,7 @@ const Editable = ({
             newValue,
             cursorOffset: cursorOffsetWithEmojiSpace,
           })
-          dispatch(error({ value: `"${ellipsize(oldValueClean)}" is uneditable.` }))
+          dispatch(error({ value: `"${oldValueClean}" is uneditable.` }))
           throttledChangeRef.current.cancel() // see above
           return
         } else if (options && !options.includes(newValue.toLowerCase())) {
@@ -752,10 +825,11 @@ const Editable = ({
 
         // run the thoughtChangeHandler immediately if superscript changes or it's a url (also when it changes true to false)
         // run it immediately is there is a style wrapper that needs to be applied to the editable after a clearThought action (#3673)
+        // run it immediately if there is nothing to undo yet, so that the Undo button is enabled as soon as the first edit is typed rather than after the throttle (#5994)
         if (
-          wrappedValue !== e.target.value ||
+          !isUndoEnabled(state) ||
+          wrappedValue !== incomingValue ||
           emojiSpaceAdded ||
-          transient ||
           contextLengthChange ||
           urlChange ||
           formattingChange ||
@@ -774,7 +848,7 @@ const Editable = ({
           // if a style needs to be re-applied with cursorClearedWrapper, the editable needs to re-render immediately to prevent
           // a flash of unstyled content
           thoughtChangeHandler(newValue, {
-            force: wrappedValue !== e.target.value || emojiSpaceAdded,
+            force: wrappedValue !== incomingValue || emojiSpaceAdded,
             rank,
             simplePath,
             cursorOffset: cursorOffsetWithEmojiSpace,
@@ -791,12 +865,18 @@ const Editable = ({
         }
       })
     },
+    // Every value the handler reads that can change while it is mounted is listed, so that it never acts on the
+    // thought as it was at an earlier render. A thought moved by a command keeps its Editable, so omitting path left
+    // the handler matching the multicursors — which are keyed by path — against the location the thought had before
+    // the move, and no edit was mirrored to the rest of an indented multiselection (#5288).
+    // thoughtChangeHandler and invalidStateError are redefined on every render, but read nothing beyond these values
+    // and stable refs, so the copies captured with them are equally fresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [readonly, uneditable /* TODO: options */],
+    [dispatch, onEdit, options, path, rank, readonly, simplePath, uneditable],
   )
 
   /** Imports text that is pasted onto the thought. */
-  const onPaste = useOnPaste({ contentRef, simplePath, transient })
+  const onPaste = useOnPaste({ contentRef, simplePath })
   const onCopy = useOnCopy({ thoughtId })
   const onCut = useOnCut()
   /** Flushes edits and updates certain state variables on blur. */
@@ -813,12 +893,12 @@ const Editable = ({
       // between state.isKeyboardOpen and the open keyboard makes useEditMode stop placing the caret, so the next
       // re-render of the editable (e.g. undoing the autocorrect) leaves the caret at the beginning of the thought
       // (#4692).
-      if (globals.suppressBlurSync) return
+      if (editableSyncStore.getState().suppressBlurSync) return
 
       // update the ContentEditable if the new scrubbed value is different (i.e. stripped, space after emoji added, etc)
       // they may intentionally become out of sync during editing if the value is modified programmatically (such as trim) in order to avoid reseting the caret while the user is still editing
       // oldValueRef.current is the latest value since throttledChangeRef was just flushed
-      if (contentRef.current?.innerHTML !== oldValueRef.current) {
+      if (contentRef.current && unwrapGeneratingEmoji(contentRef.current.innerHTML) !== oldValueRef.current) {
         // remove the invalid state error, remove invalid-option class, and reset editable html
         dispatch((dispatch, getState) => {
           const state = getState()
@@ -826,7 +906,9 @@ const Editable = ({
             invalidStateError(null)
           }
         })
-        contentRef.current!.innerHTML = oldValueRef.current
+        contentRef.current.innerHTML = contentRef.current.hasAttribute('data-generating')
+          ? wrapGeneratingEmoji(oldValueRef.current)
+          : oldValueRef.current
       }
 
       // if we know that the focus is changing to another editable or note then do not set editing to false
@@ -849,21 +931,25 @@ const Editable = ({
       if (isTouch) {
         editingValueStore.update(null)
       }
-      // temporary states such as duplicate error states and cursorCleared are reset on blur
-      dispatch(cursorCleared({ value: false }))
+      dispatch((dispatch, getState) => {
+        const state = getState()
+        // Blurring the thought that holds the caret ends an edited multiselection (Clear Thought), so end the
+        // multiselection too. Otherwise the multicursors survive the blur and re-open the Command Center as soon as
+        // the keyboard closes (see multicursorAlertMiddleware). (#4519)
+        // Not when the Command Center is open, since then the blur was caused by the Command Center opening over the
+        // thought (see onFocus), rather than by the user dismissing the keyboard.
+        // Must be dispatched before cursorCleared, which closes the keyboard as well as exiting the cleared state.
+        // Otherwise the middleware sees the multicursors with the keyboard already closed and re-opens the Command
+        // Center mid-blur, and the guard above then reads that freshly opened Command Center as the asyncFocus case
+        // and spares the multiselection, leaving the Command Center open over a selection the user cannot dismiss
+        // (#5260).
+        if (isTouch && !state.showCommandCenter && isMulticursorPath(state, path)) dispatch(clearMulticursors())
 
-      if (isTouch) {
-        dispatch((dispatch, getState) => {
-          const state = getState()
-          // Blurring the thought that holds the caret ends an edited multiselection (Clear Thought), so end the
-          // multiselection too. Otherwise the multicursors survive the blur and re-open the Command Center as soon as
-          // the keyboard closes (see multicursorAlertMiddleware). (#4519)
-          // Not when the Command Center is open, since then the blur was caused by the Command Center opening over the
-          // thought (see onFocus), rather than by the user dismissing the keyboard.
-          if (!state.showCommandCenter && isMulticursorPath(state, path)) dispatch(clearMulticursors())
-          dispatch(keyboardOpenActionCreator({ value: false }))
-        })
-      }
+        // temporary states such as duplicate error states and cursorCleared are reset on blur
+        dispatch(cursorCleared({ value: false }))
+
+        if (isTouch) dispatch(keyboardOpenActionCreator({ value: false }))
+      })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [simplePath, path],
@@ -876,32 +962,35 @@ const Editable = ({
   const onFocus = useCallback(
     () => {
       /**
-       * On iOS, a long press between 415–650ms will trigger onFocus even when preventDefault is called in touchend, thus opening the virtual keyboard on top of the Command Center. There appears to be no way to prevent focus in this case. Therefore, we clear the selection and disable edit mode manually as soon as the focus triggers.
+       * A touch device can deliver a native focus that preventDefault cannot stop, which opens the virtual keyboard on top of the Command Center. There appears to be no way to prevent focus in this case. Therefore, we clear the selection and disable edit mode manually as soon as the focus triggers.
        *
        * Unfortunatly, doing this synchronously results in 1) iOS Writing Tools getting stuck open, and 2) the selection gets restored after the Command Center is closed (presumably because state.isKeyboardOpen is incorrectly set to true at some point). Clearing the selection after two animation frames fixes the issue.
        *
        * See: https://github.com/cybersemics/em/issues/3387.
        * */
-      if (isTouch && isSafari()) {
+      if (isTouch) {
         dispatch((dispatch, getState) => {
           const state = getState()
-          // On iOS a long press (~415–650ms) triggers this native onFocus and reopens the virtual keyboard
-          // even when preventDefault was called in touchend — there is no way to prevent the focus itself.
-          // Dismiss the keyboard again here when the Command Center is open (#3387) or a drag gesture is in
-          // progress (#4683), otherwise the keyboard reopens on top of the drag-and-drop hint after it was
-          // dismissed at drag start. Clearing after two animation frames (rather than synchronously) avoids
-          // iOS Writing Tools getting stuck open and the selection being restored.
+          // The Command Center dismissal (#3387) applies to every touch platform. On iOS a long press
+          // (~415–650ms) triggers this native onFocus even when preventDefault was called in touchend; on
+          // Android the browser commits a double tap's word selection asynchronously, so its focus arrives
+          // after a quick swipe up has already opened the Command Center (#5646). Neither focus can be
+          // prevented, so dismiss the keyboard again here. Clearing after two animation frames (rather than
+          // synchronously) avoids iOS Writing Tools getting stuck open and the selection being restored.
           const isDragging =
             state.longPress === LongPressState.DragHold || state.longPress === LongPressState.DragInProgress
           // A tap that moved the cursor without entering edit mode can likewise produce this focus despite
-          // preventDefault (see globals.suppressFocusAfterCursorMove). The !isKeyboardOpen check keeps
+          // preventDefault (see suppressCursorAfterTouch in stores/touchStore.ts). The !isKeyboardOpen check keeps
           // programmatic focus flows intact: commands that activate edit mode by side effect set
           // state.isKeyboardOpen before useEditMode focuses the editable.
-          const isSpuriousTapFocus = globals.suppressFocusAfterCursorMove && !state.isKeyboardOpen
+          const isSpuriousTapFocus = touchStore.getState().suppressCursorAfterTouch && !state.isKeyboardOpen
           if (isSpuriousTapFocus) {
-            debugLog.log('guard', { step: 'suppressFocusAfterCursorMove' })
+            debugLog.log('guard', { step: 'suppressCursorAfterTouch' })
           }
-          if (state.showCommandCenter || isDragging || isSpuriousTapFocus) {
+          // The drag (#4683) and spurious tap dismissals stay iOS-only. They exist because iOS reopens the
+          // keyboard on top of the drag-and-drop hint after it was dismissed at drag start, which has not been
+          // observed elsewhere.
+          if (state.showCommandCenter || (isSafari() && (isDragging || isSpuriousTapFocus))) {
             selection.clear()
             dispatch(keyboardOpenActionCreator({ value: false }))
             requestAnimationFrame(() => {
@@ -924,11 +1013,15 @@ const Editable = ({
         // would otherwise override the cursor that archiveThought placed on the previous sibling.
         // When hidden thoughts are shown, isVisible is true and the cursor can still be set. (#4077)
         // Do not activate edit mode when the focus is the tail of a tap that already moved the cursor
-        // without edit mode (see globals.suppressFocusAfterCursorMove); the block above dismissed it.
+        // without edit mode or a completed drag (see suppressCursorAfterTouch in stores/touchStore.ts), or arrived
+        // while the Command Center is shown; the block above dismissed it. Entering edit mode anyway raises the
+        // virtual keyboard (useEditMode calls virtualKeyboard.show) and closes the Command Center, which the
+        // multicursors then re-open two animation frames later — leaving the keyboard under the sheet. (#5646)
         if (
           state.longPress === LongPressState.Inactive &&
           isVisible &&
-          !(globals.suppressFocusAfterCursorMove && !state.isKeyboardOpen)
+          !state.showCommandCenter &&
+          !(touchStore.getState().suppressCursorAfterTouch && !state.isKeyboardOpen)
         ) {
           setCursorOnThought({ isKeyboardOpen: true })
         }
@@ -938,38 +1031,86 @@ const Editable = ({
     [value, isVisible, setCursorOnThought],
   )
 
+  // Time of the last touchend that ran handleTapBehavior, used to ignore the click that the browser synthesizes
+  // from the same tap while a multiselect is active. The preventDefault called on touchend is not enough on its
+  // own: iOS Safari dispatches the synthesized click anyway when the press is held longer than a quick tap.
+  // handleTapBehavior would then run a second time and toggle the thought's selection off again right after
+  // selecting it. The tap's other behaviors are idempotent, so only the multiselect toggle needs the guard and
+  // the two-tap pattern that activates edit mode is left alone. A touchstart clears the time, since a new touch
+  // proves that a click that follows belongs to it rather than to the previous tap; this keeps the second tap of
+  // a fast double tap working even when its own touchend does not reach handleTapBehavior.
+  const tapTouchEndTimeRef = useRef(-Infinity)
+
+  // The position of the touchstart that began on this editable, used with tapTouchMovedRef to tell a tap from a touch
+  // that moved. Null when no touch is in progress.
+  const tapTouchStartRef = useRef<{ x: number; y: number } | null>(null)
+
+  // Tracks whether the finger has traveled more than TOUCH_SLOP from where the touch began. Set during touchmove
+  // rather than measured at touchend, since a gesture ends where it began whenever it doubles back, e.g. →←.
+  // TOUCH_SLOP is also the distance at which MultiGesture recognizes a swipe, so a touch that moved farther than a tap
+  // tolerates is exactly a touch that drew a gesture or scrolled the page.
+  const tapTouchMovedRef = useRef(false)
+
   /**
    * Shared on tap logic dispatched after both click and touchend.
    * Checks long-press, multicursor, disabled, and visibility to decide whether to set the cursor.
    */
   const handleTapBehavior = useCallback(
     (e: MouseEvent | TouchEvent) => {
+      // Ignore taps that are part of a multi-touch gesture (e.g. two-finger trace or pinch-to-zoom): the
+      // cursor must not move to the finger location. The multitouch latch persists through the terminating
+      // touchend/click of the gesture and is only reset by the next single-finger touchstart. See #4233.
+      if (multitouchStore.getState()) {
+        if (e.cancelable) e.preventDefault()
+        return
+      }
+
       // When MultiGesture is below the gesture threshold it is possible that onClick and onTouchEnd
       // both trigger. Prevent handleTapBehavior from running a second time via touchend in that case.
       // https://github.com/cybersemics/em/issues/1268
-      if (e.type === 'touchend' && globals.touching && e.cancelable) {
+      if (e.type === 'touchend' && touchStore.getState().touching && e.cancelable) {
         e.preventDefault()
       }
 
       dispatch((dispatch, getState) => {
         const state = getState()
 
+        // Ignore cursor-producing events that belong to a completed touch. Drag cleanup may finish before the browser
+        // emits its compatibility click, so longPress alone cannot identify the event as part of the drag release.
+        if (touchStore.getState().suppressCursorAfterTouch) {
+          e.preventDefault()
+          return
+        }
+
         // Record the tap inputs that determine which branch runs. `cancelable: false` on a touchend means the
         // preventDefault below is a silent no-op and iOS Safari will still synthesize focus/mouse events for the tap.
-        debugLog.log('tap', {
+        debugLog.log('tap', () => ({
           eventType: e.type,
           cancelable: e.cancelable,
-          touching: globals.touching,
+          touching: touchStore.getState().touching,
           editingOrOnCursor,
           isVisible,
           longPress: state.longPress,
-        })
+          touchMoved: tapTouchMovedRef.current,
+          // Edit mode and caret as Redux has them, beside the element the browser has focused, so a false edit mode
+          // or caret can be traced to the tap where Redux and the DOM first disagree.
+          isKeyboardOpen: state.isKeyboardOpen,
+          noteFocus: state.noteFocus,
+          cursorOffset: state.cursorOffset,
+          activeElement: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
+        }))
 
         // If long press is in progress, don't allow the editable to receive focus or iOS Safari will scroll it.
         if (state.longPress !== LongPressState.Inactive) {
           e.preventDefault()
           return
         }
+
+        // While a multiselect is active every touch that ends on the thought toggles its selection below, so a gesture
+        // drawn on top of a thought would add it to the multiselect (#5269). Only a tap may toggle it. The cursor
+        // branches below need no such guard, as globals.touching already excludes a touch that moved. While the
+        // multiselection is being edited a touch that moved is a caret or text selection drag, which is left alone.
+        if (tapTouchMovedRef.current && hasMulticursorSelector(state) && !isMultiEditing(state)) return
 
         if (
           // disable editing when multicursor is enabled, unless the multiselection is being edited (Clear Thought), in
@@ -978,7 +1119,7 @@ const Editable = ({
           disabled ||
           // do not set cursor on hidden thought
           // dragInProgress: not sure if this can happen, but I observed some glitchy behavior with the cursor moving when a drag and drop is completed so check dragInProgress to be safe
-          (!globals.touching && (!editingOrOnCursor || !isVisible))
+          (!touchStore.getState().touching && (!editingOrOnCursor || !isVisible))
         ) {
           e.preventDefault()
 
@@ -988,14 +1129,14 @@ const Editable = ({
           // would treat them as a second tap and open the keyboard. Flag them for suppression until the next
           // touchstart proves the user actually tapped again.
           if (e.type === 'touchend' && isTouch && isSafari()) {
-            globals.suppressFocusAfterCursorMove = true
+            touchStore.update({ suppressCursorAfterTouch: true })
           }
 
           if (!isVisible) {
             selection.clear()
 
             // close all popups when clicking on a thought
-            dispatch(toggleDropdown())
+            dispatch(closeDropdowns())
           }
           // While a multiselect is active, a tap toggles the thought's selection rather than moving the cursor.
           // On mobile this is the only way to add a thought to the multiselect apart from long pressing it, and on
@@ -1014,13 +1155,18 @@ const Editable = ({
     [disabled, dispatch, editingOrOnCursor, isVisible, path, setCursorOnThought],
   )
 
-  /** Registers native event listeners for tap behavior (click and touchend). */
+  /** Registers native event listeners for tap behavior (touchstart, click, and touchend). */
   useEffect(() => {
     const editable = contentRef.current
     if (!editable) return
 
     /** Sets the cursor on the thought on click. Handles hidden elements, drags, and editing mode. */
     const onClick = (e: MouseEvent) => {
+      // Drop the click that the browser synthesizes from the tap that was just handled on touchend, otherwise
+      // handleTapBehavior toggles the multicursor twice for a single tap (see tapTouchEndTimeRef). Only a tap that
+      // toggles the selection needs this; while the multiselection is being edited a tap places the caret as usual.
+      if (hasMulticursor && !multiEditing && performance.now() - tapTouchEndTimeRef.current < TAP_CLICK_TIMEOUT) return
+
       // If CMD/CTRL is pressed, this is a multiselect click, so don't focus the editable.
       if (isCommandKey(e)) {
         e.preventDefault()
@@ -1030,23 +1176,49 @@ const Editable = ({
       handleTapBehavior(e)
     }
 
+    /** Forgets the last handled touchend, since a new touch proves that any click that follows belongs to it rather
+     * than to the previous tap, and starts tracking the new touch's movement. */
+    const onTouchStart = (e: TouchEvent) => {
+      tapTouchEndTimeRef.current = -Infinity
+      const touch = e.touches[0]
+      tapTouchStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null
+      tapTouchMovedRef.current = false
+    }
+
+    /** Flags the touch as moved once the finger has traveled past the tap tolerance, which disqualifies the touch from
+     * toggling the multiselect in handleTapBehavior. */
+    const onTouchMove = (e: TouchEvent) => {
+      const touchStart = tapTouchStartRef.current
+      if (tapTouchMovedRef.current || !touchStart || e.touches.length === 0) return
+      tapTouchMovedRef.current =
+        Math.hypot(e.touches[0].clientX - touchStart.x, e.touches[0].clientY - touchStart.y) > TOUCH_SLOP
+    }
+
     /** Handles touchend for haptics and tap behavior. */
     const onTouchEnd = (e: TouchEvent) => {
       haptics.light()
+      tapTouchEndTimeRef.current = performance.now()
       handleTapBehavior(e)
     }
 
+    editable.addEventListener('touchstart', onTouchStart)
+    editable.addEventListener('touchmove', onTouchMove, { passive: true })
     editable.addEventListener('click', onClick)
     editable.addEventListener('touchend', onTouchEnd, { passive: false })
 
     return () => {
+      editable.removeEventListener('touchstart', onTouchStart)
+      editable.removeEventListener('touchmove', onTouchMove)
       editable.removeEventListener('click', onClick)
       editable.removeEventListener('touchend', onTouchEnd)
     }
-  }, [contentRef, editingOrOnCursor, hasMulticursor, handleTapBehavior])
+  }, [contentRef, editingOrOnCursor, hasMulticursor, handleTapBehavior, multiEditing])
 
   // The html that is rendered in the editable. Note that it is empty while the thought is cleared, even though the
   // thought still has its value, which is shown as a placeholder.
+  // Emoji spans are display-only and removed before the value is stored.
+  // See wrapGeneratingEmoji and unwrapGeneratingEmoji.
+  const displayedValue = isEditing ? value : (childrenLabel ?? value)
   const html =
     value === EM_TOKEN
       ? '<b>em</b>'
@@ -1054,9 +1226,26 @@ const Editable = ({
         // see: /actions/cursorCleared
         isCursorCleared
         ? ''
-        : isEditing
-          ? value
-          : (childrenLabel ?? value)
+        : generating
+          ? wrapGeneratingEmoji(displayedValue)
+          : displayedValue
+
+  // ContentEditable skips innerHTML updates while the user is typing, so the cursor thought would otherwise keep the
+  // unwrapped value. Apply the wrap when generating changes, and restore the caret after ContentEditable's sync.
+  // html is omitted so an in-flight edit cannot snap the caret back to the offset from the start of the request.
+  useLayoutEffect(() => {
+    const editable = contentRef.current
+    if (!editable) return
+    generatingCaretRef.current = document.activeElement === editable ? selection.offsetRange(editable) : null
+    applyGeneratingEmojiWrap(editable, generating)
+  }, [contentRef, generating])
+
+  useEffect(() => {
+    const editable = contentRef.current
+    if (!editable) return
+    applyGeneratingEmojiWrap(editable, generating)
+    restoreThoughtCaret(editable, generatingCaretRef.current)
+  }, [contentRef, generating])
 
   const contentEditable = (
     <ContentEditable
@@ -1065,9 +1254,14 @@ const Editable = ({
       innerRef={contentRef}
       aria-label={'editable-' + head(path)}
       data-editable
+      // A thought that autofocus hides is still rendered, faded out, but the cursor cannot be set on it (see onFocus), so
+      // the find bar does not match it.
+      data-invisible={!isVisible || undefined}
+      data-generating={generating || undefined}
       data-placeholder-cleared={isCursorCleared || undefined}
       data-placeholder-bold={placeholderCommandState?.bold || undefined}
       data-placeholder-code={placeholderCommandState?.code || undefined}
+      data-placeholder-emoji={isPlaceholderEmoji || undefined}
       data-placeholder-italic={placeholderCommandState?.italic || undefined}
       data-placeholder-strikethrough={placeholderCommandState?.strikethrough || undefined}
       data-placeholder-underline={placeholderCommandState?.underline || undefined}

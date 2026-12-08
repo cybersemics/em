@@ -2,6 +2,7 @@ import _ from 'lodash'
 import MimeType from '../../@types/MimeType'
 import Path from '../../@types/Path'
 import State from '../../@types/State'
+import cursorCleared from '../../actions/cursorCleared'
 import importText, { ImportTextPayload } from '../../actions/importText'
 import newThought from '../../actions/newThought'
 import { ABSOLUTE_TOKEN, EMPTY_SPACE, EM_TOKEN, HOME_PATH, HOME_TOKEN } from '../../constants'
@@ -1006,4 +1007,171 @@ it('set cursor on last thought after importing multiple thoughts in non-empty cu
     - b
       - x
       - y`)
+})
+
+describe('single-line paste into a thought', () => {
+  it('inserts into an empty thought', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: '' }),
+      importTextAtFirstMatch({ at: [''], text: 'abc', caretPosition: 0 }),
+    ])(initialState())
+
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['abc'])!)!.value).toBe('abc')
+  })
+
+  it('appends when the caret offset is past the end of the value', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: 'ab' }),
+      importTextAtFirstMatch({ at: ['ab'], text: 'cd', caretPosition: 10 }),
+    ])(initialState())
+
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['abcd'])!)!.value).toBe('abcd')
+  })
+
+  it('inserts at the caret without disturbing the surrounding formatting', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: 'one <b>two</b> three' }),
+      importTextAtFirstMatch({ at: ['one <b>two</b> three'], text: 'X', caretPosition: 5 }),
+    ])(initialState())
+
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['one <b>tXwo</b> three'])!)!.value).toBe(
+      'one <b>tXwo</b> three',
+    )
+  })
+
+  it('replaces a range that starts at the beginning of the value', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: 'one <b>two</b> three' }),
+      importTextAtFirstMatch({
+        at: ['one <b>two</b> three'],
+        text: 'ONE',
+        caretPosition: 3,
+        replaceStart: 0,
+        replaceEnd: 3,
+      }),
+    ])(initialState())
+
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['ONE <b>two</b> three'])!)!.value).toBe(
+      'ONE <b>two</b> three',
+    )
+  })
+
+  it('replaces a range that falls inside a formatting tag', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: 'one <b>two</b> three' }),
+      // the "w" of the bold "two"
+      importTextAtFirstMatch({
+        at: ['one <b>two</b> three'],
+        text: 'X',
+        caretPosition: 6,
+        replaceStart: 5,
+        replaceEnd: 6,
+      }),
+    ])(initialState())
+
+    // Composing the halves as left + text + right would leave the text between them, outside the <b> that both carry,
+    // splitting the bold run in two.
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['one <b>tXo</b> three'])!)!.value).toBe(
+      'one <b>tXo</b> three',
+    )
+  })
+
+  it('replaces a range at the beginning of a formatting tag', () => {
+    const stateBefore = newThought(initialState(), { value: '<b>hone</b>' })
+    const thoughtId = contextToThoughtId(stateBefore, ['<b>hone</b>'])!
+
+    // the "h" of the bold "hone"
+    const stateNew = importTextAtFirstMatch({
+      at: ['<b>hone</b>'],
+      text: 'st',
+      caretPosition: 1,
+      replaceStart: 0,
+      replaceEnd: 1,
+    })(stateBefore)
+
+    // the replacement leaves no text before the offset, but the insertion still belongs to the formatting that follows it
+    expect(getThoughtById(stateNew, thoughtId)!.value).toBe('<b>stone</b>')
+  })
+
+  it('replaces the whole value when the thought is cleared', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: 'one <b>two</b> three' }),
+      // cursorCleared is not curried, so unlike its neighbors it cannot compose point-free
+      state => cursorCleared(state, { value: true }),
+      importTextAtFirstMatch({ at: ['one <b>two</b> three'], text: 'fresh', caretPosition: 0 }),
+    ])(initialState())
+
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['fresh'])!)!.value).toBe('fresh')
+  })
+
+  it('replaces the whole value when the thought is cleared and the caret is past the beginning', () => {
+    const stateNew = reducerFlow([
+      newThought({ value: 'one <b>two</b> three' }),
+      state => cursorCleared(state, { value: true }),
+      // a cleared thought still shows its text, so the caret can sit at an offset the emptied value cannot resolve
+      importTextAtFirstMatch({ at: ['one <b>two</b> three'], text: 'fresh', caretPosition: 5 }),
+    ])(initialState())
+
+    expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['fresh'])!)!.value).toBe('fresh')
+  })
+
+  // https://github.com/cybersemics/em/issues/6055
+  it('does not apply the background color at the caret to pasted text that has its own color', () => {
+    const value = '<font color="#000000" style="background-color: rgb(255, 208, 20);">aaaa bbbb cccc</font>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      // between "bbbb " and "cccc"
+      importTextAtFirstMatch({
+        at: [value],
+        text: '<font color="#ff573d">eee</font>',
+        caretPosition: 10,
+        isEmText: true,
+        isHtml: true,
+      }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe(
+      '<font color="#000000" style="background-color: rgb(255, 208, 20);">aaaa bbbb </font><font color="#ff573d">eee</font><font color="#000000" style="background-color: rgb(255, 208, 20);">cccc</font>',
+    )
+  })
+
+  // https://github.com/cybersemics/em/pull/6283#pullrequestreview-5868347122
+  it('does not apply the color at the caret to uncolored text copied from em', () => {
+    const value = '<font color="#00d26a">aaa bbb ccc</font>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      // between "bbb " and "ccc"
+      importTextAtFirstMatch({ at: [value], text: 'eee', caretPosition: 8, isEmText: true, isHtml: true }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe(
+      '<font color="#00d26a">aaa bbb </font>eee<font color="#00d26a">ccc</font>',
+    )
+  })
+
+  it('does not apply the background color at the caret to uncolored text copied from em', () => {
+    const value = '<span style="background-color: rgb(255, 208, 20);">aaa bbb ccc</span>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      importTextAtFirstMatch({ at: [value], text: 'eee', caretPosition: 8, isEmText: true, isHtml: true }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe(
+      '<span style="background-color: rgb(255, 208, 20);">aaa bbb </span>eee<span style="background-color: rgb(255, 208, 20);">ccc</span>',
+    )
+  })
+
+  it('applies the color at the caret to text pasted from outside em', () => {
+    const value = '<font color="#00d26a">aaa bbb ccc</font>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      importTextAtFirstMatch({ at: [value], text: 'eee', caretPosition: 8 }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe('<font color="#00d26a">aaa bbb eeeccc</font>')
+  })
 })

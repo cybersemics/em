@@ -161,11 +161,9 @@ const CommandItem: FC<{
         paddingInline: viewType === 'grid' || tableMode ? undefined : paddingSize,
         paddingBlock: viewType === 'grid' ? undefined : paddingSize,
       })}
-      onClick={e => {
-        if (!disabled) {
-          onClick?.(e, command)
-        }
-      }}
+      // A click on a disabled command is passed on too, as Enter is, so that the Command Universe can explain why it cannot
+      // be executed (see alertCommandBlockers). onClick must therefore check canExecute itself.
+      onClick={e => onClick?.(e, command)}
     >
       <Cell
         className={css(
@@ -191,7 +189,7 @@ const CommandItem: FC<{
             })}
           >
             <GestureDiagram
-              cssRaw={css.raw({
+              className={css({
                 width: { sm: '80px', md: '130px' },
                 height: { sm: '80px', md: '130px' },
               })}
@@ -204,7 +202,7 @@ const CommandItem: FC<{
           </div>
         ) : Icon ? (
           <Icon
-            cssRaw={css.raw({
+            className={css({
               cursor: !disabled && onClick ? 'pointer' : 'default',
             })}
             fill={token(disabled ? 'colors.gray50' : 'colors.fg')}
@@ -237,13 +235,14 @@ const CommandItem: FC<{
             whiteSpace: viewType === 'grid' ? 'normal' : 'nowrap',
             overflowWrap: viewType === 'grid' ? 'break-word' : undefined,
             fontSize: viewType === 'grid' ? '0.8rem' : '0.9em',
-            color: disabled
-              ? 'gray45'
-              : viewType === 'grid'
-                ? 'fg'
-                : isSelectedStyle || (isTouch && (gestureInProgress as string) === gestureString(command))
-                  ? 'vividHighlight'
-                  : 'gray75',
+            color:
+              disabled && !isTouch
+                ? 'gray45'
+                : viewType === 'grid'
+                  ? 'fg'
+                  : isSelectedStyle || (isTouch && (gestureInProgress as string) === gestureString(command))
+                    ? 'vividHighlight'
+                    : 'gray75',
             fontWeight: isSelectedStyle && viewType !== 'grid' ? 'bold' : 'normal',
           })}
         >
@@ -294,7 +293,7 @@ const CommandItem: FC<{
             arrowSize={18 - strokeWidth * 0.3}
             strokeWidth={strokeWidth}
             rounded={command.rounded}
-            cssRaw={css.raw({ position: 'absolute' })}
+            className={css({ position: 'absolute' })}
           />
         </Cell>
       ) : (

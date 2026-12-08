@@ -2,7 +2,7 @@ import { animate, useMotionValue } from 'motion/react'
 import { FC, useEffect } from 'react'
 import { css } from '../../../styled-system/css'
 import { isAndroid } from '../../browser'
-import gestureStore from '../../stores/gesture'
+import gestureStore from '../../stores/gestureStore'
 import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
 
@@ -14,7 +14,7 @@ import ProgressiveBlur from '../ProgressiveBlur'
  * (position:fixed, z-index:gestureContentBlur) paints above the in-flow Content but below the
  * position:fixed; z-index:gestureTrace gesture trace — so the content behind the menu blurs while the
  * trace stays sharp. It is a sibling of PopupBase rather than a child so it is ordered in the shared
- * <View> stacking context instead of being trapped inside PopupBase's higher 'popup' stacking context.
+ * <View> stacking context instead of being trapped inside PopupBase's higher 'gestureMenu' stacking context.
  */
 const GestureContentBlur: FC = () => {
   const animationState = gestureStore.useSelector(state => state.gestureMenuAnimationState)

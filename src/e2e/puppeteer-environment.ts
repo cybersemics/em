@@ -1,5 +1,5 @@
 import puppeteer from 'puppeteer-core'
-import { type Environment, builtinEnvironments, populateGlobal } from 'vitest/environments'
+import { type Environment, builtinEnvironments, populateGlobal } from 'vitest/runtime'
 
 /** Puppeteer Environment for vitest. */
 const PuppeteerEnvironment: Environment = {
@@ -12,6 +12,7 @@ const PuppeteerEnvironment: Environment = {
     const args = [
       '--deterministic-fetch',
       '--disable-dev-shm-usage',
+      '--disable-http2',
       '--disable-setuid-sandbox',
       '--no-first-run',
       '--no-sandbox',
@@ -19,8 +20,17 @@ const PuppeteerEnvironment: Environment = {
       '--ignore-certificate-errors',
     ]
 
+    const launch = Buffer.from(
+      JSON.stringify({
+        args,
+        // Only our test client should set the viewport. Browserless's own Page otherwise saves
+        // competing desktop metrics that Chromium's RenderDocument can reapply on navigation.
+        defaultViewport: null,
+      }),
+    ).toString('base64')
+
     const browser = await puppeteer
-      .connect({ browserWSEndpoint: `ws://localhost:7566?${args.join('&')}` })
+      .connect({ browserWSEndpoint: `ws://localhost:7566/chromium?launch=${encodeURIComponent(launch)}` })
       // catch and log a launch error, otherwise it will not appear in the CI logs
       .catch((err: Error) => {
         // using `console.log` here to avoid errors or logs being swallowed by vitest
@@ -35,6 +45,10 @@ const PuppeteerEnvironment: Environment = {
 
     const { keys, originals } = populateGlobal(global, {
       ...win,
+      // populateGlobal overrides localStorage and sessionStorage on the global, but the spread drops them because they
+      // are not enumerable on the window. Pass them explicitly so that modules reading storage at import time work.
+      localStorage: win.localStorage,
+      sessionStorage: win.sessionStorage,
       browser,
     })
 
@@ -42,7 +56,7 @@ const PuppeteerEnvironment: Environment = {
       async teardown() {
         await browser.disconnect()
         keys.forEach(key => delete global[key])
-        originals.forEach((v, k) => (global[k] = v))
+        originals.forEach((descriptor, k) => Object.defineProperty(global, k, descriptor))
       },
     }
   },

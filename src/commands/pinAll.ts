@@ -12,6 +12,7 @@ import isRoot from '../util/isRoot'
 const pinAllCommand = {
   id: 'pinAll',
   label: 'Pin All' as const,
+  systemMenu: 'View',
   labelInverse: 'Unpin All',
   description: 'Pins open all thoughts at the current level.',
   descriptionInverse: 'Unpins all thoughts at the current level.',

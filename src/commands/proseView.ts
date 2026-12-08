@@ -1,8 +1,8 @@
 import Command from '../@types/Command'
 import { toggleAttributeActionCreator as toggleAttribute } from '../actions/toggleAttribute'
 import ProseViewIcon from '../components/icons/ProseViewIcon'
-import { HOME_PATH } from '../constants'
 import attributeEquals from '../selectors/attributeEquals'
+import getRootPath from '../selectors/getRootPath'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
 import head from '../util/head'
@@ -11,6 +11,7 @@ import isDocumentEditable from '../util/isDocumentEditable'
 const proseViewCommand = {
   id: 'proseView',
   label: 'Prose View' as const,
+  systemMenu: 'View',
   description: 'Display subthoughts of the current thought as indented paragraphs.',
   gesture: 'rudr',
   keyboard: { key: 'p', shift: true, alt: true },
@@ -35,7 +36,7 @@ const proseViewCommand = {
   },
   isActive: state => {
     const { cursor } = state
-    const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
+    const path = cursor ? simplifyPath(state, cursor) : getRootPath(state)
     return attributeEquals(state, head(path), '=view', 'Prose')
   },
 } satisfies Command

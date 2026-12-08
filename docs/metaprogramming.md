@@ -28,6 +28,8 @@ Meta-attribute children are hidden in normal view. Toggle the **Show Hidden Thou
 
 This shape lets attribute lookups skip the linear scan that regular value-based lookups need.
 
+Attributes are ordinary thoughts that can be edited like any other while hidden thoughts are shown. An edit that makes a value stop being an attribute, such as bolding `=favorite` into `<b>=favorite</b>`, simply turns it into a normal thought that configures nothing. [`editThought`](../src/actions/editThought.ts) rebuilds the parent's `childrenMap` whenever a thought becomes an attribute or stops being one, so no key is left pointing at a thought with a different value. Lexeme keys are normalized and ignore formatting, so `<b>=favorite</b>` still shares the `=favorite` Lexeme. The lists that are built from an attribute's Lexeme, Favorites ([`Favorites`](../src/components/Favorites.tsx)) and Recently Deleted ([`RecentlyDeleted`](../src/components/RecentlyDeleted.tsx)), include only thoughts whose value is exactly the attribute.
+
 The four selectors most code uses:
 
 - [`attribute(state, id, name)`](../src/selectors/attribute.ts) — returns the *value of the first visible child* of the named attribute, or `null`. So `attribute(state, parent.id, '=pin')` returns `'true'` (when set to `=pin/true`), `'false'`, or `null`. Use this when an attribute carries a string payload.
@@ -73,7 +75,7 @@ Not every attribute is propagable. Currently the `=children`/`=grandchildren` in
 - **`=style`** — CSS styles applied to the thought's text. The child of `=style` is the property name, and its child is the value: e.g. `=style/color/tomato`. Also accepts `=children/=style` and `=grandchildren/=style` for descendant propagation.
 - **`=styleAnnotation`** — same shape as `=style`, but applied only to the thought's annotation (the dim superscript / count badge).
 - **`=styleContainer`** — same shape as `=style`, but applied to the thought's outer container element rather than its text.
-- **`=bullet`** — controls the bullet display. Options: `None` (hide the bullet); `Ordered` (render a 1-based ordinal number in place of the bullet, so children display as a numbered list); `Alpha` (render a 1-based letter — `a.`, `b.`, `c.`, … — so children display as a lettered list). Read by [`useHideBullet`](../src/hooks/useHideBullet.ts) and [`Bullet`](../src/components/Bullet.tsx). Replaces the old `=bullets` attribute. Also propagable via `=children/=bullet` / `=grandchildren/=bullet` — e.g. `=children/=bullet/Ordered` numbers every direct child. The bullet style of the current list can also be set from the toolbar via the **Bullet Style** picker ([`toggleBulletPicker`](../src/commands/toggleBulletPicker.ts)), which writes `=children/=bullet` on the cursor's parent.
+- **`=bullet`** — controls the bullet display. Options: `None` (hide the bullet); `Ordered` (render a 1-based ordinal number in place of the bullet, so children display as a numbered list); `Alpha` (render a 1-based letter — `a.`, `b.`, `c.`, … — so children display as a lettered list). Read by [`useHideBullet`](../src/hooks/useHideBullet.ts) and [`Bullet`](../src/components/Bullet.tsx). Replaces the old `=bullets` attribute. Also propagable via `=children/=bullet` / `=grandchildren/=bullet` — e.g. `=children/=bullet/Ordered` numbers every direct child. The bullet style of the current list can also be set from the toolbar via the **Bullet Style** picker ([`toggleBulletPicker`](../src/commands/toggleBulletPicker.ts)), which writes `=children/=bullet` on the cursor's parent. Propagation does not reach the context view: a thought rendered as a context view entry stands in for the context it appears in, so the `=children`/`=grandchildren` `=bullet` of its real parent is ignored and it keeps the default bullet.
 - **`=focus`** — when the cursor lands on this thought, change how it and everything around it is rendered. Options: `Normal` (default), `Zoom`. Zoom gives the thought the full screen by hiding everything outside its subtree — its parent, its siblings, and their descendants. The zoom persists while the cursor is anywhere inside the zoomed thought, and the innermost zoom wins when zoomed thoughts are nested. The hiding is decided in [`calculateAutofocus`](../src/selectors/calculateAutofocus.ts), which returns `hide`/`hide-parent` for everything outside the zoom. Which thought is zoomed is resolved by [`zoomPath`](../src/selectors/zoomPath.ts), covering `=focus/Zoom` on the thought itself, `=children/=focus/Zoom` on its parent, and the `=let` form. `=focus/Zoom` also acts as a container for properties that apply only while the thought is the cursor: `=focus/Zoom/=style` ([`Subthought`](../src/components/Subthought.tsx)), `=focus/Zoom/=styleContainer` ([`useThoughtStyleContainer`](../src/hooks/useThoughtStyleContainer.ts)), and `=focus/Zoom/=bullet/None` ([`useHideBullet`](../src/hooks/useHideBullet.ts)). The `=let` forms of those three are resolved through [`findFirstEnvContextWithZoom`](../src/selectors/findFirstEnvContextWithZoom.ts).
 
 ### Pinning & expansion
@@ -91,14 +93,14 @@ Not every attribute is propagable. Currently the `=children`/`=grandchildren` in
 
 - **`=archive`** — marks the thought (and, semantically, its descendants) as archived. Archived thoughts are hidden from normal views but kept for recovery; the user surfaces them via the **Recently Deleted** UI. The `=archive` attribute is special-cased in many filters (e.g. it survives `isAttribute`-based hiding so the recently-deleted view can find it). See [`archiveThought`](../src/actions/archiveThought.ts) and [`isThoughtArchived`](../src/util/isThoughtArchived.ts).
 - **`=done`** — marks a thought as completed. The thought is rendered grayed out and struck through. Consumed by [`Bullet`](../src/components/Bullet.tsx), [`Editable`](../src/components/Editable.tsx), and the **Mark as done** command.
-- **`=favorite`** — marks the thought for inclusion in the Favorites panel. The Favorites Lexeme (`=favorite`) tracks every context that has this attribute.
+- **`=favorite`** — marks the thought for inclusion in the Favorites panel. The Favorites Lexeme (`=favorite`) tracks every context that has this attribute. A `=favorite` directly under the root, such as one outdented there, does not list the root in Favorites.
 
 ### Linking & cross-references
 
-- **`=bindContext`** — binds the current context to another so edits propagate between them. Created via the `bindContext` command, which stores the destination under a paired internal key `=bindContextCommand`.
+- **`=bindContext`** — binds the current context to another so edits propagate between them. Created via the `bindContext` command, which is currently disabled. It stores the destination under a paired internal key `=bindContextCommand`.
 - **`=label`** — display alternative text for the thought (the *label*) while continuing to use the thought's real value for any context lookups. The real value remains hidden unless the user is editing. Consumed by [`Editable`](../src/components/Editable.tsx) and [`ThoughtAnnotation`](../src/components/ThoughtAnnotation.tsx).
 - **`=note`** — render a small note in lighter type underneath the thought. The first child of a literal `=note` is the note's text. See [`Note`](../src/components/Note.tsx).
-- **`=path`** — used under a `=note` to redirect the note's content to another thought (looked up by path), instead of rendering the literal child of `=note`. The target's visible children are rendered in their configured sort order, separated by commas, and editing the note updates the corresponding children. See [`resolveNoteKey`](../src/selectors/resolveNoteKey.ts).
+- **`=path`** — used under a `=note` to redirect the note's content to another thought, instead of rendering the literal child of `=note`. Its target name matches a child of the annotated thought by visible text, ignoring case and formatting while preserving punctuation, accents, whitespace, and singular/plural distinctions. If several children match, the first in the context's configured sort order is used. The target's visible children are rendered in their configured sort order, separated by commas, and editing the note updates the corresponding children. See [`resolveNotePath`](../src/selectors/resolveNotePath.ts).
 - **`=let`** — define lexically-scoped named values that descendants can reference. [`parseLet`](../src/util/parseLet.ts) reads a context's `=let` children, and [`linearizeTree`](../src/selectors/linearizeTree.ts) accumulates them down the tree into the `env` carried on every [`TreeThought`](../src/@types/TreeThought.ts), so a nearer `=let` overrides an outer one that binds the same name. A thought with a child that matches an env entry picks up that entry's `=style` ([`useThoughtStyle`](../src/hooks/useThoughtStyle.ts)), `=styleContainer` ([`useThoughtStyleContainer`](../src/hooks/useThoughtStyleContainer.ts)), `=bullet` ([`useHideBullet`](../src/hooks/useHideBullet.ts)), and `=focus/Zoom` (which zooms the thought via [`zoomPath`](../src/selectors/zoomPath.ts) as well as carrying the properties above). The definitions are never applied to `=let` itself nor to the bindings inside it.
 
 ### Publishing
@@ -126,7 +128,7 @@ A few `=`-prefixed values appear in source but are not currently active user-fac
 
 - **`=hidden`** — referenced by an old comment in [`getChildren.ts`](../src/selectors/getChildren.ts) but the gating call is commented out. The feature is dead; setting `=hidden` on a thought has no effect today.
 - **`=hello`, `=dazzle`, `=test`, `=b`, `=c`, `=x`** — fixtures used in tests; they have no consumers in production code.
-- **`=bindContextCommand`** — internal storage key used by the `bindContext` command, not authored by users.
+- **`=bindContextCommand`** — internal storage key used by the disabled `bindContext` command, not authored by users.
 
 ## User settings
 
@@ -136,6 +138,7 @@ The canonical list is the `Settings` enum in [`constants.ts`](../src/constants.t
 
 ```ts
 enum Settings {
+  debugCrashLog,
   experienceMode,
   hideScrollZone,
   leftHanded,
@@ -146,6 +149,6 @@ enum Settings {
 
 (See the in-app **Settings** modal for human-readable descriptions of each.)
 
-A separate set of *cached* settings — `CACHED_SETTINGS = ['Theme', 'Tutorial', 'Tutorial Step']` — is also persisted to `localStorage` by the [`pushQueue`](../src/redux-enhancers/pushQueue.ts) enhancer so they're available before Yjs hydrates on first paint. See [persistence.md](persistence.md) for the caching mechanics.
+A separate set of *cached* settings — `CACHED_SETTINGS = ['Theme', 'Tutorial', 'Tutorial Step']` — is also persisted to `localStorage` by the [`pushQueue`](../src/redux-enhancers/pushQueue.ts) enhancer so they're available before the thoughtspace hydrates on first paint. See [persistence.md](persistence.md) for the caching mechanics.
 
 Reads go through [`getSetting`](../src/selectors/getSetting.ts), which first consults the in-memory thought (e.g. `[EM, 'Settings', 'Tutorial']`) and falls back to the localStorage cache when needed.

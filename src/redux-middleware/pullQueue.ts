@@ -12,10 +12,12 @@ import { EM_TOKEN, HOME_TOKEN } from '../constants'
 import db from '../data-providers/thoughtspace'
 import { getChildren } from '../selectors/getChildren'
 import getContexts from '../selectors/getContexts'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import thoughtToPath from '../selectors/thoughtToPath'
-import syncStatusStore from '../stores/syncStatus'
+import ministore from '../stores/ministore'
+import syncStatusStore from '../stores/syncStatusStore'
 import equalArrays from '../util/equalArrays'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
@@ -27,8 +29,8 @@ const updatePullQueueDelay = 10
 /** Limit frequency of fetching pull queue contexts. Ignored on first flush. */
 const flushPullQueueDelay = 100
 
-/** Tracks if any pulls have executed yet. Used to pull favorites only on the first pull. */
-let pulled = false
+/** Tracks if any pulls have executed yet. Used to pull favorites only on the first pull. A ministore rather than a module variable so that resetStores restores it between tests; nothing subscribes, so a write costs one comparison. Not reset by the clear action, so favorites are still pulled once per session. */
+const favoritesPulledStore = ministore(false)
 
 /** Creates the initial pullQueue with only the em and root contexts. */
 const initialPullQueue = (): Record<ThoughtId, true> => ({
@@ -39,7 +41,7 @@ const initialPullQueue = (): Record<ThoughtId, true> => ({
 /** Appends all visible paths and their visible children to the pullQueue. */
 const expandPullQueue = (state: State): Record<ThoughtId, true> => {
   const { cursor } = state
-  const path = cursor || [HOME_TOKEN]
+  const path = cursor || getRootPath(state)
 
   // Generate a map of all visible paths, including the cursor, all its ancestors, and the expanded paths. Keyed by ThoughtId.
   const expandedPaths = {
@@ -164,9 +166,9 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
 
     // pull favorites in the background on the first pull
     // note that syncStatusStore.isPulling does not include favorites because we want them to load in the background and not block push
-    if (!pulled) {
+    if (!favoritesPulledStore.getState()) {
       dispatch(pullFavorites())
-      pulled = true
+      favoritesPulledStore.update(true)
     }
   }
 

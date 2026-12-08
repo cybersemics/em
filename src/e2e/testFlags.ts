@@ -1,4 +1,5 @@
-import { DebouncedFunc } from 'lodash'
+import type Command from '../@types/Command'
+import type CommandId from '../@types/CommandId'
 import type { ThoughtspaceStorage } from '../data-providers/thoughtspace'
 
 type TestFlags = {
@@ -20,8 +21,9 @@ type TestFlags = {
   simulateDrag: boolean
   /** Render drop targets as blocks of color. */
   simulateDrop: boolean
-  /** The throttled scrollCursorIntoView function. Exposed so that tests can cancel its pending trailing call before asserting on the scroll position. */
-  throttledScrollCursorIntoView: DebouncedFunc<(y: number, height: number) => void> | null
+  /** Replaces the commands the app lists and matches against keyboard shortcuts and gestures. Each entry is either plain data that an inert command is built from, or the id of a registered command to keep, such as cancel or openMobileCommandUniverse, which the Gesture Menu always lists. Plain data with icon set to true is drawn with the Favorites icon, since an icon is a component and cannot be preloaded. Read once at startup, so it must be preloaded before the app loads. See globalCommands in commands.ts. */
+  stubCommands:
+    (CommandId | (Pick<Command, 'label' | 'gesture' | 'keyboard' | 'description'> & { icon?: boolean }))[] | null
 }
 
 const preloadedTestFlags = typeof window === 'undefined' ? null : (window.em?.testFlags ?? null)
@@ -38,7 +40,7 @@ const testFlags: TestFlags = {
   pinDropHovers: false,
   simulateDrag: false,
   simulateDrop: false,
-  throttledScrollCursorIntoView: null,
+  stubCommands: preloadedTestFlags?.stubCommands ?? null,
 }
 
 export default testFlags

@@ -16,19 +16,27 @@ import isTutorial from '../selectors/isTutorial'
 import theme from '../selectors/theme'
 import themeColors from '../selectors/themeColors'
 import store from '../stores/app'
+import touchStore from '../stores/touchStore'
 import debugLog from '../util/debugLog'
 import isDocumentEditable from '../util/isDocumentEditable'
 import Alert from './Alert'
+import BackgroundGlow from './BackgroundGlow'
 import CommandCenter from './CommandCenter/CommandCenter'
 import Content from './Content'
 import DesktopCommandUniverse from './DesktopCommandUniverse'
 import DropGutter from './DropGutter'
 import ErrorMessage from './ErrorMessage'
+import FindBar from './FindBar'
 import Footer from './Footer'
 import HamburgerMenu from './HamburgerMenu'
+import HelpGenie from './HelpGenie/HelpGenie'
 import LatestCommandsDiagram from './LatestCommandsDiagram'
+import PinnedCommand from './Learning/PinnedCommand'
 import MultiGesture from './MultiGesture'
+import NativeTextDragCaret from './NativeTextDragCaret'
 import NavBar from './NavBar'
+import SelectionStems from './SelectionStems'
+import ShowTouches from './ShowTouches'
 import Sidebar from './Sidebar/Sidebar'
 import Tips from './Tips/Tips'
 import Toolbar from './Toolbar'
@@ -64,13 +72,10 @@ const useBodyAttributeSelector = <T,>(name: string, selector: (state: State) => 
 //   )
 // }
 
-/** Returns true if the given touch point is within the toolbar's bounds. Used to prevent a swipe on the toolbar from being captured as a thoughtspace gesture (which disables scroll), so the toolbar can scroll horizontally. The toolbar can render below the static TOOLBAR_HEIGHT that isInGestureZone excludes (e.g. pushed down by the iOS safe-area inset), so its actual bounds are checked here. */
+/** Returns true if a touch hits the toolbar or its dropdown, excluding the clipped empty area beside it. */
 const isOnToolbar = (x?: number, y?: number): boolean => {
   if (x == null || y == null || typeof document === 'undefined') return false
-  const toolbar = document.getElementById('toolbar')
-  if (!toolbar) return false
-  const rect = toolbar.getBoundingClientRect()
-  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+  return !!document.elementFromPoint(x, y)?.closest('#toolbar')
 }
 
 /** Cancel gesture if the touch is on the toolbar, or if there is an active text selection, drag, modal, or sidebar. */
@@ -84,11 +89,23 @@ const shouldCancelGesture = (
   const distance = state.fontSize * 2
   return (
     isOnToolbar(x, y) ||
+    // Cancel when the touch starts on a range input (e.g. the background glow debug sliders). Otherwise the gesture disables scrolling by calling preventDefault on touchmove, which blocks the slider's native drag.
+    !!(x && y && document.elementFromPoint(x, y)?.closest('input[type="range"]')) ||
     (x && y && selection.isNear(x, y, distance)) ||
+    // A touch that landed on the caret belongs to native caret repositioning. Latched at touchstart by initEvents, so
+    // it holds for the whole touch rather than only the call that carries coordinates.
+    touchStore.getState().pressOnCaret ||
     state.longPress !== LongPressState.Inactive ||
     !!state.showModal ||
     state.showSidebar ||
-    !!state.showMobileCommandUniverse
+    // Over the Mobile Command Universe, only a trace over the open pinned command tooltip is a gesture: a dry run of
+    // the pinned command. A touch anywhere else there belongs to the Command Universe. Calls without coordinates come
+    // from the responder, which only sees touches on the pinned command while the Command Universe covers the rest.
+    (!!state.showMobileCommandUniverse &&
+      !(
+        state.showPinnedCommandTooltip &&
+        (x === undefined || y === undefined || !!document.elementFromPoint(x, y)?.closest('[data-above-dialog]'))
+      ))
   )
 }
 
@@ -103,6 +120,7 @@ const MultiGestureIfTouch: FC<PropsWithChildren> = ({ children }) => {
       onGesture={handleGestureSegment}
       onEnd={handleGestureEnd}
       shouldCancelGesture={shouldCancelGesture}
+      shouldBlockScroll={() => touchStore.getState().pressOnCaret}
       onCancel={handleGestureCancel}
     >
       {children}
@@ -127,9 +145,11 @@ const AppComponent: FC = () => {
   const rootRef = useRef<HTMLDivElement>(null)
 
   // Mirror the Debug Logging setting into the persistent debug log. Kept here (a single always-mounted
-  // top-level effect) so the logger stays decoupled from the Redux store.
+  // top-level effect) so the logger stays decoupled from the Redux store. On development and preview
+  // hosts (debugLog.autoEnabled) logging defaults to on and follows the device-local opt-out instead of
+  // the synced setting, so this device can be aligned with production without affecting other devices.
   useEffect(() => {
-    debugLog.setEnabled(debugCrashLog)
+    debugLog.setEnabled(debugLog.autoEnabled ? !debugLog.isAutoOptOut() : debugCrashLog)
   }, [debugCrashLog])
 
   useEffect(() => {
@@ -189,9 +209,12 @@ const AppComponent: FC = () => {
       })}
       ref={rootRef}
     >
+      {/* Rendered first so that later positioned siblings (Content, Toolbar, Footer) paint above it. */}
+      <BackgroundGlow />
       <Alert />
       <Tips />
       {!isTouch && <DesktopCommandUniverse />}
+      {!isTouch && <FindBar />}
       <ErrorMessage />
       {enableLatestCommandsDiagram && <LatestCommandsDiagram position='bottom' />}
       <MobileCommandUniverse />
@@ -209,6 +232,8 @@ const AppComponent: FC = () => {
         </>
       )}
       <DropGutter />
+      {isAndroid && <SelectionStems />}
+      <NativeTextDragCaret />
 
       <MultiGestureIfTouch>
         {showModal ? (
@@ -222,6 +247,8 @@ const AppComponent: FC = () => {
                 <Content />
               </div>
             }
+            {/* Inside MultiGesture so that a trace over the pinned command's tooltip is recognized and drawn even where the tooltip sits over the Mobile Command Universe, which is outside it. Its own fixed z-index orders it against the NavBar. */}
+            {isDocumentEditable() && <PinnedCommand />}
           </>
         )}
       </MultiGestureIfTouch>
@@ -237,6 +264,11 @@ const AppComponent: FC = () => {
           </div>
         </>
       )}
+
+      {/* Outside the modal condition so the genie keeps flying over dialogs and modals once it is out. */}
+      <HelpGenie />
+      {/* Outside the modal condition so touches are drawn over dialogs and modals too. */}
+      <ShowTouches />
     </div>
   )
 }

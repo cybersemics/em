@@ -1,11 +1,11 @@
 import React, { FC, MutableRefObject, useCallback, useMemo, useRef, useState } from 'react'
-import { useSelector } from 'react-redux'
-import { css, cx } from '../../styled-system/css'
-import { toolbarPointerEventsRecipe } from '../../styled-system/recipes'
+import { useDispatch, useSelector } from 'react-redux'
+import { css } from '../../styled-system/css'
 import { token } from '../../styled-system/tokens'
 import CommandId from '../@types/CommandId'
 import DragCommandZone from '../@types/DragCommandZone'
 import State from '../@types/State'
+import { closeDropdownsActionCreator as closeDropdowns } from '../actions/closeDropdowns'
 import { isTouch } from '../browser'
 import { commandById, formatKeyboardShortcut } from '../commands'
 import { executeCommandWithMulticursor } from '../commands'
@@ -46,6 +46,7 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
   selected,
   commandId,
 }) => {
+  const dispatch = useDispatch()
   const [isAnimated, setIsAnimated] = useState(false)
 
   /** Tracks if long press was activated and the command has a longPress handler. Used to show the UndoSlider when the Undo or Redo toolbar buttons are long pressed. */
@@ -97,7 +98,8 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
       () => {
         isPressedRef.current = false
       },
-      800,
+      // A toolbar button can only be dragged in customize mode, so elsewhere the toolbar must stay scrollable after a long press (#3461).
+      { delay: 800, lockScroll: !!customize },
     ),
   }
   const longPressTapUp = longPress.props[isTouch ? 'onTouchEnd' : 'onMouseUp']
@@ -133,10 +135,19 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
       touchStartXRef.current = null
       touchMovedRef.current = false
 
-      if (!customize && isButtonExecutable && !disabled && !scrolled && (isPressing || wasMouseDown)) {
+      const isTap = !customize && !scrolled && (isPressing || wasMouseDown)
+
+      if (isTap && isButtonExecutable && !disabled) {
         haptics.light()
 
         if (!isPressedRef.current) {
+          // Tapping any other toolbar button closes an open toolbar dropdown (#3625). A dropdown command toggles its own dropdown and closes the others itself (see toggleDropdown). The Command Center and the multiselect are kept, since the command may act on the selected thoughts. Undo and Redo keep the Undo Slider open, since they move through the history it shows (#6155).
+          if (!command.isDropdownOpen) {
+            dispatch(
+              closeDropdowns({ keepCommandCenter: true, keepUndoSlider: commandId === 'undo' || commandId === 'redo' }),
+            )
+          }
+
           executeCommandWithMulticursor(command, { store, type: 'toolbar', event: e })
 
           // only animate from inactive -> active
@@ -149,11 +160,12 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
                 : !commandState,
           )
         }
+      }
 
-        // prevent Editable blur
-        if (isTouch) {
-          e.preventDefault()
-        }
+      // Prevent Editable blur. Not gated on the command being executable, since tapping a disabled button should do
+      // nothing at all, including closing the keyboard.
+      if (isTap && isTouch) {
+        e.preventDefault()
       }
 
       lastScrollLeft.current = toolbarEl.scrollLeft
@@ -164,6 +176,7 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      dispatch,
       longPressTapUp,
       customize,
       isButtonExecutable,
@@ -238,33 +251,29 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
       ref={dndRef(node => dragSource(dropTarget(node)))}
       key={commandId}
       title={`${command.label}${(command.overlay?.keyboard ?? command.keyboard) ? ` (${formatKeyboardShortcut((command.overlay?.keyboard ?? command.keyboard)!)})` : ''}${buttonError ? '\nError: ' + buttonError : ''}`}
-      className={cx(
-        // Override the Toolbar's pointer-events: none to restore pointer behavior.
-        toolbarPointerEventsRecipe({ override: true }),
-        css({
-          display: 'inline-block',
-          borderRadius: '3px',
-          zIndex: 'stack',
-          // animate maxWidth to avoid having to know the exact width of the toolbar icon
-          // maxWidth just needs to exceed the width
-          maxWidth: fontSize * 2,
-          ...(dropToRemove
-            ? {
-                // offset toolbar-icon padding
-                marginLeft: -10,
-                maxWidth: 10,
-              }
-            : null),
-          // offset top to avoid changing container height
-          // marginBottom: isPressing ? -10 : 0,
-          // top: isButtonExecutable && isPressing ? 10 : 0,
-          transform: isButtonExecutable && isPressing && !isDragging ? `translateY(0.25em)` : `translateY(0em)`,
-          position: 'relative',
-          cursor: isButtonExecutable ? 'pointer' : 'default',
-          transition:
-            'transform {durations.veryFast} ease-out, max-width {durations.veryFast} ease-out, margin-left {durations.veryFast} ease-out',
-        }),
-      )}
+      className={css({
+        display: 'inline-block',
+        borderRadius: '3px',
+        zIndex: 'stack',
+        // animate maxWidth to avoid having to know the exact width of the toolbar icon
+        // maxWidth just needs to exceed the width
+        maxWidth: fontSize * 2,
+        ...(dropToRemove
+          ? {
+              // offset toolbar-icon padding
+              marginLeft: -10,
+              maxWidth: 10,
+            }
+          : null),
+        // offset top to avoid changing container height
+        // marginBottom: isPressing ? -10 : 0,
+        // top: isButtonExecutable && isPressing ? 10 : 0,
+        transform: isButtonExecutable && isPressing && !isDragging ? `translateY(0.25em)` : `translateY(0em)`,
+        position: 'relative',
+        cursor: isButtonExecutable ? 'pointer' : 'default',
+        transition:
+          'transform {durations.veryFast} ease-out, max-width {durations.veryFast} ease-out, margin-left {durations.veryFast} ease-out',
+      })}
       style={{
         // extend drop area down, otherwise the drop hover is blocked by the user's finger
         // must match toolbar marginBottom
@@ -322,7 +331,7 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
       }
       <SVG
         size={fontSize}
-        cssRaw={css.raw({
+        className={css({
           position: 'relative' as const,
           cursor: isButtonExecutable ? 'pointer' : 'default',
           opacity: dropToRemove ? 0 : 1,

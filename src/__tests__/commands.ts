@@ -1,4 +1,21 @@
-import { formatKeyboardShortcut, hashCommand, parseCommandShortcut } from '../commands'
+import { GestureResponderEvent } from 'react-native'
+import { importTextActionCreator as importText } from '../actions/importText'
+import {
+  beforeInput,
+  formatKeyboardShortcut,
+  handleGestureEnd,
+  handleGestureSegment,
+  hashCommand,
+  hashKeyDown,
+  keyDown,
+  parseCommandShortcut,
+} from '../commands'
+import { HOME_TOKEN } from '../constants'
+import type testFlags from '../e2e/testFlags'
+import exportContext from '../selectors/exportContext'
+import store from '../stores/app'
+import initStore from '../test-helpers/initStore'
+import { setCursorFirstMatchActionCreator as setCursor } from '../test-helpers/setCursorFirstMatch'
 
 describe('parseCommandShortcut', () => {
   it('parses a space-separated shortcut', () => {
@@ -101,5 +118,212 @@ describe('parseCommandShortcut', () => {
     it('a plain multi-word label', () => {
       expect(parseCommandShortcut('new thought')).toBeNull()
     })
+  })
+})
+
+describe('hashKeyDown', () => {
+  /** Builds a keydown event, forcing the deprecated keyCode that jsdom otherwise derives from key. */
+  const keyDownEvent = (props: KeyboardEventInit & { keyCode: number }): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', props)
+    Object.defineProperty(event, 'keyCode', { get: () => props.keyCode })
+    return event
+  }
+
+  // macOS composes Option + N as a dead key, remapping key and keyCode but not code. Captured from a physical
+  // keypress on both browsers. https://github.com/cybersemics/em/issues/5731
+  it('resolves an Option chord that macOS composed as a dead key in Chrome, which reports key Dead', () => {
+    expect(hashKeyDown(keyDownEvent({ key: 'Dead', code: 'KeyN', keyCode: 192, metaKey: true, altKey: true }))).toBe(
+      hashCommand({ key: 'n', meta: true, alt: true }),
+    )
+  })
+
+  it('resolves an Option chord that macOS composed as a dead key in Safari, which reports key ~', () => {
+    expect(hashKeyDown(keyDownEvent({ key: '~', code: 'KeyN', keyCode: 192, metaKey: true, altKey: true }))).toBe(
+      hashCommand({ key: 'n', meta: true, alt: true }),
+    )
+  })
+
+  it('resolves a dead-key Option chord that carries Shift rather than Command', () => {
+    expect(hashKeyDown(keyDownEvent({ key: 'Dead', code: 'KeyN', keyCode: 192, altKey: true, shiftKey: true }))).toBe(
+      hashCommand({ key: 'n', alt: true, shift: true }),
+    )
+  })
+
+  it('prefers keyCode over code, so that a layout reporting a letter faithfully is unaffected', () => {
+    // AZERTY reports keyCode 65 for the physical KeyQ, which must still hash as A rather than Q.
+    expect(hashKeyDown(keyDownEvent({ key: 'a', code: 'KeyQ', keyCode: 65, altKey: true }))).toBe(
+      hashCommand({ key: 'a', alt: true }),
+    )
+  })
+
+  it('ignores code during IME composition, where keyCode is the 229 sentinel and no Option is held', () => {
+    expect(hashKeyDown(keyDownEvent({ key: 'Process', code: 'KeyA', keyCode: 229 }))).toBe('PROCESS')
+  })
+
+  it('hashes a key that names no letter or digit', () => {
+    expect(
+      hashKeyDown(keyDownEvent({ key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, metaKey: true, shiftKey: true })),
+    ).toBe(hashCommand({ key: 'ArrowDown', meta: true, shift: true }))
+  })
+})
+
+describe('handleGestureEnd', () => {
+  beforeEach(initStore)
+
+  // New Thought only chains into Outdent, so New Thought followed by Move Thought Up must not chain.
+  it('do not chain a command that the first command does not allow to follow it', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+        `,
+      }),
+      setCursor(['a']),
+    ])
+
+    // New Thought (rd) + Move Thought Up (udu)
+    handleGestureEnd({ sequence: 'rd' + 'udu', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - a`)
+  })
+
+  // https://github.com/cybersemics/em/issues/5874
+  it('chain Swap Parent after Select All rather than New Thought (above), whose gesture collapses into the same swipes', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+        `,
+      }),
+      setCursor(['x', 'a']),
+    ])
+
+    // Select All (ldr) + Swap Parent (ul)
+    handleGestureEnd({ sequence: 'ldr' + 'ul', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+    - x`)
+  })
+
+  // Select All (ldr) + Context View (ru) collapses the shared swipe into ldru, which was once an Archive alias.
+  // https://github.com/cybersemics/em/issues/6350
+  it('do not archive the cursor thought on Select All + Context View', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+          - c
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    handleGestureEnd({ sequence: 'ldru', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+  - b
+  - c`)
+  })
+})
+
+// Each pair below depends on its order: the first test leaves module state behind in commands.ts, and the second checks
+// that it did not reach it. The store is initialized and the fake clock installed once per describe, so no test
+// reinstalls the clock and discards what the last one left; the only thing between the two tests is the reset that
+// setupTests runs after every test.
+// https://github.com/cybersemics/em/issues/5247
+describe('isolation between tests', () => {
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+
+  describe('gesture menu timer', () => {
+    beforeAll(async () => {
+      await initStore()
+      // settle what initStore scheduled, so that the only timer counted is the gesture menu
+      await vi.runAllTimersAsync()
+    })
+
+    it('schedule the gesture menu and end without advancing the clock', () => {
+      handleGestureSegment({ gesture: 'r', sequence: 'r' })
+      expect(vi.getTimerCount()).toBe(1)
+    })
+
+    it('start the next test with no gesture menu pending', () => {
+      expect(vi.getTimerCount()).toBe(0)
+    })
+  })
+
+  describe('key command', () => {
+    beforeAll(() => initStore())
+
+    it('press Enter without releasing it', () => {
+      keyDown(new KeyboardEvent('keydown', { key: 'Enter' }))
+    })
+
+    it('do not treat input in the next test as the held Enter', () => {
+      const e = new InputEvent('beforeinput', { inputType: 'insertText', data: 'a', cancelable: true })
+      beforeInput(e)
+      expect(e.defaultPrevented).toBe(false)
+    })
+  })
+})
+
+describe('stubbed commands', () => {
+  /** Loads fresh copies of commands.ts and the store with testFlags.stubCommands set to the given stubs, by default one command bound to Cmd+K, since the global commands are read once when commands.ts loads. Returns the fresh commands module. */
+  const loadStubbed = async (
+    stubs: NonNullable<typeof testFlags.stubCommands> = [{ label: 'Stub', keyboard: { key: 'k', meta: true } }],
+  ) => {
+    // initStore in an earlier test leaves fake timers on, which stall the fresh initStore below
+    vi.useRealTimers()
+    vi.resetModules()
+    const { default: freshTestFlags } = await import('../e2e/testFlags')
+    freshTestFlags.stubCommands = stubs
+    const commands = await import('../commands')
+    const { default: initStore } = await import('../test-helpers/initStore')
+    await initStore()
+    return commands
+  }
+
+  afterEach(() => {
+    vi.resetModules()
+  })
+
+  it('list only the stubbed commands', async () => {
+    const commands = await loadStubbed()
+    expect(commands.globalCommands.map(command => command.label)).toEqual(['Stub'])
+  })
+
+  it('keep a registered command given by id', async () => {
+    const commands = await loadStubbed(['cancel', { label: 'Stub' }])
+    expect(commands.globalCommands.map(command => command.id)).toEqual(['cancel', 'Stub'])
+    expect(commands.globalCommands[0]).toBe(commands.commandById('cancel'))
+  })
+
+  it('run a stubbed command from its keyboard shortcut', async () => {
+    const commands = await loadStubbed()
+    const exec = vi.spyOn(commands.globalCommands[0], 'exec')
+    commands.keyDown(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
+    expect(exec).toHaveBeenCalledTimes(1)
+  })
+
+  it('do not run a registered command while the commands are stubbed', async () => {
+    const commands = await loadStubbed()
+    const exec = vi.spyOn(commands.commandById('settings'), 'exec')
+    // Settings (Cmd+,)
+    commands.keyDown(new KeyboardEvent('keydown', { key: ',', metaKey: true }))
+    expect(exec).not.toHaveBeenCalled()
+  })
+
+  it('find registered commands by id', async () => {
+    const commands = await loadStubbed()
+    expect(commands.commandById('newThought')?.id).toBe('newThought')
   })
 })

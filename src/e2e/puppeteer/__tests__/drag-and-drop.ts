@@ -1,18 +1,28 @@
 import path from 'path'
+import { KnownDevices } from 'puppeteer'
+import newThoughtCommand from '../../../commands/newThought'
+import { AlertText, TIMEOUT_LONG_PRESS_THOUGHT } from '../../../constants'
 import sleep from '../../../util/sleep'
 import configureSnapshots from '../configureSnapshots'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
+import deviceEmulation from '../helpers/deviceEmulation'
 import dragAndDropThought from '../helpers/dragAndDropThought'
 import exportThoughts from '../helpers/exportThoughts'
+import gesture from '../helpers/gesture'
 import getEditingText from '../helpers/getEditingText'
 import hideHUD from '../helpers/hideHUD'
+import longPressThought from '../helpers/longPressThought'
+import longPressWord from '../helpers/longPressWord'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
 import screenshot from '../helpers/screenshot'
+import scrollTo from '../helpers/scrollTo'
+import setSelection from '../helpers/setSelection'
 import simulateDragAndDrop from '../helpers/simulateDragAndDrop'
-import waitForAlertContent from '../helpers/waitForAlertContent'
+import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import withDebugLog from '../helpers/withDebugLog'
 import { page } from '../session'
 
 // TODO: Why do the uncle tests fail with the default threshold of 0.18?
@@ -109,6 +119,36 @@ describe('drag', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // https://github.com/cybersemics/em/issues/5229
+  it('cancels a drop on the dragged thought own position', async () => {
+    await paste(`
+      - aaa
+      - bbb
+      - ccc
+    `)
+
+    await clickThought('aaa')
+
+    // hover the drop target directly below aaa, i.e. aaa's own position
+    await dragAndDropThought('aaa', 'aaa', { hold: true, position: 'after' })
+
+    // release on the same drop target
+    await dragAndDropThought('aaa', 'aaa', { position: 'after', skipMouseDown: true })
+
+    const exported = await exportThoughts()
+    expect(exported).toBe(`
+- aaa
+- bbb
+- ccc
+`)
+
+    // moveThought throws "afterId must be null or a child of the destination context" if the no-op drop is not
+    // cancelled. The error escapes to the window and is shown in the error banner, and the outline above is unchanged
+    // either way, so also check that no banner is showing now that the drop has been processed.
+    const errorBanner = await page.evaluate(() => document.querySelector('[role="alert"]')?.textContent ?? null)
+    expect(errorBanner).toBeNull()
   })
 
   it('DropChild', async () => {
@@ -342,7 +382,7 @@ describe('drag', () => {
       showAlert: true,
     })
 
-    await waitForAlertContent('"d" moved to "a"')
+    await waitForAlert('"d" moved to "a"')
 
     const destinationLinkText = await page.$eval(
       '[data-testid=alert-content] [data-thought-link]',
@@ -356,6 +396,39 @@ describe('drag', () => {
 
     await page.click('[data-testid=alert-content] [data-thought-link]')
     expect(await getEditingText()).toBe('a')
+  })
+
+  // https://github.com/cybersemics/em/issues/5856
+  it('names an empty thought as empty thought in moved alert', async () => {
+    await paste(`
+      - a
+        - =pin
+          - true
+        -
+      -
+        - =pin
+          - true
+        - c
+    `)
+
+    await press('Escape')
+
+    // the empty thought under a is the first empty thought
+    await dragAndDropThought('', 'c', {
+      position: 'after',
+      showAlert: true,
+    })
+
+    await waitForAlert('moved to')
+
+    const alertText = await page.$eval('[data-testid=alert-content]', el => el.textContent)
+    expect(alertText).toBe('Empty thought moved to empty thought.')
+
+    const destinationLinkText = await page.$eval(
+      '[data-testid=alert-content] [data-thought-link]',
+      el => el.textContent,
+    )
+    expect(destinationLinkText).toBe('empty thought')
   })
 
   it('should allow dropping before first thought in table row', async () => {
@@ -376,6 +449,31 @@ describe('drag', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  it('holding the mouse on a bullet highlights it, ready to drag', async () => {
+    await paste('- a')
+    await waitForEditable('a')
+
+    // Only the bullet carries longPressProps on desktop — Thought gives them to the editable just when isTouch — so
+    // this is the whole of the mouse route into DragHold, and nothing else covered it.
+    const bullet = await page.$('[aria-label="bullet"]')
+    if (!bullet) throw new Error('Bullet not found.')
+    const boundingBox = await bullet.boundingBox()
+    if (!boundingBox) throw new Error('Bullet has no bounding box.')
+
+    await page.mouse.move(boundingBox.x + boundingBox.width / 2, boundingBox.y + boundingBox.height / 2)
+    await page.mouse.down()
+    // waitForFunction resolves to a JSHandle, so collapse it to a boolean rather than asserting on the handle
+    const highlighted = await page.waitForFunction(
+      (el: Element) => el.getAttribute('data-highlighted') === 'true',
+      { timeout: 5000 },
+      bullet,
+    )
+
+    await page.mouse.up()
+
+    expect(highlighted).toBeTruthy()
   })
 })
 
@@ -644,5 +742,364 @@ describe('hover expansion', () => {
     // Verify that all A's children (A1 and A2) are no longer visible (A has collapsed)
     await waitUntilElementNotVisible('A1')
     await waitUntilElementNotVisible('A2')
+  })
+})
+
+describe('mobile only', () => {
+  // Android, where the caret exemption is limited to an empty thought. On iOS Safari it covers every caret (#3763).
+  deviceEmulation.useForSuite(KnownDevices['Pixel 5'])
+
+  it('does not start a long press when the press lands on the caret of an empty thought', async () => {
+    // Records the Debug Log to diagnose an intermittent CI failure (#5762). Remove once the flake is fixed.
+    await withDebugLog(async () => {
+      await paste('- hello world')
+      const textEditable = await waitForEditable('hello world')
+      await gesture(newThoughtCommand)
+      const emptyEditable = (await waitForEditable('')).asElement()
+      if (!emptyEditable) throw new Error('Empty editable not found.')
+
+      const boundingBox = await emptyEditable.boundingBox()
+      if (!boundingBox) throw new Error('Editable has no bounding box.')
+
+      // An empty thought renders its caret at the start of its content, so the left inside edge is a press on it. The
+      // bullet overlaps the editable's first 2px and takes a touch there, which is a press on the bullet, not the caret.
+      await page.touchscreen.touchStart(boundingBox.x + 4, boundingBox.y + boundingBox.height / 2)
+      // A long press that must NOT happen offers nothing to wait for, so hold well past the delay that would start one.
+      await sleep(TIMEOUT_LONG_PRESS_THOUGHT * 2)
+      // Read the highlight while the finger is still down; releasing clears it and would pass either way.
+      const highlighted = await emptyEditable.evaluate(el =>
+        el.parentElement
+          ?.closest('[aria-label="thought-container"]')
+          ?.querySelector('[aria-label="bullet"]')
+          ?.getAttribute('data-highlighted'),
+      )
+      await page.touchscreen.touchEnd()
+
+      expect(highlighted).not.toBe('true')
+
+      // The same press on the caret of a thought with text still starts a long press, since a long press there selects
+      // a word and the menu is reachable that way. longPressThought throws if the bullet never highlights.
+      await clickThought('hello world')
+      // Focus the editable before selecting, otherwise the browser discards the selection on a
+      // non-focused contenteditable under mobile emulation.
+      await page.evaluate(() =>
+        (document.querySelector('[data-editing=true] [data-editable]') as HTMLElement | null)?.focus(),
+      )
+      await setSelection(0, 0)
+      await longPressThought(textEditable, { edge: 'left' })
+    })
+  })
+
+  // https://github.com/cybersemics/em/issues/5976
+  it('long press on a word in the thought text starts drag-and-drop instead of selecting the word', async () => {
+    await paste(`
+      - Second thought with several words in it
+      - Third thought here
+    `)
+    const source = await waitForEditable('Second thought with several words in it')
+    const target = await waitForEditable('Third thought here')
+
+    const finger = await longPressWord(source, 'thought')
+
+    // read while the finger is still down, when the native word selection would be shown
+    const selectedText = await page.evaluate(() => window.getSelection()?.toString())
+    expect(selectedText).toBe('')
+
+    const targetBox = await target.asElement()?.boundingBox()
+    if (!targetBox) throw new Error('Target thought has no bounding box.')
+    const steps = 10
+    for (let i = 1; i <= steps; i++) {
+      await page.touchscreen.touchMove(
+        finger.x + ((targetBox.x + 20 - finger.x) * i) / steps,
+        finger.y + ((targetBox.y + targetBox.height / 2 - finger.y) * i) / steps,
+      )
+    }
+
+    await page.waitForSelector('body[data-drag-in-progress="true"]', { timeout: 5000 }).catch(async () => {
+      const dragHold = await page.evaluate(() => document.body.dataset.dragHold)
+      throw new Error(`Drag-and-drop did not start when the finger moved (data-drag-hold="${dragHold}").`)
+    })
+    await page.touchscreen.touchEnd()
+  })
+})
+
+describe('scroll at edge', () => {
+  deviceEmulation.useForSuite(KnownDevices['iPhone 15 Pro'])
+
+  // https://github.com/cybersemics/em/issues/6281
+  it('keeps dragging while the page scrolls at the bottom edge, and stops scrolling when the finger leaves the edge', async () => {
+    await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
+    await waitForEditable('40')
+    await page.evaluate(() => window.scrollTo(0, 0))
+
+    const source = await waitForEditable('3')
+    const box = await source.asElement()?.boundingBox()
+    if (!box) throw new Error('Thought 3 has no bounding box.')
+    const x = box.x + 1
+    const y = box.y + box.height / 2
+
+    await page.touchscreen.touchStart(x, y)
+
+    // A finger on iOS Safari drifts a pixel or two while it is held, and Safari delivers each of those moves. Chromium
+    // suppresses every move within its own touch slop, so Puppeteer cannot send one. Dispatch it on the page instead.
+    await page.evaluate(
+      ({ x, y }) => {
+        const target = document.elementFromPoint(x, y)!
+        const touch = new Touch({ identifier: 0, target, clientX: x, clientY: y + 2 })
+        target.dispatchEvent(
+          new TouchEvent('touchmove', {
+            touches: [touch],
+            targetTouches: [touch],
+            changedTouches: [touch],
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      },
+      { x, y },
+    )
+
+    await page.waitForSelector('body[data-drag-hold="true"]', { timeout: 5000 })
+
+    const { innerHeight, scrollYStart } = await page.evaluate(() => ({
+      innerHeight: window.innerHeight,
+      scrollYStart: window.scrollY,
+    }))
+
+    // drag to the bottom edge until the page scrolls
+    const steps = 10
+    const edgeY = innerHeight - 20
+    for (let i = 1; i <= steps; i++) {
+      await page.touchscreen.touchMove(x, y + ((edgeY - y) * i) / steps)
+    }
+    await page.waitForFunction(scrollYStart => window.scrollY > scrollYStart + 50, { timeout: 5000 }, scrollYStart)
+
+    // drag back to the middle of the screen
+    const middleY = innerHeight / 2
+    for (let i = 1; i <= steps; i++) {
+      await page.touchscreen.touchMove(x, edgeY + ((middleY - edgeY) * i) / steps)
+    }
+
+    const dragInProgress = await page.evaluate(() => document.body.dataset.dragInProgress)
+
+    // Measure the scroll over a few frames with the finger held still away from the edge.
+    const scrolled = await page.evaluate(async () => {
+      const before = window.scrollY
+      for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+      return window.scrollY - before
+    })
+
+    await page.touchscreen.touchEnd()
+
+    expect(dragInProgress).toBe('true')
+    expect(scrolled).toBe(0)
+  })
+
+  // https://github.com/cybersemics/em/issues/6281
+  it('keeps dragging while the page scrolls at the bottom edge when the moves that start the drag cannot be cancelled', async () => {
+    await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
+    await waitForEditable('40')
+    await page.evaluate(() => window.scrollTo(0, 0))
+
+    const source = await waitForEditable('3')
+    const box = await source.asElement()?.boundingBox()
+    if (!box) throw new Error('Thought 3 has no bounding box.')
+    const x = box.x + 1
+    const y = box.y + box.height / 2
+
+    await page.touchscreen.touchStart(x, y)
+
+    // iOS Safari delivers the small moves of a held finger, and when the finger then moves quickly as the drag begins,
+    // it can deliver those moves as non-cancelable. Puppeteer sends neither: Chromium suppresses every move within its
+    // own touch slop, and every move it sends is cancelable. Dispatch them on the page instead.
+    /** Dispatches a touchmove of the held finger to a given y position. */
+    const dispatchTouchMove = (moveY: number, cancelable: boolean) =>
+      page.evaluate(
+        ({ x, y, moveY, cancelable }) => {
+          const target = document.elementFromPoint(x, y)!
+          const touch = new Touch({ identifier: 0, target, clientX: x, clientY: moveY })
+          target.dispatchEvent(
+            new TouchEvent('touchmove', {
+              touches: [touch],
+              targetTouches: [touch],
+              changedTouches: [touch],
+              bubbles: true,
+              cancelable,
+            }),
+          )
+        },
+        { x, y, moveY, cancelable },
+      )
+
+    await dispatchTouchMove(y + 2, true)
+    await page.waitForSelector('body[data-drag-hold="true"]', { timeout: 5000 })
+
+    const { innerHeight, scrollYStart } = await page.evaluate(() => ({
+      innerHeight: window.innerHeight,
+      scrollYStart: window.scrollY,
+    }))
+
+    // drag quickly to the bottom edge until the page scrolls
+    await dispatchTouchMove((y + innerHeight) / 2, false)
+    await dispatchTouchMove(innerHeight - 20, false)
+    await page.waitForFunction(scrollYStart => window.scrollY > scrollYStart + 50, { timeout: 5000 }, scrollYStart)
+
+    const dragInProgress = await page.evaluate(() => document.body.dataset.dragInProgress)
+
+    await page.touchscreen.touchEnd()
+
+    expect(dragInProgress).toBe('true')
+  })
+
+  // https://github.com/cybersemics/em/issues/6281
+  it('moves the drop target onto the thoughts that scroll under a finger held still on the alert at the bottom edge', async () => {
+    await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
+    await waitForEditable('40')
+    await page.evaluate(() => window.scrollTo(0, 0))
+
+    const source = await waitForEditable('1')
+    const box = await source.asElement()?.boundingBox()
+    if (!box) throw new Error('Thought 1 has no bounding box.')
+    const x = box.x + 1
+    const y = box.y + box.height / 2
+
+    await page.touchscreen.touchStart(x, y)
+
+    // A finger on iOS Safari drifts a pixel or two while it is held, and Safari delivers each of those moves. Chromium
+    // suppresses every move within its own touch slop, so Puppeteer cannot send one. Dispatch it on the page instead.
+    await page.evaluate(
+      ({ x, y }) => {
+        const target = document.elementFromPoint(x, y)!
+        const touch = new Touch({ identifier: 0, target, clientX: x, clientY: y + 2 })
+        target.dispatchEvent(
+          new TouchEvent('touchmove', {
+            touches: [touch],
+            targetTouches: [touch],
+            changedTouches: [touch],
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      },
+      { x, y },
+    )
+
+    await waitForAlert(AlertText.DragAndDrop)
+
+    // drag quickly onto the alert at the bottom edge, and hold the finger still there
+    const innerHeight = await page.evaluate(() => window.innerHeight)
+    const edgeY = innerHeight - 40
+    await page.touchscreen.touchMove(x, (y + edgeY) / 2)
+    await page.touchscreen.touchMove(x, edgeY)
+
+    /** Returns the text of the thought that is the drop target, if any. */
+    const dropTarget = () =>
+      page.evaluate(() => document.querySelector('[data-drop-over="true"] [data-editable]')?.textContent ?? null)
+
+    // wait for a drop target, then for the page to scroll a few thoughts further under the finger
+    await page.waitForSelector('[data-drop-over="true"] [data-editable]', { timeout: 5000 })
+    const dropTargetBefore = await dropTarget()
+    const scrollYBefore = await page.evaluate(() => window.scrollY)
+    await page.waitForFunction(scrollYBefore => window.scrollY > scrollYBefore + 150, { timeout: 5000 }, scrollYBefore)
+    const dropTargetAfter = await dropTarget()
+
+    await page.touchscreen.touchEnd()
+
+    expect(dropTargetBefore).not.toBeNull()
+    expect(dropTargetAfter).not.toBeNull()
+    expect(dropTargetAfter).not.toBe(dropTargetBefore)
+  })
+
+  it('shows the drop hover above the alert while the finger is held on the alert', async () => {
+    await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
+    await waitForEditable('40')
+    await page.evaluate(() => window.scrollTo(0, 0))
+
+    const source = await waitForEditable('1')
+    const box = await source.asElement()?.boundingBox()
+    if (!box) throw new Error('Thought 1 has no bounding box.')
+    const x = box.x + 1
+    const y = box.y + box.height / 2
+
+    await page.touchscreen.touchStart(x, y)
+
+    // A finger on iOS Safari drifts a pixel or two while it is held, and Safari delivers each of those moves. Chromium
+    // suppresses every move within its own touch slop, so Puppeteer cannot send one. Dispatch it on the page instead.
+    await page.evaluate(
+      ({ x, y }) => {
+        const target = document.elementFromPoint(x, y)!
+        const touch = new Touch({ identifier: 0, target, clientX: x, clientY: y + 2 })
+        target.dispatchEvent(
+          new TouchEvent('touchmove', {
+            touches: [touch],
+            targetTouches: [touch],
+            changedTouches: [touch],
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      },
+      { x, y },
+    )
+
+    await waitForAlert(AlertText.DragAndDrop)
+
+    // drag quickly onto the alert at the bottom edge, and hold the finger still there
+    const innerHeight = await page.evaluate(() => window.innerHeight)
+    const edgeY = innerHeight - 40
+    await page.touchscreen.touchMove(x, (y + edgeY) / 2)
+    await page.touchscreen.touchMove(x, edgeY)
+
+    // Wait for the page to scroll, then measure the drop hover and the alert in the same frame.
+    const scrollYBefore = await page.evaluate(() => window.scrollY)
+    await page.waitForFunction(scrollYBefore => window.scrollY > scrollYBefore + 150, { timeout: 5000 }, scrollYBefore)
+    await page.waitForSelector('[data-testid="drop-hover"]', { timeout: 5000 })
+    const { dropHoverBottom, alertTop } = await page.evaluate(() => {
+      const alert = document.querySelector('[data-testid="alert-content"]')!.closest('[data-drop-above]')!
+      return {
+        dropHoverBottom: document.querySelector('[data-testid="drop-hover"]')!.getBoundingClientRect().bottom,
+        alertTop: alert.getBoundingClientRect().top,
+      }
+    })
+
+    await page.touchscreen.touchEnd()
+
+    expect(dropHoverBottom).toBeLessThanOrEqual(alertTop)
+  })
+  // https://github.com/cybersemics/em/issues/6281
+  it('stops edge scrolling when the dragged thought enters the quick-delete gutter', async () => {
+    await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
+    await waitForEditable('40')
+    await scrollTo(0)
+
+    const source = await waitForEditable('3')
+    const box = await source.asElement()?.boundingBox()
+    if (!box) throw new Error('Thought 3 has no bounding box.')
+    const y = box.y + box.height / 2
+    const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+    const xGutter = width - 12
+    const edgeY = height - 64
+    const finger = await page.touchscreen.touchStart(box.x + 4, y)
+
+    try {
+      await waitForAlert(AlertText.DragAndDrop)
+      await finger.move(width / 2, height / 2)
+      const start = await page.evaluate(() => scrollY)
+      await finger.move(width / 2, edgeY)
+      await page.waitForFunction(start => scrollY >= start + 35, {}, start)
+
+      await finger.move(xGutter, edgeY)
+      await waitForAlert('Drop to delete 3')
+      await finger.move(xGutter, height / 2)
+
+      const scrolled = await page.evaluate(async () => {
+        const before = scrollY
+        for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+        return scrollY - before
+      })
+      expect(scrolled).toBe(0)
+    } finally {
+      await finger.end()
+    }
   })
 })

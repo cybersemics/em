@@ -16,9 +16,12 @@ import getStyle from '../selectors/getStyle'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import store from '../stores/app'
+import equalPath from '../util/equalPath'
+import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isDescendantPath from '../util/isDescendantPath'
 import once from '../util/once'
+import parentOf from '../util/parentOf'
 import NoOtherContexts from './NoOtherContexts'
 import Thought from './Thought'
 
@@ -60,8 +63,13 @@ const Subthought = ({
   const thought = useSelector(state => getThoughtById(state, head(simplePath)), shallowEqual)
   // Cache the thought HTML before it is deleted so that we can animate on unmount
   const cachedThoughtHtmlRef = useCachedThoughtHtml({ thought, elementRef: ref })
+  // Only show the placeholder when the thought is expanded, since linearizeTree does not render the context view of a collapsed thought.
   const noOtherContexts = useSelector(
-    state => thought && isContextViewActive(state, simplePath) && getContexts(state, thought.value).length <= 1,
+    state =>
+      thought &&
+      (!!state.expanded[hashPath(path)] || equalPath(state.expandHoverDownPath, path)) &&
+      isContextViewActive(state, simplePath) &&
+      getContexts(state, thought.value).length <= 1,
   )
   const grandparentId = simplePath[simplePath.length - 3]
   const isVisible = autofocus === 'show' || autofocus === 'dim'
@@ -85,6 +93,8 @@ const Subthought = ({
     state => state.lastUndoableActionType === 'splitThought' && state.cursor && head(state.cursor) === head(simplePath),
   )
   const hideBullet = useSelector(state => {
+    // A context view entry is rendered in place of its context, so the =children/=bullet of its real parent must not hide its bullet.
+    if (isContextViewActive(state, parentOf(path))) return false
     const hideBulletsChildren = attributeEquals(state, childrenAttributeId, '=bullet', 'None')
     if (hideBulletsChildren) return true
     const hideBulletsGrandchildren =

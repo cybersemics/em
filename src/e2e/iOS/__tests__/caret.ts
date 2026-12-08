@@ -4,6 +4,7 @@
  */
 import gestures from '../../../test-helpers/gestures'
 import clickThought from '../helpers/clickThought'
+import disableTransitions from '../helpers/disableTransitions'
 import editThought from '../helpers/editThought'
 import gesture from '../helpers/gesture'
 import getEditable from '../helpers/getEditable'
@@ -12,11 +13,33 @@ import getElementRectByScreen from '../helpers/getElementRectByScreen'
 import getSelection from '../helpers/getSelection'
 import hideKeyboardByTappingDone from '../helpers/hideKeyboardByTappingDone'
 import isKeyboardShown from '../helpers/isKeyboardShown'
+import keyboard from '../helpers/keyboard'
 import newThought from '../helpers/newThought'
 import paste from '../helpers/paste'
+import scrubSpaceBar from '../helpers/scrubSpaceBar'
+import setFontSize from '../helpers/setFontSize'
+import setSelection from '../helpers/setSelection'
+import showEditMenu from '../helpers/showEditMenu'
 import tap from '../helpers/tap'
+import tapEditMenuItem from '../helpers/tapEditMenuItem'
+import waitForCaretOffset from '../helpers/waitForCaretOffset'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForElement from '../helpers/waitForElement'
 import waitUntil from '../helpers/waitUntil'
+
+/** Returns the caret's plain-text offset within the element, counted across any nested nodes, or null if the caret is not in it. Mirrors selection.offsetFromNode, which browser.execute cannot import. */
+const getCaretOffsetIn = (element: WebdriverIO.Element) =>
+  browser.execute(el => {
+    const selection = window.getSelection()
+    if (!selection?.focusNode || !el.contains(selection.focusNode)) return null
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.setEnd(selection.focusNode, selection.focusOffset)
+    return range.toString().length
+  }, element)
+
+/** Returns the element's text content. Read in the page, since Safari's WebDriver does not implement getProperty. */
+const getTextContent = (element: WebdriverIO.Element) => browser.execute(el => el.textContent, element)
 
 // tests succeeds individually, but fails when there are too many tests running in parallel
 // https://github.com/cybersemics/em/issues/1475
@@ -28,7 +51,7 @@ describe('Caret', () => {
     await hideKeyboardByTappingDone()
 
     const editableNodeHandle = await waitForEditable('foo')
-    await tap(editableNodeHandle, { y: 60 })
+    await tap(editableNodeHandle)
 
     await waitUntil(isKeyboardShown)
     const selectionTextContent = await getSelection().focusNode?.textContent
@@ -40,7 +63,7 @@ describe('Caret', () => {
     await newThought('bar', { insertNewSubthought: true })
 
     const editableNodeHandle = await waitForEditable('foo')
-    await tap(editableNodeHandle, { y: 60 })
+    await tap(editableNodeHandle)
 
     await waitUntil(async () => (await getEditingText()) === 'foo')
     const selectionTextContent = await getSelection().focusNode?.textContent
@@ -71,7 +94,7 @@ describe('Caret', () => {
     await newThought('d', { insertNewSubthought: true })
 
     const editableNodeHandle = await waitForEditable('c')
-    await tap(editableNodeHandle, { y: 60 })
+    await tap(editableNodeHandle)
     await waitUntil(async () => (await getEditingText()) === 'c')
 
     const selectionTextContent = await getSelection().focusNode?.textContent
@@ -91,7 +114,7 @@ describe('Caret', () => {
     await clickThought('c')
 
     const editableNodeHandle = await waitForEditable('d')
-    await tap(editableNodeHandle, { y: 60 })
+    await tap(editableNodeHandle)
     await waitUntil(async () => (await getEditingText()) !== 'c')
 
     const editingText = await getEditingText()
@@ -111,11 +134,105 @@ describe('Caret', () => {
     await clickThought('c')
 
     const editableNodeHandle = await waitForEditable('d')
-    await tap(editableNodeHandle, { y: 60 })
+    await tap(editableNodeHandle)
 
     await waitUntil(async () => (await getEditingText()) === 'd')
     const selectionTextContent = await getSelection().focusNode?.textContent
     expect(selectionTextContent).toBe('d')
+  })
+
+  // #3276: The virtual keyboard's trackpad (long press the space bar) moves the caret by hit-testing a point
+  // that follows the finger across the whole document, not by walking the focused editing host, so any thought
+  // that is an editing host can capture the caret mid-drag. Does not reproduce in the Simulator, which keeps
+  // the caret in its editing host; a real device drags it out on the pinned iOS as readily as on a current one.
+  it('a caret scrubbed past the left edge stays in the cursor thought (#3276)', async () => {
+    await newThought()
+    await paste(
+      [''],
+      `
+    - a
+      - b
+        - c
+          - d
+        - e`,
+    )
+
+    // the issue reports a smaller font makes it easier to trigger, the rows sitting closer together
+    await setFontSize(16)
+
+    // the cursor must be deep enough that moving it up collapses a subtree, which is what moves the thoughts
+    // under the finger and lets the caret keep walking
+    await clickThought('a')
+    await clickThought('b')
+    await clickThought('c')
+
+    const editable = await waitForEditable('d')
+    await tap(editable)
+    await tap(editable)
+    await waitUntil(isKeyboardShown)
+
+    await scrubSpaceBar(-6)
+
+    // unfixed, the cursor walks to an ancestor, the selection is left nowhere, and the keyboard stays up over
+    // a thought that can no longer be typed into
+    expect(await getEditingText()).toBe('d')
+    expect(await getSelection().focusNode?.textContent).toBe('d')
+    expect(await isKeyboardShown()).toBeTruthy()
+
+    await keyboard.type('123')
+    // The caret was restored at the start of the thought
+    expect(await getEditingText()).toBe('123d')
+  })
+
+  // The same hit test escapes a note without any drag: a note is short enough that the point lands outside it
+  // as soon as the space bar is held, and it leaves from the end, where the note abuts the parent thought.
+  it('a caret scrubbed in a note stays in the note (#3276)', async () => {
+    // The note slides into place after the paste, and a tap aimed at it mid-slide lands on the parent thought.
+    await disableTransitions()
+    // Import the thoughts before the keyboard opens. Opening it first, e.g. with newThought, lets Safari scroll the page,
+    // so the cursor scroll that follows the import moves the note while it is being tapped.
+    await paste(`
+    - a
+      - =note
+        - A`)
+
+    const note = await waitForElement('[aria-label="note-editable"]')
+    await tap(note)
+    await waitUntil(isKeyboardShown)
+
+    // zero steps: holding the space bar is the whole gesture
+    await scrubSpaceBar(0)
+
+    // unfixed, the selection is left nowhere with the keyboard still up
+    expect(await getSelection().focusNode?.textContent).toBe('A')
+    expect(await getSelection().focusOffset).toBe(1)
+    expect(await isKeyboardShown()).toBeTruthy()
+  })
+
+  // https://github.com/cybersemics/em/issues/3828
+  it('a caret pasted into the middle of a note stays after the pasted text', async () => {
+    await disableTransitions()
+    await paste(`
+    - Lorem Ipsum Dolor Sit Amet
+      - =note
+        - Sed tortor nunc`)
+
+    await tap(await waitForEditable('Lorem Ipsum Dolor Sit Amet'), { pointerType: 'touch' })
+    await setSelection('Lorem '.length, 'Lorem Ipsum'.length)
+    await showEditMenu()
+    await tapEditMenuItem('Copy')
+
+    // The first tap places the caret between "Sed " and "tortor", the second raises the edit menu on it.
+    const note = await waitForElement('[aria-label="note-editable"]')
+    await tap(note, { pointerType: 'touch', offset: 'Sed '.length })
+    await waitUntil(isKeyboardShown)
+    await tap(note, { pointerType: 'touch', offset: 'Sed '.length })
+    await tapEditMenuItem('Paste')
+
+    await waitUntil(async () => (await getTextContent(note)) !== 'Sed tortor nunc')
+    expect(await getTextContent(note)).toBe('Sed Ipsumtortor nunc')
+    // measure the caret relative to the whole note, since the paste may leave the caret in a text node nested in it
+    expect(await getCaretOffsetIn(note)).toBe('Sed Ipsum'.length)
   })
 
   it.skip('Tap empty content while keyboard up', async () => {
@@ -131,7 +248,7 @@ describe('Caret', () => {
     await clickThought('c')
 
     const editableNodeHandleD = await waitForEditable('d')
-    await tap(editableNodeHandleD, { y: 200 })
+    await tap(editableNodeHandleD, { y: 140 })
 
     // Wait until cursor change
     await waitUntil(async () => (await getEditingText()) === 'b')
@@ -154,7 +271,7 @@ describe('Caret', () => {
     await hideKeyboardByTappingDone()
 
     const editableNodeHandleD = await waitForEditable('d')
-    await tap(editableNodeHandleD, { y: 200 })
+    await tap(editableNodeHandleD, { y: 140 })
 
     // Wait until cursor change
     await waitUntil(async () => (await getEditingText()) === 'b')
@@ -175,7 +292,7 @@ describe('Caret', () => {
       segmentLength: elementRect.width,
     })
 
-    await tap(editableNodeHandle, { y: 60 })
+    await tap(editableNodeHandle)
 
     const editingText = await getEditingText()
     expect(editingText).toBe('foo')
@@ -262,7 +379,9 @@ describe('Caret', () => {
     await newThought('Hello')
 
     const editable = await waitForEditable('Hello')
-    await browser.execute(() => window.scrollTo(0, 0))
+    // Deliberately no scrollTo(0, 0): the keyboard makes Safari scroll the document so that scrollY tracks
+    // visualViewport.offsetTop, and forcing scrollY back to 0 leaves the two desynchronised, which shifts the
+    // page-to-screen offset by offsetTop and lands the tap below the thought.
     const rect = await getElementRectByScreen(editable)
 
     // Prime with a tap on the thought's center + keyboard dismissal. Priming while
@@ -286,6 +405,7 @@ describe('Caret', () => {
         ],
       },
     ])
+
     await hideKeyboardByTappingDone()
 
     // Cursor Back (swipe right) to set the cursor to null, so that "Hello" becomes a non-cursor thought.
@@ -325,5 +445,23 @@ describe('Caret', () => {
 
     // A non-cursor thought must not open the virtual keyboard.
     expect(keyboard).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/4220
+  it('Tap moves the caret to a word a few characters away', async () => {
+    const value = 'Hello beautiful people in the world'
+    await newThought(value)
+    const editable = await waitForEditable(value)
+    await waitUntil(isKeyboardShown)
+
+    // place the caret before "the"
+    const offsetBeforeThe = 'Hello beautiful people in '.length
+    await tap(editable, { offset: offsetBeforeThe, pointerType: 'touch' })
+    await waitForCaretOffset(offsetBeforeThe)
+
+    // tap the "i" of "in", four characters to the left of the caret
+    const offsetBeforeIn = 'Hello beautiful people '.length
+    await tap(editable, { offset: offsetBeforeIn, pointerType: 'touch' })
+    await waitForCaretOffset(offsetBeforeIn)
   })
 })

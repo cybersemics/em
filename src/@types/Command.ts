@@ -9,6 +9,7 @@ import Key from './Key'
 import MulticursorFilter from './MulticursorFilter'
 import Path from './Path'
 import State from './State'
+import SystemMenu from './SystemMenu'
 
 /** A command that the user initiates via keyboard, gesture, toolbar, or Command Universe. When creating a new command, carefully think through all the properties that are appropriate. */
 interface Command {
@@ -24,7 +25,13 @@ interface Command {
     dispatch: Dispatch,
     getState: () => State,
     e: Event | GestureResponderEvent | KeyboardEvent | React.MouseEvent | React.TouchEvent | React.ClipboardEvent,
-    { type, keyboardIndex }: { type: CommandType; keyboardIndex?: number },
+    {
+      type,
+      keyboardIndex,
+    }: {
+      type: CommandType
+      keyboardIndex?: number
+    },
   ) => void | Promise<void>
 
   /** Short label. */
@@ -39,7 +46,7 @@ interface Command {
     | boolean
     | {
         /** Optional override for executing the command for multiple cursors. */
-        execMulticursor?: (cursors: Path[], dispatch: Dispatch, getState: () => State) => void
+        execMulticursor?: (cursors: Path[], dispatch: Dispatch, getState: () => State) => void | Promise<void>
         /** A callback that is invoked when the command finishes executing for all filtered multicursors. */
         onComplete?: (filteredCursors: Path[], dispatch: Dispatch, getState: () => State) => void
         /** Prevent the cursor from being set back at the end of the command execution. */
@@ -48,6 +55,10 @@ interface Command {
         reverse?: boolean
         /** Clear the multicursor after the command is executed. */
         clearMulticursor?: boolean
+        /** Toggle every selected thought in the same direction, based on isActive evaluated for each thought on its own: if the command is active on all of them, execute it on all of them (toggling them off); otherwise execute it only on the ones it is not active on (toggling them on). Requires isActive. */
+        toggle?: boolean
+        /** Replace the selection with the thoughts that the command moved the cursor to, i.e. the thoughts it created. Each execution that leaves the cursor on a different thought than the one it was given contributes one, so a selected thought that the command skipped contributes none. If fewer than two thoughts were created, the selection is cleared instead, so that the command ends the same way it does without a multiselect. */
+        selectNewCursors?: boolean
         /**
          * Filter the cursors before executing the command.
          *
@@ -74,6 +85,9 @@ interface Command {
 
   /** A description of what the command does whnn it is in an inverse state. */
   descriptionInverse?: string | ((state: State) => string)
+
+  /** A richer description shown on the command detail page in Command Universe. Supports JSX for links, formatting and embedded components. */
+  longDescription?: React.ReactNode
 
   /** A function that returns an error message if the command should indicate an error. */
   error?: (state: State) => string | null
@@ -132,11 +146,20 @@ interface Command {
   /** When true, renders the gesture with rounded corners in the GestureDiagram. */
   rounded?: boolean
 
+  /** The top level menu of the desktop app's system menu bar that lists the command, with its keyboard shortcut as the accelerator. A command without one is not in the system menu. See desktop/menu.json, which is generated from it with `yarn tauri:menu`. */
+  systemMenu?: SystemMenu
+
   /** When true, hides the title for this command when shown in panels. */
   hideTitleInPanels?: boolean
 
   /** Return true if the given command's gesture can be chained after the current command's gesture without lifting the finger to execute one after another. For example, after entering the gesture for Select All, all of the multicursor commands can be executed by continuing with their gesture. */
   isChainable?: (command: Command) => boolean
+
+  /** For a chainable command, the state that the command leaves behind, as a pure function of the state before it runs. The gesture menu previews a chain before the first command has run, so the chain checks the second command's canExecute against this state. Omit when the command does not change whether the second command can run. A chain does not run a command that isActive, so neither is this applied then. */
+  chainedState?: (state: State) => State
+
+  /** For a chainable command, runs after the second command of the chain, inside the chain's command transaction. */
+  afterChain?: (dispatch: Dispatch) => void
 }
 
 export default Command

@@ -266,6 +266,7 @@ describe('render', () => {
             - =bullet
               - Ordered
           - a
+          - =custom
           - b
           - c
       `,
@@ -281,6 +282,14 @@ describe('render', () => {
     // the ordered children should not render a leaf bullet glyph
     const leaves = document.querySelectorAll('[data-bullet="leaf"]')
     expect(leaves.length).toBe(0)
+
+    await dispatch(toggleHiddenThoughts())
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // Visible attributes before and between ordinary siblings must not consume an ordinal.
+    expect(await findThoughtByText('=custom')).toBeInTheDocument()
+    const orderedWithAttributes = document.querySelectorAll('[data-bullet="ordered"]')
+    expect(Array.from(orderedWithAttributes).map(el => el.textContent)).toEqual(['1.', '2.', '3.'])
   })
 
   it('render a lettered glyph instead of a bullet for =children/=bullet/Alpha', async () => {
@@ -307,6 +316,62 @@ describe('render', () => {
     // the lettered children should not render a leaf bullet glyph
     const leaves = document.querySelectorAll('[data-bullet="leaf"]')
     expect(leaves.length).toBe(0)
+  })
+
+  // https://github.com/cybersemics/em/issues/4956
+  it('do not apply =children/=bullet to context view entries', async () => {
+    await dispatch([
+      importText({
+        text: `
+        - a
+          - m
+            - x
+        - b
+          - =children
+            - =bullet
+              - Ordered
+          - c
+            - m
+              - y
+      `,
+      }),
+      setCursor(['a', 'm']),
+      toggleContextView(),
+    ])
+
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // c is a context of m, so b's =children/=bullet/Ordered should not number it
+    const ordered = document.querySelectorAll('[data-bullet="ordered"]')
+    expect(ordered.length).toBe(0)
+  })
+
+  // https://github.com/cybersemics/em/issues/4956
+  it('do not apply =children/=bullet/None to context view entries', async () => {
+    await dispatch([
+      importText({
+        text: `
+        - a
+          - m
+            - x
+        - b
+          - =children
+            - =bullet
+              - None
+          - c
+            - m
+              - y
+      `,
+      }),
+      setCursor(['a', 'm']),
+      toggleContextView(),
+    ])
+
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // c is a context of m, so b's =children/=bullet/None should not hide its bullet
+    const path = hashPath(contextToPath(store.getState(), ['a', 'm', 'c']))
+    expect(document.querySelector(`[data-testid="bullet-${path}"]`)).toBeInTheDocument()
   })
 })
 

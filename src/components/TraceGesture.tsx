@@ -6,8 +6,8 @@ import { gestureString, globalCommands } from '../commands'
 import { GESTURE_GLOW_BLUR, Settings, noop } from '../constants'
 import getUserSetting from '../selectors/getUserSetting'
 import themeColors from '../selectors/themeColors'
-import gestureStore from '../stores/gesture'
-import viewportStore from '../stores/viewport'
+import gestureStore from '../stores/gestureStore'
+import viewportStore from '../stores/viewportStore'
 import isInGestureZone from '../util/isInGestureZone'
 
 interface TraceGestureProps {
@@ -18,12 +18,25 @@ interface TraceGestureProps {
 
 type SignaturePadEventType = 'beginStroke' | 'endStroke' | 'beforeUpdateStroke' | 'afterUpdateStroke'
 
+/** The point that SignaturePad draws, converted from a touch or pointer event. */
+interface SignatureEvent {
+  event: Event
+  type: string
+  x: number
+  y: number
+  pressure: number
+}
+
 /** Overriden SignaturePad ref to provide access to private members. Dangerous! Will break if SignaturePad internals change. Necessary to clear the canvas and apply drop shadow glow effect to signature. */
 interface SignaturePadOverride {
   _handleTouchStart: (e: TouchEvent) => void
   _handleTouchMove: (e: TouchEvent) => void
   _handleTouchEnd: (e: TouchEvent) => void
+  _handleTouchCancel: (e: TouchEvent) => void
   _handlePointerMove: (e: PointerEvent) => void
+  _drawingStroke: boolean
+  _strokeMoveUpdate: (event: SignatureEvent) => void
+  _strokeEnd: (event: SignatureEvent, shouldUpdate?: boolean) => void
   _ctx: CanvasRenderingContext2D
   addEventListener: (event: SignaturePadEventType, listener: (e: Event) => void) => void
   canvas: HTMLCanvasElement
@@ -54,6 +67,8 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
   const innerHeight = viewportStore.useSelector(state => state.innerHeight)
   const innerWidth = viewportStore.useSelector(state => state.innerWidth)
   const signaturePadRef = useRef<SignaturePad | null>(null)
+  // the identifier of the first finger of the touch, which is the only finger that is traced
+  const touchIdentifierRef = useRef<number | null>(null)
 
   // Clear the signature pad when the stroke starts.
   // This is easier than clearing when the stroke ends where we would have to account for the fade timeout.
@@ -69,17 +84,17 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
     signaturePad._ctx.shadowColor = colors.highlight
     signaturePad._ctx.shadowOffsetX = 0
     signaturePad._ctx.shadowOffsetY = 0
-    signaturePad._ctx.shadowBlur = GESTURE_GLOW_BLUR
+    // shadowBlur is in canvas pixels and ignores the transform, so the glow is multiplied by the canvas's current scale.
+    // SignaturePad's scaleCanvas sets that scale to the device pixel ratio.
+    signaturePad._ctx.shadowBlur = GESTURE_GLOW_BLUR * signaturePad._ctx.getTransform().a
   }, [colors])
 
-  // Resize the signature pad when the screen orientation changes.
+  // Resize the canvas when the viewport changes, e.g. on rotation or when the Safari toolbar collapses.
+  // SignaturePad's handleResize must be the only code that sizes the canvas. It sizes it at the device pixel ratio,
+  // and a second writer at another ratio would change how wide the glow renders from one stroke to the next.
+  // SignaturePad is given both width and height, so it does not resize on its own window resize listener.
   useEffect(() => {
-    if (!signaturePadRef.current) return
-
-    const signaturePad = signaturePadRef.current['signaturePad'] as SignaturePadOverride
-
-    signaturePad.canvas.width = innerWidth
-    signaturePad.canvas.height = innerHeight
+    signaturePadRef.current?.handleResize()
   }, [innerHeight, innerWidth])
 
   /** Disable signaturePad’s preventDefault on move events since newer version of signaturePad breaks iOS native text-selection drag feature. See issue: https://github.com/cybersemics/em/issues/3483. */
@@ -101,8 +116,37 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
         }
       }
 
-    signaturePad._handleTouchMove = neutralizeMoveHandler(signaturePad._handleTouchMove)
     signaturePad._handlePointerMove = neutralizeMoveHandler(signaturePad._handlePointerMove)
+  }, [])
+
+  /** Trace only the first finger of a touch. SignaturePad draws the first finger that changed in each event, and stops drawing when more than one finger is on the same element, so a finger that joins a gesture in progress would otherwise hijack the trace. Replaces SignaturePad's touch move and end handlers before any stroke begins, since SignaturePad adds them to the window when a stroke begins. The replacements also never call preventDefault, which breaks the iOS native text-selection drag on move (#3483) and tap-to-edit on end. See #5966. */
+  useEffect(() => {
+    if (!signaturePadRef.current) return
+
+    const signaturePad = signaturePadRef.current['signaturePad'] as SignaturePadOverride
+
+    /** Converts the first finger to a SignatureEvent, or returns undefined if the first finger did not change. */
+    const firstFingerEvent = (e: TouchEvent): SignatureEvent | undefined => {
+      const touch = Array.from(e.changedTouches).find(touch => touch.identifier === touchIdentifierRef.current)
+      return touch && { event: e, type: e.type, x: touch.clientX, y: touch.clientY, pressure: touch.force }
+    }
+
+    signaturePad._handleTouchMove = (e: TouchEvent) => {
+      const event = firstFingerEvent(e)
+      if (!event) return
+      if (!signaturePad._drawingStroke) {
+        // removes the move and end listeners that remain on the window
+        signaturePad._strokeEnd(event, false)
+        return
+      }
+      signaturePad._strokeMoveUpdate(event)
+    }
+
+    signaturePad._handleTouchEnd = (e: TouchEvent) => {
+      const event = firstFingerEvent(e)
+      if (!event) return
+      signaturePad._strokeEnd(event)
+    }
   }, [])
 
   useEffect(() => {
@@ -111,18 +155,23 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
     const eventNode = eventNodeRef?.current
     const signaturePad = signaturePadRef.current['signaturePad'] as SignaturePadOverride
 
-    // update canvas dimensions, otherwise the initial height on load is too large for some reason
-    // https://github.com/szimek/signature_pad/issues/118#issuecomment-146207233
-    signaturePad.canvas.width = signaturePad.canvas.offsetWidth
-    signaturePad.canvas.height = signaturePad.canvas.offsetHeight
-
-    /** Forwards the touchstart event to the signaturePad if in the gesture zone. */
+    /** Forwards the touchstart event of the first finger to the signaturePad if in the gesture zone. */
     const onTouchStart = (e: TouchEvent) => {
       // Make preventDefault a noop otherwise tap-to-edit is broken.
       // e.cancelable is readonly and monkeypatching preventDefault is easier than copying e.
       e.preventDefault = noop
 
+      // A finger that lands while another is down is never traced. If no gesture has begun, the touch is multi-touch,
+      // which MultiGesture abandons, so stop tracing the first finger too.
+      if (e.touches.length !== 1) {
+        if (!gestureStore.getState().gesture) {
+          signaturePad._handleTouchCancel(e)
+        }
+        return
+      }
+
       const touch = e.touches[0]
+      touchIdentifierRef.current = touch.identifier
       if (isInGestureZone(touch.clientX, touch.clientY, leftHanded)) {
         signaturePad._handleTouchStart(e)
       }
@@ -140,13 +189,7 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
 
     /** Forwards the touchend event to the signaturePad. */
     const onTouchEnd = (e: TouchEvent) => {
-      // Make preventDefault a noop otherwise tap-to-edit is broken.
-      // e.cancelable is readonly and monkeypatching preventDefault is easier than copying e.
-      const preventDefault = e.preventDefault
-      e.preventDefault = noop
-
       signaturePad._handleTouchEnd(e)
-      e.preventDefault = preventDefault
     }
 
     /**
@@ -199,7 +242,10 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
         style={{ WebkitUserSelect: 'none' }}
       >
         <SignaturePad
+          width={innerWidth}
           height={innerHeight}
+          // The canvas backing store is scaled by the device pixel ratio, so its CSS size must be set explicitly.
+          canvasProps={{ style: { width: `${innerWidth}px`, height: `${innerHeight}px` } }}
           ref={signaturePadRef}
           options={{
             penColor: colors.fg,
@@ -209,11 +255,12 @@ const TraceGesture = ({ eventNodeRef }: TraceGestureProps) => {
     </div>
   )
 }
-/** Renders the TraceGesture component unless a modal or the mobile command universe is shown. */
+/** Renders the TraceGesture component unless a modal or the mobile command universe is shown. Over the mobile command universe it still draws a dry run traced over the pinned command's tooltip. */
 const TraceGestureWrapper = (props: TraceGestureProps) => {
   const showModal = useSelector(state => state.showModal)
   const showMobileCommandUniverse = useSelector(state => state.showMobileCommandUniverse)
-  return <>{!showModal && !showMobileCommandUniverse && <TraceGesture {...props} />}</>
+  const pinnedCommandTooltipOpen = useSelector(state => state.showPinnedCommandTooltip)
+  return <>{!showModal && (!showMobileCommandUniverse || pinnedCommandTooltipOpen) && <TraceGesture {...props} />}</>
 }
 
 export default TraceGestureWrapper

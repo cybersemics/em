@@ -1,18 +1,22 @@
 import { FC, PropsWithChildren, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { css } from '../../../styled-system/css'
+import { css, cx } from '../../../styled-system/css'
 import { extendTapRecipe } from '../../../styled-system/recipes'
 import { fontSizeActionCreator } from '../../actions/fontSize'
 import { showModalActionCreator as showModal } from '../../actions/showModal'
 import { toggleUserSettingActionCreator as toggleUserSetting } from '../../actions/toggleUserSetting'
+import { isCapacitor } from '../../browser'
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, Settings } from '../../constants'
 import copy from '../../device/copy'
-import globals from '../../globals'
 import getUserSetting from '../../selectors/getUserSetting'
+import abandonImportStore from '../../stores/abandonImportStore'
+import showTouchesStore from '../../stores/showTouchesStore'
+import storageStatusStore from '../../stores/storageStatusStore'
 import { clearAiDisclosureAcknowledgement, hasAcknowledgedAiDisclosure } from '../../util/aiDisclosure'
 import debugLog from '../../util/debugLog'
 import fastClick from '../../util/fastClick'
 import haptics from '../../util/haptics'
+import saveDebugLog from '../../util/saveDebugLog'
 import storage from '../../util/storage'
 import ThemeSwitch from '../ThemeSwitch'
 import ActionButton from './../ActionButton'
@@ -57,7 +61,9 @@ const Setting: FC<
 const FontSize = () => {
   const dispatch = useDispatch()
   const fontSizeSelector = useSelector(state => state.fontSize)
-  const [fontSize, setFontSize] = useState<number>(fontSizeSelector)
+  // A value typed outside the allowed range, which is shown until it is corrected or the input is left. Otherwise the input shows the font size in the state, which a command can change while Settings is open, e.g. Command + = in the desktop app (#6198).
+  const [outOfRange, setOutOfRange] = useState<number | null>(null)
+  const fontSize = outOfRange ?? fontSizeSelector
   const label =
     fontSize <= MIN_FONT_SIZE
       ? 'minimum reached'
@@ -84,27 +90,32 @@ const FontSize = () => {
         max={MAX_FONT_SIZE}
         value={fontSize}
         // reset on blur if font size is out of bounds
-        onBlur={() => {
-          if (fontSize < MIN_FONT_SIZE || fontSize > MAX_FONT_SIZE) {
-            setFontSize(fontSizeSelector)
-          }
-        }}
+        onBlur={() => setOutOfRange(null)}
         onKeyDown={onKeyDown}
         onChange={e => {
           const inputValue = +e.target.value
 
-          setFontSize(inputValue)
-          if (inputValue < MIN_FONT_SIZE || inputValue > MAX_FONT_SIZE) return
+          if (inputValue < MIN_FONT_SIZE || inputValue > MAX_FONT_SIZE) {
+            setOutOfRange(inputValue)
+            return
+          }
+          setOutOfRange(null)
           dispatch(fontSizeActionCreator(inputValue))
         }}
-        className={css({ padding: '0.5em' })}
+        className={css({
+          padding: '0.5em',
+          // Keep the step arrows visible without hovering (#6260). WebKit draws them for the page's color scheme, which
+          // is light unless declared, so on the dark theme they were dark on dark. Chrome draws them only on hover.
+          _dark: { colorScheme: 'dark' },
+          '&::-webkit-inner-spin-button': { opacity: 1 },
+        })}
         style={{ fontSize: fontSizeSelector }}
       />
       {fontSizeSelector !== DEFAULT_FONT_SIZE && (
         <a
           onClick={() => {
             dispatch(fontSizeActionCreator(DEFAULT_FONT_SIZE))
-            setFontSize(DEFAULT_FONT_SIZE)
+            setOutOfRange(null)
           }}
           className={css({ marginLeft: '0.5em' })}
         >
@@ -116,37 +127,89 @@ const FontSize = () => {
   )
 }
 
-/** Controls for the persistent debug log: copy the captured entries to the clipboard or clear them. Only rendered when Debug Logging is enabled. */
-const DebugLog = () => {
-  const enabled = useSelector(getUserSetting(Settings.debugCrashLog))
+/** The Debug Logging setting together with the debug log save/copy/clear controls. On development and preview hosts (debugLog.autoEnabled), logging defaults to on and the checkbox controls a device-local opt-out instead of the synced user setting, so this device can be aligned with production (e.g. for performance testing) without enabling logging on the user's other devices. */
+const DebugLogging = () => {
+  const settingEnabled = useSelector(getUserSetting(Settings.debugCrashLog))
+  // the device-local state on auto-enabled hosts; the logger has already applied any persisted opt-out at module load
+  const [localEnabled, setLocalEnabled] = useState(debugLog.isEnabled)
+  const dispatch = useDispatch()
   const [status, setStatus] = useState<string | null>(null)
+  const enabled = debugLog.autoEnabled ? localEnabled : settingEnabled
 
-  if (!enabled) return null
+  const intro =
+    'Records a rolling log of app events to help diagnose rare, hard-to-reproduce bugs (such as freezes). Everything is stored locally on this device and nothing is transmitted. '
+
+  // the native apps share rather than download (see saveDebugLog)
+  const isNative = isCapacitor()
+  const saveLabel = isNative ? 'Share debug log' : 'Download debug log'
 
   return (
-    <div className={css({ marginTop: '1em' })}>
-      <a
-        {...fastClick(() => {
-          const text = debugLog.format()
-          copy(text)
-          setStatus(text ? `Copied ${debugLog.read().length} entries` : 'Log is empty')
-        })}
-        className={extendTapRecipe()}
-      >
-        Copy debug log
-      </a>
-      <span className={css({ margin: '0 0.5em', color: 'dim' })}>·</span>
-      <a
-        {...fastClick(() => {
-          debugLog.clear()
-          setStatus('Cleared')
-        })}
-        className={extendTapRecipe()}
-      >
-        Clear debug log
-      </a>
-      {status ? <span className={css({ marginLeft: '0.5em', color: 'dim' })}> ({status})</span> : null}
-    </div>
+    <>
+      {debugLog.autoEnabled ? (
+        <Checkbox
+          checked={localEnabled}
+          title='Debug Logging'
+          onChange={() => {
+            debugLog.setAutoOptOut(localEnabled)
+            setLocalEnabled(!localEnabled)
+          }}
+        >
+          {intro}Debug Logging is on by default in this development or preview version of em. Turning it off aligns this
+          device with production (e.g. for performance testing) and does not affect other devices. Use “{saveLabel}” or
+          “Copy debug log” to share the captured log.
+        </Checkbox>
+      ) : (
+        <Setting settingsKey={Settings.debugCrashLog} title='Debug Logging'>
+          {intro}Leave this off unless a developer asks you to enable it. Use “{saveLabel}” or “Copy debug log” to share
+          the captured log.
+        </Setting>
+      )}
+      {enabled && (
+        // a flex row of nowrap links, so that a narrow screen breaks between the links rather than mid-label
+        <div className={css({ alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', marginTop: '1em' })}>
+          <a
+            {...fastClick(() => {
+              // dispatch a thunk to read fresh state, so format() can append the state.thoughts dump that resolves
+              // the ids in the entries to values and shows current sibling order
+              dispatch((_, getState) => {
+                const entryCount = saveDebugLog(getState())
+                setStatus(`${isNative ? 'Shared' : 'Downloaded'} ${entryCount} entries`)
+              })
+            })}
+            className={cx(extendTapRecipe(), css({ whiteSpace: 'nowrap' }))}
+          >
+            {saveLabel}
+          </a>
+          <span className={css({ margin: '0 0.5em', color: 'dim' })}>·</span>
+          <a
+            {...fastClick(() => {
+              // read fresh state for the state.thoughts dump, as above
+              dispatch((_, getState) => {
+                copy(debugLog.format(getState()))
+                // the formatted log always carries the environment header, so the status counts entries rather than
+                // testing the text for emptiness
+                const entryCount = debugLog.read().length
+                setStatus(entryCount ? `Copied ${entryCount} entries` : 'Log is empty')
+              })
+            })}
+            className={cx(extendTapRecipe(), css({ whiteSpace: 'nowrap' }))}
+          >
+            Copy debug log
+          </a>
+          <span className={css({ margin: '0 0.5em', color: 'dim' })}>·</span>
+          <a
+            {...fastClick(() => {
+              debugLog.clear()
+              setStatus('Cleared')
+            })}
+            className={cx(extendTapRecipe(), css({ whiteSpace: 'nowrap' }))}
+          >
+            Clear debug log
+          </a>
+          {status ? <span className={css({ marginLeft: '0.5em', color: 'dim' })}> ({status})</span> : null}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -171,6 +234,97 @@ const AiAcknowledgement = () => {
       Allows AI features without asking each time on this device. Relevant thought content may be sent to an AI service
       when an AI feature is used.
     </Checkbox>
+  )
+}
+
+/** The Show Touches settings. Device-local rather than an /EM/Settings thought, so that turning it on to record one device does not start drawing on the account's other devices. */
+const ShowTouchesSetting = () => {
+  const { enabled, autoFade } = showTouchesStore.useState()
+  return (
+    <>
+      <Checkbox
+        checked={enabled}
+        parent
+        title='Show Touches'
+        onChange={() => showTouchesStore.update({ enabled: !enabled })}
+      >
+        Draws a dot where a finger first touches the screen and as it moves.
+      </Checkbox>
+      <Checkbox
+        checked={autoFade}
+        child
+        disabled={!enabled}
+        title='Auto Fade'
+        onChange={() => showTouchesStore.update({ autoFade: !autoFade })}
+      >
+        Fades out each dot after one second. Disable to keep the dots on the screen until the next touch clears them.
+      </Checkbox>
+    </>
+  )
+}
+
+/** Reports whether this browser can persist thoughts. Private browsing modes vary: Safari disallows the Origin Private File System outright, so the thoughtspace silently falls back to in-memory storage, while Chrome incognito allows it and discards it when the session ends. The report names which case applies on a device whose console is not reachable. */
+const StorageDiagnostics = () => {
+  const clientStorage = storageStatusStore.useState()
+  const [report, setReport] = useState<string | null>(null)
+
+  /** Runs one probe, reporting a rejection as its message so that a single unsupported API does not abort the whole report. */
+  const probe = async (label: string, f: () => Promise<unknown>): Promise<string> =>
+    `${label}: ${await f().then(String, (e: Error) => `FAILED (${e.name}: ${e.message})`)}`
+
+  /** Probes browser storage and renders the report. */
+  const run = async () => {
+    setReport('Running...')
+    const results = await Promise.all([
+      probe('OPFS getDirectory', async () => {
+        await navigator.storage.getDirectory()
+        return 'ok'
+      }),
+      probe('OPFS write + read', async () => {
+        const root = await navigator.storage.getDirectory()
+        const fileHandle = await root.getFileHandle('em-storage-probe', { create: true })
+        const writable = await fileHandle.createWritable()
+        await writable.write('probe')
+        await writable.close()
+        const text = await (await fileHandle.getFile()).text()
+        await root.removeEntry('em-storage-probe')
+        return text === 'probe' ? 'ok' : `read back ${text}`
+      }),
+      probe('storage.persisted()', () => navigator.storage.persisted()),
+      probe('estimate().quota', async () => (await navigator.storage.estimate()).quota),
+    ])
+    setReport(
+      [`client.storage: ${clientStorage ?? 'not initialized'}`, ...results, `userAgent: ${navigator.userAgent}`].join(
+        '\n',
+      ),
+    )
+  }
+
+  return (
+    <div className={css({ marginTop: '2em' })}>
+      <a {...fastClick(run)} className={extendTapRecipe()}>
+        Test storage
+      </a>
+      {report ? (
+        <>
+          <span className={css({ margin: '0 0.5em', color: 'dim' })}>&middot;</span>
+          <a {...fastClick(() => copy(report))} className={extendTapRecipe()}>
+            Copy
+          </a>
+          <pre
+            className={css({
+              color: 'dim',
+              fontSize: 'sm',
+              marginTop: '0.5em',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            })}
+          >
+            {report}
+          </pre>
+        </>
+      ) : null}
+    </div>
   )
 }
 
@@ -223,20 +377,18 @@ const ModalSettings = () => {
 
         <AiAcknowledgement />
 
-        <Setting settingsKey={Settings.debugCrashLog} title='Debug Logging'>
-          Records a rolling log of app events to help diagnose rare, hard-to-reproduce bugs (such as freezes).
-          Everything is stored locally on this device and nothing is transmitted. Leave this off unless a developer asks
-          you to enable it. Use “Copy debug log” to share the captured log.
-        </Setting>
+        <ShowTouchesSetting />
 
-        <DebugLog />
+        <DebugLogging />
+
+        <StorageDiagnostics />
 
         <a
           className={css({ color: 'error' })}
           onClick={() => {
             // Escape hatch to cancel imports when frozen.
             // This is a workaround for a bug that has not been resolved.
-            globals.abandonImport = true
+            abandonImportStore.update(true)
             setTimeout(() => {
               storage.removeItem('resume-imports')
               window.location.reload()

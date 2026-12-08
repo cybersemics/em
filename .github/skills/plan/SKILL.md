@@ -12,11 +12,11 @@ This is the **Plan** skill. Before you create a branch, edit a file, or write a 
 
 The reason this skill exists: agents solve problems locally. They default to writing new code instead of extending what is there, duplicate logic that already exists, and rationalise whatever they slapped together after the fact. Every one of those failures is the same root cause — **not looking at and understanding what already exists before writing new code.** This skill forces the reconnaissance first, and makes you defend it before you are allowed to build.
 
-Follow these instructions **directly**, while observing the methodology described to you (the issue-repro gate, and the use of `ci-monitor`, `test-diagnosis`, and `puppeteer-update-snapshots` skills where appropriate). DO NOT deviate from this process, skip stages, or begin implementation before the Critique stage passes.
+Follow these instructions **directly**, while observing the methodology described to you (the reproduce gate, and the use of `ci-monitor`, `test-diagnosis`, and `puppeteer-update-snapshots` skills where appropriate). DO NOT deviate from this process, skip stages, or begin implementation before the Critique stage passes.
 
 ## When this skill runs
 
-- **For an issue with "Steps to Reproduce":** run this skill **after** `issue-repro` has reproduced the failure, and **before** you write the fix. You cannot honestly judge adjacent-behaviour impact until you have seen the real failure mode. Reproduction first, plan second, implementation third.
+- **For an issue with "Steps to Reproduce":** run this skill **after** the `reproduce` skill has confirmed the failure, and **before** you write the fix. You cannot honestly judge adjacent-behaviour impact until you have seen the real failure mode. Reproduction first, plan second, implementation third.
 - **For any other non-trivial change** (feature, refactor, behaviour change): run this skill before creating a branch or editing any file.
 - **Trivial changes** (a typo, a copy tweak, a version bump) do not need a full plan. If you are unsure whether a change is trivial, it is not — run the skill.
 
@@ -65,6 +65,8 @@ Given the surface area above, does this change **extend existing code** or **int
 
 Default to extending. A new path needs a defended reason.
 
+Extend the code that **owns the change**, not just code with a matching shape. For a bug where state ends up stale or invalid, find the action where it went wrong. That action still knows both the old and the new value, and it is where the fix belongs. A helper that recomputes the state afterwards from the result is downstream of the problem, however reusable it looks. See [code-standards → Architecture](../../instructions/code-standards.instructions.md#architecture) and [Stored Paths and moves](../../../docs/data-model.md#stored-paths-and-moves).
+
 ### 3. Adjacent behaviour surface _(mandatory)_
 
 What _other_ behaviours in this subsystem might this change affect? Enumerate them explicitly — even when you believe the answer is "none," list what you considered and why each is safe.
@@ -75,7 +77,7 @@ For each behaviour you touch or border: is there existing test coverage? If not,
 
 ### 4. Approaches considered _(at least two, kept brief)_
 
-Sketch at least two approaches and compare them on: reuse of existing code, complexity, and edge cases. This exists to break first-instinct lock-in — even a short comparison is enough. State which you chose and why.
+Sketch at least two approaches and compare them on: where the information the change needs is known, reuse of existing code, complexity, and edge cases. An approach that runs where the information is known beats one that reconstructs it later, even if the later one reuses more code. This exists to break first-instinct lock-in — even a short comparison is enough. State which you chose and why.
 
 ### 5. Diff sketch _(plain words, not code)_
 

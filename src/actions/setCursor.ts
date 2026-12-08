@@ -7,22 +7,24 @@ import Thunk from '../@types/Thunk'
 import TutorialChoice from '../@types/TutorialChoice'
 import setTutorialStep from '../actions/tutorialStep'
 import {
+  ABSOLUTE_TOKEN,
   HOME_PATH,
   HOME_TOKEN,
   TUTORIAL2_STEP_CONTEXT_VIEW_SELECT,
   TUTORIAL_CONTEXT,
   TUTORIAL_STEP_AUTOEXPAND_EXPAND,
 } from '../constants'
-import globals from '../globals'
 import chain from '../selectors/chain'
 import expandThoughts from '../selectors/expandThoughts'
 import getSetting from '../selectors/getSetting'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
-import editingValueStore from '../stores/editingValue'
+import editingValueStore from '../stores/editingValueStore'
+import heldKeysStore from '../stores/heldKeysStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import equalPath from '../util/equalPath'
 import head from '../util/head'
+import isRoot from '../util/isRoot'
 import pathToContext from '../util/pathToContext'
 
 /**
@@ -80,6 +82,11 @@ const setCursor = (
   const thoughtsResolved = path && contextChain.length > 0 ? chain(state, contextChain, simplePath!) : path
   const thought = thoughtsResolved && getThoughtById(state, head(thoughtsResolved))
 
+  // The root context follows the cursor, so that a thought in the other root context is rendered when it is navigated to, e.g. a thought in the home context opened from Recently Edited, Favorites, or Jump Back while in the absolute context (Quick Add).
+  const cursorRootId = thoughtsResolved ? getThoughtById(state, thoughtsResolved[0])?.parentId : undefined
+  const rootContext =
+    cursorRootId && isRoot([cursorRootId]) && cursorRootId !== state.rootContext[0] ? [cursorRootId] : state.rootContext
+
   // sync replaceContextViews with state.contextViews
   // ignore thoughts that are not in the path of replaceContextViews
   // shallow copy
@@ -101,9 +108,9 @@ const setCursor = (
 
   // If expansion is suppressed, use existing expansion.
   // setCursor will be re-triggered after expansion is unsuppressed.
-  const expanded = globals.suppressExpansion
+  const expanded = heldKeysStore.getState().suppressExpansion
     ? state.expanded
-    : expandThoughts({ ...state, contextViews: newContextViews }, thoughtsResolved)
+    : expandThoughts({ ...state, contextViews: newContextViews, rootContext }, thoughtsResolved)
 
   const tutorialChoice = +(getSetting(state, 'Tutorial Choice') || 0) as TutorialChoice
   const tutorialStep = +(getSetting(state, 'Tutorial Step') || 1)
@@ -154,6 +161,15 @@ const setCursor = (
     noteFocus,
     noteOffset,
     cursorInitialized: true,
+    ...(rootContext !== state.rootContext
+      ? {
+          rootContext,
+          // entering the absolute context saves the cursor to restore when it is left, as toggleAbsoluteContext does
+          cursorBeforeQuickAdd: rootContext[0] === ABSOLUTE_TOKEN ? state.cursor : null,
+          // the cursor history belongs to the root it was made in, as in toggleAbsoluteContext
+          cursorHistory: [],
+        }
+      : null),
     ...(!preserveMulticursor
       ? {
           multicursorAnchor: null,

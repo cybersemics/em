@@ -1,5 +1,7 @@
 import Command from '../@types/Command'
-import { addAllMulticursorActionCreator as addAllMulticursor } from '../actions/addAllMulticursor'
+import addAllMulticursorReducer, {
+  addAllMulticursorActionCreator as addAllMulticursor,
+} from '../actions/addAllMulticursor'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../actions/clearMulticursors'
 import { isTouch } from '../browser'
 import * as selection from '../device/selection'
@@ -25,8 +27,16 @@ const selectAllCommand = {
   isActive: isAllSelected,
   // Allow chaining Select All into multicursor commands without lifting the finger.
   // Unfortunately categorize is a special case since it has multicursor: false but can still handle multicursor in the action.
+  // New Thought (above) is excluded so that its chained gesture, which collapses into the same swipes as Swap Parent's (←↓→↑←), runs Select All + Swap Parent (#5874).
   isChainable: command =>
-    !!command.gesture && command.id !== 'clearThought' && (!!command.multicursor || command.id === 'categorize'),
+    !!command.gesture &&
+    command.id !== 'clearThought' &&
+    command.id !== 'newThoughtAbove' &&
+    (!!command.multicursor || command.id === 'categorize'),
+  // The chained command runs on every sibling.
+  chainedState: addAllMulticursorReducer,
+  // Deselect once the chained command has run on every sibling (#4136).
+  afterChain: dispatch => dispatch(clearMulticursors()),
   canExecute: state => {
     if (!isDocumentEditable()) {
       return false
@@ -45,7 +55,7 @@ const selectAllCommand = {
 
     return true
   },
-  exec: (dispatch, getState, e) => {
+  exec: (dispatch, getState) => {
     const state = getState()
 
     // Toggle between Select All and Deselect All
@@ -57,15 +67,7 @@ const selectAllCommand = {
     // the thought being edited, closing the keyboard and exiting the cleared state (see onBlur in Editable).
     const isEdited = isMultiEditing(state)
 
-    dispatch(
-      isDeselectAll
-        ? clearMulticursors()
-        : addAllMulticursor({
-            // Hacky magic value, but it's the easiest way to tell the command that this is a chained gesture so that it can adjust the undo behavior.
-            // Select All and the chained command need to be undone together, and this is not a property of the Command object but of the way it is invoked, so is somewhat appropriately stored on the event object, albeit ad hoc.
-            mergeNext: e.type === 'chainedGesture',
-          }),
-    )
+    dispatch(isDeselectAll ? clearMulticursors() : addAllMulticursor())
 
     // An ordinary multiselection leaves the caret outside any editable, which is how isMultiEditing tells it apart from
     // a multiselection that is being edited (Clear Thought). Otherwise the caret left behind in the cursor thought makes

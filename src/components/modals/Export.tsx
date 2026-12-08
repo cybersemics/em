@@ -23,16 +23,17 @@ import { alertActionCreator as alert } from '../../actions/alert'
 import { closeModalActionCreator as closeModal } from '../../actions/closeModal'
 import { errorActionCreator as error } from '../../actions/error'
 import { isIOS, isTouch } from '../../browser'
-import { HOME_PATH, HOME_TOKEN } from '../../constants'
 import replicateTree from '../../data-providers/data-helpers/replicateTree'
 import { thoughtspaceRuntime } from '../../data-providers/thoughtspace'
 import download from '../../device/download'
 import * as selection from '../../device/selection'
-import globals from '../../globals'
+import share from '../../device/share'
+import useOnClickOutside from '../../hooks/useOnClickOutside'
 import documentSort from '../../selectors/documentSort'
 import exportContext, { exportFilter } from '../../selectors/exportContext'
 import { getChildrenRanked } from '../../selectors/getChildren'
 import getDescendantThoughtIds from '../../selectors/getDescendantThoughtIds'
+import getRootPath from '../../selectors/getRootPath'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import simplifyPath from '../../selectors/simplifyPath'
 import theme from '../../selectors/theme'
@@ -43,6 +44,7 @@ import fastClick from '../../util/fastClick'
 import head from '../../util/head'
 import headValue from '../../util/headValue'
 import initialState from '../../util/initialState'
+import isAbsolute from '../../util/isAbsolute'
 import isCommandKey from '../../util/isCommandKey'
 import isRoot from '../../util/isRoot'
 import removeHome from '../../util/removeHome'
@@ -218,7 +220,7 @@ const PullProvider: FC<PropsWithChildren<{ simplePaths: SimplePath[] }>> = ({ ch
  * Styles
  *****************************************************************************/
 
-const rotate180Class = css.raw({ transform: 'rotate(180deg)' })
+const rotate180Class = css({ transform: 'rotate(180deg)' })
 
 /******************************************************************************
  * Components
@@ -239,7 +241,7 @@ const ExportThoughtsPhrase = ({
       excludeArchived,
     }),
   )
-  const numDescendants = thoughtsFiltered.length + (thoughtsFiltered[0]?.id === HOME_TOKEN ? -1 : 0)
+  const numDescendants = thoughtsFiltered.length + (thoughtsFiltered[0] && isRoot([thoughtsFiltered[0].id]) ? -1 : 0)
 
   // updates with latest number of descendants
   const n = numDescendantsFinal ?? numDescendants
@@ -251,7 +253,7 @@ const ExportThoughtsPhrase = ({
         ? '1 thought'
         : 'thoughts'
 
-  return <span dangerouslySetInnerHTML={{ __html: phrase }} />
+  return <span>{phrase}</span>
 }
 
 /** A dropdown menu to select an export type. */
@@ -266,20 +268,8 @@ const ExportDropdown: FC<ExportDropdownProps> = ({ selected, onSelect }) => {
 
   const dropDownRef = React.useRef<HTMLDivElement>(null)
 
-  // Close the dropdown when clicking outside of it. Inlined from the unmaintained use-onclickoutside package.
-  useEffect(() => {
-    /** Closes the dropdown on mousedown/touchstart outside the dropdown element. */
-    const listener = (e: MouseEvent | TouchEvent) => {
-      if (!dropDownRef.current || dropDownRef.current.contains(e.target as Node)) return
-      closeDropdown()
-    }
-    document.addEventListener('mousedown', listener)
-    document.addEventListener('touchstart', listener, { passive: true })
-    return () => {
-      document.removeEventListener('mousedown', listener)
-      document.removeEventListener('touchstart', listener)
-    }
-  }, [closeDropdown])
+  // Close the dropdown when clicking outside of it.
+  useOnClickOutside(dropDownRef, closeDropdown)
 
   return (
     <span ref={dropDownRef} className={css({ position: 'relative', whiteSpace: 'nowrap', userSelect: 'none' })}>
@@ -287,7 +277,7 @@ const ExportDropdown: FC<ExportDropdownProps> = ({ selected, onSelect }) => {
         {selected.label}
       </a>
       <span className={css({ display: 'inline-flex', verticalAlign: 'middle' })}>
-        <ChevronImg onClickHandle={() => setIsOpen(!isOpen)} cssRaw={isOpen ? rotate180Class : undefined} />
+        <ChevronImg onClickHandle={() => setIsOpen(!isOpen)} className={isOpen ? rotate180Class : undefined} />
         <span>
           <Dropdown
             isOpen={isOpen}
@@ -309,8 +299,13 @@ const ExportDropdown: FC<ExportDropdownProps> = ({ selected, onSelect }) => {
 const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
   const dispatch = useDispatch()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // Clears the alert ERROR_TIMEOUT after a clipboard error; cancelled by a successful copy. Scoped to this modal instance rather than a global, so it needs no reset between tests.
+  const errorTimer = useRef(0)
   const id = head(simplePaths[0])
-  const title = useSelector(state => (isRoot(simplePaths[0]) ? 'home' : headValue(state, simplePaths[0]))) ?? ''
+  const title =
+    useSelector(state =>
+      isRoot(simplePaths[0]) ? (isAbsolute(simplePaths[0]) ? 'quick-add' : 'home') : headValue(state, simplePaths[0]),
+    ) ?? ''
   const titleShort = ellipsize(title)
   // const titleMedium = ellipsize(title, 25)
 
@@ -331,11 +326,14 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
   // calculate the final number of descendants
   // uses a different method for text/plain and text/html
   // does not update in real-time (See: ExportThoughtsPhrase component)
-  const numDescendantsFinal = exportContent
-    ? selected.type === 'text/plain'
-      ? exportContent.split('\n').length - simplePaths.length
-      : (numDescendantsInState ?? 0)
-    : null
+  const numDescendantsFinal =
+    exportContent === null
+      ? null
+      : exportContent === ''
+        ? 0
+        : selected.type === 'text/plain'
+          ? exportContent.split('\n').length - simplePaths.length
+          : (numDescendantsInState ?? 0)
 
   const exportThoughtsPhraseFinal = useSelector(() =>
     exportPhrase(
@@ -371,6 +369,18 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
     } else {
       // Sort in document order. At this point, all thoughts are pulled and in state.
       const sortedPaths = documentSort(exportedState, simplePaths)
+
+      // The root has nothing to export when none of its children pass the export filter, e.g. when they are all archived. Otherwise the bare root would be rendered as the HOME_DISPLAY_VALUE placeholder.
+      if (
+        sortedPaths.length === 1 &&
+        isRoot(sortedPaths[0]) &&
+        !getChildrenRanked(exportedState, head(sortedPaths[0])).some(
+          exportFilter({ excludeArchived: !shouldIncludeArchived, excludeMeta: !shouldIncludeMetaAttributes }),
+        )
+      ) {
+        setExportContent('')
+        return
+      }
 
       // When shouldExportFirstThought is false, expand each selected path to its children's IDs.
       // For single selection this skips the root thought; for multiple selection it skips the entire first level.
@@ -410,7 +420,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
 
     dispatch([closeModal(), alert(`Copied ${exportThoughtsPhraseFinal} to the clipboard`)])
 
-    clearTimeout(globals.errorTimer)
+    clearTimeout(errorTimer.current)
   }, [dispatch, exportThoughtsPhraseFinal])
 
   // Sets export content when pull is complete by useDescendants
@@ -466,8 +476,8 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
         console.error(e)
         dispatch(error({ value: 'Error copying thoughts' }))
 
-        clearTimeout(globals.errorTimer)
-        globals.errorTimer = window.setTimeout(() => dispatch(alert(null)), 10000)
+        clearTimeout(errorTimer.current)
+        errorTimer.current = window.setTimeout(() => dispatch(alert(null)), 10000)
       })
 
       return () => {
@@ -508,7 +518,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
   }, [onKeyDown])
 
   /** Shares or downloads when the export button is clicked. */
-  const onExportClick = () => {
+  const onExportClick = async () => {
     // On the iOS Capacitor app, the native share sheet can open while the software keyboard is
     // still visible, causing the two to overlap (#4294). Blur the focused editable and dismiss
     // the keyboard before presenting the share sheet. This is done synchronously (no await) so
@@ -518,15 +528,14 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
       Keyboard.hide()
     }
 
-    // use mobile share if it is available
-    if (navigator.share) {
-      navigator.share({
-        text: exportContent!,
-        title: titleShort,
-      })
-    }
+    // use the native or mobile share dialog if it is available
+    const shared = await share({
+      text: exportContent!,
+      title: titleShort,
+    })
+
     // otherwise download the data with createObjectURL
-    else {
+    if (!shared) {
       try {
         download(exportContent!, `em-${title}-${timestamp()}.${selected.extension}`, selected.type)
       } catch (err) {
@@ -658,6 +667,21 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
             <LoadingEllipsis />
           </div>
         )}
+        {exportContent === '' && isRoot(simplePaths[0]) && (
+          <div
+            className={css({
+              position: 'absolute',
+              top: '60px',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              textAlign: 'center',
+              width: '260px',
+            })}
+          >
+            There are no unarchived thoughts to {exportWord.toLowerCase()}. Archived thoughts can be included in the
+            Advanced settings.
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           readOnly
@@ -701,7 +725,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
             color: 'bg',
             backgroundColor: 'fg',
           })}
-          disabled={exportContent === null}
+          disabled={!exportContent}
           {...fastClick(onExportClick)}
         >
           {exportWord}
@@ -710,7 +734,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
 
       {/* Copy to clipboard */}
       <div className={css({ marginBottom: '15px', textAlign: 'center' })}>
-        {exportContent !== null && (
+        {exportContent && (
           <a data-clipboard-text={exportContent} aria-label='copy-clipboard-btn' className={extendTapRecipe()}>
             Copy to clipboard
           </a>
@@ -742,7 +766,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
         >
           <ChevronImg
             onClickHandle={onAdvancedClick}
-            cssRaw={css.raw(advancedSettings && rotate180Class, { opacity: advancedSettings ? 1 : 0.5 })}
+            className={cx(advancedSettings && rotate180Class, css({ opacity: advancedSettings ? 1 : 0.5 }))}
           />
         </span>
       </div>
@@ -776,7 +800,7 @@ const ModalExportWrapper = () => {
     state =>
       hasMulticursor(state)
         ? Object.values(state.multicursors).map(cursor => simplifyPath(state, cursor))
-        : [state.cursor ? simplifyPath(state, state.cursor) : HOME_PATH],
+        : [state.cursor ? simplifyPath(state, state.cursor) : getRootPath(state)],
     (a, b) => a.length === b.length && a.every((p, i) => equalPath(p, b[i])),
   )
 

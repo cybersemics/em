@@ -17,6 +17,7 @@ import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/
 import { isTouch } from '../browser'
 import { AlertType, REGEX_TAGS } from '../constants'
 import { MIN_CONTENT_WIDTH_EM } from '../constants'
+import * as selection from '../device/selection'
 import testFlags from '../e2e/testFlags'
 import useDragAndDropThought from '../hooks/useDragAndDropThought'
 import useDragHold from '../hooks/useDragHold'
@@ -32,9 +33,10 @@ import getChildren, { getAllChildrenAsThoughts, getChildrenRanked } from '../sel
 import getStyle from '../selectors/getStyle'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
+import isMultiEditing from '../selectors/isMultiEditing'
 import rootedParentOf from '../selectors/rootedParentOf'
 import col1MaxWidthStore from '../stores/col1MaxWidthStore'
-import distractionFreeTypingStore from '../stores/distractionFreeTyping'
+import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
 import selectionRangeStore from '../stores/selectionRangeStore'
 import containsURL from '../util/containsURL'
 import dndRef from '../util/dndRef'
@@ -293,6 +295,7 @@ const ThoughtContainer = ({
     dragSourceBullet,
     dragSourceEditable,
     isHovering,
+    isOver,
     dropTarget,
     canDropThought,
     isDeepHovering,
@@ -446,22 +449,24 @@ const ThoughtContainer = ({
   // See: https://stackoverflow.com/a/46452396/480608
   // Use -webkit-text-stroke-width instead of font-weight:bold, as bold changes the width of the text and can cause the thought to become multiline during a drag. This can even create an oscillation effect as the increased Thought height triggers a different hoveringPath ad infinitum (often resulting in a Shaker cancel false positive).
   // Highlight the parent of the current drop target to make it easier to drop in the intended place.
-  const cssRawThought = css.raw({
+  const classNameThought = css({
     /** Animation to apply to a parent when one of its children is being hovered over. Disabled in puppeteer tests. */
+    // Two mutually exclusive spreads rather than a nested ternary, because PandaCSS only extracts the first branch of a nested ternary.
     ...(isChildHovering
       ? {
           WebkitTextStrokeWidth: '0.05em',
           animation: `pulseLight {durations.slowPulse} linear infinite alternate`,
           color: 'highlight',
         }
-      : isDropGutterDeleteHovering
-        ? {
-            WebkitTextStrokeWidth: '0.05em',
-            animation: `pulseLight {durations.mediumPulse} linear infinite alternate`,
-            color: 'gray',
-            textDecoration: 'line-through',
-          }
-        : null),
+      : null),
+    ...(!isChildHovering && isDropGutterDeleteHovering
+      ? {
+          WebkitTextStrokeWidth: '0.05em',
+          animation: `pulseLight {durations.mediumPulse} linear infinite alternate`,
+          color: 'gray',
+          textDecoration: 'line-through',
+        }
+      : null),
   })
 
   // useWhyDidYouUpdate('<Thought> ' + prettyPath(store.getState(), simplePath), {
@@ -523,18 +528,25 @@ const ThoughtContainer = ({
 
       const mouseEvent = e as React.MouseEvent
 
-      // Shift + Click selects all thoughts between the clicked thought and the previously selected thought.
-      if (mouseEvent.shiftKey) {
-        e.preventDefault()
-        dispatch(selectBetween({ path }))
-        return
-      }
+      if (!mouseEvent.shiftKey && !isCommandKey(mouseEvent)) return
 
-      // Cmd/Ctrl + Click toggles the clicked thought in the multicursor selection.
-      if (isCommandKey(mouseEvent)) {
-        e.preventDefault()
-        dispatch(toggleMulticursor({ path }))
-      }
+      e.preventDefault()
+
+      dispatch((dispatch, getState) => {
+        // An ordinary multiselection leaves the caret outside any editable, which is how isMultiEditing tells it apart
+        // from a multiselection that is being edited (Clear Thought), as Select All does when it selects the thoughts.
+        // A caret left behind in the clicked thought would otherwise be restored by any surface that saves and restores
+        // the selection — the Command Universe on close, or Copy Cursor around the clipboard write — re-focusing the
+        // editable and rendering a faux caret on every selected thought (#5405).
+        // Checked before the dispatch below, since afterwards the clicked thought is a multicursor and the caret still
+        // in it would itself read as multi edit mode. Not while the multiselection is being edited, since clearing the
+        // caret would blur the thought being edited and exit the cleared state (see onBlur in Editable).
+        if (!isMultiEditing(getState())) selection.clear()
+
+        // Shift + Click selects all thoughts between the clicked thought and the previously selected thought, while
+        // Cmd/Ctrl + Click toggles the clicked thought in the multicursor selection.
+        dispatch(mouseEvent.shiftKey ? selectBetween({ path }) : toggleMulticursor({ path }))
+      })
     },
     [dispatch, path],
   )
@@ -559,6 +571,7 @@ const ThoughtContainer = ({
     <div
       ref={dndRef(node => dragPreview(dropTarget(node)))}
       aria-label='child'
+      data-drop-over={isOver}
       data-divider={isDivider(value)}
       data-editing={isEditing}
       onClick={isTouch ? undefined : handleMultiselect}
@@ -644,8 +657,8 @@ const ThoughtContainer = ({
             rank={rank}
             showContextBreadcrumbs={showContexts && value !== '__PENDING__'}
             simplePath={simplePath}
-            cssRaw={cssRawThought}
-            cssRawThought={cssRawThought}
+            className={classNameThought}
+            classNameThought={classNameThought}
             style={styleThought}
             styleAnnotation={styleAnnotation || undefined}
             styleThought={styleThought}

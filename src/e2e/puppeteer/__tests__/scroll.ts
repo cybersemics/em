@@ -1,14 +1,13 @@
-import type { PreloadedEmWindow } from '../../../@types'
 import clickThought from '../helpers/clickThought'
 import getEditingText from '../helpers/getEditingText'
 import paste from '../helpers/paste'
+import preloadTestFlags from '../helpers/preloadTestFlags'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
 import scrollTo from '../helpers/scrollTo'
 import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
-import waitForThoughtExistInDb from '../helpers/waitForThoughtExistInDb'
 import waitUntil from '../helpers/waitUntil'
 import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
@@ -64,19 +63,8 @@ describe('scrollCursorIntoView', () => {
 
     await clickThought('t')
 
-    await waitForThoughtExistInDb('t')
-
     // Simulate slow TreeCRDT reads during app startup after refresh.
-    await page.evaluateOnNewDocument(value => {
-      const preloadedWindow = window as unknown as PreloadedEmWindow
-      preloadedWindow.em = {
-        ...preloadedWindow.em,
-        testFlags: {
-          ...preloadedWindow.em?.testFlags,
-          replicationDelay: value,
-        },
-      }
-    }, MOCK_REPLICATION_DELAY)
+    await preloadTestFlags(page, { replicationDelay: MOCK_REPLICATION_DELAY })
 
     await refresh()
 
@@ -155,7 +143,7 @@ describe('autocrop', () => {
     await clickThought('m')
 
     // scroll down so that z is rendered and visible
-    await scrollTo(0, 200)
+    await scrollTo(200)
 
     await clickThought('z')
     await waitForCursor('z')

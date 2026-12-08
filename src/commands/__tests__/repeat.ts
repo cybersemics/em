@@ -1,5 +1,6 @@
+import { GestureResponderEvent } from 'react-native'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { executeCommandWithMulticursor, resetLastCommand } from '../../commands'
+import { executeCommandWithMulticursor, handleGestureEnd } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
@@ -21,11 +22,7 @@ vi.mock('../../util/throttleByAnimationFrame', () => ({
   default: (f: (...args: any[]) => void) => f,
 }))
 
-beforeEach(async () => {
-  await initStore()
-  // lastCommand is module-level state in commands.ts that is not reset by initStore
-  resetLastCommand()
-})
+beforeEach(initStore)
 
 it('execute the last command again', () => {
   store.dispatch([
@@ -72,6 +69,58 @@ it('repeat does not repeat itself', () => {
   - c
   - d
   - a`)
+})
+
+it('repeats New Grandchild on the cursor thought after Select All + New Grandchild', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - source
+          - a
+            - aa
+          - b
+            - bb
+        - target
+          - eligible
+            - child
+          - leaf
+      `,
+    }),
+    setCursor(['source', 'b']),
+  ])
+
+  // Select All (ldr) + New Grandchild (rdrd).
+  handleGestureEnd({ sequence: 'ldrdrd', e: {} as GestureResponderEvent })
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - source
+    - a
+      - aa
+        - ${''}
+    - b
+      - bb
+        - ${''}
+  - target
+    - eligible
+      - child
+    - leaf`)
+
+  store.dispatch(setCursor(['target', 'eligible']))
+  executeCommandWithMulticursor(repeatCommand, { store })
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - source
+    - a
+      - aa
+        - ${''}
+    - b
+      - bb
+        - ${''}
+  - target
+    - eligible
+      - child
+        - ${''}
+    - leaf`)
 })
 
 it('do nothing when no command has been executed', () => {

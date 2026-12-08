@@ -1,5 +1,5 @@
 import getTextContentFromHTML from '../../device/getTextContentFromHTML'
-import { html, offsetFromClosestParent } from '../selection'
+import { html, isCaretNear, offsetFromClosestParent } from '../selection'
 
 /** Create dummy div with given html value. */
 const createDummyDiv = (htmlValue: string) => {
@@ -103,5 +103,134 @@ describe('html', () => {
     expect(html()).toBe('<b></b>')
 
     document.body.removeChild(editable)
+  })
+
+  it('returns only the selected text', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    editable.innerHTML = 'Foo x BarBaz'
+    document.body.appendChild(editable)
+
+    const range = document.createRange()
+    range.setStart(editable.firstChild!, 9)
+    range.setEnd(editable.firstChild!, 12)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+
+    expect(html()).toBe('Baz')
+
+    document.body.removeChild(editable)
+  })
+
+  // https://github.com/cybersemics/em/issues/5297
+  it('returns only the selected text when the value contains an HTML entity', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    editable.innerHTML = 'Foo &amp; BarBaz'
+    document.body.appendChild(editable)
+
+    const range = document.createRange()
+    range.setStart(editable.firstChild!, 9)
+    range.setEnd(editable.firstChild!, 12)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+
+    expect(html()).toBe('Baz')
+
+    document.body.removeChild(editable)
+  })
+
+  // cloneContents drops an ancestor that wholly contains the range (#4229), so the formatting has to be re-applied.
+  it('retains the formatting the selection sits inside', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    editable.innerHTML = '<b>apple</b>'
+    document.body.appendChild(editable)
+
+    const range = document.createRange()
+    range.setStart(editable.firstChild!.firstChild!, 1)
+    range.setEnd(editable.firstChild!.firstChild!, 4)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+
+    expect(html()).toBe('<b>ppl</b>')
+
+    document.body.removeChild(editable)
+  })
+
+  it('returns the selected children when the range spans whole elements', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    editable.innerHTML = '<b>one</b><i>two</i>'
+    document.body.appendChild(editable)
+
+    const range = document.createRange()
+    range.setStart(editable, 0)
+    range.setEnd(editable, 1)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+
+    expect(html()).toBe('<b>one</b>')
+
+    document.body.removeChild(editable)
+  })
+
+  it('returns the enclosing formatting element for a collapsed caret on a formatting element', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', 'true')
+    editable.innerHTML = '<b>One</b>'
+    document.body.appendChild(editable)
+
+    const range = document.createRange()
+    range.setStart(editable.firstChild!, 0)
+    range.collapse(true)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+
+    expect(html()).toBe('<b></b>')
+
+    document.body.removeChild(editable)
+  })
+})
+
+describe('isCaretNear', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  // jsdom has no layout, so every rect is at the origin: the press there is beside the caret, and what differs between
+  // the tests is only where the selection is.
+  it('is true for a press beside a caret in the focused editable', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('data-editable', 'true')
+    editable.setAttribute('contenteditable', 'true')
+    editable.textContent = 'abc'
+    document.body.appendChild(editable)
+    editable.focus()
+    window.getSelection()!.collapse(editable.firstChild!, 1)
+
+    expect(isCaretNear(0, 0)).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/5844
+  it('is false when the selection has left the focused editable', () => {
+    const editable = document.createElement('div')
+    editable.setAttribute('data-editable', 'true')
+    editable.setAttribute('contenteditable', 'true')
+    editable.textContent = 'abc'
+    // the next thought's line start faux caret, where a quick magnifier flick moved the selection (#6314)
+    const fauxCaret = document.createElement('span')
+    fauxCaret.textContent = '|'
+    document.body.append(editable, fauxCaret)
+    editable.focus()
+    window.getSelection()!.collapse(fauxCaret.firstChild!, 0)
+
+    expect(document.activeElement).toBe(editable)
+    expect(isCaretNear(0, 0)).toBe(false)
   })
 })

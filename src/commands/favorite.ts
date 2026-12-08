@@ -13,6 +13,7 @@ import isDocumentEditable from '../util/isDocumentEditable'
 const favorite = {
   id: 'favorite',
   label: 'Add to Favorites' as const,
+  systemMenu: 'Edit',
   labelInverse: 'Remove from Favorites',
   description: 'Add the current thought to your Favorites list.',
   descriptionInverse: 'Remove the current thought from your Favorites list.',
@@ -50,14 +51,11 @@ const favorite = {
     const thought = getThoughtById(state, id)
     if (!thought) return
     const isFavorite = findDescendant(state, id, '=favorite')
+    const label = thought.value ? `"${ellipsize(thought.value)}"` : 'empty thought'
     dispatch([
       // TODO: Fix single value to not overwrite other thought
       toggleAttribute({ path: cursor, values: ['=favorite', 'true'] }),
-      alert(
-        isFavorite
-          ? `Removed "${ellipsize(thought.value)}" from favorites`
-          : `Added "${ellipsize(thought.value)}" to favorites`,
-      ),
+      alert(isFavorite ? `Removed ${label} from favorites` : `Added ${label} to favorites`),
     ])
   },
 } satisfies Command
