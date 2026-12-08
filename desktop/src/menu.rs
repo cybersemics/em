@@ -462,11 +462,15 @@ fn chosen_by_loose_key_match(_accelerator: &str) -> bool {
 /// Tells the page which command's item was chosen, or quits on Linux. Native items such as Copy act on their own.
 ///
 /// An item that a key chose through AppKit's looser matching is ignored, so that its command runs only from its own
-/// shortcut: Command + Shift + - does not decrease the font size.
+/// shortcut: Command + Shift + - does not decrease the font size. Command items are also ignored while the Global Quick
+/// Add box has the keyboard, so that a shortcut typed into it does not run a command in the main window.
 pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     let id = event.id().as_ref();
     if id == QUIT_ID {
         app.exit(0);
+        return;
+    }
+    if crate::quick_add::has_keyboard(app) {
         return;
     }
     let Some(registry) = app.try_state::<CommandItems<R>>() else {

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The Global Quick Add box of the desktop app: one text input and none of the em interface, so that it opens
+      instantly (see desktop/src/quick_add.rs and src/device/quickAddBox.ts). It has the liminal glass look of em's
+      dialogs, with the values of src/recipes/dialogRecipe.ts and the dialogGlass colors of src/colors.config.ts. The
+      window's corners are rounded natively, to RADIUS in quick_add.rs, so --radius must match it. -->
+    <link href="/fonts/RadioCanadaBig/radio-canada-big.css" rel="stylesheet" />
+    <title>Quick Add</title>
+    <style>
+      :root {
+        --radius: 20px;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+      /* Layers of the glass, from the back: ambient glow, glass fill, light trapped in the glass, edge stroke. */
+      .layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        border-radius: var(--radius);
+      }
+      .glow {
+        background: url(/img/dialog/dialog-background-glow.avif) center bottom / 250vw 200vh no-repeat;
+        opacity: 0.3;
+      }
+      .fill {
+        background: radial-gradient(
+          140% 89% at 50% 29%,
+          hsla(233, 24%, 30%, 0.24) 0%,
+          hsla(216, 24%, 49%, 0.12) 52%,
+          hsla(245, 9%, 23%, 0.12) 87%
+        );
+      }
+      .highlight {
+        background: url(/img/dialog/dialog-highlight.avif) top center / 100% 100% no-repeat;
+        height: 60%;
+        opacity: 0.2;
+      }
+      .rainbow {
+        background: url(/img/dialog/dialog-highlight-rainbow.avif) bottom center / cover no-repeat;
+        height: 60%;
+        opacity: 0.08;
+        mix-blend-mode: screen;
+      }
+      /* A 1px gradient border, painted as a gradient background masked down to the border box, as glassStrokeBorder does. */
+      .stroke {
+        border: 1px solid transparent;
+        background: linear-gradient(
+            180deg,
+            hsla(0, 0%, 100%, 0.18) 0%,
+            hsla(0, 0%, 100%, 0.18) 76%,
+            hsla(0, 0%, 100%, 0.74) 100%
+          )
+          border-box;
+        -webkit-mask:
+          linear-gradient(white 0 0) padding-box,
+          linear-gradient(white 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+      }
+      input {
+        position: relative;
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        padding: 0 24px;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: #fff;
+        caret-color: #fff;
+        font-family: 'Radio Canada Big', sans-serif;
+        font-size: 22px;
+      }
+      input::placeholder {
+        color: rgba(255, 255, 255, 0.4);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layer glow"></div>
+    <div class="layer fill"></div>
+    <div class="layer highlight"></div>
+    <div class="layer rainbow"></div>
+    <div class="layer stroke"></div>
+    <input aria-label="Quick Add" placeholder="Quick Add" autocomplete="off" autofocus />
+    <script type="module" src="/src/device/quickAddBox.ts"></script>
+  </body>
+</html>

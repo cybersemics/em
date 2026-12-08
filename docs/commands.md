@@ -238,6 +238,16 @@ AppKit matches an accelerator loosely: it also chooses the item of Command + - f
 
 Fn is not part of any shortcut. AppKit does not choose the item of Command + - for Command + Fn + -, but WebKit does not report Fn to the page, which would take the key for Command + - and run the command itself. So the same monitor drops a key press with Command and Fn before it is dispatched, and it does nothing (`is_fn_chord`). AppKit also marks the keys that Fn makes, such as the arrows, Forward Delete, and F1 to F12, with Fn even when Fn is not pressed. Those type a character from the function key range (U+F700 to U+F8FF), and pass through. Fn with Control is left to macOS, which gives it window shortcuts such as Fn + Control + F (Fill).
 
+### Global Quick Add
+
+The desktop app on macOS captures a thought into the [absolute context](#quick-add) from any app with a global shortcut, <kbd>Control + Option + Space</kbd>. It is not a command: the shortcut is registered with the system by [`desktop/src/quick_add.rs`](../desktop/src/quick_add.rs) through `tauri-plugin-global-shortcut`, so it works while em is in the background.
+
+- **The box.** The shortcut opens a small box centered on the display with the pointer, with one text input and none of the em interface, in the liminal glass of em's dialogs ([`dialogRecipe`](../src/recipes/dialogRecipe.ts)). It is a second window, `quick-add`, created hidden at startup, that loads its own page: [`quick-add.html`](../quick-add.html), a second Vite entry, and [`device/quickAddBox.ts`](../src/device/quickAddBox.ts). Enter captures the trimmed text and closes the box. Escape, the shortcut, or the box losing the keyboard closes it and discards the text, and it opens empty every time. Text that is empty or only whitespace creates nothing.
+- **Not activating em.** The box's window is made a non-activating `NSPanel`, the kind Spotlight uses, so it takes the keyboard without making em the frontmost app or raising the main window, and closing it gives the keyboard back to the app the user was in. Its corners are rounded by clipping the window's content natively, which needs no transparent webview. While the box has the keyboard, the system menu ignores its command items, so that a shortcut typed into it does not run a command in the main window. The Edit menu's native items still cut, copy, and paste in it.
+- **Delivery.** `quick_add.rs` queues the text and emits `global-quick-add` to the main window. [`device/globalQuickAdd.ts`](../src/device/globalQuickAdd.ts) then takes the queue with `take_quick_add_captures`, loads the absolute context's children, and creates each thought at the end of the absolute context with `createThought`, leaving the cursor and the root unchanged. It takes the queue once more when it starts, after the thoughtspace is initialized, so a capture made while the page was not listening is added then. The main window hides instead of closing on macOS, and the Dock icon shows it again, so there is always a page to take the queue.
+
+The shortcut is not configurable yet, and Windows and Linux do not have Global Quick Add.
+
 ### Flushing pending edits
 
 Typing into a thought does not reach Redux on the keystroke. [`Editable`](../src/components/Editable.tsx) dispatches `editThought` through a lodash throttle of `EDIT_THROTTLE` (500 ms) with `leading: false`, so the value the user just typed sits on the trailing edge until the window closes. A command that mutates thought text and runs inside that window would read the pre-edit value, and the trailing edit would then commit over the command's own result — the typed character wins and the formatting is lost ([issue #4774](https://github.com/cybersemics/em/issues/4774)).
@@ -514,7 +524,7 @@ https://github.com/user-attachments/assets/bbeb1798-468d-49a9-b9de-de5bcf7d52de
 
 ### Quick Add
 
-Toggle the absolute context, a separate list for jotting down thoughts quickly without choosing where they go. It shows every thought in the absolute context, and new thoughts created without a cursor go there. Opening it clears the cursor, and closing it restores the cursor from before it was opened. Back with no cursor, or Home, also closes it.
+Toggle the absolute context, a separate list for jotting down thoughts quickly without choosing where they go. It shows every thought in the absolute context, and new thoughts created without a cursor go there. Opening it clears the cursor, and closing it restores the cursor from before it was opened. Back with no cursor, or Home, also closes it. In the desktop app on macOS, [Global Quick Add](#global-quick-add) adds a thought to it from any app.
 
 <kbd>Command + Control + a</kbd>
 

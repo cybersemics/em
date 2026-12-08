@@ -72,6 +72,13 @@ export default defineConfig({
   },
   build: {
     outDir: 'build',
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        // The desktop app's Global Quick Add box, a page of its own so that it loads none of the em interface (see desktop/src/quick_add.rs).
+        quickAdd: path.resolve(__dirname, 'quick-add.html'),
+      },
+    },
   },
   worker: {
     format: 'es',
