@@ -16,6 +16,7 @@ import Path from './@types/Path'
 import State from './@types/State'
 import { addMulticursorActionCreator as addMulticursor } from './actions/addMulticursor'
 import { alertActionCreator as alert } from './actions/alert'
+import { alertCommandBlockersActionCreator as alertCommandBlockers } from './actions/alertCommandBlockers'
 import { clearMulticursorsActionCreator as clearMulticursors } from './actions/clearMulticursors'
 import { cursorClearedActionCreator as cursorCleared } from './actions/cursorCleared'
 import { gestureMenuActionCreator as gestureMenu } from './actions/gestureMenu'
@@ -40,7 +41,6 @@ import getChildren from './selectors/getChildren'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
-import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
@@ -138,7 +138,9 @@ const optionChordKey = (e: KeyboardEvent): string | undefined =>
 
 /** Hash all the properties of a keydown event into a string that can be compared with the result of hashCommand. */
 export const hashKeyDown = (e: KeyboardEvent): string =>
-  (e.metaKey || e.ctrlKey ? 'META_' : '') +
+  // On Mac, Ctrl is its own CONTROL_ modifier, so only Command counts as meta. Otherwise Control alone would hash the
+  // same as Command + Control and run shortcuts such as Extract Subthought (Command + Control + E) on Control + E.
+  ((isMac ? e.metaKey : e.metaKey || e.ctrlKey) ? 'META_' : '') +
   (e.altKey ? 'ALT_' : '') +
   (isMac && e.ctrlKey ? 'CONTROL_' : '') +
   (e.shiftKey ? 'SHIFT_' : '') +
@@ -339,6 +341,9 @@ export const gestureString = (command: Command): Gesture =>
 /** Get a command by its id. Only use this for dynamic ids that are only known at runtime. If you know the id of the command at compile time, use a static import. */
 export const commandById = (id: CommandId): Command => commandIdIndex[id]
 
+/** Gets the command that a keydown activates, if any. */
+export const commandByKeyDown = (e: KeyboardEvent): Command | undefined => commandKeyIndex[hashKeyDown(e)]
+
 /** Generates a synthetic Command object that is the result of chaining two commands together. Prefixes gesture and label. */
 export const chainCommand = (command1: Command, command2: Command): Command => {
   const command1GestureString = gestureString(command1)
@@ -351,6 +356,11 @@ export const chainCommand = (command1: Command, command2: Command): Command => {
     ...command2,
     gesture: chainedGesture,
     label: `${command1.label} + ${command2.label}`,
+    // Evaluate the second command against the state it will run in, so that a chain that can never do anything is shown disabled in the gesture menu (#5874).
+    // The first command runs first unless it is already active (see handleGestureEnd).
+    canExecute: state =>
+      !command2.canExecute ||
+      command2.canExecute(command1.chainedState && !command1.isActive?.(state) ? command1.chainedState(state) : state),
   }
   return chainedCommand
 }
@@ -545,7 +555,11 @@ export const executeCommandWithMulticursor = (
       event,
       keyboardIndex,
     })
-    if (result === false) return
+    if (result === false) {
+      // A gesture is an unambiguous invocation, so name the cursor thought that blocks it rather than refusing silently
+      if (type === 'gesture') commandStore.dispatch(alertCommandBlockers(command))
+      return
+    }
     reportSuccess()
     return result
   }
@@ -558,9 +572,12 @@ export const executeCommandWithMulticursor = (
   // For each multicursor, place the cursor on the path and execute the command by calling executeCommand.
   const filteredPaths = filterCursors(state, paths, multicursor.filter)
 
-  // Exit early if the command cannot execute on any of the filtered paths
+  // Exit early if the command cannot execute on any of the filtered paths, naming the selected thoughts that block it
   const canExecute = filteredPaths.every(path => !command.canExecute || command.canExecute({ ...state, cursor: path }))
-  if (!canExecute) return
+  if (!canExecute) {
+    commandStore.dispatch(alertCommandBlockers(command))
+    return
+  }
 
   /** Whether the command is active on the thought alone, i.e. in the state that exec will see after setCursor clears the multicursors. */
   const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
@@ -841,6 +858,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
   // If sequence starts with a chainable command gesture and has additional swipes, use the chained command with the longest matching gesture.
   // Otherwise use the normal command lookup.
   let command: Command | null = null
+  let secondCommand: Command | undefined
 
   // mobile command universe
   if (sequence?.toString().endsWith(openMobileCommandUniverseGesture)) {
@@ -870,15 +888,32 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     const chainedGesture1 = gestureString(chainableCommandInProgressExclusive)
     const chainedGestureCollapsed = sequence!.toString().slice(chainedGesture1.length - 1)
     const chainedGesture = sequence!.toString().slice(chainedGesture1.length)
-    const commandMatch = commandGestureIndex[chainedGestureCollapsed] ?? commandGestureIndex[chainedGesture]
-    // only chain a command that the first command allows to follow it, as the gesture menu does
-    if (commandMatch && chainableCommandInProgressExclusive.isChainable?.(commandMatch)) {
+    // Only chain a command that the first command allows to follow it, as the gesture menu does.
+    // Prefer the collapsed match, but fall back to the uncollapsed one when the collapsed match cannot be chained, e.g. Select All + Swap Parent (ldr + ul), whose collapsed swipes (rul) are New Thought (above).
+    const commandMatch = [commandGestureIndex[chainedGestureCollapsed], commandGestureIndex[chainedGesture]].find(
+      match => match && chainableCommandInProgressExclusive.isChainable?.(match),
+    )
+    if (commandMatch) {
+      secondCommand = commandMatch
       command = chainCommand(chainableCommandInProgressExclusive, commandMatch)
     }
   }
 
   // Whether the user drew one of the pinned command's own gestures, exactly.
   const isPinnedGesture = !!sequence && commandGestureIndex[sequence]?.id === state.learning.pinnedCommandId
+
+  // While the pinned command tooltip is open, the user is practicing the pinned command, so only its own gesture is
+  // accepted, along with the one that opens the Command Universe. Any other gesture, including one that matches no
+  // command, is rejected rather than executed, and the tooltip blinks its diagram to point at the gesture it wants.
+  if (
+    state.showPinnedCommandTooltip &&
+    sequence &&
+    !isPinnedGesture &&
+    command?.id !== openMobileCommandUniverseCommand.id
+  ) {
+    commandEmitter.trigger('pinnedGestureRejected')
+    return
+  }
 
   // Over the Mobile Command Universe a trace over the pinned command's tooltip is a dry run: nothing executes and no
   // rep is earned, but tracing the pinned command's own gesture plays the ring's burst.
@@ -903,27 +938,32 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     state.longPress !== LongPressState.DragInProgress
   ) {
     commandEmitter.trigger('command', command)
-    if (chainableCommandInProgressExclusive) {
-      const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
-      store.dispatch(
-        commandTransaction(commandMetadata, dispatch => {
-          const scopedStore = { ...store, dispatch }
-          if (!isAllSelected(state)) {
-            executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+    if (chainableCommandInProgressExclusive && secondCommand) {
+      // Run neither command when the chain cannot run, so that Select All does not leave an empty step in the undo history.
+      if (!command.canExecute || command.canExecute(state)) {
+        const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
+        store.dispatch(
+          commandTransaction(commandMetadata, dispatch => {
+            const scopedStore = { ...store, dispatch }
+            // Running a command that is already active would toggle it off, e.g. Select All would deselect all on touch.
+            if (!chainableCommandInProgressExclusive.isActive?.(state)) {
+              executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+                event: e,
+                type: 'gesture',
+                store: scopedStore,
+              })
+            }
+            // The combined predicate previews the chain. Execution and Repeat use the second command's own predicate.
+            executeCommandWithMulticursor(secondCommand, {
               event: e,
               type: 'gesture',
               store: scopedStore,
             })
-          }
-          executeCommandWithMulticursor(command, {
-            event: e,
-            type: 'gesture',
-            store: scopedStore,
-          })
-          if (chainableCommandInProgressExclusive.id === 'selectAll') dispatch(clearMulticursors())
-        }),
-      )
-      recordLastCommand(command, commandMetadata, store.getState())
+            chainableCommandInProgressExclusive.afterChain?.(dispatch)
+          }),
+        )
+        recordLastCommand(secondCommand, commandMetadata, store.getState())
+      }
     } else {
       executeCommandWithMulticursor(command, { event: e, type: 'gesture', store })
     }
@@ -1049,7 +1089,7 @@ export const keyDown = (e: KeyboardEvent) => {
   // disable if desktop command universe is displayed
   if (state.showDesktopCommandUniverse) return
 
-  const command = commandKeyIndex[hashKeyDown(e)]
+  const command = commandByKeyDown(e)
   keyCommandIdStore.update({ id: command?.id ?? null })
 
   // disable if modal is shown, except for navigation commands
