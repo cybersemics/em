@@ -203,7 +203,7 @@ When `b` is positioned, `yaccum` is *not* incremented; `b1` is placed at `(x = f
 
 ## `useNavAndFooterHeight` and `spaceBelow`
 
-[`useNavAndFooterHeight`](../src/components/LayoutTree.tsx) measures the toolbar/breadcrumb nav and footer heights via `getBoundingClientRect` (throttled to 16.66 ms). The container reserves `spaceBelow = viewportHeight - navAndFooterHeight - CONTENT_PADDING_BOTTOM (153px) - singleLineHeight` so that closing the virtual keyboard doesn't force a scroll-position change — the document still has at least one viewport's worth of slack at the bottom.
+[`useNavAndFooterHeight`](../src/components/LayoutTree.tsx) measures the toolbar/breadcrumb nav and footer heights via `getBoundingClientRect` after every render, and sets state only when a height has changed, so an unchanged measurement does not schedule another render. The container reserves `spaceBelow = viewportHeight - navAndFooterHeight - CONTENT_PADDING_BOTTOM (153px) - singleLineHeight` so that closing the virtual keyboard doesn't force a scroll-position change — the document still has at least one viewport's worth of slack at the bottom.
 
 ## `useLayoutTreeTop`
 
