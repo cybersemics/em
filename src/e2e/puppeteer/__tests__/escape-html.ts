@@ -95,3 +95,18 @@ it('cuts only the selected text from a thought containing an HTML entity', async
   await waitForEditingTextChange('Foo &amp; Bar')
   expect(await getEditingText()).toBe('Foo &amp; Baz')
 })
+
+// https://github.com/cybersemics/em/issues/6289
+it.skip('does not save the clipboard fragment markers of Chrome on Windows into a thought', async () => {
+  await press('Enter')
+  await keyboard.type('aaaa bbbb cccc')
+  await waitForEditable('aaaa bbbb cccc')
+  // Chrome on Windows wraps the HTML it copies in fragment markers
+  await setClipboard({ html: '<!--StartFragment-->eee <!--EndFragment-->', text: 'eee ' })
+  await setSelection('aaaa bbbb '.length, 'aaaa bbbb '.length)
+
+  await press('Insert', { shift: true })
+
+  await waitForEditingTextChange('aaaa bbbb cccc')
+  expect(await getEditingText()).toBe('aaaa bbbb eee cccc')
+})
