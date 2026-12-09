@@ -889,8 +889,9 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     const chainedGestureCollapsed = sequence!.toString().slice(chainedGesture1.length - 1)
     const chainedGesture = sequence!.toString().slice(chainedGesture1.length)
     // Only chain a command that the first command allows to follow it, as the gesture menu does.
-    // Prefer the collapsed match, but fall back to the uncollapsed one when the collapsed match cannot be chained, e.g. Select All + Swap Parent (ldr + ul), whose collapsed swipes (rul) are New Thought (above).
-    const commandMatch = [commandGestureIndex[chainedGestureCollapsed], commandGestureIndex[chainedGesture]].find(
+    // When the swipes can be read both ways, the uncollapsed match takes precedence, e.g. ldrdr is Select All + Uncategorize (ldr + dr), not Select All + New Subthought (ldr + rdr with the shared swipe collapsed) (#6350).
+    // Fall back to the collapsed match when the uncollapsed one cannot be chained, e.g. Select All + New Thought (ldr + rd).
+    const commandMatch = [commandGestureIndex[chainedGesture], commandGestureIndex[chainedGestureCollapsed]].find(
       match => match && chainableCommandInProgressExclusive.isChainable?.(match),
     )
     if (commandMatch) {

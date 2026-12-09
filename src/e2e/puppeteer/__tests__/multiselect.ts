@@ -248,7 +248,7 @@ describe('multiselect', () => {
   })
 
   // https://github.com/cybersemics/em/issues/5108
-  it('keeps multiselect edit mode active when Select All runs while multiselect is being edited', async () => {
+  it('deselects all when Select All runs while multiselect is being edited', async () => {
     await paste(`
         - a
         - b
@@ -263,11 +263,33 @@ describe('multiselect', () => {
     await press('c', { alt: true, shift: true, meta: true })
     await page.waitForSelector('[data-testid="faux-caret-multicursor"]')
 
+    // All thoughts are selected, so Select All toggles to Deselect All, as it does on touch.
     await command('selectAll')
 
-    // Select All should preserve edit mode in this branch, keeping the faux carets rendered.
-    await page.waitForSelector('[data-testid="faux-caret-multicursor"]')
+    await waitForHighlightedBullets(0)
+    await page.waitForFunction(() => !document.querySelector('[data-testid="faux-caret-multicursor"]'))
+  })
+
+  it('selects text with Ctrl+A while editing multiple thoughts', async () => {
+    await paste(`
+        - a
+        - b
+        - c
+        `)
+
+    await clickThought('b')
+    await command('selectAll')
     await waitForHighlightedBullets(3)
+    await command('clearThought')
+    await waitForSelector('[data-testid="faux-caret-multicursor"]')
+    await page.keyboard.type('draft')
+    await waitForMultiselect(['draft', 'draft', 'draft'])
+
+    await press('a', { ctrl: true })
+
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('draft')
+    await page.keyboard.type('new')
+    await waitForMultiselect(['new', 'new', 'new'])
   })
 
   // https://github.com/cybersemics/em/issues/4738
