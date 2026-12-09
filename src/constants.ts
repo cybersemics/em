@@ -267,6 +267,9 @@ export const REGEX_HTML = /<\/?[a-z][\s\S]*>/i
 // can be used to replace all HTML in a string
 export const REGEX_TAGS = /(<([^>]+)>)/gi
 
+/** Pasted content at least this many characters long is imported by the resumable import (importFiles) without being parsed first. Shorter content is parsed, so it can be routed on the parsed tree, and a tree is committed atomically. Every imported thought needs at least one line of the raw text, so the threshold also caps the number of thoughts an atomic commit can create. An atomic commit freezes the page while the new thoughts render, about 300ms plus 16ms per thought on a mid-range phone (the production build at 4x CPU throttling), so 1,000 characters, about 40 thoughts of typical length, keeps it under a second. Most of the cost per thought is rendering, not the import. */
+export const IMPORT_RESUMABLE_THRESHOLD = 1000
+
 /** Matches HTML tags that indicate the snippet is a block of proper HTML, not just text formatted with HTML tags. Includes <html>, <body>, <li>, <meta>, <ol>, <ul>. Does not match strings that just contain formattings tags like <b>, <i>, or <u>. */
 export const REGEX_NONFORMATTING_HTML = /<(html|\!doctype|li|meta|ol|ul)/i
 
