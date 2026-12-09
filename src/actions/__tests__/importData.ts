@@ -2679,6 +2679,83 @@ describe('paste over a selection', () => {
 })
 
 describe('Roam', () => {
+  it('imports a Roam export of several pages with the emails of their authors', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    /** Returns a Roam block created and edited by the given authors. */
+    const roamBlock = (string: string, uid: string, createEmail: string, editEmail: string, time: number) => ({
+      string,
+      'create-email': createEmail,
+      'edit-email': editEmail,
+      'create-time': time,
+      'edit-time': time - 1,
+      uid,
+    })
+    const text = JSON.stringify([
+      {
+        title: 'Fruits',
+        children: [
+          roamBlock('Apple', 'UK11200', 'test_create@gmail.com', 'test_edit@gmail.com', 1600111381583),
+          roamBlock('Orange', 'UK11233', 'test_create@yahoo.com', 'test_edit@yahoo.com', 1600111383054),
+        ],
+      },
+      {
+        title: 'Veggies',
+        children: [roamBlock('Broccoli', 'BK11200', 'test_create@gmail.com', 'test_edit@gmail.com', 1600111381600)],
+      },
+    ])
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, text }))
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain'))
+
+    cleanup()
+
+    expect(exported).toBe(`
+- Fruits
+  - Apple
+    - =create-email
+      - test_create@gmail.com
+    - =edit-email
+      - test_edit@gmail.com
+  - Orange
+    - =create-email
+      - test_create@yahoo.com
+    - =edit-email
+      - test_edit@yahoo.com
+- Veggies
+  - Broccoli
+    - =create-email
+      - test_create@gmail.com
+    - =edit-email
+      - test_edit@gmail.com
+`)
+  })
+
+  // A Roam export of one page with no blocks parses to a single thought, but it is a page to import rather than text
+  // to insert inside the thought at the caret.
+  it('imports a Roam export of one empty page as a thought rather than inserting it in the thought at the caret', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    const text = JSON.stringify([{ title: 'Page', children: [] }])
+    store.dispatch([
+      newThought({ value: 'x' }),
+      (dispatch, getState) => dispatch(importDataActionCreator({ path: contextToPath(getState(), ['x'])!, text })),
+    ])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain'))
+
+    cleanup()
+
+    expect(exported).toBe(`
+- x
+  - Page
+`)
+  })
+
   const created = 1_600_000_000_000
   const lastUpdated = 1_600_000_500_000
 

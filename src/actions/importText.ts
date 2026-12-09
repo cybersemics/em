@@ -31,7 +31,6 @@ import textToBlocks from '../util/textToBlocks'
 import textToHtml from '../util/textToHtml'
 import trimHtml from '../util/trimHtml'
 import unroot from '../util/unroot'
-import validateRoam from '../util/validateRoam'
 import editableRender from './editableRender'
 import newThought from './newThought'
 import uncategorize from './uncategorize'
@@ -162,11 +161,9 @@ const importText = (
     caretPosition = 0,
   }: ImportTextPayload,
 ): State => {
-  const isRoam = validateRoam(text)
-
   path = path || HOME_PATH
   const simplePath = simplifyPath(state, path)
-  const convertedText = blocks || isRoam ? text : textToHtml(text)
+  const convertedText = blocks ? text : textToHtml(text)
   const numLines = (convertedText.match(REGEX_LIST_ITEM) || []).length
   const thoughtId = head(path)
   const destThought = getThoughtById(state, thoughtId)
@@ -178,7 +175,7 @@ const importText = (
   const destValue = rawDestValue || destThought.value
 
   // if we are only importing a single line of html, then simply modify the current thought
-  if (!blocks && numLines <= 1 && !isRoam && !isRoot(path)) {
+  if (!blocks && numLines <= 1 && !isRoot(path)) {
     // insert the text into the destValue in the correct place
     // if cursorCleared is true i.e. clearThought is enabled we don't have to use existing thought to be appended
 
