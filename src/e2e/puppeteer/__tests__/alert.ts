@@ -1,8 +1,11 @@
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
+import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import shiftClickThought from '../helpers/shiftClickThought'
 import waitForAlert from '../helpers/waitForAlert'
+import waitForEditable from '../helpers/waitForEditable'
 import { page } from '../session'
 
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
@@ -49,23 +52,20 @@ describe('alert', () => {
     await press('Tab')
     await waitForAlert('may not be indented.')
 
-    const { alertRight, text, thoughtsClipped, viewportWidth } = await page.evaluate(() => {
+    const { alertRight, text, viewportWidth } = await page.evaluate(() => {
       const content = document.querySelector('[data-testid="alert-content"]')!
-      const thoughts = Array.from(content.querySelectorAll('[data-testid="alert-thought"]'))
       return {
         alertRight: content.parentElement!.getBoundingClientRect().right,
         text: content.textContent,
-        thoughtsClipped: thoughts.map(thought => thought.scrollWidth > thought.clientWidth),
         viewportWidth: window.innerWidth,
       }
     })
 
     expect(text).toBe('"Trip" is read-only so "Book dinner" may not be indented.')
-    expect(thoughtsClipped).toEqual([false, false])
     expect(alertRight).toBeLessThanOrEqual(viewportWidth)
   })
 
-  it('cuts each long thought to one line in a two-thought alert on a narrow screen', async () => {
+  it('cuts long thoughts to the ellipsize default on a narrow screen', async () => {
     await page.setViewport({ width: 375, height: 812 })
     await paste(`
       - a parent thought that is far too long to fit on a narrow screen
@@ -78,21 +78,82 @@ describe('alert', () => {
     await press('Tab')
     await waitForAlert('may not be indented.')
 
-    const { alertRight, fontSize, thoughtHeights, thoughtsClipped, viewportWidth } = await page.evaluate(() => {
+    const { alertRight, text, viewportWidth } = await page.evaluate(() => {
       const content = document.querySelector('[data-testid="alert-content"]')!
-      const thoughts = Array.from(content.querySelectorAll('[data-testid="alert-thought"]'))
       return {
         alertRight: content.parentElement!.getBoundingClientRect().right,
-        fontSize: parseFloat(getComputedStyle(content).fontSize),
-        thoughtHeights: thoughts.map(thought => thought.getBoundingClientRect().height),
-        thoughtsClipped: thoughts.map(thought => thought.scrollWidth > thought.clientWidth),
+        text: content.textContent,
         viewportWidth: window.innerWidth,
       }
     })
 
-    // Each thought is cut with an ellipsis instead of wrapping, so it is one line high, well under two lines of text.
-    expect(thoughtsClipped).toEqual([true, true])
-    thoughtHeights.forEach(height => expect(height).toBeLessThan(fontSize * 2))
+    expect(text).toBe('"a parent thoug..." is read-only so "a child though..." may not be indented.')
+    expect(alertRight).toBeLessThanOrEqual(viewportWidth)
+  })
+
+  it('fits a two-thought alert with long thoughts on one line on a wide screen', async () => {
+    await page.setViewport({ width: 1280, height: 800 })
+    await paste(`
+      - a parent thought that is far too long to show in full even on a wide screen next to another long thought
+        - =readonly
+        - a
+        - a child thought that is far too long to show in full even on a wide screen next to another long thought
+    `)
+
+    await clickThought(
+      'a child thought that is far too long to show in full even on a wide screen next to another long thought',
+    )
+    await press('Tab')
+    await waitForAlert('may not be indented.')
+
+    const { lineHeight, textHeight, thoughts } = await page.evaluate(() => {
+      const content = document.querySelector('[data-testid="alert-content"]')!
+      const style = getComputedStyle(content)
+      return {
+        lineHeight: parseFloat(style.lineHeight),
+        // The content box includes the alert's vertical padding, so it is subtracted to leave the height of the text.
+        textHeight:
+          content.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+        thoughts: Array.from(content.querySelectorAll('[data-testid="alert-thought"]')).map(
+          thought => thought.textContent!,
+        ),
+      }
+    })
+
+    // Both thoughts are cut, but to more than the ellipsize default, since the screen has room for them.
+    thoughts.forEach(thought => {
+      expect(thought.endsWith('...')).toBe(true)
+      expect(thought.length).toBeGreaterThan(16)
+    })
+    // The character estimate must hold in a real browser: the cut message renders on a single line.
+    expect(textHeight).toBeLessThan(lineHeight * 2)
+  })
+
+  it('lets an alert with no thought use more than 30em on a wide screen', async () => {
+    await page.setViewport({ width: 1280, height: 800 })
+    await paste(`
+      - a
+        - b
+        - c
+    `)
+
+    // Selecting a parent and Shift-clicking its child selects across two levels, which Select Between refuses.
+    await waitForEditable('c')
+    await multiselectThoughts('a')
+    await shiftClickThought('c')
+    await waitForAlert('only works when the selected thoughts are at the same level.')
+
+    const { alertRight, contentWidth, fontSize, viewportWidth } = await page.evaluate(() => {
+      const content = document.querySelector('[data-testid="alert-content"]')!
+      return {
+        alertRight: content.parentElement!.getBoundingClientRect().right,
+        contentWidth: content.getBoundingClientRect().width,
+        fontSize: parseFloat(getComputedStyle(content).fontSize),
+        viewportWidth: window.innerWidth,
+      }
+    })
+
+    expect(contentWidth).toBeGreaterThan(30 * fontSize)
     expect(alertRight).toBeLessThanOrEqual(viewportWidth)
   })
 })

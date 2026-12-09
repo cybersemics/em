@@ -6,8 +6,7 @@ import store from '../../stores/app'
 import viewportStore from '../../stores/viewportStore'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
-import alertMessage from '../../util/alertMessage'
-import getAlertCharLimit from '../../util/getAlertCharLimit'
+import composeAlert from '../../util/composeAlert'
 import Alert from '../Alert'
 
 const parent = 'Plan for the family reunion weekend at the lake house in late August'
@@ -21,20 +20,20 @@ beforeEach(() => {
 /** Renders the alert for a message whose two thoughts are the long parent and child above. */
 const renderTwoThoughtAlert = async () => {
   await dispatch(
-    alert(alertMessage`"${{ thought: parent }}" is read-only so "${{ thought: child }}" may not be indented.`),
+    alert(composeAlert`"${{ thought: parent }}" is read-only so "${{ thought: child }}" may not be indented.`),
   )
   render(createElement(Provider, { store, children: createElement(Alert) }))
 }
 
 it('shows a short thought in full', async () => {
-  await dispatch(alert(alertMessage`Removed "${{ thought: 'a' }}" from favorites`))
+  await dispatch(alert(composeAlert`Removed "${{ thought: 'a' }}" from favorites`))
   render(createElement(Provider, { store, children: createElement(Alert) }))
 
   expect(screen.getByTestId('alert-content').textContent).toBe('Removed "a" from favorites')
 })
 
 it('renders a message with no thought as its text', async () => {
-  await dispatch(alert(alertMessage`Copied ${'12 thoughts'} to the clipboard`))
+  await dispatch(alert(composeAlert`Copied ${'12 thoughts'} to the clipboard`))
   render(createElement(Provider, { store, children: createElement(Alert) }))
 
   expect(screen.getByTestId('alert-content').textContent).toBe('Copied 12 thoughts to the clipboard')
@@ -49,12 +48,11 @@ it('cuts long thoughts to the ellipsize default on a phone', async () => {
   )
 })
 
-it('cuts every long thought to the same longer budget on a wide screen', async () => {
+it('cuts every long thought to the same longer length on a wide screen', async () => {
   viewportStore.update({ innerWidth: 1280 })
   await renderTwoThoughtAlert()
 
-  const charLimit = getAlertCharLimit({ innerWidth: 1280, fontSize: store.getState().fontSize })
-  const thoughts = screen.getAllByTestId('alert-thought').map(thought => thought.textContent)
-  expect(charLimit).toBeGreaterThan(16)
-  expect(thoughts).toEqual([parent.slice(0, charLimit - 2) + '...', child.slice(0, charLimit - 2) + '...'])
+  expect(screen.getByTestId('alert-content').textContent).toBe(
+    '"Plan for the family reunion weekend at the la..." is read-only so "Book a larger table at the seafood restaurant..." may not be indented.',
+  )
 })

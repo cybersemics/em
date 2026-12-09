@@ -13,6 +13,7 @@ import longPressThought from '../helpers/longPressThought'
 import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import shiftClickThought from '../helpers/shiftClickThought'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForCommandCenterClosed from '../helpers/waitForCommandCenterClosed'
 import waitForCursor from '../helpers/waitForCursor'
@@ -22,18 +23,6 @@ import waitUntil from '../helpers/waitUntil'
 import { page } from '../session'
 
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
-
-/** Shift + Click the bullet of the given thought to select all thoughts between it and the previously selected thought. */
-const shiftClickThought = async (value: string) => {
-  await waitForEditable(value)
-
-  await page.keyboard.down('Shift')
-  try {
-    await clickBullet(value)
-  } finally {
-    await page.keyboard.up('Shift')
-  }
-}
 
 /** Waits for the given number of bullets to be highlighted by the multiselect. Reports the number that are
  * actually highlighted on timeout, since the alternative — puppeteer's own 30 s default, which outlives the
