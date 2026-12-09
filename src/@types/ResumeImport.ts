@@ -13,6 +13,8 @@ interface ResumeImport {
     /** The children of the block's parent that already had its value before its thought was created. */
     existing: ThoughtId[]
   }
+  /** The Path of the last thought whose progress was recorded, or undefined if it was not found. A resumed import takes the Paths of the thoughts it does not import again from it, so that their remaining descendants are imported into the same thoughts rather than into the first thought with the same value. */
+  lastImported?: Path
   /** Insert the imported thoughts before the path instead of as children of the path. Creates a new empty thought to import into. */
   insertBefore?: boolean
   lastModified: number
