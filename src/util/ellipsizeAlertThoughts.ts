@@ -1,7 +1,7 @@
 import type { AlertPart } from '../@types/Alert'
 import { ALERT_MAX_WIDTH_RATIO, APPROXIMATE_CHAR_WIDTH_EM, ELLIPSIZE_MAX_CHARS } from '../constants'
-import getAlertPlainText from './getAlertPlainText'
 import ellipsize from './ellipsize'
+import getAlertPlainText from './getAlertPlainText'
 import toVisibleText from './toVisibleText'
 
 /**
@@ -55,16 +55,16 @@ const ellipsizeAlertThoughts = (
     ...fullMessage.map(part => (typeof part === 'string' ? 0 : Array.from(part.thought).length)),
   )
 
-  // Since the full message doesn't fit on a single line, the goal is to 
-  // find the maximum thought length that can still fit within the full width. 
+  // Since the full message doesn't fit on a single line, the goal is to
+  // find the maximum thought length that can still fit within the full width.
   // Binary search is used to figure this out.
-  
+
   // In each iteration, it checks whether the rendered text exceeds the available width
   // with the current thought character limit. It also checks whether too many characters
   // are being ellipsized while there's still room to show more text.
 
-  // The iteration stops once it finds the optimal render: showing as many thought 
-  // characters as possible without exceeding the full width, or reaching 
+  // The iteration stops once it finds the optimal render: showing as many thought
+  // characters as possible without exceeding the full width, or reaching
   // the minimum ellipsized character limit.
 
   let minLimit = ELLIPSIZE_MAX_CHARS
