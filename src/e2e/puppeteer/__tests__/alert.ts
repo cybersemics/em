@@ -121,6 +121,7 @@ describe('alert', () => {
     })
 
     // Both thoughts are cut, but to more than the ellipsize default, since the screen has room for them.
+    expect(thoughts).toHaveLength(2)
     thoughts.forEach(thought => {
       expect(thought.endsWith('...')).toBe(true)
       expect(thought.length).toBeGreaterThan(16)
@@ -143,17 +144,21 @@ describe('alert', () => {
     await shiftClickThought('c')
     await waitForAlert('only works when the selected thoughts are at the same level.')
 
-    const { alertRight, contentWidth, fontSize, viewportWidth } = await page.evaluate(() => {
+    const { alertRight, fontSize, textWidth, viewportWidth } = await page.evaluate(() => {
       const content = document.querySelector('[data-testid="alert-content"]')!
+      const style = getComputedStyle(content)
       return {
         alertRight: content.parentElement!.getBoundingClientRect().right,
-        contentWidth: content.getBoundingClientRect().width,
-        fontSize: parseFloat(getComputedStyle(content).fontSize),
+        fontSize: parseFloat(style.fontSize),
+        // The content box includes the alert's horizontal padding, so it is subtracted to leave the width of the text.
+        textWidth:
+          content.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
         viewportWidth: window.innerWidth,
       }
     })
 
-    expect(contentWidth).toBeGreaterThan(30 * fontSize)
+    // 31em rather than 30em, so the check does not hinge on subpixel rounding at the 30em cap.
+    expect(textWidth).toBeGreaterThan(31 * fontSize)
     expect(alertRight).toBeLessThanOrEqual(viewportWidth)
   })
 })
