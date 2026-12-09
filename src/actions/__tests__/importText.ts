@@ -891,6 +891,24 @@ it('simple ul', () => {
 `)
 })
 
+// Apple Notes puts each nested list beside the <li> it belongs to rather than inside it.
+// See https://github.com/cybersemics/em/issues/6509.
+it('nest a <ul> that follows an <li> under that <li>', () => {
+  expect(
+    importExport(
+      '<ul><li>a</li><li>b</li><ul><li>c</li><ul><li>d</li><li>e</li><ul><li><br></li><li>f</li></ul></ul></ul><li>g</li></ul>',
+    ),
+  ).toBe(`
+- a
+- b
+  - c
+    - d
+    - e
+      - f
+- g
+`)
+})
+
 it('whitespace', () => {
   expect(importExport('  test  ')).toBe(`
 - test
