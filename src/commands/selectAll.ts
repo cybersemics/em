@@ -3,11 +3,11 @@ import addAllMulticursorReducer, {
   addAllMulticursorActionCreator as addAllMulticursor,
 } from '../actions/addAllMulticursor'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../actions/clearMulticursors'
-import { isTouch } from '../browser'
 import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isAllSelected from '../selectors/isAllSelected'
 import isMultiEditing from '../selectors/isMultiEditing'
+import isCommandKey from '../util/isCommandKey'
 import isDocumentEditable from '../util/isDocumentEditable'
 
 const selectAllCommand = {
@@ -42,11 +42,10 @@ const selectAllCommand = {
       return false
     }
 
-    // Check which keyboard shortcut was used
-    // If we're using meta+a, only allow it when multicursor is active
-    // If we're using meta+alt+a, always allow it
+    // The shortcut matcher accepts Meta on every platform and uses Ctrl as the command key off Mac.
+    // Plain Meta/Ctrl + A requires an active multicursor. The Alt variant always works.
     const e = window.event as KeyboardEvent
-    if (e && e.key === 'a' && e.metaKey && !e.altKey) {
+    if (e && e.key === 'a' && (e.metaKey || isCommandKey(e)) && !e.altKey) {
       // While a multiselection is being edited (see Clear Thought), Cmd/Ctrl + A must select the text of the thought
       // being edited, as it does when editing a single thought, rather than re-selecting the thoughts. The explicit
       // Cmd/Ctrl + Option + A shortcut still selects the thoughts. (#4519)
@@ -58,14 +57,15 @@ const selectAllCommand = {
   exec: (dispatch, getState) => {
     const state = getState()
 
-    // Toggle between Select All and Deselect All
-    // i.e. If all thoughts at the current level are selected, clear the multicursor instead.
-    // Only Deselect All on mobile, since desktop has Escape to easily deselect all.
-    const isDeselectAll = isTouch && isAllSelected(state)
-
     // A multiselection that is already being edited (Clear Thought) holds the caret on purpose. Clearing it would blur
     // the thought being edited, closing the keyboard and exiting the cleared state (see onBlur in Editable).
     const isEdited = isMultiEditing(state)
+
+    // Toggle between Select All and Deselect All
+    // i.e. If all thoughts at the current level are selected, clear the multicursor instead.
+    // This applies while the multiselection is being edited too, on every platform. The caret is left in the cursor
+    // thought (see below), so the thought being edited stays in edit mode after the others are deselected.
+    const isDeselectAll = isAllSelected(state)
 
     dispatch(isDeselectAll ? clearMulticursors() : addAllMulticursor())
 
