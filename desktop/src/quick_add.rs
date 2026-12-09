@@ -208,7 +208,10 @@ mod macos {
                     );
                     return;
                 }
-                AnyObject::set_class(&*ns_window, QuickAddPanel::class());
+                // The runtime's object_setClass, and not objc2's AnyObject::set_class, which also requires the new class
+                // to be a subclass of the old one of the same size, and asserts the size in debug builds. QuickAddPanel
+                // is an NSPanel and is smaller than TaoWindow, which the runtime allows.
+                objc2::ffi::object_setClass(ns_window, QuickAddPanel::class());
                 let panel = &*(ns_window as *const NSPanel);
                 panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
                 panel.setFloatingPanel(true);
