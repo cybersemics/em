@@ -232,6 +232,109 @@ describe('handleGestureEnd', () => {
   - b
   - c`)
   })
+
+  // Select All (ldr) + Bump Thought Down (drd) is also Select All + New Grandchild (rdrd) once the shared swipe is collapsed.
+  // https://github.com/cybersemics/em/issues/6350
+  it('chain Bump Thought Down after Select All rather than New Grandchild, whose gesture collapses into the same swipes', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+            - b
+        `,
+      }),
+      setCursor(['x', 'a']),
+    ])
+
+    handleGestureEnd({ sequence: 'ldr' + 'drd', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - ${''}
+    - x
+      - a
+      - b`)
+  })
+
+  // Select All (ldr) + Uncategorize (dr) is also Select All + New Subthought (rdr) once the shared swipe is collapsed.
+  // https://github.com/cybersemics/em/issues/6350
+  it('chain Uncategorize after Select All rather than New Subthought, whose gesture collapses into the same swipes', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+              - a1
+            - b
+              - b1
+        `,
+      }),
+      setCursor(['x', 'a']),
+    ])
+
+    handleGestureEnd({ sequence: 'ldr' + 'dr', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - x
+    - a1
+    - b1`)
+  })
+
+  // Select All (ldr) + Split Sentences (dlr) is also Select All + Note (rdlr) once the shared swipe is collapsed.
+  // https://github.com/cybersemics/em/issues/6350
+  it('chain Split Sentences after Select All rather than Note, whose gesture collapses into the same swipes', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - One. Two.
+            - Three. Four.
+        `,
+      }),
+      setCursor(['x', 'One. Two.']),
+    ])
+
+    handleGestureEnd({ sequence: 'ldr' + 'dlr', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - x
+    - One.
+    - Two.
+    - Three.
+    - Four.`)
+  })
+
+  // Select All (ldr) + Merge Duplicates (du) is also Select All + New Subthought (above) (rdu) once the shared swipe is collapsed.
+  // Select All + Merge Duplicates stays enabled and merges the level once (https://github.com/cybersemics/em/issues/5874#issuecomment-7354086918).
+  // https://github.com/cybersemics/em/issues/6350
+  it('chain Merge Duplicates after Select All rather than New Subthought (above), whose gesture collapses into the same swipes', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+              - a1
+            - b
+            - a
+              - a2
+        `,
+      }),
+      setCursor(['x', 'b']),
+    ])
+
+    handleGestureEnd({ sequence: 'ldr' + 'du', e: {} as GestureResponderEvent })
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - x
+    - a
+      - a1
+      - a2
+    - b`)
+  })
 })
 
 // Each pair below depends on its order: the first test leaves module state behind in commands.ts, and the second checks
