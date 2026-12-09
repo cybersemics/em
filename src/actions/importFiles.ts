@@ -330,8 +330,12 @@ export const importFilesActionCreator =
                   // Any missing children from previously interrupted imports are cleaned up in createThought.
                   newThought({
                     at: importThoughtPath,
+                    // Keep the times recorded in the source, such as those of a Roam export. A thought without
+                    // times of its own takes those of its first child, as importJson does for an atomic import.
+                    created: block.created ?? block.children[0]?.created,
                     insertNewSubthought: ancestors.length > 0 || !file.insertBefore,
                     insertBefore: ancestors.length === 0 && file.insertBefore,
+                    lastUpdated: block.lastUpdated ?? block.children[0]?.lastUpdated,
                     preventSetCursor: true,
                     value: block.scope,
                     idbSynced: updateAndResolve,

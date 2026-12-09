@@ -4,6 +4,7 @@ import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import Thunk from '../@types/Thunk'
+import Timestamp from '../@types/Timestamp'
 import createThought from '../actions/createThought'
 import setCursor from '../actions/setCursor'
 import tutorialNext from '../actions/tutorialNext'
@@ -51,15 +52,20 @@ import isRoot from '../util/isRoot'
 import once from '../util/once'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
+import timestamp from '../util/timestamp'
 import unroot from '../util/unroot'
 
 export interface NewThoughtPayload {
   /** The Path which the new thought is inserted after, unless insertBefore or insertNewSubthought are specified. */
   at?: Path
+  /** When the thought was created. Defaults to now. An import passes the time recorded in its source. */
+  created?: Timestamp
   /** Callback for when the updates have been synced with IDB. */
   idbSynced?: () => void
   insertNewSubthought?: boolean
   insertBefore?: boolean
+  /** When the thought was last updated. Defaults to now. An import passes the time recorded in its source. */
+  lastUpdated?: Timestamp
   value?: string
   offset?: number
   aboveMeta?: boolean
@@ -79,9 +85,11 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
 
   const {
     at,
+    created: createdPayload,
     idbSynced,
     insertNewSubthought,
     insertBefore,
+    lastUpdated,
     value = '',
     offset,
     preventSetCursor,
@@ -136,8 +144,8 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
     return lastChild ? appendToPath(simplePath, lastChild.id) : null
   })
 
-  // if the sort preference is Created, then the current timestamp will be used to sort the new thought into place (#3782)
-  const created = Date.now()
+  // if the sort preference is Created, then the time of creation will be used to sort the new thought into place (#3782)
+  const created = createdPayload ?? timestamp()
   const sortPreference = getSortPreference(state, insertId)
   const isValueEmptyOrEmojiOnly = isEmptyOrEmojiOnly(value)
 
@@ -172,6 +180,8 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
       id: newThoughtId,
       idbSynced,
       splitSource,
+      created,
+      lastUpdated,
     }),
 
     // if adding a new context to the context view, add the thought to the new context
@@ -220,17 +230,23 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
 export const newThoughtActionCreator =
   ({
     at,
+    created,
     idbSynced,
     insertBefore,
     insertNewSubthought,
+    lastUpdated,
     preventSetCursor,
     value = '',
   }: {
     at?: Path
+    /** When the thought was created. Defaults to now. */
+    created?: Timestamp
     /** Callback for when the updates have been synced with IDB. */
     idbSynced?: () => void
     insertBefore?: boolean
     insertNewSubthought?: boolean
+    /** When the thought was last updated. Defaults to now. */
+    lastUpdated?: Timestamp
     preventSetCursor?: boolean
     preventSplit?: boolean
     value?: string
@@ -253,9 +269,11 @@ export const newThoughtActionCreator =
     dispatch({
       type: 'newThought',
       at: path,
+      created,
       idbSynced,
       insertBefore,
       insertNewSubthought,
+      lastUpdated,
       preventSetCursor,
       value,
     })
