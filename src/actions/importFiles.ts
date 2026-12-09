@@ -30,7 +30,6 @@ import addContext from '../util/addContext'
 import appendToPath from '../util/appendToPath'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
-import htmlToJson from '../util/htmlToJson'
 import isAttribute from '../util/isAttribute'
 import newLexeme from '../util/newLexeme'
 import numBlocks from '../util/numBlocks'
@@ -38,12 +37,14 @@ import parentOf from '../util/parentOf'
 import pathToContext from '../util/pathToContext'
 import resumeImports from '../util/resumeImports'
 import series from '../util/series'
-import textToHtml from '../util/textToHtml'
+import textToBlocks from '../util/textToBlocks'
 import unroot from '../util/unroot'
 import { setImportThoughtPathActionCreator as setImportThoughtPath } from './setImportThoughtPath'
 
 /** Represents a file that is imported with drag-and-drop. Unifies imports from the File API and Clipboard. */
 interface VirtualFile {
+  /** The file's content, already parsed by the router (importData), so that it is not parsed again. A resumed import has none and parses its raw text. */
+  blocks?: Block[]
   lastModified: number
   name: string
   size: number
@@ -126,6 +127,7 @@ export const importFilesActionCreator =
     // normalize native files from drag-and-drop and the unfinished imports reconstructed by initialize
     const resumableFiles: ResumableFile[] = files
       ? files.map(file => ({
+          blocks: file.blocks,
           id: nanoid(),
           insertBefore: insertBeforeNew,
           lastModified: file.lastModified,
@@ -384,7 +386,7 @@ export const importFilesActionCreator =
         manager.init(text)
       }
 
-      const json = htmlToJson(textToHtml(text))
+      const json = file.blocks ?? textToBlocks(text)
       const numThoughts = numBlocks(json)
 
       syncStatusStore.update({ importProgress: 0 / numThoughts })
