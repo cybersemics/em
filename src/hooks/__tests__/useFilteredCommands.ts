@@ -153,6 +153,8 @@ vi.mock('../../commands', async () => {
       exec: vi.fn(),
     },
     actualCommand('newThought'),
+    actualCommand('note'),
+    actualCommand('splitSentences'),
     actualCommand('outdent'),
     {
       ...actualCommand('selectAll'),
@@ -616,6 +618,20 @@ describe('useFilteredCommands', () => {
         expect(selectAllCategorizeCommand!.gesture).toEqual(
           (selectAllCommand.gesture as string) + categorizeCommand.gesture,
         )
+      })
+
+      // Select All (ldr) + Split Sentences (dlr) is also Select All + Note (rdlr) once the shared swipe is collapsed.
+      // https://github.com/cybersemics/em/issues/6350
+      it('should list a shared gesture only for the chain that does not collapse a swipe', () => {
+        act(() => {
+          gestureStore.update({ gesture: 'ldrdlr' })
+        })
+
+        const { result } = renderHook(() => useFilteredCommands('', {}), { wrapper })
+
+        const labels = result.current.map(command => command.label)
+        expect(labels).toContain('Select All + Split Sentences')
+        expect(labels).not.toContain('Select All + Note')
       })
 
       it('should collapse duplicate swipes in chained commands', () => {
