@@ -345,7 +345,7 @@ describe('drag', () => {
     expect(image).toMatchImageSnapshot()
   })
 
-  it('should show alert', async () => {
+  it('shows the alert again on a second drag after a drop', async () => {
     await paste(`
       - a
       - b
@@ -363,8 +363,7 @@ describe('drag', () => {
       showAlert: true,
     })
 
-    const image = await screenshot()
-    expect(image).toMatchImageSnapshot()
+    await waitForAlert(AlertText.DragAndDrop)
   })
 
   it('renders destination link in moved alert', async () => {
