@@ -12,6 +12,7 @@ import numBlocks from '../util/numBlocks'
 import pathToContext from '../util/pathToContext'
 import textToBlocks from '../util/textToBlocks'
 import timestamp from '../util/timestamp'
+import validateRoam from '../util/validateRoam'
 import { importFilesActionCreator as importFiles } from './importFiles'
 import { importTextActionCreator as importText } from './importText'
 import { newThoughtActionCreator as newThought } from './newThought'
@@ -113,8 +114,9 @@ export const importDataActionCreator = ({
     // Content too large to parse in one pass is imported resumably, unparsed.
     const blocks = content.length < threshold ? textToBlocks(content) : null
 
-    // A single thought is inserted inside the destination thought, even a metaprogramming attribute, as it is typed.
-    if (blocks && numBlocks(blocks) <= 1) {
+    // A single thought is inserted inside the destination thought, even a metaprogramming attribute, as it is typed. A
+    // Roam export of a single empty page is a page to import as a thought, not text to insert at the caret.
+    if (blocks && numBlocks(blocks) <= 1 && !validateRoam(content)) {
       // Measured against the destination editable so that the offsets index into its whole value rather than into the text node the selection starts in (#5154).
       const replaceRange = path ? selection.offsetRangeThought(head(path)) : null
 
