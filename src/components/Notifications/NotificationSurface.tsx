@@ -10,6 +10,9 @@ import ProgressiveBlur from '../ProgressiveBlur'
 type Anchor = 'bottom-full' | 'bottom-right'
 type Glow = 'rainbow' | 'pinnedCommand'
 
+/** CSS's ease-out, which the alert faded out with before it moved onto the surface. */
+const EASE_OUT = [0, 0, 0.58, 1] as const
+
 interface NotificationSurfaceProps {
   /** Runs the surface's guarded fade before notifying its owner. */
   ref?: Ref<{ dismiss: () => void }>
@@ -24,6 +27,11 @@ interface NotificationSurfaceProps {
    * surface fades out, and then renders nothing until it is visible again, so its blur layers do not linger.
    */
   isVisible: boolean
+  /**
+   * Fade out over the slow duration with an ease-out when the consumer hides the surface, instead of the fast close
+   * fade, so the surface lingers as it leaves. A swipe or the imperative dismiss keeps its own fade.
+   */
+  slowFadeOut?: boolean
   /** Called once after a Clear action or successful swipe has finished fading the surface. */
   onDismiss?: () => void
   /** Receives the combined visibility and swipe opacity as it changes. */
@@ -61,6 +69,7 @@ const NotificationSurface = ({
   glow,
   glowClassName,
   isVisible,
+  slowFadeOut = false,
   onDismiss,
   onOpacityChange,
   swipeToDismiss = false,
@@ -123,16 +132,16 @@ const NotificationSurface = ({
     // Each showing can be dismissed once.
     if (isVisible) reset()
     const target = isVisible ? 1 : 0
-    const duration = (isVisible ? durations.get('medium') : durations.get('fast')) / 1000
+    const duration = durations.get(isVisible ? 'medium' : slowFadeOut ? 'slow' : 'fast') / 1000
     const controls = animate(visibilityOpacity, target, {
       duration,
-      ease: isVisible ? NOTIFICATION_EASING.open : NOTIFICATION_EASING.close,
+      ease: isVisible ? NOTIFICATION_EASING.open : slowFadeOut ? EASE_OUT : NOTIFICATION_EASING.close,
       // Stopping the animation does not complete it, so a surface shown again mid-fade is not reported hidden.
       // A surface that was never shown has nothing to unmount.
       onComplete: isVisible || !mounted ? undefined : onHidden,
     })
     return () => controls.stop()
-  }, [isVisible, mounted, onHidden, reset, visibilityOpacity])
+  }, [isVisible, mounted, onHidden, reset, slowFadeOut, visibilityOpacity])
 
   // The blur is strongest at the edge the surface is anchored to.
   const blurDirection = anchor === 'top' || anchor === 'top-left' ? 'to bottom' : 'to top'

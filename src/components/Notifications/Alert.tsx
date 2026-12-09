@@ -165,6 +165,8 @@ const Alert: FC = () => {
           animation: alertType === AlertType.ImportFile ? 'pulseLight 2s ease-in-out infinite alternate' : undefined,
         })}
         isVisible={!!alert && !!value}
+        // Fade out as slowly as the alert did before its redesign: 750ms, ease-out.
+        slowFadeOut
         // An alert that the app clears itself, such as a drag hint or the multiselect count, cannot be swiped away.
         swipeToDismiss={!!alert?.userCanDismiss}
         pointerEventsPassThrough={isDragging}
