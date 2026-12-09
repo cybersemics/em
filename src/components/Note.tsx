@@ -216,6 +216,10 @@ const Note = React.memo(
         const htmlBefore = htmlBeforeInputRef.current
         htmlBeforeInputRef.current = blank ? '' : e.target.value
 
+        // Undo discards an input that changed nothing saved, such as whitespace typed at either end (#6347). The note edit
+        // dispatches synchronously, so the saved value can be compared on either side of it.
+        const savedBefore = noteValue(store.getState(), path)
+
         // update the referenced thought directly if it exists
         dispatch((dispatch, getState) => {
           const state = getState()
@@ -288,6 +292,13 @@ const Note = React.memo(
             )
           }
         })
+        const stateAfter = store.getState()
+        editableSyncStore.update({
+          unsavedInput:
+            noteValue(stateAfter, path) === savedBefore
+              ? { undoPatches: stateAfter.undoPatches, offset: domOffset }
+              : null,
+        })
       },
       [dispatch, path, justPasted],
     )
@@ -297,7 +308,9 @@ const Note = React.memo(
       (e: React.FocusEvent) => {
         if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
 
+        // Dropping the draft drops its unsaved input, so Undo has none to discard.
         setNoteDraft(null)
+        editableSyncStore.update({ unsavedInput: null })
         if (!selection.isNote(e.relatedTarget)) {
           dispatch(setNoteFocus({ value: false }))
         }

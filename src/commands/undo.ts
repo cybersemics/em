@@ -2,7 +2,7 @@ import Command from '../@types/Command'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
 import { undoActionCreator as undo } from '../actions/undo'
 import UndoIcon from '../components/UndoIcon'
-import isUndoEnabled from '../selectors/isUndoEnabled'
+import canUndo from '../util/canUndo'
 import getLatestActionLabel from '../util/getLatestActionLabel'
 
 const undoCommand = {
@@ -23,10 +23,10 @@ const undoCommand = {
   repeatable: false,
   svg: UndoIcon,
   exec: (dispatch, getState) => {
-    if (!isUndoEnabled(getState())) return
+    if (!canUndo(getState())) return
     dispatch(undo())
   },
-  canExecute: state => isUndoEnabled(state),
+  canExecute: state => canUndo(state),
   // Native browser undo creates problems when document.execCommand has been used for formatting. (#3879)
   // Always call e.preventDefault() to block native undo, even when there is nothing to undo.
   preventDefault: true,
