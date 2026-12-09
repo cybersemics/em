@@ -4,6 +4,7 @@ import newThoughtCommand from '../../../commands/newThought'
 import { AlertText, TIMEOUT_LONG_PRESS_THOUGHT } from '../../../constants'
 import sleep from '../../../util/sleep'
 import configureSnapshots from '../configureSnapshots'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
@@ -119,6 +120,26 @@ describe('drag', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // https://github.com/cybersemics/em/issues/6504
+  it('drags a thought after the caret was in a note', async () => {
+    await paste(`
+      - a
+        - =note
+          - Note
+      - b
+    `)
+    await clickNote('Note')
+
+    await dragAndDropThought('b', 'a', { position: 'before' })
+
+    expect(await exportThoughts()).toBe(`
+- b
+- a
+  - =note
+    - Note
+`)
   })
 
   // https://github.com/cybersemics/em/issues/5229
