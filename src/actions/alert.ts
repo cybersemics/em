@@ -21,7 +21,7 @@ const ALERT_WITH_MINITORE = '__ALERT_WITH_MINITORE__'
 
 /** Set an alert with an optional close link. */
 const alertReducer = (state: State, { alertType, value, importFileId, clearDelay }: Options) => {
-  // Compare deeply, since an alertMessage value is a new array on every dispatch.
+  // Compare deeply, since an composeAlert value is a new array on every dispatch.
   if (_.isEqual(value, state.alert?.value)) return state
   // Default clearDelay to 5000ms when undefined. Use null to prevent auto-dismiss.
   const resolvedClearDelay = clearDelay === undefined ? 5000 : clearDelay
@@ -50,7 +50,7 @@ const alertReducer = (state: State, { alertType, value, importFileId, clearDelay
 /**
  * Dispatches an alert action.
  *
- * @param value The string, alertMessage pieces, or React Component that will be rendered in the alert.
+ * @param value The string, composeAlert pieces, or React Component that will be rendered in the alert.
  * @param type An arbitrary alert type that can be added to the alert. This is useful if specific alerts needs to be detected later on, for example, to determine if the alert should be closed, or if it has been superceded by a different alert type.
  * @param clearDelay Timeout after which alert will be cleared. Default: 5000ms. Set to null to prevent auto-dismiss. When clearDelay is set, a close link is shown.
  */

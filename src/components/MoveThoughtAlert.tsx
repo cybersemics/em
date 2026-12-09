@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import getThoughtById from '../selectors/getThoughtById'
-import alertMessage from '../util/alertMessage'
+import composeAlert from '../util/composeAlert'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import isRoot from '../util/isRoot'
@@ -28,16 +28,16 @@ const MoveThoughtAlert: FC<MoveThoughtAlertProps> = ({ contextPath, from, numTho
   const to = useSelector(state => (isRootPath ? 'home' : getThoughtById(state, head(toPath))?.value || ''))
   const context = useSelector(state => (contextPath ? headValue(state, contextPath) : null))
   const alertFrom =
-    numThoughts === 1 ? (from ? alertMessage`"${{ thought: from }}"` : 'Empty thought') : `${numThoughts} thoughts`
+    numThoughts === 1 ? (from ? composeAlert`"${{ thought: from }}"` : 'Empty thought') : `${numThoughts} thoughts`
   // The destination is a link to the thought, except home. An empty destination links as "empty thought", without quotes.
   const alertTo = isRootPath
     ? to
     : to
-      ? alertMessage`"${{ thought: to, simplePath: toPath }}"`
+      ? composeAlert`"${{ thought: to, simplePath: toPath }}"`
       : [{ thought: '', simplePath: toPath }]
-  const alertContext = contextPath ? alertMessage` in the context of ${{ thought: context || 'MISSING_CONTEXT' }}` : ''
+  const alertContext = contextPath ? composeAlert` in the context of ${{ thought: context || 'MISSING_CONTEXT' }}` : ''
 
-  return <AlertMessage parts={alertMessage`${alertFrom} moved to${top ? ' top of' : ''} ${alertTo}${alertContext}.`} />
+  return <AlertMessage parts={composeAlert`${alertFrom} moved to${top ? ' top of' : ''} ${alertTo}${alertContext}.`} />
 }
 
 export default MoveThoughtAlert

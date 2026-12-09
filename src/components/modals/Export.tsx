@@ -38,7 +38,7 @@ import getDescendantThoughtIds from '../../selectors/getDescendantThoughtIds'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import simplifyPath from '../../selectors/simplifyPath'
 import theme from '../../selectors/theme'
-import alertMessage from '../../util/alertMessage'
+import composeAlert from '../../util/composeAlert'
 import ellipsize from '../../util/ellipsize'
 import equalPath from '../../util/equalPath'
 import exportPhrase from '../../util/exportPhrase'
@@ -422,7 +422,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
     // Note: clipboard leaves unwanted text selection after copy operation. so removing it to prevent issue with gesture handler
     selection.clear()
 
-    dispatch([closeModal(), alert(alertMessage`Copied ${exportThoughtsPhraseFinal} to the clipboard`)])
+    dispatch([closeModal(), alert(composeAlert`Copied ${exportThoughtsPhraseFinal} to the clipboard`)])
 
     clearTimeout(errorTimer.current)
   }, [dispatch, exportThoughtsPhraseFinal])

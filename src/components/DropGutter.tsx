@@ -17,7 +17,7 @@ import { toggleAttributeActionCreator as toggleAttribute } from '../actions/togg
 import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '../constants'
 import getThoughtById from '../selectors/getThoughtById'
 import store from '../stores/app'
-import alertMessage from '../util/alertMessage'
+import composeAlert from '../util/composeAlert'
 import dndRef from '../util/dndRef'
 import haptics from '../util/haptics'
 import head from '../util/head'
@@ -41,7 +41,7 @@ const drop = (state: State, items: DragThoughtItem[]) => {
       haptics.light()
       store.dispatch([
         toggleAttribute({ path: simplePath, values: ['=favorite', 'true'] }),
-        alert(alertMessage`Removed ${{ thought: value }} from favorites`),
+        alert(composeAlert`Removed ${{ thought: value }} from favorites`),
       ])
     } else if (zone === DragThoughtZone.Thoughts) {
       haptics.vibrate(DELETE_VIBRATE_DURATION)
@@ -76,7 +76,7 @@ const hoverMessage = (state: State, zone: DragThoughtZone | null): AlertValue =>
   if (length === 1) {
     const value = getThoughtById(state, head(state.draggingThoughts[0]))?.value
     if (value === undefined) return null
-    return alertMessage`Drop to ${action} ${value ? { thought: value } : 'empty thought'}${suffix}`
+    return composeAlert`Drop to ${action} ${value ? { thought: value } : 'empty thought'}${suffix}`
   }
 
   return `Drop to ${action} ${length} thoughts${suffix}`

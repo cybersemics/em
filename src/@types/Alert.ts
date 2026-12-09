@@ -3,7 +3,7 @@ import { AlertType } from '../constants'
 import type SimplePath from './SimplePath'
 
 /**
- * One piece of an alert message built with `alertMessage`. A plain string is fixed text. A `{ thought }` piece holds a
+ * One piece of an alert message built with `composeAlert`. A plain string is fixed text. A `{ thought }` piece holds a
  * thought value, which AlertMessage cuts with an ellipsis when the message would not fit on one line of the screen.
  */
 export type AlertPart =

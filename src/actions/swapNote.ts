@@ -10,7 +10,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import pathToThought from '../selectors/pathToThought'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
-import alertMessage from '../util/alertMessage'
+import composeAlert from '../util/composeAlert'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import headValue from '../util/headValue'
@@ -47,11 +47,11 @@ const swapNote = (state: State): State => {
   // cancel if parent is readonly or unextendable
   else if (findDescendant(state, head(parentOf(cursor)), '=readonly')) {
     return alert(state, {
-      value: alertMessage`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be converted to a note.`,
+      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be converted to a note.`,
     })
   } else if (findDescendant(state, head(parentOf(cursor)), '=uneditable')) {
     return alert(state, {
-      value: alertMessage`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be converted to a note.`,
+      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be converted to a note.`,
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {

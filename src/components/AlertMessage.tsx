@@ -6,7 +6,7 @@ import ellipsizeAlertThoughts from '../util/ellipsizeAlertThoughts'
 import Link from './Link'
 
 /**
- * Renders an alert message built with `alertMessage` as ordinary wrapping text.
+ * Renders an alert message built with `composeAlert` as ordinary wrapping text.
  * - A thought flows inline with the text around it.
  * - Thoughts are cut by ellipsizeAlertThoughts only as much as the message needs to fit on one line.
  * - Every thought is cut to the same length.

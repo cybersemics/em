@@ -12,7 +12,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
-import alertMessage from '../util/alertMessage'
+import composeAlert from '../util/composeAlert'
 import appendToPath from '../util/appendToPath'
 import createId from '../util/createId'
 import equalPath from '../util/equalPath'
@@ -60,11 +60,11 @@ const categorize = (state: State, { value = '' }: categorizePayload = {}): State
   // cancel if parent is readonly
   else if (findDescendant(state, head(simpleParent), '=readonly')) {
     return alert(state, {
-      value: alertMessage`"${{ thought: headValue(state, simpleParent) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be categorized.`,
+      value: composeAlert`"${{ thought: headValue(state, simpleParent) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be categorized.`,
     })
   } else if (findDescendant(state, head(simpleParent), '=unextendable')) {
     return alert(state, {
-      value: alertMessage`"${{ thought: headValue(state, simpleParent) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be categorized.`,
+      value: composeAlert`"${{ thought: headValue(state, simpleParent) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be categorized.`,
     })
   }
   // Check if all selected thoughts belong to the same parent

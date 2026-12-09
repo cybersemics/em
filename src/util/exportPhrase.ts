@@ -1,7 +1,7 @@
 import pluralize from 'pluralize'
 import type { AlertPart } from '../@types/Alert'
 import ThoughtId from '../@types/ThoughtId'
-import alertMessage from './alertMessage'
+import composeAlert from './composeAlert'
 import isRoot from './isRoot'
 
 interface Options {
@@ -9,7 +9,7 @@ interface Options {
   value?: string
 }
 
-/** Generates a user-friendly phrase describing how many thoughts will be exported. The thought value is marked with alertMessage, so an alert can shrink it. */
+/** Generates a user-friendly phrase describing how many thoughts will be exported. The thought value is marked with composeAlert, so an alert can shrink it. */
 const exportPhrase = (
   idOrIds: ThoughtId | ThoughtId[],
   numDescendants: number | null,
@@ -23,7 +23,7 @@ const exportPhrase = (
 
   const id = Array.isArray(idOrIds) ? idOrIds[0] : idOrIds
 
-  const label = value ? alertMessage`"${{ thought: value }}"` : 'empty thought'
+  const label = value ? composeAlert`"${{ thought: value }}"` : 'empty thought'
 
   return isRoot([id])
     ? [
@@ -31,7 +31,7 @@ const exportPhrase = (
           ? '1 thought'
           : `all${numDescendants ? ' ' + numDescendants.toLocaleString() : ''} thoughts`,
       ]
-    : alertMessage`${label}${numDescendants ? ` and ${pluralize('subthought', numDescendants, true)}` : ''}`
+    : composeAlert`${label}${numDescendants ? ` and ${pluralize('subthought', numDescendants, true)}` : ''}`
 }
 
 export default exportPhrase

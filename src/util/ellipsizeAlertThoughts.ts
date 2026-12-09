@@ -1,6 +1,6 @@
 import type { AlertPart } from '../@types/Alert'
 import { ALERT_MAX_WIDTH_RATIO, APPROXIMATE_CHAR_WIDTH_EM, ELLIPSIZE_MAX_CHARS } from '../constants'
-import alertMessageText from './alertMessageText'
+import getAlertPlainText from './getAlertPlainText'
 import ellipsize from './ellipsize'
 import toVisibleText from './toVisibleText'
 
@@ -41,7 +41,7 @@ const ellipsizeAlertThoughts = (
     )
 
   /** Returns true if the message fits on one line. */
-  const fitsOnOneLine = (message: AlertPart[]) => Array.from(alertMessageText(message)).length <= maxLineChars
+  const fitsOnOneLine = (message: AlertPart[]) => Array.from(getAlertPlainText(message)).length <= maxLineChars
 
   const fullMessage = ellipsizeThoughts()
   // Return the full message without ellipsizing if it fits on one line.

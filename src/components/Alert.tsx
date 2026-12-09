@@ -11,7 +11,7 @@ import { isTouch } from '../browser'
 import { AlertType } from '../constants'
 import alertStore from '../stores/alertStore'
 import syncStatusStore from '../stores/syncStatusStore'
-import alertMessageText from '../util/alertMessageText'
+import getAlertPlainText from '../util/getAlertPlainText'
 import fastClick from '../util/fastClick'
 import AlertMessage from './AlertMessage'
 import Notification from './Notification'
@@ -53,7 +53,7 @@ const Alert: FC = () => {
   const alertStoreValue = alertStore.useState()
   const alertValue = alertStoreValue ?? alert?.value ?? null
   const valueText =
-    typeof alertValue === 'string' ? alertValue : Array.isArray(alertValue) ? alertMessageText(alertValue) : null
+    typeof alertValue === 'string' ? alertValue : Array.isArray(alertValue) ? getAlertPlainText(alertValue) : null
   const AlertValue = typeof alertValue === 'function' ? alertValue : null
   const value = Array.isArray(alertValue) ? (
     <AlertMessage parts={alertValue} />

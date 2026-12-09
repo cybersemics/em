@@ -1,7 +1,7 @@
 import type { AlertPart } from '../@types/Alert'
 import Path from '../@types/Path'
 import State from '../@types/State'
-import alertMessage from '../util/alertMessage'
+import composeAlert from '../util/composeAlert'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
@@ -32,13 +32,13 @@ const deleteThoughtAlertText = (
   // A note is named by its first child, since the =note thought itself has no readable value.
   const label =
     thought?.value === '=note'
-      ? alertMessage`note ${{ thought: child?.value ?? '' }}`
+      ? composeAlert`note ${{ thought: child?.value ?? '' }}`
       : thought?.value
-        ? alertMessage`${{ thought: thought.value }}`
+        ? composeAlert`${{ thought: thought.value }}`
         : 'empty thought'
-  const context = showContexts ? alertMessage` from ${{ thought: headValue(state, path) ?? 'MISSING_THOUGHT' }}` : ''
+  const context = showContexts ? composeAlert` from ${{ thought: headValue(state, path) ?? 'MISSING_THOUGHT' }}` : ''
 
-  return alertMessage`${verb} ${label}${context}`
+  return composeAlert`${verb} ${label}${context}`
 }
 
 export default deleteThoughtAlertText
