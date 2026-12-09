@@ -17,6 +17,7 @@ import { toggleNoteActionCreator as toggleNote } from '../actions/toggleNote'
 import { isTouch } from '../browser'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
+import useAfterMousePress from '../hooks/useAfterMousePress'
 import useFreshCallback from '../hooks/useFreshCallback'
 import { firstVisibleChild, getChildrenSorted } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
@@ -253,24 +254,7 @@ const Note = React.memo(
     )
 
     /** Trims the saved note and updates focus and keyboard state when editing ends. */
-    // Whether a mouse button went down while the note has the caret, and is still down. A capture listener on the document
-    // runs before the browser moves the focus out of the note for the same press. Read by onBlur, so it is a ref rather
-    // than state, and nothing renders when it changes.
-    const mousePressedRef = useRef(false)
-    useEffect(() => {
-      if (!hasFocus || isTouch) return
-      /** Records that a press has started. */
-      const onMouseDown = () => (mousePressedRef.current = true)
-      /** Records that the press has ended. */
-      const onMouseUp = () => (mousePressedRef.current = false)
-      document.addEventListener('mousedown', onMouseDown, { capture: true })
-      document.addEventListener('mouseup', onMouseUp, { capture: true })
-      return () => {
-        document.removeEventListener('mousedown', onMouseDown, { capture: true })
-        document.removeEventListener('mouseup', onMouseUp, { capture: true })
-        mousePressedRef.current = false
-      }
-    }, [hasFocus])
+    const afterMousePress = useAfterMousePress(!!hasFocus)
 
     const onBlur = useFreshCallback(
       (e: React.FocusEvent) => {
@@ -310,19 +294,14 @@ const Note = React.memo(
         if (!selection.isNote(e.relatedTarget)) {
           // A press that moves the focus nowhere may still become either a click or a drag, such as a thought being
           // dragged. Leaving note focus right away would have the cursor thought take the caret during the press, which
-          // keeps the drag from starting (#6504). Leave it once the press has ended, as a click or as a drag.
-          if (!e.relatedTarget && mousePressedRef.current) {
-            /** Leaves note focus once, unless something else has already left it, e.g. a click that moved the cursor. */
-            const onPressEnd = () => {
-              window.removeEventListener('mouseup', onPressEnd, { capture: true })
-              window.removeEventListener('dragend', onPressEnd, { capture: true })
-              mousePressedRef.current = false
-              if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
-            }
-            window.addEventListener('mouseup', onPressEnd, { capture: true })
-            window.addEventListener('dragend', onPressEnd, { capture: true })
-          } else {
+          // keeps the drag from starting (#6504). Leave it once the press has ended, unless something else has already
+          // left it, e.g. a click that moved the cursor, since leaving it moves the caret to the end of the cursor thought.
+          if (e.relatedTarget) {
             dispatch(setNoteFocus({ value: false }))
+          } else {
+            afterMousePress(() => {
+              if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
+            })
           }
         }
         if (isTouch && !selection.isThought()) {
