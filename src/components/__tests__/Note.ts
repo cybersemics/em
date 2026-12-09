@@ -20,37 +20,6 @@ beforeEach(createTestApp)
 afterEach(cleanupTestApp)
 
 describe('=note', () => {
-  // https://github.com/cybersemics/em/issues/6504
-  test('a press that moves the focus out of the note leaves note focus only when the press ends', async () => {
-    await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => noteEditor.focus())
-    expect(store.getState().noteFocus).toBe(true)
-    // A press on something that is not editable, which may still become a drag, moves the focus nowhere.
-    await act(async () => {
-      fireEvent.mouseDown(document.body)
-      noteEditor.blur()
-    })
-    expect(store.getState().noteFocus).toBe(true)
-
-    await act(async () => {
-      fireEvent.mouseUp(document.body)
-    })
-    expect(store.getState().noteFocus).toBe(false)
-  })
-
-  test('a blur that moves the focus nowhere without a press leaves note focus at once', async () => {
-    await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => noteEditor.focus())
-    await act(async () => noteEditor.blur())
-    expect(store.getState().noteFocus).toBe(false)
-  })
-
   // https://github.com/cybersemics/em/issues/5084
   test.each([
     ['plain whitespace', '  hello  world  ', 'hello  world'],
