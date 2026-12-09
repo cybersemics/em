@@ -1,9 +1,11 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
+import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import noteCursorPath from '../../selectors/noteCursorPath'
+import noteValue from '../../selectors/noteValue'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
@@ -40,9 +42,9 @@ describe('archive', () => {
         - Note`)
     })
 
-    // Only what is visible is asserted, since the inherited =note is left in both =children and the archive of the thought.
+    // An inherited note is one =note shared by every child, so it is archived where it is defined, and leaves every child.
     // Remove with =children/=note (#5491).
-    it('does not archive the thought or its siblings when the note is inherited', () => {
+    it('archives an inherited note in the =children it is inherited from, and returns the cursor to the thought', () => {
       archiveFromNote(
         `
           - p
@@ -55,12 +57,28 @@ describe('archive', () => {
         ['p', 'a'],
       )
 
-      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain', { excludeArchived: true, excludeMeta: true }))
-        .toEqual(`- ${HOME_TOKEN}
+      const state = store.getState()
+      expect(exportContext(state, [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - p
+    - =children
+      - =archive
+        - =note
+          - Note
     - a
     - b`)
-      expect(store.getState().alert?.value).toBe('Deleted note Note')
+      expect(noteValue(state, contextToPathOrThrow(state, ['p', 'a'], 'archive'))).toBeNull()
+      expect(noteValue(state, contextToPathOrThrow(state, ['p', 'b'], 'archive'))).toBeNull()
+      expect(state.cursor).toEqual(contextToPathOrThrow(state, ['p', 'a'], 'archive'))
+      expect(state.alert?.value).toBe('Deleted note Note')
+
+      store.dispatch(undo())
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - p
+    - =children
+      - =note
+        - Note
+    - a
+    - b`)
     })
 
     it.each([

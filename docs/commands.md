@@ -632,6 +632,8 @@ https://github.com/user-attachments/assets/34a928f4-bcac-49bd-b417-bbd1e4a4c1ef
 
 Move the thought to a hidden archive. It can be recovered or viewed by toggling hidden thoughts.
 
+With the caret in a note, Archive archives the note rather than the thought it belongs to: a literal note's `=note`, or the target of a path-based note. A note inherited from `=children/=note` is a single `=note` shared by every child, so it is archived where it is defined, into the archive of that `=children`, and leaves every child at once. The cursor returns to the thought.
+
 <kbd>Command + Shift + Backspace</kbd>
 
 https://github.com/user-attachments/assets/4818bbbd-6df5-44a1-843d-658252ebb822
