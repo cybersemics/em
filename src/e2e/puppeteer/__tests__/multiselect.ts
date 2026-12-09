@@ -7,8 +7,10 @@ import clickBullet from '../helpers/clickBullet'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
+import doubleTapWord from '../helpers/doubleTapWord'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
+import getSelection from '../helpers/getSelection'
 import longPressThought from '../helpers/longPressThought'
 import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
@@ -476,6 +478,56 @@ describe('multiselect', () => {
     expect(await page.$$('[data-testid="faux-caret-multicursor"]')).toHaveLength(0)
   })
 
+  // https://github.com/cybersemics/em/issues/5335
+  it('names the selected thoughts that a command cannot be executed on', async () => {
+    await paste(`
+        - a
+          - b
+        - c
+        `)
+
+    await multiselectThoughts(['a', 'c'])
+    await waitForHighlightedBullets(2)
+
+    await command('New Grandchild', { inputType: 'commandPalette' })
+
+    const expectedAlert = 'New Grandchild cannot be executed on 1 of the selected thoughts: "c"'
+    try {
+      await waitForAlert(expectedAlert)
+    } catch {
+      const alert = await page.$eval('[data-testid="alert-content"]', el => el.textContent).catch(() => null)
+      throw new Error(`Expected the alert ${JSON.stringify(expectedAlert)}, but ${JSON.stringify(alert)} was shown.`)
+    }
+
+    const exported = await exportThoughts()
+    expect(exported).toBe(`
+- a
+  - b
+- c
+`)
+  })
+
+  // https://github.com/cybersemics/em/pull/6382#pullrequestreview-6068513847
+  it('names the selected thoughts that block a command clicked in the Command Universe', async () => {
+    await paste(`
+        - a
+          - b
+        - c
+        `)
+
+    await multiselectThoughts(['a', 'c'])
+    await waitForHighlightedBullets(2)
+
+    await press('P', { meta: true })
+    await waitForSelector('[data-testid=desktop-command-universe]')
+    await page.keyboard.type('New Grandchild')
+    await click('[data-testid=desktop-command-universe] ::-p-text(Create a thought within the first subthought)')
+
+    await waitForAlert('New Grandchild cannot be executed on 1 of the selected thoughts: "c"')
+    // the Command Universe fades out before it unmounts, so it may still be in the DOM when the alert appears
+    await waitForSelector('[data-testid=desktop-command-universe]', { hidden: true })
+  })
+
   it('should delete all selected thoughts when Backspace is pressed with Select All active', async () => {
     await paste(`
         - A
@@ -632,5 +684,26 @@ describe('mobile only', () => {
 
     // the cursor lands on the first selected thought, not on b where it started
     await waitForCursor('a')
+  })
+})
+
+describe('Android', () => {
+  deviceEmulation.useForSuite(KnownDevices['Pixel 5'])
+
+  // https://github.com/cybersemics/em/issues/6171
+  it('double tapping a word in a selected thought places the caret where tapped instead of selecting the word', async () => {
+    await paste(`
+        - Lorem ipsum dolor sit amet
+        `)
+
+    const thought = await waitForEditable('Lorem ipsum dolor sit amet')
+    await longPressThought(thought)
+    await waitForMultiselect(['Lorem ipsum dolor sit amet'])
+
+    await doubleTapWord(thought, 'dolor')
+
+    const selection = getSelection()
+    expect(await selection.toString()).toBe('')
+    expect(await selection.focusOffset).toBe(14)
   })
 })

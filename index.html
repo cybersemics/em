@@ -1,7 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <meta charset="utf-8" />
+    <!-- Opt out of full-page machine translation (Chrome, Edge, and other Chromium-based translators
+      honor translate="no" and the notranslate meta). Translators rewrite text nodes inside the
+      React-managed DOM, which desyncs the virtual DOM and crashes the app on the next commit with
+      "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node."
+    -->
+    <meta name="google" content="notranslate" />
     <!-- maximum-scale=1 to avoid editable autozoom on safari
       See: https://stackoverflow.com/questions/2989263/disable-auto-zoom-in-input-text-tag-safari-on-iphone
     -->

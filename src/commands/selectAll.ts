@@ -1,5 +1,7 @@
 import Command from '../@types/Command'
-import { addAllMulticursorActionCreator as addAllMulticursor } from '../actions/addAllMulticursor'
+import addAllMulticursorReducer, {
+  addAllMulticursorActionCreator as addAllMulticursor,
+} from '../actions/addAllMulticursor'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../actions/clearMulticursors'
 import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
@@ -25,8 +27,16 @@ const selectAllCommand = {
   isActive: isAllSelected,
   // Allow chaining Select All into multicursor commands without lifting the finger.
   // Unfortunately categorize is a special case since it has multicursor: false but can still handle multicursor in the action.
+  // New Thought (above) is excluded so that its chained gesture, which collapses into the same swipes as Swap Parent's (←↓→↑←), runs Select All + Swap Parent (#5874).
   isChainable: command =>
-    !!command.gesture && command.id !== 'clearThought' && (!!command.multicursor || command.id === 'categorize'),
+    !!command.gesture &&
+    command.id !== 'clearThought' &&
+    command.id !== 'newThoughtAbove' &&
+    (!!command.multicursor || command.id === 'categorize'),
+  // The chained command runs on every sibling.
+  chainedState: addAllMulticursorReducer,
+  // Deselect once the chained command has run on every sibling (#4136).
+  afterChain: dispatch => dispatch(clearMulticursors()),
   canExecute: state => {
     if (!isDocumentEditable()) {
       return false
