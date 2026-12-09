@@ -157,6 +157,8 @@ const AppComponent: FC = () => {
   useEffect(() => {
     WebviewBackground.changeBackgroundColor({ color: colors.bg })
     document.documentElement.style.backgroundColor = colors.bg
+    // See #top-edge in index.html.
+    document.getElementById('top-edge')?.style.setProperty('background-color', colors.bg)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.bg)
   }, [colors.bg])
 
