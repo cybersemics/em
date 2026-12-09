@@ -20,7 +20,6 @@ import addEmojiSpace from '../util/addEmojiSpace'
 import appendToPath from '../util/appendToPath'
 import createId from '../util/createId'
 import head from '../util/head'
-import htmlToJson from '../util/htmlToJson'
 import importJson from '../util/importJson'
 import insertHtmlAtTextOffset from '../util/insertHtmlAtTextOffset'
 import isRoot from '../util/isRoot'
@@ -29,6 +28,7 @@ import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
 import roamJsonToBlocks, { RoamPage } from '../util/roamJsonToBlocks'
 import splitHtmlAtTextOffset from '../util/splitHtmlAtTextOffset'
+import textToBlocks from '../util/textToBlocks'
 import textToHtml from '../util/textToHtml'
 import trimHtml from '../util/trimHtml'
 import unroot from '../util/unroot'
@@ -237,8 +237,7 @@ const importText = (
         : null,
     ])(state)
   } else {
-    const json =
-      blocks ?? (isRoam ? roamJsonToBlocks(JSON.parse(convertedText) as RoamPage[]) : htmlToJson(convertedText))
+    const json = blocks ?? (isRoam ? roamJsonToBlocks(JSON.parse(text) as RoamPage[]) : textToBlocks(text))
 
     const destIsLeaf = !anyChild(state, head(simplePath))
 
