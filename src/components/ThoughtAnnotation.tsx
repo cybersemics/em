@@ -1,11 +1,13 @@
 import moize from 'moize'
 import React, { useEffect, useMemo, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import LazyEnv from '../@types/LazyEnv'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
+import ThoughtId from '../@types/ThoughtId'
+import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAncestors'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { isSafari, isTouch } from '../browser'
 import { REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
@@ -24,6 +26,7 @@ import fastClick from '../util/fastClick'
 import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isEmail from '../util/isEmail'
+import isRoot from '../util/isRoot'
 import isVisibleContext from '../util/isVisibleContext'
 import lastURL from '../util/lastURL'
 import parentOf from '../util/parentOf'
@@ -48,6 +51,37 @@ const urlLinkStyle = css({
   textDecoration: 'none',
   verticalAlign: 'text-top',
 })
+
+/** Returns true if the thought and every ancestor up to a root context are in memory. */
+const isAncestryLoaded = (state: State, id: ThoughtId, visited: Set<ThoughtId> = new Set()): boolean => {
+  // a cycle cannot reach a root, and is already reported by thoughtToContext
+  if (visited.has(id)) return false
+  visited.add(id)
+  const thought = getThoughtById(state, id)
+  return !!thought && (isRoot([thought.parentId]) || isAncestryLoaded(state, thought.parentId, visited))
+}
+
+/** Pulls the ancestors of any context whose ancestry is not in memory, so that isVisibleContext can tell whether it is inside a meta attribute. A context with unloaded ancestors is otherwise counted as visible. Only thoughts are pulled, not their descendants. Re-renders the caller when a pull completes, so that it recounts. */
+const usePullContextAncestors = (contexts: ThoughtId[], { enabled }: { enabled: boolean }): void => {
+  const dispatch = useDispatch()
+  const [, setPullCount] = useState(0)
+
+  useEffect(() => {
+    if (!enabled) return
+    const unmounted = { current: false }
+
+    dispatch(async (dispatch, getState) => {
+      const unloaded = contexts.filter(id => !isAncestryLoaded(getState(), id))
+      if (unloaded.length === 0) return
+      await dispatch(pullAncestors(unloaded, { maxDepth: 0 }))
+      if (!unmounted.current) setPullCount(n => n + 1)
+    })
+
+    return () => {
+      unmounted.current = true
+    }
+  }, [contexts, enabled, dispatch])
+}
 
 /** Returns true if a link is to a thought within the user's thoughtspace. */
 const isInternalLink = (url: string) => typeof window === 'undefined' || url.startsWith(window.location.origin)
@@ -265,6 +299,11 @@ const ThoughtAnnotationContainer = React.memo(
         },
       ),
     )
+
+    const contexts = useSelector(state => getContexts(state, value), shallowEqual)
+
+    // A context in a meta attribute is only excluded once its ancestors are loaded. Pulling them re-renders this component, which recreates the numContexts memo above and recounts.
+    usePullContextAncestors(contexts, { enabled: calculateContexts && numContexts > 1 })
 
     const showSuperscript =
       !hideSuperscriptsSetting &&

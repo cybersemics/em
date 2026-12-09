@@ -25,7 +25,7 @@ const waitForCursorSuperscript = async (n: string) => {
 }
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('does not count a context inside a meta attribute of an unloaded branch after refresh', async () => {
+it('does not count a context inside a meta attribute of an unloaded branch after refresh', async () => {
   await paste(`
     - a
     - b
