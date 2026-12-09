@@ -117,7 +117,7 @@ it('does not save the clipboard fragment markers of Chrome on Windows into a tho
 })
 
 // https://github.com/cybersemics/em/issues/6514
-it.skip('imports a pasted Roam export as its pages and blocks', async () => {
+it('imports a pasted Roam export as its pages and blocks', async () => {
   const roamExport = [
     {
       title: 'Page',

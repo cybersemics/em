@@ -1,4 +1,3 @@
-import { escape as escapeHtml } from 'html-escaper'
 import React, { useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import SimplePath from '../../@types/SimplePath'
@@ -57,7 +56,8 @@ const useOnPaste = ({
         dispatch(
           importData({
             path,
-            text: escapeHtml(plainText),
+            // importData escapes the plain text itself, after recognizing formats that need it as it is (#6514)
+            text: plainText,
             html: htmlText,
             rawDestValue: strip(contentRef.current!.innerHTML, { preserveFormatting: true, preventTrim: true }),
             transient,
