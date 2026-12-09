@@ -214,6 +214,7 @@ const TreeNode = ({
             env={env}
             indexDescendant={indexDescendant}
             isMultiColumnTable={false}
+            hasNoteRow={!!treeThoughtsPositioned[index + 1]?.isNote}
             isNote={isNote}
             leaf={leaf}
             onResize={onResize}

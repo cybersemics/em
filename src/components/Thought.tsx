@@ -38,6 +38,7 @@ import isMultiEditing from '../selectors/isMultiEditing'
 import rootedParentOf from '../selectors/rootedParentOf'
 import col1MaxWidthStore from '../stores/col1MaxWidthStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
+import noteDropHoverStore from '../stores/noteDropHoverStore'
 import selectionRangeStore from '../stores/selectionRangeStore'
 import containsURL from '../util/containsURL'
 import dndRef from '../util/dndRef'
@@ -45,6 +46,7 @@ import durations from '../util/durations'
 import equalPath from '../util/equalPath'
 import equalThoughtRanked from '../util/equalThoughtRanked'
 import getBulletWidth from '../util/getBulletWidth'
+import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import isCommandKey from '../util/isCommandKey'
@@ -275,8 +277,8 @@ const ThoughtContainer = ({
   const thoughtId = head(simplePath)
   // The thought a note belongs to. A note's path is [thought, =note, text].
   // Use the path rather than noteOwner, since an archived note is no longer a note in the state while it animates out, and would be rendered as an ordinary thought with a bullet (#5491).
-  const owner = isNote ? parentOf(parentOf(path)) : null
-  const ownerSimplePath = isNote ? parentOf(parentOf(simplePath)) : simplePath
+  const owner = useMemo(() => (isNote ? parentOf(parentOf(path)) : null), [isNote, path])
+  const ownerSimplePath = useMemo(() => (isNote ? parentOf(parentOf(simplePath)) : simplePath), [isNote, simplePath])
   const children = useSelector<Thought[]>(
     state => (childrenForced ? childIdsToThoughts(state, childrenForced) : getChildrenRanked(state, head(simplePath))),
     // only compare id, value, and rank for re-renders
@@ -308,8 +310,10 @@ const ThoughtContainer = ({
     canDropThought,
     isDeepHovering,
   } = useDragAndDropThought({
-    path,
-    simplePath,
+    // A drop on a note is a drop on the thought it belongs to, as on main, where the note is drawn inside that thought's
+    // row (#5491).
+    path: owner ?? path,
+    simplePath: ownerSimplePath,
     isNote,
     isVisible,
     isCursorParent,
@@ -317,6 +321,17 @@ const ThoughtContainer = ({
   })
 
   useDragLeave({ isDeepHovering, canDropThought })
+
+  // A note hands its drop hover to the thought it belongs to, which draws it above itself, where it is drawn on main.
+  useEffect(() => {
+    if (!owner || !isHovering) return
+    const ownerKey = hashPath(owner)
+    noteDropHoverStore.update(ownerKey)
+    return () => {
+      if (noteDropHoverStore.getState() === ownerKey) noteDropHoverStore.update(null)
+    }
+  }, [isHovering, owner])
+  const isNoteHovering = noteDropHoverStore.useSelector(hoveredOwner => !isNote && hoveredOwner === hashPath(path))
 
   // check if the cursor is editing a thought directly
   const isEditing = useSelector(state => equalPath(state.cursor, path))
@@ -654,7 +669,9 @@ const ThoughtContainer = ({
           </div>
         )}
 
-        <DropHover isHovering={isHovering} prevChildId={prevChildId} simplePath={simplePath} />
+        {!isNote && (
+          <DropHover isHovering={isHovering || isNoteHovering} prevChildId={prevChildId} simplePath={simplePath} />
+        )}
 
         <div
           style={{

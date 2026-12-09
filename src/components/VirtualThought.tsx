@@ -22,6 +22,7 @@ import viewportStore, { ViewportState } from '../stores/viewportStore'
 import durations from '../util/durations'
 import equalPath from '../util/equalPath'
 import head from '../util/head'
+import parentOf from '../util/parentOf'
 import DropChild from './DropChild'
 import DropUncle from './DropUncle'
 import Subthought from './Subthought'
@@ -60,6 +61,7 @@ const VirtualThought = ({
   env,
   indexDescendant,
   isMultiColumnTable,
+  hasNoteRow,
   isNote,
   leaf,
   onResize,
@@ -85,6 +87,8 @@ const VirtualThought = ({
   env?: LazyEnv
   indexDescendant: number
   isMultiColumnTable?: boolean
+  /** True if the thought's literal note is the next row, which draws the thought's DropChild instead. */
+  hasNoteRow?: boolean
   isNote?: boolean
   leaf: boolean
   path: Path
@@ -274,14 +278,16 @@ const VirtualThought = ({
       )}
 
       {/* A note cannot be dropped into, as on main, where a note is not a thought (#5491). */}
-      {isVisible && !isNote && (
+      {/* A note is never dropped into. Its row draws the DropChild of the thought it belongs to, below the note, where
+          that thought's DropChild is on main, which draws the note inside the thought's row (#5491). */}
+      {isVisible && !hasNoteRow && (
         <DropChild
           depth={depth}
           // In context view, we need to pass the source simplePath in order to add dragged thoughts to the correct lexeme instance.
           // For example, when dropping a thought onto a/m~/b, drop should be triggered with the props of m/b.
           // TODO: DragAndDropSubthoughts should be able to handle this.
-          path={path}
-          simplePath={simplePath}
+          path={isNote ? parentOf(parentOf(path)) : path}
+          simplePath={isNote ? parentOf(parentOf(simplePath)) : simplePath}
           cliff={cliff}
           isLastVisible={isLastVisible}
         />

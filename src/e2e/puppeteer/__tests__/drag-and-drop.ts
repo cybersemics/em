@@ -22,6 +22,7 @@ import setSelection from '../helpers/setSelection'
 import simulateDragAndDrop from '../helpers/simulateDragAndDrop'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForSelector from '../helpers/waitForSelector'
 import withDebugLog from '../helpers/withDebugLog'
 import { page } from '../session'
 
@@ -496,6 +497,39 @@ describe('drop', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // On main a note is drawn inside the row of the thought it belongs to, so a drop on the note is a drop on that thought (#5491).
+  it('places a thought dropped on a note before the thought the note belongs to', async () => {
+    await paste(`
+      - a
+      - b
+      - c
+        - =note
+          - Note C
+      - d
+    `)
+
+    await dragAndDropThought('a', 'Note C', { position: 'before', hold: true })
+
+    // The drop hover is drawn above the thought the note belongs to, in its row, rather than between the thought and its note.
+    await waitForSelector('[data-testid="drop-hover"]')
+    expect(
+      await page.$$eval('[data-testid="drop-hover"]', hovers =>
+        hovers.map(hover => hover.closest('[aria-label="child"]')?.querySelector('[data-editable]')?.textContent),
+      ),
+    ).toEqual(['c'])
+
+    await page.mouse.up()
+
+    expect(await exportThoughts()).toBe(`
+- b
+- a
+- c
+  - =note
+    - Note C
+- d
+`)
   })
 
   describe('drop targets', () => {

@@ -161,7 +161,8 @@ it('renders home as the destination in the move alert when a thought is dropped 
   expect(screen.getByTestId('alert-content').textContent).toBe('"b" moved to home.')
 })
 
-// A note is drawn as a row of its own, but on main it could neither be dragged nor dropped on, so it cannot here either.
+// A note is drawn as a row of its own, but on main it could not be dragged, so it cannot here either. A drop on it is a drop
+// on the thought it belongs to, whose path Thought passes for a note's row (see the drag-and-drop Puppeteer tests).
 // Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
 describe('note row', () => {
   /** Wires up the drag source and drop target of the row at the given path, and returns whether it can be dragged and whether x can be dropped on it. */
@@ -199,8 +200,8 @@ describe('note row', () => {
     ])
   })
 
-  it('cannot be dragged or dropped on', () => {
-    expect(dragAndDrop(['a', '=note', 'Note'], { isNote: true })).toEqual({ canDrag: false, canDrop: false })
+  it('cannot be dragged', () => {
+    expect(dragAndDrop(['a', '=note', 'Note'], { isNote: true }).canDrag).toBe(false)
   })
 
   it('leaves the thought it belongs to draggable and droppable', () => {
