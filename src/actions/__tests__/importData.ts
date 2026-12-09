@@ -2256,6 +2256,41 @@ it('insert single-line HTML copied from Windows desktop Chrome at end of thought
   - afoo`)
 })
 
+// https://github.com/cybersemics/em/issues/6289
+it('does not insert the clipboard fragment markers of Chrome on Windows into a thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  const value = 'aaaa bbbb cccc'
+  store.dispatch([
+    newThought({ value }),
+    // the caret between "bbbb " and "cccc"
+    (dispatch, getState) => dispatch(setCursorActionCreator({ path: contextToPath(getState(), [value])!, offset: 10 })),
+    (dispatch, getState) =>
+      dispatch(
+        importDataActionCreator({
+          path: contextToPath(getState(), [value])!,
+          html: `<html>
+<body>
+<!--StartFragment-->eee <!--EndFragment-->
+</body>
+</html>`,
+          text: 'eee ',
+          isEmText: true,
+        }),
+      ),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+
+  cleanup()
+
+  expect(exported).toContain('aaaa bbbb eee cccc')
+  expect(exported).not.toContain('Fragment')
+})
+
 it('insert single-line HTML copied from Mac desktop Chrome at end of thought', async () => {
   const html = `<meta charset='utf-8'>foo`
   vi.useFakeTimers()

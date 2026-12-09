@@ -33,12 +33,27 @@ const hasAttribute = (blocks: Block[]): boolean =>
 const removeComments = (node: Node): void =>
   [...node.childNodes].forEach(child => (child.nodeType === Node.COMMENT_NODE ? child.remove() : removeComments(child)))
 
+/** Returns true if a node is the comment that Chrome on Windows puts at the start or end of the content it copies. */
+const isFragmentMarker = (node: Node, marker: 'StartFragment' | 'EndFragment'): boolean =>
+  node.nodeType === Node.COMMENT_NODE && (node as Comment).data === marker
+
 /** Returns the content of an HTML document or fragment without the document wrappers, metadata, and comments that browsers add to clipboard HTML, such as the <meta charset> that Chrome prepends on macOS and the <html><body><!--StartFragment--> that it wraps around a copy on Windows. The content is what is inserted inside a thought. */
 const htmlContent = (html: string): string => {
   // A template's parser drops <html>, <head>, and <body> tags and keeps their contents, and does not run scripts or load images.
   const template = document.createElement('template')
   template.innerHTML = html
   template.content.querySelectorAll('meta, title, style').forEach(element => element.remove())
+
+  // Chrome on Windows marks the copied content with <!--StartFragment--> and <!--EndFragment-->. The newlines it puts
+  // around them, between the document's tags, are not part of the copy, and would otherwise be inserted inside the
+  // thought (#6289).
+  const nodes = [...template.content.childNodes]
+  const start = nodes.findIndex(node => isFragmentMarker(node, 'StartFragment'))
+  const end = nodes.findIndex(node => isFragmentMarker(node, 'EndFragment'))
+  if (start !== -1 && end > start) {
+    nodes.forEach((node, i) => (i < start || i > end) && node.remove())
+  }
+
   removeComments(template.content)
   return template.innerHTML
 }
