@@ -15,6 +15,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import ellipsize from '../util/ellipsize'
@@ -31,7 +32,8 @@ import updateCursorAfterDelete from './updateCursorAfterDelete'
 
 /** Deletes an empty thought or merges two siblings if deleting from the beginning of a thought. */
 const deleteEmptyThought = (state: State): State => {
-  const { cursor, isKeyboardOpen } = state
+  const { isKeyboardOpen } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 
@@ -141,7 +143,7 @@ const deleteEmptyThought = (state: State): State => {
 /** Action-creator for deleteEmptyThought. */
 export const deleteEmptyThoughtActionCreator: Thunk = (dispatch, getState) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return
 
   const simplePath = simplifyPath(state, cursor)

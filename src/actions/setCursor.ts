@@ -19,6 +19,7 @@ import expandThoughts from '../selectors/expandThoughts'
 import getSetting from '../selectors/getSetting'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import editingValueStore from '../stores/editingValueStore'
 import heldKeysStore from '../stores/heldKeysStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
@@ -37,8 +38,6 @@ const setCursor = (
     cursorHistoryClear,
     cursorHistoryPop,
     isKeyboardOpen,
-    noteFocus = false,
-    noteOffset = null,
     offset,
     path,
     replaceContextViews,
@@ -48,8 +47,6 @@ const setCursor = (
     cursorHistoryClear?: boolean
     cursorHistoryPop?: boolean
     isKeyboardOpen?: boolean | null
-    noteFocus?: boolean
-    noteOffset?: number | null
     offset?: number | null
     path: Path | null
     replaceContextViews?: Index<boolean>
@@ -158,14 +155,13 @@ const setCursor = (
     cursorCleared: state.isMulticursorExecuting ? state.cursorCleared : false,
     cursorOffset: updatedOffset,
     expanded,
-    noteFocus,
-    noteOffset,
     cursorInitialized: true,
     ...(rootContext !== state.rootContext
       ? {
           rootContext,
           // entering the absolute context saves the cursor to restore when it is left, as toggleAbsoluteContext does
-          cursorBeforeQuickAdd: rootContext[0] === ABSOLUTE_TOKEN ? state.cursor : null,
+          // With the caret in a note, the thought the note belongs to is restored, as on main (#5491).
+          cursorBeforeQuickAdd: rootContext[0] === ABSOLUTE_TOKEN ? thoughtCursor(state) : null,
           // the cursor history belongs to the root it was made in, as in toggleAbsoluteContext
           cursorHistory: [],
         }

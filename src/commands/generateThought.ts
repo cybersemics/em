@@ -18,6 +18,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import requestAiDisclosure from '../util/aiDisclosure'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
@@ -110,7 +111,7 @@ const buildInput = (state: State, { simplePath, thought }: GenerationTarget): st
  * from the same pre-generation snapshot. Each thought is marked as generating while its request is in flight; the
  * stored value is left unchanged. Returns the new values in path order, or null for a thought that was not generated.
  *
- * Takes an explicit list of paths instead of reading state.cursor so that it can be run for every thought of a
+ * Takes an explicit list of paths instead of reading thoughtCursor(state) so that it can be run for every thought of a
  * multiselect.
  * The caret at the end of the generated value is the caller's responsibility, since it applies to a single thought
  * and this may be one of many.
@@ -313,12 +314,15 @@ const generateThought = {
     },
   },
   // A thought already generating cannot be generated again. Checked here rather than in exec so that the invocation does not count as a success. Each multicursor thought already generating is skipped by generateThoughtAtPaths instead.
-  canExecute: state =>
-    isDocumentEditable() &&
-    (hasMulticursor(state) || (!!state.cursor && !getThoughtById(state, head(state.cursor))?.generating)),
+  canExecute: state => {
+    const cursor = thoughtCursor(state)
+    return (
+      isDocumentEditable() && (hasMulticursor(state) || (!!cursor && !getThoughtById(state, head(cursor))?.generating))
+    )
+  },
   exec: async (dispatch, getState, e, commandContext) => {
     const state = getState()
-    const cursor = state.cursor!
+    const cursor = thoughtCursor(state)!
     const thought = getThoughtById(state, head(cursor))
 
     if (!thought) return

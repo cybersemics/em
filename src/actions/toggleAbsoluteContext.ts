@@ -3,6 +3,7 @@ import Thunk from '../@types/Thunk'
 import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../constants'
 import getThoughtById from '../selectors/getThoughtById'
 import pathExists from '../selectors/pathExists'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import isHome from '../util/isHome'
 import pathToContext from '../util/pathToContext'
@@ -13,7 +14,13 @@ import setCursor from './setCursor'
 const toggleAbsoluteContext = (state: State, { restoreCursor = true }: { restoreCursor?: boolean } = {}): State => {
   if (isHome(state.rootContext)) {
     return reducerFlow([
-      state => ({ ...state, rootContext: [ABSOLUTE_TOKEN], cursorBeforeQuickAdd: state.cursor, cursorHistory: [] }),
+      // With the caret in a note, the thought the note belongs to is restored, as on main (#5491).
+      state => ({
+        ...state,
+        rootContext: [ABSOLUTE_TOKEN],
+        cursorBeforeQuickAdd: thoughtCursor(state),
+        cursorHistory: [],
+      }),
       // setCursor recalculates expanded from the new root
       setCursor({ path: null, isKeyboardOpen: false }),
     ])(state)

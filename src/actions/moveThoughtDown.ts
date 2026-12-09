@@ -9,6 +9,7 @@ import getPrevRank from '../selectors/getPrevRank'
 import getRankAfter from '../selectors/getRankAfter'
 import nextSibling from '../selectors/nextSibling'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import ellipsize from '../util/ellipsize'
@@ -23,7 +24,7 @@ export interface moveThoughtDownPayload {
 
 /** Swaps the thought with its next siblings. */
 const moveThoughtDown = (state: State, { offset }: moveThoughtDownPayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

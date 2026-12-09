@@ -1,8 +1,9 @@
+import { screen } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { formatSelectionActionCreator as formatSelection } from '../../actions/formatSelection'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { setCursorActionCreator as setCursor } from '../../actions/setCursor'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import getThoughtById from '../../selectors/getThoughtById'
 import store from '../../stores/app'
@@ -16,6 +17,17 @@ import headValue from '../../util/headValue'
 import clearThoughtCommand from '../clearThought'
 import cursorBackCommand from '../cursorBack'
 
+/**
+ * Returns the editable that holds the caret, or null if the caret is not in an editable. The app places the caret by
+ * setting the browser selection, which JSDOM does not turn into focus, so the caret is read from the selection rather
+ * than from document.activeElement.
+ */
+const getCaretEditable = (): HTMLElement | null => {
+  const node = window.getSelection()?.focusNode
+  const element = node?.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement | null | undefined)
+  return element?.closest<HTMLElement>('[contenteditable="true"]') ?? null
+}
+
 beforeEach(initStore)
 
 /**
@@ -26,7 +38,7 @@ describe('clearThought', () => {
   beforeEach(createTestApp)
   afterEach(cleanupTestApp)
 
-  it('sets noteFocus to false when executing clearThought while noteFocus is true', async () => {
+  it('clears the thought and moves the caret out of the note when executed from the note', async () => {
     await act(async () => {
       store.dispatch([
         importText({
@@ -37,20 +49,14 @@ describe('clearThought', () => {
           `,
         }),
         setCursorFirstMatchActionCreator(['a']),
+        toggleNote(),
       ])
-    })
-
-    const { cursor } = store.getState()
-
-    await act(async () => {
-      store.dispatch([setCursor({ path: cursor, noteFocus: true })])
     })
 
     await act(vi.runOnlyPendingTimersAsync)
 
-    // This ensures that the focus is on the note initially.
-    const { noteFocus: initialNoteFocus } = store.getState()
-    expect(initialNoteFocus).toBe(true)
+    // This ensures that the caret is in the note initially.
+    expect(getCaretEditable()).toBe(screen.getByLabelText('note-editable'))
 
     await act(async () => {
       executeCommand(clearThoughtCommand)
@@ -58,9 +64,10 @@ describe('clearThought', () => {
 
     await act(vi.runOnlyPendingTimersAsync)
 
-    // This ensures that the focus is no longer on the note.
-    const { noteFocus } = store.getState()
-    expect(noteFocus).toBe(false)
+    // The thought is cleared, showing its value as the placeholder, and the caret is in it rather than in the note.
+    const thought = screen.getByPlaceholderText('a')
+    expect(thought.textContent).toBe('')
+    expect(getCaretEditable()).toBe(thought)
   })
 
   // https://github.com/cybersemics/em/issues/4830

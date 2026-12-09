@@ -2,6 +2,7 @@
 import Thunk from '../@types/Thunk'
 import { ColorToken } from '../colors.config'
 import { commandEmitter } from '../commands'
+import noteOwner from '../selectors/noteOwner'
 import themeColors from '../selectors/themeColors'
 import commandStateStore from '../stores/commandStateStore'
 import isColorSelected from '../util/isColorSelected'
@@ -19,7 +20,7 @@ export const formatSelectionColorActionCreator =
     const selected = isColorSelected(themeColors(state), commandStateStore.getState(), { color, backgroundColor })
 
     // Note is semi-transparent by default and its color must be reset to that rather than white, which is the fg color for thoughts. (#3902)
-    const fgColor = state.noteFocus ? 'fgNote' : 'fg'
+    const fgColor = noteOwner(state, state.cursor) ? 'fgNote' : 'fg'
 
     dispatch(
       backgroundColor

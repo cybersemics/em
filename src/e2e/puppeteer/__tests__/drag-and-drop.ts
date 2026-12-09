@@ -4,6 +4,7 @@ import newThoughtCommand from '../../../commands/newThought'
 import { AlertText, TIMEOUT_LONG_PRESS_THOUGHT } from '../../../constants'
 import sleep from '../../../util/sleep'
 import configureSnapshots from '../configureSnapshots'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
@@ -22,6 +23,7 @@ import setSelection from '../helpers/setSelection'
 import simulateDragAndDrop from '../helpers/simulateDragAndDrop'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForSelector from '../helpers/waitForSelector'
 import withDebugLog from '../helpers/withDebugLog'
 import { page } from '../session'
 
@@ -119,6 +121,72 @@ describe('drag', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // https://github.com/cybersemics/em/issues/6504
+  it.each([
+    [
+      'a literal note',
+      `
+      - a
+        - =note
+          - Note
+      - b
+    `,
+      `
+- b
+- a
+  - =note
+    - Note
+`,
+    ],
+    [
+      'a path-based note',
+      `
+      - a
+        - =note
+          - =path
+            - c
+        - c
+          - Note
+      - b
+    `,
+      `
+- b
+- a
+  - =note
+    - =path
+      - c
+  - c
+    - Note
+`,
+    ],
+    [
+      'an inherited note',
+      `
+      - p
+        - =children
+          - =note
+            - Note
+        - a
+        - b
+    `,
+      `
+- p
+  - =children
+    - =note
+      - Note
+  - b
+  - a
+`,
+    ],
+  ])('drags a thought after the caret was in %s', async (_description, text, expected) => {
+    await paste(text)
+    await clickNote('Note')
+
+    await dragAndDropThought('b', 'a', { position: 'before' })
+
+    expect(await exportThoughts()).toBe(expected)
   })
 
   // https://github.com/cybersemics/em/issues/5229
@@ -496,6 +564,39 @@ describe('drop', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // On main a note is drawn inside the row of the thought it belongs to, so a drop on the note is a drop on that thought (#5491).
+  it('places a thought dropped on a note before the thought the note belongs to', async () => {
+    await paste(`
+      - a
+      - b
+      - c
+        - =note
+          - Note C
+      - d
+    `)
+
+    await dragAndDropThought('a', 'Note C', { position: 'before', hold: true })
+
+    // The drop hover is drawn above the thought the note belongs to, in its row, rather than between the thought and its note.
+    await waitForSelector('[data-testid="drop-hover"]')
+    expect(
+      await page.$$eval('[data-testid="drop-hover"]', hovers =>
+        hovers.map(hover => hover.closest('[aria-label="child"]')?.querySelector('[data-editable]')?.textContent),
+      ),
+    ).toEqual(['c'])
+
+    await page.mouse.up()
+
+    expect(await exportThoughts()).toBe(`
+- b
+- a
+- c
+  - =note
+    - Note C
+- d
+`)
   })
 
   describe('drop targets', () => {

@@ -1,5 +1,6 @@
 import { KnownDevices } from 'puppeteer'
 import newThoughtCommand from '../../../commands/newThought'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
@@ -76,11 +77,11 @@ it('undoes and redoes contiguous note typing with its caret', async () => {
   await keyboard.type('abc')
   await waitForNoteText('abc')
 
-  await command('undo')
+  await press('z', { meta: true })
   await waitForNoteText('')
   const undone = await getNoteState()
 
-  await command('redo')
+  await press('z', { meta: true, shift: true })
   await waitForNoteText('abc')
   const redone = await getNoteState()
 
@@ -123,12 +124,14 @@ it('restores the note caret after undo so Backspace edits the note without mergi
   await press('Backspace')
   await waitForNoteText('The worl of birds')
 
-  await command('undo')
+  await press('z', { meta: true })
   await waitForNoteText('The world of birds')
   const undone = await getNoteState()
 
   await press('Backspace')
   const afterBackspace = await getNoteState()
+  // Leave the note, which saves what was typed, as leaving a thought does.
+  await press('Escape')
 
   const exported = (await exportThoughts()).trimEnd()
   expect({ afterBackspace, exported, undone }).toEqual({
@@ -147,6 +150,117 @@ it('restores the note caret after undo so Backspace edits the note without mergi
       offset: 9,
       text: 'The world of birds',
     },
+  })
+})
+
+// https://github.com/cybersemics/em/issues/5491
+it('undoing the first edit after clicking into a note puts the caret back where the note was clicked', async () => {
+  await paste(`
+    - One
+      - =note
+        - Wonderful
+  `)
+
+  // A click within a word places the caret where it lands. A click on the space between two words is recorded one
+  // character before where the browser places the caret, for thoughts as well as notes.
+  await clickNote('Wonderful')
+  const clicked = await getNoteState()
+  if (clicked.offset === null) throw new Error('The click did not place the caret in the note')
+  // The click must land inside the text, so that restoring it cannot be mistaken for a caret placed at either end.
+  expect(clicked.offset).toBeGreaterThan(0)
+  expect(clicked.offset).toBeLessThan('Wonderful'.length)
+
+  await keyboard.type('X')
+  await waitForNoteText(`${'Wonderful'.slice(0, clicked.offset)}X${'Wonderful'.slice(clicked.offset)}`)
+
+  await press('z', { meta: true })
+  await waitForNoteText('Wonderful')
+
+  expect(await getNoteState()).toEqual({
+    focusInsideNote: true,
+    offset: clicked.offset,
+    text: 'Wonderful',
+  })
+})
+
+// https://github.com/cybersemics/em/issues/6339
+it('undoing Bold in a note leaves the caret where it was when Bold was applied', async () => {
+  await paste(`
+    - foo bar
+      - =note
+        - one two
+  `)
+
+  await clickNote('one two')
+  await press('Home')
+  await command('bold')
+  await waitForSelector('[aria-label="note-editable"] b')
+
+  await press('z', { meta: true })
+  await waitForSelector('[aria-label="note-editable"] b', { hidden: true })
+
+  expect(await getNoteState()).toEqual({
+    focusInsideNote: true,
+    offset: 0,
+    text: 'one two',
+  })
+})
+
+// https://github.com/cybersemics/em/issues/6339
+it('undoing Bold applied to part of a note leaves the caret at the end of what was selected', async () => {
+  await paste(`
+    - foo bar
+      - =note
+        - one two
+  `)
+
+  await clickNote('one two')
+  await press('Home')
+  await press('ArrowRight', { shift: true })
+  await press('ArrowRight', { shift: true })
+  await press('ArrowRight', { shift: true })
+  await command('bold')
+  await waitForSelector('[aria-label="note-editable"] b')
+
+  await press('z', { meta: true })
+  await waitForSelector('[aria-label="note-editable"] b', { hidden: true })
+
+  expect(await getNoteState()).toEqual({
+    focusInsideNote: true,
+    offset: 'one'.length,
+    text: 'one two',
+  })
+})
+
+// https://github.com/cybersemics/em/issues/6338
+it('Backspace edits a note after undoing Bold', async () => {
+  await paste(`
+    - a
+      - =note
+        - x
+  `)
+
+  await clickNote('x')
+  await press('End')
+  await command('bold')
+  await waitForSelector('[aria-label="note-editable"] b')
+  await press('z', { meta: true })
+  await waitForSelector('[aria-label="note-editable"] b', { hidden: true })
+
+  await press('Backspace')
+  // The deletion is the assertion, so report what the note shows if it never happens.
+  try {
+    await page.waitForFunction(() => document.querySelector('[aria-label="note-editable"]')?.textContent === '', {
+      timeout: 6000,
+    })
+  } catch {
+    throw new Error(`Backspace did not delete x. The note shows ${JSON.stringify(await getNoteState())}.`)
+  }
+
+  expect(await getNoteState()).toEqual({
+    focusInsideNote: true,
+    offset: 0,
+    text: '',
   })
 })
 
@@ -169,13 +283,13 @@ it('redoes a note edit that was undone after the cursor left the note', async ()
   await clickThought('Two')
   await waitForCursor('Two')
 
-  await command('undo')
+  await press('z', { meta: true })
   await waitForNoteText('birds')
 
   // the caret returns to the note as the edit is undone
   await waitForNoteFocus()
 
-  await command('redo')
+  await press('z', { meta: true, shift: true })
 
   const exported = (await exportThoughts()).trimEnd()
   expect(exported).toBe(`

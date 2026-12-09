@@ -8,6 +8,7 @@ import { isTouch } from '../browser'
 import getBulletStyle from '../selectors/getBulletStyle'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import fastClick from '../util/fastClick'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
@@ -66,8 +67,10 @@ const BulletPicker: FC<{ size?: number }> = memo(({ size }) => {
   const showBulletPicker = useSelector(state => state.showBulletPicker)
 
   const bulletStyle = useSelector(state => {
-    if (!state.cursor || isRoot(state.cursor)) return null
-    const simplePath = simplifyPath(state, rootedParentOf(state, state.cursor))
+    // With the caret in a note, the list is that of the thought the note belongs to (#5491).
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return null
+    const simplePath = simplifyPath(state, rootedParentOf(state, cursor))
     return getBulletStyle(state, head(simplePath))
   })
 
@@ -78,11 +81,12 @@ const BulletPicker: FC<{ size?: number }> = memo(({ size }) => {
 
     dispatch((dispatch, getState) => {
       const state = getState()
-      if (!state.cursor || isRoot(state.cursor)) return
+      const cursor = thoughtCursor(state)
+      if (!cursor || isRoot(cursor)) return
 
       dispatch([
         setBulletStyle({
-          simplePath: simplifyPath(state, rootedParentOf(state, state.cursor)),
+          simplePath: simplifyPath(state, rootedParentOf(state, cursor)),
           value,
         }),
         toggleDropdown({ dropDownType: 'bulletPicker', value: false }),

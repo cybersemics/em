@@ -6,6 +6,7 @@ import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggle
 import HelpIcon from '../components/icons/HelpIcon'
 import { AlertType } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
+import noteOwner from '../selectors/noteOwner'
 import scrollZoneHelpMessage from '../selectors/scrollZoneHelpMessage'
 
 /** If zero, then the Command Center was opened without a cursor recently and the default message can be shown. If non-zero, then Open Commmand Center was attempted within the last 10 second and a special alert should be shown that describes where the Scroll Zone is. */
@@ -55,11 +56,13 @@ const openCommandCenterCommand = {
     // The middleware ignores multiselection changes while a multicursor command is executing and declines to re-open
     // over an edit; neither should silence an explicit swipe, which is the user asking for the Command Center they can
     // see is closed.
-    // A note keeps the caret when a selection starts, unlike a thought, whose editable blurs itself. Release it
-    // first, so that the keyboard closes rather than staying up beneath the sheet.
+    // A note keeps the caret when a selection starts, unlike a thought, whose editable blurs itself. Release it first, so
+    // that the keyboard closes rather than staying up beneath the sheet, and select the thought the note belongs to.
+    const owner = noteOwner(state, state.cursor)
+    const cursor = owner ?? state.cursor
     dispatch([
-      state.noteFocus ? dismissKeyboard() : null,
-      state.cursor && !hasMulticursor(state) ? addMulticursor({ path: state.cursor }) : null,
+      owner ? dismissKeyboard() : null,
+      cursor && !hasMulticursor(state) ? addMulticursor({ path: cursor }) : null,
       toggleDropdown({ dropDownType: 'commandCenter', value: true }),
     ])
 

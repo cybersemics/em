@@ -7,6 +7,7 @@ import isDescendantPath from '../util/isDescendantPath'
 import isRoot from '../util/isRoot'
 import { hasChildren } from './getChildren'
 import rootedParentOf from './rootedParentOf'
+import thoughtCursor from './thoughtCursor'
 import zoomPath from './zoomPath'
 
 /** Prepares autofocus calculations for paths in one synchronous traversal of the current tree. */
@@ -26,22 +27,24 @@ const calculateAutofocus = (state: State): ((path: Path) => Autofocus) => {
 
   */
 
-  if (!state.cursor) return () => 'show'
+  // A cursor in a note is laid out as the cursor on the thought it belongs to, whose note shares its autofocus.
+  const cursor = thoughtCursor(state)
+  if (!cursor) return () => 'show'
 
   // =focus/Zoom gives the zoomed thought the full screen by hiding everything outside its subtree, i.e. its parent, its siblings, and their descendants.
   const zoom = zoomPath(state)
-  const cursorParent = rootedParentOf(state, state.cursor)
+  const cursorParent = rootedParentOf(state, cursor)
   const cursorGrandparent = rootedParentOf(state, cursorParent)
 
   // Generally if the cursor is on a leaf, the autofocus should be the same as its parent.
   // This avoids a visual shift when there are no additional descendants to focus on.
-  const isCursorLeaf = !hasChildren(state, head(state.cursor))
+  const isCursorLeaf = !hasChildren(state, head(cursor))
 
   return (path: Path) => {
     if (isRoot(path)) return 'show'
     if (zoom && !isDescendantPath(path, zoom)) {
       // Ancestors of the cursor use 'hide-parent' so that they fade rather than snap in when navigating back up. See: VirtualThought.
-      return isDescendantPath(state.cursor, path) ? 'hide-parent' : 'hide'
+      return isDescendantPath(cursor, path) ? 'hide-parent' : 'hide'
     }
 
     const parent = rootedParentOf(state, path)
@@ -49,7 +52,7 @@ const calculateAutofocus = (state: State): ((path: Path) => Autofocus) => {
     const isGrandparent = equalPath(cursorGrandparent, path)
     const isUncle = equalPath(cursorGrandparent, parent)
 
-    return (isCursorLeaf && isParentOrSibling) || isDescendantPath(path, state.cursor)
+    return (isCursorLeaf && isParentOrSibling) || isDescendantPath(path, cursor)
       ? 'show'
       : isParentOrSibling ||
           isDescendantPath(path, cursorParent) ||

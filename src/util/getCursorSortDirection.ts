@@ -2,11 +2,12 @@ import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import getRootPath from '../selectors/getRootPath'
 import getSortPreference from '../selectors/getSortPreference'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from './head'
 
-/** Retrieves the parent ID from the state's cursor. */
+/** Retrieves the parent ID from the state's cursor. With the caret in a note, this is the parent of the thought the note belongs to. */
 const getParentIdFromCursor = (state: State): ThoughtId | null => {
-  const cursor = state.cursor
+  const cursor = thoughtCursor(state)
 
   if (!cursor || cursor.length < 2) {
     // No cursor or cursor has less than 2 items (no parent), so the parent is the root

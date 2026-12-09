@@ -9,6 +9,7 @@ import attributeEquals from './attributeEquals'
 import findDescendant from './findDescendant'
 import findFirstEnvContextWithZoom from './findFirstEnvContextWithZoom'
 import rootedParentOf from './rootedParentOf'
+import thoughtCursor from './thoughtCursor'
 
 const EMPTY_ENV: LazyEnv = {}
 
@@ -23,18 +24,20 @@ const isZoomed = (state: State, path: Path, env: LazyEnv): boolean =>
  * Memoized on the whole state so consumers share one cursor zoom lookup without having to enumerate every slice the walk reads (thoughtIndex, cursor, rootContext). An unrelated state change still re-walks. */
 const zoomPath = moize(
   (state: State): Path | null => {
-    if (!state.cursor) return null
+    // A cursor in a note is zoomed as the thought the note belongs to.
+    const cursor = thoughtCursor(state)
+    if (!cursor) return null
 
     let env: LazyEnv = EMPTY_ENV
     let zoom: Path | null = null
 
     // Walk down from the root so that the =let env accumulates the way it does in linearizeTree, and keep the last match rather than returning early so that the innermost zoom wins when zooms are nested.
-    for (let i = 1; i <= state.cursor.length; i++) {
+    for (let i = 1; i <= cursor.length; i++) {
       // Add the parent's =let bindings before testing the thought. A thought's own =let is only in scope for its descendants, and a nearer definition shadows an outer one that binds the same name.
-      const envParsed = parseLet(state, i === 1 ? HOME_PATH : (state.cursor.slice(0, i - 1) as Path))
+      const envParsed = parseLet(state, i === 1 ? HOME_PATH : (cursor.slice(0, i - 1) as Path))
       if (Object.keys(envParsed).length > 0) env = { ...env, ...envParsed }
 
-      const path = state.cursor.slice(0, i) as Path
+      const path = cursor.slice(0, i) as Path
       if (isZoomed(state, path, env)) zoom = path
     }
 

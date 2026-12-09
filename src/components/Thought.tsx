@@ -2,6 +2,7 @@ import { unescape } from 'html-escaper'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
+import { textNoteRecipe } from '../../styled-system/recipes'
 import { childRecipe, invalidOptionRecipe } from '../../styled-system/recipes'
 import { token } from '../../styled-system/tokens'
 import DragThoughtZone from '../@types/DragThoughtZone'
@@ -37,6 +38,7 @@ import isMultiEditing from '../selectors/isMultiEditing'
 import rootedParentOf from '../selectors/rootedParentOf'
 import col1MaxWidthStore from '../stores/col1MaxWidthStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
+import noteDropHoverStore from '../stores/noteDropHoverStore'
 import selectionRangeStore from '../stores/selectionRangeStore'
 import containsURL from '../util/containsURL'
 import dndRef from '../util/dndRef'
@@ -44,6 +46,7 @@ import durations from '../util/durations'
 import equalPath from '../util/equalPath'
 import equalThoughtRanked from '../util/equalThoughtRanked'
 import getBulletWidth from '../util/getBulletWidth'
+import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import isCommandKey from '../util/isCommandKey'
@@ -85,6 +88,8 @@ export interface ThoughtContainerProps {
   isHeader?: boolean
   isHovering?: boolean
   isMultiColumnTable?: boolean
+  /** True for the text of a literal note, which is rendered as a thought of its own beneath the thought it belongs to (see TreeThought). */
+  isNote?: boolean
   isPublishChild?: boolean
   // See: ThoughtProps['isVisible']
   isVisible?: boolean
@@ -256,6 +261,7 @@ const ThoughtContainer = ({
   env,
   hideBullet: hideBulletProp,
   isContextPending,
+  isNote,
   isVisible,
   leaf,
   path,
@@ -269,6 +275,10 @@ const ThoughtContainer = ({
 }: ThoughtContainerProps) => {
   const dispatch = useDispatch()
   const thoughtId = head(simplePath)
+  // The thought a note belongs to. A note's path is [thought, =note, text].
+  // Use the path rather than noteOwner, since an archived note is no longer a note in the state while it animates out, and would be rendered as an ordinary thought with a bullet (#5491).
+  const owner = useMemo(() => (isNote ? parentOf(parentOf(path)) : null), [isNote, path])
+  const ownerSimplePath = useMemo(() => (isNote ? parentOf(parentOf(simplePath)) : simplePath), [isNote, simplePath])
   const children = useSelector<Thought[]>(
     state => (childrenForced ? childIdsToThoughts(state, childrenForced) : getChildrenRanked(state, head(simplePath))),
     // only compare id, value, and rank for re-renders
@@ -300,8 +310,11 @@ const ThoughtContainer = ({
     canDropThought,
     isDeepHovering,
   } = useDragAndDropThought({
-    path,
-    simplePath,
+    // A drop on a note is a drop on the thought it belongs to, as on main, where the note is drawn inside that thought's
+    // row (#5491).
+    path: owner ?? path,
+    simplePath: ownerSimplePath,
+    isNote,
     isVisible,
     isCursorParent,
     hoverZone: DropThoughtZone.ThoughtDrop,
@@ -309,29 +322,47 @@ const ThoughtContainer = ({
 
   useDragLeave({ isDeepHovering, canDropThought })
 
+  // A note hands its drop hover to the thought it belongs to, which draws it above itself, where it is drawn on main.
+  useEffect(() => {
+    if (!owner || !isHovering) return
+    const ownerKey = hashPath(owner)
+    noteDropHoverStore.update(ownerKey)
+    return () => {
+      if (noteDropHoverStore.getState() === ownerKey) noteDropHoverStore.update(null)
+    }
+  }, [isHovering, owner])
+  const isNoteHovering = noteDropHoverStore.useSelector(hoveredOwner => !isNote && hoveredOwner === hashPath(path))
+
   // check if the cursor is editing a thought directly
   const isEditing = useSelector(state => equalPath(state.cursor, path))
 
   const isPublishChild = useSelector(state => !state.search && publishMode() && simplePath.length === 2)
   const publish = useSelector(state => !state.search && publishMode())
+  // A note is laid out in the column of the thought it belongs to.
   const isTableCol1 = useSelector(state =>
-    attributeEquals(state, head(rootedParentOf(state, simplePath)), '=view', 'Table'),
+    attributeEquals(state, head(rootedParentOf(state, ownerSimplePath)), '=view', 'Table'),
   )
   const isTableCol2 = useSelector(state =>
-    attributeEquals(state, head(rootedParentOf(state, parentOf(simplePath))), '=view', 'Table'),
+    attributeEquals(state, head(rootedParentOf(state, parentOf(ownerSimplePath))), '=view', 'Table'),
   )
   const isInContextView = useSelector(state => isContextViewActive(state, parentOf(path)))
 
-  const hideBullet = useHideBullet({
+  // A note shimmers while the thought it belongs to is generating, e.g. with Define Term.
+  const isOwnerGenerating = useSelector(state => !!owner && !!getThoughtById(state, head(owner))?.generating)
+  const hideBulletOfThought = useHideBullet({
     children,
     env,
     hideBulletProp,
     isEditing,
+    owner,
     path,
     simplePath,
     isInContextView,
     thoughtId,
   })
+  // A note has no bullet. Its ThoughtPositioner still takes the margin of its thought's bullet (useHideBullet resolves a note to its thought), so that the note's text lines up with its thought's text.
+  const hideBullet = hideBulletOfThought || isNote
+  const fontSize = useSelector(state => state.fontSize)
   const style = useThoughtStyle({ children, env, styleProp, thoughtId })
   const styleAnnotation = useSelector(
     state =>
@@ -545,10 +576,12 @@ const ThoughtContainer = ({
 
         // Shift + Click selects all thoughts between the clicked thought and the previously selected thought, while
         // Cmd/Ctrl + Click toggles the clicked thought in the multicursor selection.
-        dispatch(mouseEvent.shiftKey ? selectBetween({ path }) : toggleMulticursor({ path }))
+        // A note is never selected itself, so a click on it selects the thought it belongs to (#5491, #6501).
+        const target = owner ?? path
+        dispatch(mouseEvent.shiftKey ? selectBetween({ path: target }) : toggleMulticursor({ path: target }))
       })
     },
-    [dispatch, path],
+    [dispatch, owner, path],
   )
 
   // Use custom hook for col1 alignment
@@ -614,7 +647,7 @@ const ThoughtContainer = ({
         </div>
       )}
 
-      <ThoughtPositioner path={path} hideBullet={hideBullet}>
+      <ThoughtPositioner path={path} hideBullet={hideBulletOfThought}>
         {!(publish && simplePath.length === 0) && (!leaf || !isPublishChild) && !hideBullet && (
           <div style={alignmentTransition.bullet}>
             <Bullet
@@ -636,16 +669,59 @@ const ThoughtContainer = ({
           </div>
         )}
 
-        <DropHover isHovering={isHovering} prevChildId={prevChildId} simplePath={simplePath} />
+        {!isNote && (
+          <DropHover isHovering={isHovering || isNoteHovering} prevChildId={prevChildId} simplePath={simplePath} />
+        )}
 
-        <div style={alignmentTransition.editable}>
+        <div
+          style={{
+            ...alignmentTransition.editable,
+            // offset the editable's margin-left, which is dynamically set based on font size
+            ...(isNote ? { marginLeft: fontSize - 14 } : null),
+          }}
+          {...(isNote
+            ? {
+                'aria-label': 'note',
+                'data-generating-note': isOwnerGenerating || undefined,
+                className: cx(
+                  textNoteRecipe(),
+                  css({
+                    fontSize: 'sm',
+                    lineHeight: 1.25,
+                    // Overlap the bottom padding of the thought's editable, as a note within the thought did.
+                    // A negative margin would collapse out of the TreeNode and leave the measured height 3px too tall, so shift the note with top instead, and take the 3px off its padding.
+                    position: 'relative',
+                    top: -3,
+                    marginBottom: '2px',
+                    paddingBottom: '1px',
+                    // A note's text sits tight beneath its thought, without the vertical spacing of a thought's text.
+                    '& [data-editable]': {
+                      boxSizing: 'content-box',
+                      // Not inline-block, or Chrome lets a dragged caret leave the note (#6393). See Note.
+                      display: 'block',
+                      marginBottom: 0,
+                      marginLeft: 0,
+                      marginRight: 0,
+                      marginTop: 0,
+                      // A note wraps between words only, so in a narrow table column it is as wide as its longest word.
+                      minWidth: 'min-content',
+                      paddingBottom: 0,
+                      paddingTop: 0,
+                      wordBreak: 'normal',
+                    },
+                  }),
+                ),
+              }
+            : null)}
+        >
           <StaticThought
             allowSingleContext={allowSingleContext}
             dragSource={dragSourceEditable}
             // Disallow long press on mobile when there is a selection range, otherwise it will interfere with native selection controls like
             // adjusting the selection or selection drag-and-drop. This is part of matching logic across StaticThought, Thought, and
             // useDragAndDropThought that disables long press when there is a selection range.
-            longPressProps={isTouch && !hasSelectionRange ? dragHoldResult.props : undefined}
+            // A note has no long press, as on main, where a note is not a thought, so a long press on it is left to the browser (#5491).
+            longPressProps={isTouch && !hasSelectionRange && !isNote ? dragHoldResult.props : undefined}
             env={env}
             isContextPending={isContextPending}
             isEditing={isEditing}

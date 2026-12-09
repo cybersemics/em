@@ -95,6 +95,32 @@ it('inserts emoji spacing immediately and allows Backspace at the emoji boundary
   expect(editable.textContent).toBe('🧠Hello')
 })
 
+// https://github.com/cybersemics/em/issues/5491
+it('inserts emoji spacing in a note as in a thought', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a
+          - =note
+            - Note
+      `,
+    }),
+    setCursor(['a', '=note', 'Note']),
+  ])
+  await act(vi.runOnlyPendingTimersAsync)
+
+  const editable = (await findThoughtByText('Note'))!
+  editable.innerHTML = '🧠Hello'
+  fireEvent.input(editable, { bubbles: true })
+  await act(vi.runAllTimersAsync)
+
+  expect(editable.textContent).toBe('🧠 Hello')
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - 🧠 Hello`)
+})
+
 it.each<{ cursor: string[] | null; cursorName: string }>([
   { cursor: null, cursorName: 'null' },
   { cursor: ['A'], cursorName: 'parent' },

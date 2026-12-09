@@ -24,6 +24,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import visibleDistanceAboveCursor from '../selectors/visibleDistanceAboveCursor'
 import store from '../stores/app'
 import animateDroppedThought from '../util/animateDroppedThought'
@@ -66,18 +67,21 @@ const dropRejection = ({ path: thoughtsTo }: DroppableSubthoughts, monitor: Drop
     thoughtsTo.length >= state.expandHoverUpPath.length &&
     isDescendantPath(thoughtsTo, state.expandHoverUpPath)
 
+  // With the caret in a note, autofocus is laid out from the thought the note belongs to, so distances are measured from it.
+  const cursor = thoughtCursor(state)
+
   /** Returns true if the thought is the closest hidden parent of the thought. */
   const isClosestHiddenParent = () => {
     // first visible thought not hidden by autofocus
     const firstVisible =
-      state.expandHoverUpPath || (state.cursor && (state.cursor.slice(0, -visibleDistanceAboveCursor(state)) as Path))
+      state.expandHoverUpPath || (cursor && (cursor.slice(0, -visibleDistanceAboveCursor(state)) as Path))
     return !!firstVisible && equalPath(rootedParentOf(state, firstVisible), thoughtsTo)
   }
 
   /** Returns true if the thought is hidden by autofocus. */
   const isHidden = () => {
     // Note: The distance calculation for SubthoughtsDrop is 1 less than the ThoughtDrop (in DragAndDropThought.canDrop)
-    const distance = state.cursor ? state.cursor.length - thoughtsTo.length - 1 : 0
+    const distance = cursor ? cursor.length - thoughtsTo.length - 1 : 0
     return distance >= visibleDistanceAboveCursor(state) && !isExpandedTop()
   }
 

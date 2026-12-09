@@ -4,6 +4,7 @@ import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } f
 import { showModalActionCreator as showModal } from '../actions/showModal'
 import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import requestAiDisclosure from '../util/aiDisclosure'
 import isDocumentEditable from '../util/isDocumentEditable'
 
@@ -44,7 +45,7 @@ const generateEmoji = {
   },
   canExecute: state => isDocumentEditable() && (!!state.cursor || hasMulticursor(state)),
   exec: async (dispatch, getState, event, commandContext) => {
-    const cursor = getState().cursor
+    const cursor = thoughtCursor(getState())
     if (!cursor) return
 
     if (requestAiDisclosure(() => generateEmoji.exec(dispatch, getState, event, commandContext))) {

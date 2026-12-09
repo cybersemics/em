@@ -283,7 +283,7 @@ export const offsetRange = (editable: HTMLElement): { start: number; end: number
 /** Returns the plain-text character offsets [start, end) of the current selection relative to the given thought's
  * editable, or null if the thought is not rendered or the selection is not within it. */
 export const offsetRangeThought = (thoughtId: string): { start: number; end: number } | null => {
-  const editable = document.querySelector(`[aria-label="editable-${thoughtId}"]`)
+  const editable = document.querySelector(`[data-editable][data-thought-id="${thoughtId}"]`)
   return editable ? offsetRange(editable as HTMLElement) : null
 }
 

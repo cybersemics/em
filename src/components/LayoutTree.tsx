@@ -14,6 +14,7 @@ import fauxCaretTreeProvider from '../recipes/fauxCaretTreeProvider'
 import { hasChildren } from '../selectors/getChildren'
 import linearizeTree from '../selectors/linearizeTree'
 import nextSibling from '../selectors/nextSibling'
+import thoughtCursor from '../selectors/thoughtCursor'
 import viewportStore from '../stores/viewportStore'
 import debugLog from '../util/debugLog'
 import head from '../util/head'
@@ -143,12 +144,14 @@ const LayoutTree = () => {
   const fontSize = useSelector(state => state.fontSize)
   const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
   const ref = useRef<HTMLDivElement>(null)
-  const indentDepth = useSelector(state =>
-    state.cursor && state.cursor.length > 2
+  const indentDepth = useSelector(state => {
+    // A cursor in a note is laid out as the cursor on the thought it belongs to.
+    const cursor = thoughtCursor(state)
+    return cursor && cursor.length > 2
       ? // when the cursor is on a leaf, the indention level should not change
-        state.cursor.length - (hasChildren(state, head(state.cursor)) ? 2 : 3)
-      : 0,
-  )
+        cursor.length - (hasChildren(state, head(cursor)) ? 2 : 3)
+      : 0
+  })
 
   // Width of thought bullet, using the default from Bullet.tsx
   const [bulletWidth, setBulletWidth] = useState(fontSize * 1.25)
@@ -169,26 +172,28 @@ const LayoutTree = () => {
 
   // cursor depth, taking into account that a leaf cursor has the same autofocus depth as its parent
   const autofocusDepth = useSelector(state => {
+    const cursor = thoughtCursor(state)
     // only set during drag-and-drop to avoid re-renders
     if (
       (state.longPress !== LongPressState.DragInProgress && !testFlags.simulateDrag && !testFlags.simulateDrop) ||
-      !state.cursor
+      !cursor
     )
       return 0
-    const isCursorLeaf = !hasChildren(state, head(state.cursor))
-    return state.cursor.length + (isCursorLeaf ? -1 : 0)
+    const isCursorLeaf = !hasChildren(state, head(cursor))
+    return cursor.length + (isCursorLeaf ? -1 : 0)
   })
 
   // first uncle of the cursor used for DropUncle
   const cursorUncleId = useSelector(state => {
+    const cursor = thoughtCursor(state)
     // only set during drag-and-drop to avoid re-renders
     if (
       (state.longPress !== LongPressState.DragInProgress && !testFlags.simulateDrag && !testFlags.simulateDrop) ||
-      !state.cursor
+      !cursor
     )
       return null
-    const isCursorLeaf = !hasChildren(state, head(state.cursor))
-    const cursorParentId = state.cursor[state.cursor.length - (isCursorLeaf ? 3 : 2)] as ThoughtId | null
+    const isCursorLeaf = !hasChildren(state, head(cursor))
+    const cursorParentId = cursor[cursor.length - (isCursorLeaf ? 3 : 2)] as ThoughtId | null
     return (cursorParentId && nextSibling(state, cursorParentId)?.id) || null
   })
 
@@ -244,7 +249,9 @@ const LayoutTree = () => {
   )
 
   // compare between state.cursor and the position of the thought
-  const cursorThoughtPositionedIndex = treeThoughtsPositioned.findIndex(thought => thought.isCursor)
+  // A note follows the thought it belongs to, and the caret in a note is laid out as the cursor on that thought.
+  const cursorIndex = treeThoughtsPositioned.findIndex(thought => thought.isCursor)
+  const cursorThoughtPositionedIndex = treeThoughtsPositioned[cursorIndex]?.isNote ? cursorIndex - 1 : cursorIndex
   const cursorThoughtPositioned = treeThoughtsPositioned[cursorThoughtPositionedIndex]
 
   // The indentDepth multipicand (0.9) causes the horizontal counter-indentation to fall short of the actual indentation, causing a progressive shifting right as the user navigates deeper. This provides an additional cue for the user's depth, which is helpful when autofocus obscures the actual depth, but it must stay small otherwise the thought width becomes too small.

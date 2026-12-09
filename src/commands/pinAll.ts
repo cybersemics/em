@@ -14,6 +14,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
@@ -51,7 +52,7 @@ const pinAllCommand = {
   },
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor || isRoot(cursor)) return
 
     const path = rootedParentOf(state, cursor)
@@ -113,8 +114,9 @@ const pinAllCommand = {
     ])
   },
   isActive: state => {
-    if (!state.cursor || isRoot(state.cursor)) return false
-    const path = simplifyPath(state, rootedParentOf(state, state.cursor))
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return false
+    const path = simplifyPath(state, rootedParentOf(state, cursor))
     return !!getPinAllState(state, head(path)).pinned
   },
 } satisfies Command

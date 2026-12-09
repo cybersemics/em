@@ -5,6 +5,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import lastThoughtsFromContextChain from '../selectors/lastThoughtsFromContextChain'
 import rootedParentOf from '../selectors/rootedParentOf'
 import splitChain from '../selectors/splitChain'
+import thoughtCursor from '../selectors/thoughtCursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 import pathToContext from '../util/pathToContext'
 
@@ -23,7 +24,7 @@ const bindContextCommand = {
   canExecute: state => isDocumentEditable() && !!state.cursor,
   exec: (dispatch, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const path = rootedParentOf(state, cursor)

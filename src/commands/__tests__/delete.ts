@@ -2,6 +2,7 @@ import { screen } from '@testing-library/dom'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
@@ -41,6 +42,56 @@ describe('delete', () => {
       const popupValue = await screen.findByTestId('alert-content')!
       expect(popupValue.textContent).toBe('Permanently deleted test')
     })
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('deletes the thought and its note when executed with the caret in the note', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - n
+            - a1
+          - b
+        `,
+      }),
+      setCursor(['a']),
+      toggleNote(),
+    ])
+
+    executeCommand(deleteCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - b`)
+    expect(store.getState().alert?.value).toBe('Permanently deleted a')
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('does not delete a read-only thought when executed with the caret in its note', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =readonly
+            - =note
+              - n
+          - b
+        `,
+      }),
+      setCursor(['a']),
+      toggleNote(),
+    ])
+
+    executeCommand(deleteCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - n
+  - b`)
+    expect(store.getState().error).toBe('"a" is read-only and cannot be deleted.')
   })
 
   // https://github.com/cybersemics/em/issues/5856

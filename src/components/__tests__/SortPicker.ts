@@ -3,9 +3,13 @@ import { fireEvent } from '@testing-library/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
+import { HOME_TOKEN } from '../../constants'
+import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import dispatch from '../../test-helpers/dispatch'
 import { editThoughtByContextActionCreator as editThoughtByContext } from '../../test-helpers/editThoughtByContext'
 import getDescendantsOfContext from '../../test-helpers/queries/getDescendantsOfContext'
 import getThoughtByContext from '../../test-helpers/queries/getThoughtByContext'
@@ -528,6 +532,7 @@ describe('Created to Updated', () => {
   })
 })
 
+// Each note is rendered as a thought of its own, directly after the thought it belongs to (#5491).
 it('home: Note Asc', async () => {
   act(() => {
     store.dispatch([
@@ -555,7 +560,7 @@ it('home: Note Asc', async () => {
   await act(() => vi.runAllTimersAsync())
 
   const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c1', 'a2', 'b3'])
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', '1', 'a', '2', 'b', '3'])
 })
 
 it('home: Note Desc', async () => {
@@ -587,7 +592,7 @@ it('home: Note Desc', async () => {
   await act(() => vi.runAllTimersAsync())
 
   const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['b3', 'a2', 'c1'])
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['b', '3', 'a', '2', 'c', '1'])
 })
 
 it('home: Note Asc with edit', async () => {
@@ -630,7 +635,7 @@ it('home: Note Asc with edit', async () => {
   await act(vi.runAllTimersAsync)
 
   const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c1', 'b3', 'a4'])
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', '1', 'b', '3', 'a', '4'])
 })
 
 it('home: Note Asc with mixed thoughts', async () => {
@@ -661,7 +666,7 @@ it('home: Note Asc with mixed thoughts', async () => {
   await act(() => vi.runAllTimersAsync())
 
   const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c1', 'a2', 'd3', 'b'])
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', '1', 'a', '2', 'd', '3', 'b'])
 })
 
 it('home: Note Desc with mixed thoughts', async () => {
@@ -694,5 +699,33 @@ it('home: Note Desc with mixed thoughts', async () => {
   await act(() => vi.runAllTimersAsync())
 
   const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d3', 'a2', 'c1', 'b'])
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d', '3', 'a', '2', 'c', '1', 'b'])
+})
+
+// https://github.com/cybersemics/em/issues/5491
+it('sorts the context of the thought whose note has the caret', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - c
+          - =note
+            - Note
+        - a
+        - b
+      `,
+    }),
+    setCursor(['c']),
+    toggleNote(),
+  ])
+  await act(vi.runOnlyPendingTimersAsync)
+
+  await click('[data-testid="toolbar-icon"][aria-label="Sort Picker"]')
+  await click('[aria-label="sort options"] [aria-label="Alphabetical"]')
+  await act(vi.runAllTimersAsync)
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain', { excludeMeta: true })).toBe(`- ${HOME_TOKEN}
+  - a
+  - b
+  - c
+    - Note`)
 })

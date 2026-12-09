@@ -7,6 +7,7 @@ import searchReducer from '../actions/search'
 import setCursor from '../actions/setCursor'
 import expandThoughts from '../selectors/expandThoughts'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import isAbsolute from '../util/isAbsolute'
 import parentOf from '../util/parentOf'
@@ -44,7 +45,8 @@ const multicursorBack = (state: State): State => {
 const cursorBack = (state: State): State => {
   if (hasMulticursor(state)) return multicursorBack(state)
 
-  const { cursor: cursorOld, isKeyboardOpen, search, rootContext } = state
+  const { isKeyboardOpen, search, rootContext } = state
+  const cursorOld = thoughtCursor(state)
 
   const isAbsoluteRoot = isAbsolute(rootContext)
 

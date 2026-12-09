@@ -15,6 +15,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isPending from '../selectors/isPending'
 import simplifyPath from '../selectors/simplifyPath'
 import someDescendants from '../selectors/someDescendants'
+import thoughtCursor from '../selectors/thoughtCursor'
 import exportPhrase from '../util/exportPhrase'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -92,7 +93,7 @@ const copyCursorCommand = {
   },
   exec: async (dispatch, getState) => {
     const state = getState()
-    const simplePath = simplifyPath(state, state.cursor!)
+    const simplePath = simplifyPath(state, thoughtCursor(state)!)
 
     const exportedVisible = await copyThoughts([head(simplePath)], dispatch, getState)
 

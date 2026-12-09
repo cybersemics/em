@@ -11,6 +11,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
 import head from '../util/head'
@@ -21,7 +22,7 @@ import isRoot from '../util/isRoot'
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState, e, { type }) => {
   const state = getState()
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // NOOP but default browser behavior is still prevented
   // otherwise Chrome/Brave will open "Clear browsing data"

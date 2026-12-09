@@ -5,20 +5,22 @@ import setDescendant from '../actions/setDescendant'
 import { HeadingLevel } from '../commands/headings'
 import { filterAllChildren } from '../selectors/getChildren'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 
 /** Set or remove a heading on the cursor. */
 const heading = (state: State, { level }: { level: HeadingLevel }): State => {
-  if (!state.cursor) return state
-  const path = simplifyPath(state, state.cursor)
-  const headingChildren = filterAllChildren(state, head(state.cursor), child => /^=heading[1-9]$/.test(child.value))
+  const cursor = thoughtCursor(state)
+  if (!cursor) return state
+  const path = simplifyPath(state, cursor)
+  const headingChildren = filterAllChildren(state, head(cursor), child => /^=heading[1-9]$/.test(child.value))
   return reducerFlow([
     // delete other headings
     ...headingChildren.map(thought =>
       deleteThought({
-        pathParent: simplifyPath(state, state.cursor!),
+        pathParent: simplifyPath(state, cursor),
         thoughtId: thought.id,
       }),
     ),

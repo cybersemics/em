@@ -63,6 +63,9 @@ export type DropValidationResult = {
 
 /** Returns true if the thought can be dragged. */
 const canDrag = (props: ThoughtContainerProps) => {
+  // A note cannot be dragged, as on main, where a note is not a thought (#5491).
+  if (props.isNote) return false
+
   const hasSelectionRange = selectionRangeStore.getState()
   if (isTouch && hasSelectionRange) return false
 

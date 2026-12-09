@@ -9,6 +9,7 @@ import { isTouch } from '../browser'
 import getSortPreference from '../selectors/getSortPreference'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import fastClick from '../util/fastClick'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
@@ -74,9 +75,11 @@ const SortPicker: FC<{ size?: number }> = memo(({ size }) => {
   const showSortPicker = useSelector(state => state.showSortPicker)
 
   const sortPreference = useSelector(state => {
-    if (!state.cursor || isRoot(state.cursor)) return { type: 'None', direction: null }
+    // With the caret in a note, the sort is that of the context of the thought the note belongs to (#5491).
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return { type: 'None', direction: null }
 
-    const path = rootedParentOf(state, state.cursor)
+    const path = rootedParentOf(state, cursor)
     const simplePath = simplifyPath(state, path)
     const id = head(simplePath)
 
@@ -90,11 +93,12 @@ const SortPicker: FC<{ size?: number }> = memo(({ size }) => {
 
     dispatch((dispatch, getState) => {
       const state = getState()
-      if (!state.cursor) return
+      const cursor = thoughtCursor(state)
+      if (!cursor) return
 
       dispatch([
         setSortPreference({
-          simplePath: simplifyPath(state, rootedParentOf(state, state.cursor)),
+          simplePath: simplifyPath(state, rootedParentOf(state, cursor)),
           sortPreference: {
             type,
             direction:

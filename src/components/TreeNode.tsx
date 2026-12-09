@@ -9,6 +9,7 @@ import useFauxCaretNodeProvider from '../hooks/useFauxCaretCssVars'
 import isContextViewActive from '../selectors/isContextViewActive'
 import scrollTopStore from '../stores/scrollTopStore'
 import isDescendantPath from '../util/isDescendantPath'
+import parentOf from '../util/parentOf'
 import DropCliff from './DropCliff'
 import FadeTransition from './FadeTransition'
 import FauxCaret from './FauxCaret'
@@ -26,6 +27,7 @@ const TreeNode = ({
   indexDescendant,
   isCursor,
   isEmpty,
+  isNote,
   isTableCol1,
   isTableCol2,
   thoughtKey,
@@ -212,6 +214,8 @@ const TreeNode = ({
             env={env}
             indexDescendant={indexDescendant}
             isMultiColumnTable={false}
+            hasNoteRow={!!treeThoughtsPositioned[index + 1]?.isNote}
+            isNote={isNote}
             leaf={leaf}
             onResize={onResize}
             path={path}
@@ -222,7 +226,10 @@ const TreeNode = ({
             // Add a bit of space after a cliff to give nested lists some breathing room.
             // Do this as padding instead of y, otherwise there will be a gap between drop targets.
             // In Table View, we need to set the cliff padding on col1 so it matches col2 padding, otherwise there will be a gap during drag-and-drop.
-            style={cliff < 0 || isTableCol1 ? cliffPaddingStyle : undefined}
+            // A note continues its thought's col1 cell, so the padding goes after the note instead of between the thought and its note.
+            style={
+              cliff < 0 || (isTableCol1 && !treeThoughtsPositioned[index + 1]?.isNote) ? cliffPaddingStyle : undefined
+            }
             crossContextualKey={thoughtKey}
             cliff={cliff}
             prevCliff={treeThoughtsPositioned[index - 1]?.cliff}
@@ -243,7 +250,8 @@ const TreeNode = ({
             <DropCliff
               cliff={cliff}
               depth={depth}
-              path={path}
+              // The drops at the end of each list after a cliff go into the contexts of the thought a note belongs to, not into its =note.
+              path={isNote ? parentOf(parentOf(path)) : path}
               isTableCol2={isTableCol2}
               isLastVisible={isLastVisible}
               prevWidth={treeThoughtsPositioned[index - 1]?.width}
