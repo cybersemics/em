@@ -1,3 +1,4 @@
+import exportThoughts from '../helpers/exportThoughts'
 import getEditingText from '../helpers/getEditingText'
 import getSelection from '../helpers/getSelection'
 import keyboard from '../helpers/keyboard'
@@ -6,6 +7,7 @@ import setClipboard from '../helpers/setClipboard'
 import setSelection from '../helpers/setSelection'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForEditingTextChange from '../helpers/waitForEditingTextChange'
+import waitForThoughtspaceIdle from '../helpers/waitForThoughtspaceIdle'
 
 vi.setConfig({ testTimeout: 20000 })
 
@@ -112,4 +114,30 @@ it('does not save the clipboard fragment markers of Chrome on Windows into a tho
 
   await waitForEditingTextChange('aaaa bbbb cccc')
   expect(await getEditingText()).toBe('aaaa bbbb eee cccc')
+})
+
+// https://github.com/cybersemics/em/issues/6514
+it('imports a pasted Roam export as its pages and blocks', async () => {
+  const roamExport = [
+    {
+      title: 'Page',
+      children: [
+        { uid: 'u0', string: 'b0', 'create-time': 1600000000000, 'create-email': 'a@example.com', children: [] },
+      ],
+    },
+  ]
+  await press('Enter')
+  await waitForEditable('')
+  await setClipboard({ text: JSON.stringify(roamExport) })
+
+  await press('Insert', { shift: true })
+
+  await waitForEditingTextChange('')
+  await waitForThoughtspaceIdle()
+  expect(await exportThoughts()).toBe(`
+- Page
+  - b0
+    - =create-email
+      - a@example.com
+`)
 })

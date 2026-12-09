@@ -2678,6 +2678,26 @@ describe('paste over a selection', () => {
   })
 })
 
+// https://github.com/cybersemics/em/issues/6514
+// Callers pass the plain text as it is, and importData escapes it, since it is text rather than markup.
+it('escapes HTML special characters in pasted plain text', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: '' }),
+    (dispatch, getState) =>
+      dispatch(importDataActionCreator({ path: contextToPath(getState(), [''])!, text: 'a <b> & "c"' })),
+  ])
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+
+  cleanup()
+
+  expect(exported).toContain('<li>a &lt;b&gt; &amp; "c"</li>')
+})
+
 describe('Roam', () => {
   const created = 1_600_000_000_000
   const lastUpdated = 1_600_000_500_000

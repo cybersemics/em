@@ -1,3 +1,4 @@
+import { escape as escapeHtml } from 'html-escaper'
 import Block from '../@types/Block'
 import SimplePath from '../@types/SimplePath'
 import Thunk from '../@types/Thunk'
@@ -12,6 +13,7 @@ import numBlocks from '../util/numBlocks'
 import pathToContext from '../util/pathToContext'
 import textToBlocks from '../util/textToBlocks'
 import timestamp from '../util/timestamp'
+import validateRoam from '../util/validateRoam'
 import { importFilesActionCreator as importFiles } from './importFiles'
 import { importTextActionCreator as importText } from './importText'
 import { newThoughtActionCreator as newThought } from './newThought'
@@ -68,7 +70,7 @@ const htmlContent = (html: string): string => {
  *
  * @param payload - Configuration object for importing data.
  * @param payload.path - The path where the data should be imported. Defaults to HOME_PATH.
- * @param payload.text - The plain text content to be imported.
+ * @param payload.text - The plain text to be imported, as it is rather than HTML-escaped. It is escaped here, unless it is a Roam JSON export.
  * @param payload.html - HTML content to be imported, or null if importing plain text.
  * @param payload.rawDestValue - The untrimmed destination value to preserve whitespace when combining with existing content.
  * @param payload.transient - If true, creates a new empty thought before importing the text.
@@ -99,17 +101,20 @@ export const importDataActionCreator = ({
     }
 
     const plainText = text?.trim() ?? ''
+    // Callers pass the plain text as it is. It is HTML-escaped here, since it is text rather than markup, except for a
+    // Roam JSON export, whose quotes the escaping would break (#6514).
+    const plainTextContent = validateRoam(plainText) ? plainText : escapeHtml(plainText)
     const threshold = testFlags.importResumableThreshold ?? IMPORT_RESUMABLE_THRESHOLD
 
     // The HTML flavor is used when there is one, since it carries formatting, unless its text is the multiline plain
-    // text, i.e. it wraps the plain text without adding any markup of its own (#3067). The plain text is HTML-escaped,
-    // so it is compared as text too. HTML too large to parse is not compared, and is imported as is.
+    // text, i.e. it wraps the plain text without adding any markup of its own (#3067). The escaped plain text is
+    // compared as text too. HTML too large to parse is not compared, and is imported as is.
     const usePlainText =
       !html ||
       (html.length < threshold &&
         plainText.includes('\n') &&
-        getTextContentFromHTML(html).trim() === getTextContentFromHTML(plainText).trim())
-    const content = usePlainText ? plainText : html.replace(/\n\s*\n+/g, '\n')
+        getTextContentFromHTML(html).trim() === getTextContentFromHTML(plainTextContent).trim())
+    const content = usePlainText ? plainTextContent : html.replace(/\n\s*\n+/g, '\n')
     // Content too large to parse in one pass is imported resumably, unparsed.
     const blocks = content.length < threshold ? textToBlocks(content) : null
 
@@ -125,7 +130,7 @@ export const importDataActionCreator = ({
           // This is necessary because rawDestValue is stripped of HTML tags, so a plain text offset is needed.
           caretPosition: (selection.isText() ? selection.offsetThought() || 0 : state.cursorOffset) || 0,
           path,
-          text: usePlainText ? plainText : htmlContent(html!),
+          text: usePlainText ? plainTextContent : htmlContent(html!),
           isEmText,
           isHtml: !usePlainText,
           // pass the untrimmed old value to importText so that the whitespace is not loss when combining the existing value with the pasted value

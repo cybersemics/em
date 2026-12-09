@@ -74,6 +74,25 @@ it('"paste" from clipboard app into non-empty thought', async () => {
         - c`)
 })
 
+// https://github.com/cybersemics/em/issues/6514
+it('"paste" text with HTML special characters from clipboard app without escaping it twice', async () => {
+  act(() => {
+    windowEvent('keydown', { key: 'Enter' })
+  })
+
+  const editable = (await findThoughtByText(''))!
+
+  // The clipboard app inserts the text into the innerHTML, so the browser escapes it.
+  editable.innerHTML = '- a &amp; b<div>- c &lt;d&gt;</div>'
+  fireEvent.input(editable, { bubbles: true })
+  await act(vi.runAllTimersAsync)
+
+  // the HTML export shows the values as they are stored
+  const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/html')
+  expect(exported).toContain('<li>a &amp; b</li>')
+  expect(exported).toContain('<li>c &lt;d&gt;</li>')
+})
+
 it('inserts emoji spacing immediately and allows Backspace at the emoji boundary', async () => {
   act(() => {
     windowEvent('keydown', { key: 'Enter' })
