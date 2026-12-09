@@ -1,4 +1,4 @@
-import { FC, PropsWithChildren, ReactNode, useCallback, useRef } from 'react'
+import { FC, PropsWithChildren, ReactNode, useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
@@ -117,6 +117,12 @@ const Alert: FC = () => {
   }, [dispatch])
 
   const { start: startTimer, clear: clearTimer } = useTimeout(onClose, alert?.clearDelay)
+
+  // useTimeout restarts only when the delay changes, so an alert that replaces one with the same delay would inherit
+  // what is left of its timer. Give each alert the whole delay.
+  useEffect(() => {
+    if (alert) startTimer()
+  }, [alert, startTimer])
 
   const alertType = alert?.alertType
   const importFileId = alert?.importFileId

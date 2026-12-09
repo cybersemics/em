@@ -92,3 +92,19 @@ it('does not swipe away an alert that the user cannot dismiss', async () => {
 
   expect(screen.getByTestId('alert-content').textContent).toBe('Loading thoughts...')
 })
+
+it('gives an alert that replaces another its own full delay before it auto-dismisses', async () => {
+  await dispatch(alert('Permanently deleted a', { clearDelay: 1000 }))
+  render(createElement(Provider, { store, children: createElement(Alert) }))
+  await act(() => vi.advanceTimersByTimeAsync(800))
+
+  await act(() => dispatch(alert('Permanently deleted b', { clearDelay: 1000 })))
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  // A cleared alert keeps its text while it fades, so run any fade to its end before looking.
+  await finishFade()
+  expect(screen.getByTestId('alert-content').textContent).toBe('Permanently deleted b')
+
+  await act(() => vi.advanceTimersByTimeAsync(500))
+  await finishFade()
+  expect(screen.queryByTestId('alert-content')).toBeNull()
+})
