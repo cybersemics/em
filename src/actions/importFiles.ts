@@ -19,7 +19,7 @@ import { updateThoughtsActionCreator as updateThoughts } from '../actions/update
 import { AlertType, HOME_PATH, HOME_TOKEN } from '../constants'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import findDescendant from '../selectors/findDescendant'
-import { anyChild, filterAllChildren, findAnyChild, getAllChildren } from '../selectors/getChildren'
+import { anyChild, findAnyChild } from '../selectors/getChildren'
 import { getLexeme } from '../selectors/getLexeme'
 import getThoughtById from '../selectors/getThoughtById'
 import isPending from '../selectors/isPending'
@@ -86,10 +86,6 @@ const pullDuplicateDescendants =
       await dispatch(pullDuplicateDescendants(duplicate, context.slice(1)))
     }
   }
-
-/** Returns the id of the child that was added to a thought, given its children before the addition. */
-const addedChild = (state: State, id: ThoughtId, childrenBefore: Set<ThoughtId>): ThoughtId | undefined =>
-  getAllChildren(state, id).find(childId => !childrenBefore.has(childId))
 
 /** Resolves a descendant Path by walking the given values down from a base Path. Returns null if any value has no matching child. Unlike contextToPath, the ids of the base Path are preserved, which is essential when there are duplicate thoughts, as a Context resolves a value to the first matching thought. */
 const descendantPath = (state: State, basePath: Path, values: string[]): Path | null =>
@@ -234,23 +230,20 @@ export const importFilesActionCreator =
 
           const id = head(parentPath)
 
-          // The checkpoint is recorded after a thought is saved, so an import interrupted in between has already imported
-          // the block it resumes with (#6465). That thought is the child with the block's value that was not among the
-          // children with that value recorded before it was created. The parent's children must be loaded, both to find it
-          // and to record them.
+          // Each imported thought carries the import and block it was created from, in its importKey, which is saved in
+          // the same write as the thought. The checkpoint is recorded after the thought is saved, so an import
+          // interrupted in between has already imported the block it resumes with (#6465), and finds it by its key
+          // rather than importing it again. A parent whose children are not loaded is loaded first, both to find the
+          // thought and because createThought drops the children of its parent that are not loaded.
+          const importKey = `${file.id}:${i}`
           const isResumeBlock = !!resume && i === file.thoughtsImported
           const parentThought = getThoughtById(stateAfterPull, id)
           if (isResumeBlock || (parentThought && isPending(stateAfterPull, parentThought))) {
             await dispatch(pull([id], { force: true, maxDepth: 1 }))
           }
           const stateBeforeImport = getState()
-          const importing = isResumeBlock && file.importing?.index === i ? file.importing : undefined
-          const resumedThought = importing
-            ? findAnyChild(
-                stateBeforeImport,
-                id,
-                child => child.value === block.scope && !importing.existing.includes(child.id),
-              )
+          const resumedThought = isResumeBlock
+            ? findAnyChild(stateBeforeImport, id, child => child.importKey === importKey)
             : undefined
 
           // Do not treat empty thoughts as duplicates: an empty thought is a placeholder with no identity, so merging
@@ -267,23 +260,12 @@ export const importFilesActionCreator =
           const lexeme = getLexeme(stateBeforeImport, block.scope)
           const hasContext = !!lexeme?.contexts.includes(id)
 
-          // The id of a new thought is assigned when it is created, so the Path of the imported thought is only known
-          // once the thought exists: it is the child that was added to the parent. A duplicate is merged into rather
-          // than created, so no child is added and the duplicate's own id is used.
-          const childrenBefore = new Set(getAllChildren(stateBeforeImport, id))
-          /** Returns the Path of the imported thought, or null if it was not created. */
+          /** Returns the Path of the imported thought, or null if it was not created. A duplicate is merged into rather than created, so its own id is used. */
           const importedPath = (state: State): Path | null => {
-            const idImported = duplicate ? duplicate.id : addedChild(state, id, childrenBefore)
+            const idImported = duplicate
+              ? duplicate.id
+              : findAnyChild(state, id, child => child.importKey === importKey)?.id
             return idImported ? appendToPath(parentPath, idImported) : null
-          }
-
-          // Record the children that already have the block's value, so that a resumed import can tell the thought apart
-          // from them if it is interrupted after the thought is saved and before its checkpoint is recorded.
-          if (!duplicate) {
-            manager.importing(
-              i,
-              filterAllChildren(stateBeforeImport, id, child => child.value === block.scope).map(child => child.id),
-            )
           }
 
           return new Promise<Path | null>(resolve => {
@@ -328,6 +310,7 @@ export const importFilesActionCreator =
                   // Any missing children from previously interrupted imports are cleaned up in createThought.
                   newThought({
                     at: importThoughtPath,
+                    importKey,
                     insertNewSubthought: ancestors.length > 0 || !file.insertBefore,
                     insertBefore: ancestors.length === 0 && file.insertBefore,
                     preventSetCursor: true,

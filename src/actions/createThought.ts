@@ -26,6 +26,8 @@ interface Payload {
   id?: ThoughtId
   /** Callback for when the updates have been synced with IDB. */
   idbSynced?: () => void
+  /** See Thought.importKey. Set by an import. */
+  importKey?: string
   path: Path
   rank: number
   splitSource?: ThoughtId
@@ -34,7 +36,7 @@ interface Payload {
 /**
  * Creates a new thought with a known context and rank. Does not update the cursor. Use the newThought reducer for a higher level function.
  */
-const createThought = (state: State, { path, value, rank, id, idbSynced, splitSource }: Payload) => {
+const createThought = (state: State, { path, value, rank, id, idbSynced, importKey, splitSource }: Payload) => {
   id = id || createId()
   const lexemeOld = getLexeme(state, value)
 
@@ -77,6 +79,7 @@ const createThought = (state: State, { path, value, rank, id, idbSynced, splitSo
     rank,
     updatedBy: clientId,
     value: newValue,
+    ...(importKey ? { importKey } : null),
     ...(splitSource ? { splitSource } : null),
   }
 
