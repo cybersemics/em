@@ -9,7 +9,7 @@
     "start": "tsx watch --env-file=.env.local src/dev.ts"
   },
   "dependencies": {
-    "@vercel/firewall": "^1.2.5",
+    "@vercel/firewall": "^1.2.6",
     "body-parser": "^2.4.0",
     "cors": "^2.8.6",
     "emoji-regex": "^11.0.0",
