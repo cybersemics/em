@@ -761,8 +761,12 @@ describe('=note/=path', () => {
     ])
     await act(vi.runOnlyPendingTimersAsync)
     const noteEditor = screen.getByLabelText('note-editable')
+    // Input and blur are separate events in the browser, each rendered on its own. In one act, the trim returns the
+    // note to the value it started with, so nothing renders and the typed spaces stay in the DOM.
     await act(async () => {
       fireEvent.input(noteEditor, { target: { innerHTML: '<b> c </b>, <b>c</b>' } })
+    })
+    await act(async () => {
       fireEvent.focusOut(noteEditor)
       await vi.runOnlyPendingTimersAsync()
     })

@@ -13,7 +13,6 @@ import { setDescendantActionCreator as setDescendant } from '../actions/setDesce
 import { isTouch } from '../browser'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
-import useAfterMousePress from '../hooks/useAfterMousePress'
 import useFreshCallback from '../hooks/useFreshCallback'
 import usePrevious from '../hooks/usePrevious'
 import findDescendant from '../selectors/findDescendant'
@@ -32,7 +31,6 @@ import applyOuterTags from '../util/applyOuterTags'
 import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
 import head from '../util/head'
-import headValue from '../util/headValue'
 import isCommandKey from '../util/isCommandKey'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
@@ -221,8 +219,6 @@ const Note = React.memo(
     )
 
     /** Trims the saved note and updates focus and keyboard state when editing ends. */
-    const afterMousePress = useAfterMousePress(!!hasFocus)
-
     const onBlur = useFreshCallback(
       (e: React.FocusEvent) => {
         if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
@@ -258,19 +254,6 @@ const Note = React.memo(
           }
         })
         setNoteDraft(null)
-        // Leaving the note returns the cursor to the end of the thought it belongs to, unless the caret moves to a note.
-        // A blur that moves the focus nowhere may be the start of a drag, so the cursor waits for the press to end (#6504).
-        if (!selection.isNote(e.relatedTarget)) {
-          /** Returns the cursor to the thought the note belongs to, unless something else has moved it since. */
-          const returnToThought = () =>
-            dispatch((dispatch, getState) => {
-              const state = getState()
-              if (!equalPath(noteOwner(state, state.cursor), path)) return
-              dispatch(setCursor({ path, offset: headValue(state, path)?.length, preserveMulticursor: true }))
-            })
-          if (e.relatedTarget) returnToThought()
-          else afterMousePress(returnToThought)
-        }
         if (isTouch && !selection.isThought()) {
           dispatch(keyboardOpen({ value: false }))
         }

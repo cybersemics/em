@@ -38,7 +38,6 @@ import {
 import asyncFocus from '../device/asyncFocus'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
-import useAfterMousePress from '../hooks/useAfterMousePress'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, getAllChildrenAsThoughts } from '../selectors/getChildren'
 import getContexts from '../selectors/getContexts'
@@ -68,7 +67,6 @@ import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
 import haptics from '../util/haptics'
 import head from '../util/head'
-import headValue from '../util/headValue'
 import isCommandKey from '../util/isCommandKey'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -198,8 +196,6 @@ const Editable = ({
   const generating = useSelector(state => !!getThoughtById(state, head(simplePath))?.generating)
   // The text of a literal note is edited as a thought of its own (#5491).
   const owner = useSelector(state => noteOwner(state, path), shallowEqual)
-  // A note's blur waits for a mouse press to end before returning the cursor to the thought it belongs to (#6504).
-  const afterMousePress = useAfterMousePress(!!owner && isEditing)
   const isNote = !!owner
   const onNoteKeyDown = useNoteKeyDown(owner)
   const rank = useSelector(state => getThoughtById(state, head(simplePath))?.rank || 0)
@@ -964,21 +960,6 @@ const Editable = ({
         // and spares the multiselection, leaving the Command Center open over a selection the user cannot dismiss
         // (#5260).
         if (isTouch && !state.showCommandCenter && isMulticursorPath(state, path)) dispatch(clearMulticursors())
-
-        // Leaving a note returns the cursor to the end of the thought it belongs to, as it has always done (#5491). A blur
-        // that moves the focus nowhere may be the start of a drag, so the cursor waits for the press to end (#6504).
-        if (owner && equalPath(state.cursor, path)) {
-          /** Returns the cursor to the thought the note belongs to, unless something else has moved it since. */
-          const returnToThought = () =>
-            dispatch((dispatch, getState) => {
-              if (!equalPath(getState().cursor, path)) return
-              dispatch(
-                setCursor({ path: owner, offset: headValue(getState(), owner)?.length, preserveMulticursor: true }),
-              )
-            })
-          if (e.relatedTarget) returnToThought()
-          else afterMousePress(returnToThought)
-        }
 
         // temporary states such as duplicate error states and cursorCleared are reset on blur
         dispatch(cursorCleared({ value: false }))
