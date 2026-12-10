@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { isTauri } from '@tauri-apps/api/core'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import _ from 'lodash'
 import React, { FC, PropsWithChildren, useEffect, useLayoutEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
@@ -199,15 +199,19 @@ const AppComponent: FC = () => {
     }
   }, [colors, dark])
 
-  // The desktop app's window draws its title bar in its own appearance, which follows the system's unless it is set. On
-  // macOS, a light window over the dark theme draws a grey bar above the toolbar (#6332), so the window takes the app's
-  // theme instead.
+  // On macOS the desktop app's title bar is transparent (titleBarStyle in desktop/tauri.conf.json), so the band above the
+  // toolbar shows the window's background color, which the webview also shows where the page is pulled past its edges.
+  // Otherwise the band is the system's grey, or translucent over the page (#6332). Both take the app's background color,
+  // and the window takes the app's theme, which colors its title and controls. tauri.conf.json starts them in the dark
+  // theme, as index.html does the page.
   useEffect(() => {
     if (!isTauri()) return
-    getCurrentWindow()
-      .setTheme(dark ? 'dark' : 'light')
-      .catch(error => console.error('Failed to set the window theme', error))
-  }, [dark])
+    const appWindow = getCurrentWebviewWindow()
+    appWindow.setTheme(dark ? 'dark' : 'light').catch(error => console.error('Failed to set the window theme', error))
+    appWindow
+      .setBackgroundColor(colors.bg)
+      .catch(error => console.error('Failed to set the window background color', error))
+  }, [colors.bg, dark])
 
   if (showModal && !modals[showModal]) {
     throw new Error(`Missing component for Modal type: ${showModal}`)
