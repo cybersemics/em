@@ -65,9 +65,12 @@
       appearance over the dark theme, that is a grey bar above the toolbar (#6332). Safari takes the first such element
       it finds and keeps it when it later finds none, and it finds none in the toolbar. So this strip, which is there
       before the app renders, gives it the app's background color. It spans the width of the page and covers the band
-      4px to 6px below the top, where Safari samples the color, and the toolbar covers it. -->
+      4px to 6px below the top, where Safari samples the color, and the toolbar covers it. The script below shows it
+      only in Safari, which is the only browser that needs it. In Chrome, its presence changes how the text of some
+      views is anti-aliased. -->
     <div
       id="top-edge"
+      hidden
       aria-hidden="true"
       style="position: fixed; top: 0; left: 0; right: 0; height: 8px; pointer-events: none; z-index: 1"
     ></div>
@@ -87,7 +90,10 @@
       const theme = localStorage.getItem('storageCache/theme')?.toLowerCase() || 'dark'
       const backgroundColor = theme === 'dark' ? '#000' : '#fff'
       document.documentElement.style.backgroundColor = backgroundColor
-      document.getElementById('top-edge').style.backgroundColor = backgroundColor
+      const topEdge = document.getElementById('top-edge')
+      topEdge.style.backgroundColor = backgroundColor
+      // Safari, as isSafari in src/browser.ts detects it.
+      topEdge.hidden = !navigator.vendor.includes('Apple')
       document.body.setAttribute('data-color-mode', theme)
       document.querySelector('meta[name="theme-color"]').setAttribute('content', backgroundColor)
       document.body.setAttribute('data-env', navigator.webdriver ? 'test' : '%MODE%')
