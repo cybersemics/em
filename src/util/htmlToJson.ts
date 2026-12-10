@@ -34,27 +34,23 @@ const leadingIndent = (nodes: HimalayaNode[], inWhitespaceSpan = false): { width
         return { width: accum.width + inner.width, done: inner.done }
       }
       const leading = node.content.match(/^\s*/)![0]
-      const width = [...leading].filter(char => inWhitespaceSpan || char === ' ').length
+      const width = [...leading].filter(char => inWhitespaceSpan || char === '\u00a0').length
       return { width: accum.width + width, done: leading.length < node.content.length }
     },
     { width: 0, done: false },
   )
 
-/** Records the leading indentation of every <p> in the INDENT_ATTRIBUTE attribute. Notes writes each line of a plain-text note as its own <p class="p1">, with the indentation as non-breaking spaces in Apple-converted-space spans. See https://github.com/cybersemics/em/issues/6512. */
+/** Records the leading indentation of every <p> in the INDENT_ATTRIBUTE attribute, and removes blank paragraphs. Notes writes each line of a plain-text note as its own <p class="p1">, with the indentation as non-breaking spaces in Apple-converted-space spans, and each blank line as a <p> holding only a <br>. Blank lines are dropped, as they are when plain text is imported. See https://github.com/cybersemics/em/issues/6512. */
 const markParagraphIndent = (nodes: HimalayaNode[]): HimalayaNode[] =>
-  nodes.map(node =>
-    node.type !== 'element'
-      ? node
-      : node.tagName === 'p'
-        ? {
-            ...node,
-            attributes: [
-              ...node.attributes,
-              { key: INDENT_ATTRIBUTE, value: leadingIndent(node.children).width.toString() },
-            ],
-          }
-        : { ...node, children: markParagraphIndent(node.children) },
-  )
+  nodes.flatMap((node): HimalayaNode[] => {
+    if (node.type !== 'element') return [node]
+    if (node.tagName !== 'p') return [{ ...node, children: markParagraphIndent(node.children) }]
+    const { width, done } = leadingIndent(node.children)
+    // done is false when the paragraph has no visible text
+    return done
+      ? [{ ...node, attributes: [...node.attributes, { key: INDENT_ATTRIBUTE, value: width.toString() }] }]
+      : []
+  })
 
 /** Returns true if the text node is only whitespace. */
 const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
@@ -187,6 +183,47 @@ const ulToBlock = (node: Element, prevNode: Element) => {
     : converted
 }
 
+/** Returns true if the node is a paragraph written by one of Apple's HTML writers, which give each paragraph style a class p1, p2, p3, etc. */
+const isAppleParagraph = (node: HimalayaNode | undefined): boolean =>
+  node?.type === 'element' && node.tagName === 'p' && /^p\d+$/.test(getAttribute('class', node) ?? '')
+
+/** Converts a run of sibling <p> lines from one of Apple's HTML writers into nested Blocks. A nested list copied from ChatGPT gets a class per level (p1, p2, p3, etc.). A plain-text note copied from Notes is all p1, with the indentation written as leading whitespace (see markParagraphIndent). So a paragraph's level is its class, then its indentation. */
+const paragraphsToBlocks = (paragraphs: Element[]): Block[] => {
+  const root: Block = { scope: '', children: [] }
+
+  // the stack holds the most recent paragraph at each open level, from the root down
+  paragraphs.reduce<{ level: number[]; block: Block }[]>(
+    (stack, paragraph) => {
+      const level = [
+        parseInt(getAttribute('class', paragraph)?.replace('p', '') ?? '0', 10),
+        parseInt(getAttribute(INDENT_ATTRIBUTE, paragraph) ?? '0', 10),
+      ]
+      const parentNodes = paragraph.children as Element[]
+      const text = parentNodes
+        .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
+        .join(' ')
+        // TODO: There must be a better place to remove bullet chars
+        .replace(REGEX_PLAINTEXT_BULLET, '')
+        .trim()
+
+      // A line holding only a bullet is an empty thought, as in plain text (#4451). A lone * is not matched by
+      // REGEX_PLAINTEXT_BULLET, which requires whitespace after it, because its trailing space was trimmed above.
+      const block: Block = { scope: text === '*' ? '' : text, children: [] }
+
+      // close every open paragraph that this one is not nested under
+      const ancestors = _.dropRightWhile(
+        stack,
+        entry => entry.level[0] > level[0] || (entry.level[0] === level[0] && entry.level[1] >= level[1]),
+      )
+      _.last(ancestors)!.block.children.push(block)
+      return [...ancestors, { level, block }]
+    },
+    [{ level: [-Infinity, -Infinity], block: root }],
+  )
+
+  return root.children
+}
+
 /** Converts array of HimalayaNodes to Block or array of Blocks. */
 const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
   // check if nodes have formatting tag nodes. in this case merge formatting tags together.
@@ -203,43 +240,20 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
     return Array.isArray(himalayaToBlocks) && himalayaToBlocks.length === 1 ? himalayaToBlocks[0] : himalayaToBlocks
   }
 
-  // Apple's HTML writers render each line as a sibling <p> with class p1, p2, p3, etc. A nested list copied from
-  // ChatGPT gets a class per level. A plain-text note copied from Notes is all p1, with the indentation written
-  // as leading whitespace (see markParagraphIndent). So a paragraph's level is its class, then its indentation.
-  if (nodes[0]?.type === 'element' && nodes[0].tagName === 'p' && getAttribute('class', nodes[0]) === 'p1') {
-    const root: Block = { scope: '', children: [] }
-
-    // the stack holds the most recent paragraph at each open level, from the root down
-    nodes.reduce<{ level: number[]; block: Block }[]>(
-      (stack, node) => {
-        const level = [
-          parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10),
-          parseInt(getAttribute(INDENT_ATTRIBUTE, node as Element) ?? '0', 10),
-        ]
-        const parentNodes = (node as Element).children as Element[]
-        const text = parentNodes
-          .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
-          .join(' ')
-          // TODO: There must be a better place to remove bullet chars
-          .replace(REGEX_PLAINTEXT_BULLET, '')
-          .trim()
-
-        // A line holding only a bullet is an empty thought, as in plain text (#4451). A lone * is not matched by
-        // REGEX_PLAINTEXT_BULLET, which requires whitespace after it, because its trailing space was trimmed above.
-        const block: Block = { scope: text === '*' ? '' : text, children: [] }
-
-        // close every open paragraph that this one is not nested under
-        const ancestors = _.dropRightWhile(
-          stack,
-          entry => entry.level[0] > level[0] || (entry.level[0] === level[0] && entry.level[1] >= level[1]),
-        )
-        _.last(ancestors)!.block.children.push(block)
-        return [...ancestors, { level, block }]
-      },
-      [{ level: [-Infinity, -Infinity], block: root }],
+  // A list copied from an Apple HTML writer starts with a run of <p> lines. Notes can follow it with real <ul> lists
+  // (for lines it turned into a bulleted list), so only the runs of <p> lines are nested by paragraphsToBlocks, and
+  // the nodes between them are converted as usual.
+  if (isAppleParagraph(nodes[0]) && getAttribute('class', nodes[0] as Element) === 'p1') {
+    const runs = nodes.reduce<HimalayaNode[][]>(
+      (accum, node, i) =>
+        i > 0 && isAppleParagraph(node) === isAppleParagraph(nodes[i - 1])
+          ? [...accum.slice(0, -1), [..._.last(accum)!, node]]
+          : [...accum, [node]],
+      [],
     )
-
-    return root.children
+    return runs.flatMap(run =>
+      isAppleParagraph(run[0]) ? paragraphsToBlocks(run as Element[]) : _.castArray(himalayaToBlock(run)),
+    )
   }
 
   const blocks = nodes.map((node, index) =>
@@ -321,7 +335,11 @@ const htmlToJson = (html: string) => {
       !ALLOWED_TAGS.includes(tag) &&
       // Do not remove <style> tags without removing their content.
       // They will be removed later in removeEmptyNodesAndComments.
-      tag !== 'style',
+      tag !== 'style' &&
+      // Do not remove </p>. The regex only matches a tag without attributes, so it strips the closing tag but leaves
+      // <p class="p1"> open. Without </p>, the content after a paragraph, such as a list Notes writes after a blank
+      // line, is parsed into it. Paragraphs are converted in himalayaToBlock.
+      tag !== 'p',
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')

@@ -2059,6 +2059,37 @@ it('paste indented plain text copied from iOS Notes, preserving nesting', async 
 `)
 })
 
+// https://github.com/cybersemics/em/issues/6512
+// Cut down from an iPhone capture of a note in Notes with indented plain text, a blank line, and a bulleted list.
+// Notes writes the blank line as a <p> holding only a <br>, and the list as a real <ul> after it. Styles removed.
+it('paste indented plain text followed by a bulleted list copied from iOS Notes', async () => {
+  const html = `<head><meta charset="UTF-8"></head><p class="p1"><span class="s1">* a</span></p><p class="p1"><span class="s1"><span class="Apple-converted-space">\u00a0\u00a0<span class="Apple-converted-space">\u00a0</span></span>* b</span></p><p class="p1"><span class="s1"><span class="Apple-converted-space">\u00a0 \u00a0 \u00a0<span class="Apple-converted-space">\u00a0</span></span>* c</span></p><p class="p1"><span class="s1"><span class="Apple-converted-space">\u00a0 \u00a0 \u00a0<span class="Apple-converted-space">\u00a0</span></span>*<span class="Apple-converted-space">\u00a0</span></span></p><p class="p1"><span class="s1">* d</span></p><p class="p2"><span class="s1"></span><br></p><ul class="ul1"><li class="li1"><span class="s1">e</span></li><li class="li1"><span class="s1">f</span></li></ul>`
+  const text = `* a\n   * b\n      * c\n      * \n* d\n\n- e\n- f\n`
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: '' }),
+    (dispatch, getState) => dispatch(importDataActionCreator({ path: contextToPath(getState(), [''])!, text, html })),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+  - b
+    - c
+    - ${''}
+- d
+- e
+- f
+`)
+})
+
 it('insert single-line HTML copied from Windows desktop Chrome at end of thought', async () => {
   const html = `<html>
 <body>
