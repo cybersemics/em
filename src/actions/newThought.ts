@@ -62,6 +62,8 @@ export interface NewThoughtPayload {
   created?: Timestamp
   /** Callback for when the updates have been synced with IDB. */
   idbSynced?: () => void
+  /** See Thought.importKey. Set by an import. */
+  importKey?: string
   insertNewSubthought?: boolean
   insertBefore?: boolean
   /** When the thought was last updated. Defaults to now. An import passes the time recorded in its source. */
@@ -87,6 +89,7 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
     at,
     created: createdPayload,
     idbSynced,
+    importKey,
     insertNewSubthought,
     insertBefore,
     lastUpdated,
@@ -179,6 +182,7 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
       value,
       id: newThoughtId,
       idbSynced,
+      importKey,
       splitSource,
       created,
       lastUpdated,
@@ -232,6 +236,7 @@ export const newThoughtActionCreator =
     at,
     created,
     idbSynced,
+    importKey,
     insertBefore,
     insertNewSubthought,
     lastUpdated,
@@ -243,6 +248,8 @@ export const newThoughtActionCreator =
     created?: Timestamp
     /** Callback for when the updates have been synced with IDB. */
     idbSynced?: () => void
+    /** See Thought.importKey. Set by an import. */
+    importKey?: string
     insertBefore?: boolean
     insertNewSubthought?: boolean
     /** When the thought was last updated. Defaults to now. */
@@ -271,6 +278,7 @@ export const newThoughtActionCreator =
       at: path,
       created,
       idbSynced,
+      importKey,
       insertBefore,
       insertNewSubthought,
       lastUpdated,
