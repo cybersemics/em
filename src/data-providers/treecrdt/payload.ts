@@ -4,6 +4,8 @@ export type ThoughtPayload = {
   lastUpdated: number
   updatedBy: string
   archived?: number
+  /** See Thought.importKey. */
+  importKey?: string
 }
 
 const encoder = new TextEncoder()

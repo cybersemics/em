@@ -58,6 +58,8 @@ export interface NewThoughtPayload {
   at?: Path
   /** Callback for when the updates have been synced with IDB. */
   idbSynced?: () => void
+  /** See Thought.importKey. Set by an import. */
+  importKey?: string
   insertNewSubthought?: boolean
   insertBefore?: boolean
   value?: string
@@ -80,6 +82,7 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
   const {
     at,
     idbSynced,
+    importKey,
     insertNewSubthought,
     insertBefore,
     value = '',
@@ -171,6 +174,7 @@ const newThought = (state: State, payload: NewThoughtPayload | string) => {
       value,
       id: newThoughtId,
       idbSynced,
+      importKey,
       splitSource,
     }),
 
@@ -221,6 +225,7 @@ export const newThoughtActionCreator =
   ({
     at,
     idbSynced,
+    importKey,
     insertBefore,
     insertNewSubthought,
     preventSetCursor,
@@ -229,6 +234,8 @@ export const newThoughtActionCreator =
     at?: Path
     /** Callback for when the updates have been synced with IDB. */
     idbSynced?: () => void
+    /** See Thought.importKey. Set by an import. */
+    importKey?: string
     insertBefore?: boolean
     insertNewSubthought?: boolean
     preventSetCursor?: boolean
@@ -254,6 +261,7 @@ export const newThoughtActionCreator =
       type: 'newThought',
       at: path,
       idbSynced,
+      importKey,
       insertBefore,
       insertNewSubthought,
       preventSetCursor,
