@@ -15,6 +15,47 @@ const getAttribute = (key: string, node: Element) => {
   return attributes.find(attr => attr.key === key)?.value
 }
 
+/** Classes of the spans that Apple's HTML writers (Notes, Cocoa HTML Writer) use to hold whitespace that would otherwise collapse. */
+const APPLE_WHITESPACE_CLASSES = ['Apple-converted-space', 'Apple-tab-span']
+
+/** Attribute that markParagraphIndent adds to each <p> to record its leading indentation, which is lost once whitespace-only text nodes are removed. */
+const INDENT_ATTRIBUTE = 'data-em-indent'
+
+/** Counts the significant whitespace characters before the first visible text of the given nodes: non-breaking spaces, and any whitespace inside an Apple whitespace span. Whitespace that HTML collapses, such as the newlines and spaces of pretty-printed markup, is not counted. Returns done: true once visible text has been reached. */
+const leadingIndent = (nodes: HimalayaNode[], inWhitespaceSpan = false): { width: number; done: boolean } =>
+  nodes.reduce<{ width: number; done: boolean }>(
+    (accum, node) => {
+      if (accum.done || node.type === 'comment') return accum
+      if (node.type === 'element') {
+        const inner = leadingIndent(
+          node.children,
+          inWhitespaceSpan || APPLE_WHITESPACE_CLASSES.includes(getAttribute('class', node) ?? ''),
+        )
+        return { width: accum.width + inner.width, done: inner.done }
+      }
+      const leading = node.content.match(/^\s*/)![0]
+      const width = [...leading].filter(char => inWhitespaceSpan || char === ' ').length
+      return { width: accum.width + width, done: leading.length < node.content.length }
+    },
+    { width: 0, done: false },
+  )
+
+/** Records the leading indentation of every <p> in the INDENT_ATTRIBUTE attribute. Notes writes each line of a plain-text note as its own <p class="p1">, with the indentation as non-breaking spaces in Apple-converted-space spans. See https://github.com/cybersemics/em/issues/6512. */
+const markParagraphIndent = (nodes: HimalayaNode[]): HimalayaNode[] =>
+  nodes.map(node =>
+    node.type !== 'element'
+      ? node
+      : node.tagName === 'p'
+        ? {
+            ...node,
+            attributes: [
+              ...node.attributes,
+              { key: INDENT_ATTRIBUTE, value: leadingIndent(node.children).width.toString() },
+            ],
+          }
+        : { ...node, children: markParagraphIndent(node.children) },
+  )
+
 /** Returns true if the text node is only whitespace. */
 const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 
@@ -162,53 +203,43 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
     return Array.isArray(himalayaToBlocks) && himalayaToBlocks.length === 1 ? himalayaToBlocks[0] : himalayaToBlocks
   }
 
-  // ChatGPT renders nested lists as sibling <p> elements with class p1, p2, p3, etc.
-  // Therefore, we need to build up the hierarchy based on the class rather than the indentation level.
+  // Apple's HTML writers render each line as a sibling <p> with class p1, p2, p3, etc. A nested list copied from
+  // ChatGPT gets a class per level. A plain-text note copied from Notes is all p1, with the indentation written
+  // as leading whitespace (see markParagraphIndent). So a paragraph's level is its class, then its indentation.
   if (nodes[0]?.type === 'element' && nodes[0].tagName === 'p' && getAttribute('class', nodes[0]) === 'p1') {
-    let currentIndent = 0
+    const root: Block = { scope: '', children: [] }
 
-    // the start block is a dummy block that will be removed at the end
-    const stack: Block[] = [
-      {
-        scope: 'DUMMY',
-        children: [],
+    // the stack holds the most recent paragraph at each open level, from the root down
+    nodes.reduce<{ level: number[]; block: Block }[]>(
+      (stack, node) => {
+        const level = [
+          parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10),
+          parseInt(getAttribute(INDENT_ATTRIBUTE, node as Element) ?? '0', 10),
+        ]
+        const parentNodes = (node as Element).children as Element[]
+        const text = parentNodes
+          .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
+          .join(' ')
+          // TODO: There must be a better place to remove bullet chars
+          .replace(REGEX_PLAINTEXT_BULLET, '')
+          .trim()
+
+        // A line holding only a bullet is an empty thought, as in plain text (#4451). A lone * is not matched by
+        // REGEX_PLAINTEXT_BULLET, which requires whitespace after it, because its trailing space was trimmed above.
+        const block: Block = { scope: text === '*' ? '' : text, children: [] }
+
+        // close every open paragraph that this one is not nested under
+        const ancestors = _.dropRightWhile(
+          stack,
+          entry => entry.level[0] > level[0] || (entry.level[0] === level[0] && entry.level[1] >= level[1]),
+        )
+        _.last(ancestors)!.block.children.push(block)
+        return [...ancestors, { level, block }]
       },
-    ]
+      [{ level: [-Infinity, -Infinity], block: root }],
+    )
 
-    nodes.forEach((node, i) => {
-      const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
-      const parentNodes = (node as Element).children as Element[]
-      const text = parentNodes
-        .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
-        .join(' ')
-        // TODO: There must be a better place to remove bullet chars
-        .replace(REGEX_PLAINTEXT_BULLET, '')
-        .trim()
-
-      const newBlock: Block = {
-        scope: text,
-        children: [],
-      }
-
-      if (indent === currentIndent) {
-        stack.pop()
-        stack[stack.length - 1].children.push(newBlock)
-      } else if (indent > currentIndent) {
-        stack[stack.length - 1].children.push(newBlock)
-      } else if (indent < currentIndent) {
-        stack.pop()
-        while (currentIndent > indent) {
-          stack.pop()
-          currentIndent--
-        }
-        stack[stack.length - 1].children.push(newBlock)
-      }
-
-      stack.push(newBlock)
-      currentIndent = indent
-    })
-
-    return stack[0].children
+    return root.children
   }
 
   const blocks = nodes.map((node, index) =>
@@ -294,7 +325,7 @@ const htmlToJson = (html: string) => {
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(removeEmptyNodesAndComments(parse(strippedHtml)))
+  const blocks = himalayaToBlock(removeEmptyNodesAndComments(markParagraphIndent(parse(strippedHtml))))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 
