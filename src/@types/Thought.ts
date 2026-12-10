@@ -13,6 +13,8 @@ interface Thought {
   /** Display-only placeholder shown on an empty thought while `generating` is true. Not persisted. */
   generatingPlaceholder?: string
   id: ThoughtId
+  /** The import and block an imported thought was created from, as importId:index. It is saved with the thought, in the same write, so that a resumed import can tell which of its blocks were saved before it was interrupted (#6465). */
+  importKey?: string
   lastUpdated: Timestamp
   parentId: ThoughtId
   /** Formatting applied to the thought while it was empty, held until text is typed into it. In-memory only: it is not part of the persisted ThoughtPayload. See actions/formatSelection. */
