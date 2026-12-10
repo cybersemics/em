@@ -2031,6 +2031,34 @@ it('paste an iOS pasteboard copy of em thoughts, preserving formatting', async (
   expect(exported).toContain('background-color: rgb(0, 199, 230)')
 })
 
+// https://github.com/cybersemics/em/issues/6512
+// Captured on an iPhone from a plain-text note in Notes: one <p> per line, with the indentation written as
+// non-breaking spaces inside nested Apple-converted-space spans.
+it.skip('paste indented plain text copied from iOS Notes, preserving nesting', async () => {
+  const pStyle = `margin: 0px; font-style: normal; font-variant-caps: normal; font-weight: 400; font-width: normal; font-size: 17px; line-height: normal; font-size-adjust: none; font-kerning: auto; font-variant-alternates: normal; font-variant-ligatures: normal; font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-position: normal; font-variant-emoji: normal; font-feature-settings: normal; font-optical-sizing: auto; font-variation-settings: normal; caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; white-space: normal; widows: 2; word-spacing: 0px; -webkit-tap-highlight-color: rgba(26, 26, 26, 0.3); -webkit-text-size-adjust: auto; -webkit-text-stroke-width: 0px; text-decoration-line: none; text-decoration-thickness: auto; text-decoration-style: solid;`
+  const spanStyle = `font-family: UICTFontTextStyleBody; font-weight: normal; font-style: normal; font-size: 17px;`
+  const html = `<head><meta charset="UTF-8"></head><p class="p1" style="${pStyle}"><span class="s1" style="${spanStyle}">* a</span></p><p class="p1" style="${pStyle}"><span class="s1" style="${spanStyle}"><span class="Apple-converted-space">\u00a0\u00a0<span class="Apple-converted-space">\u00a0</span></span>* b</span></p>`
+  const text = `* a\n   * b`
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: '' }),
+    (dispatch, getState) => dispatch(importDataActionCreator({ path: contextToPath(getState(), [''])!, text, html })),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+  - b
+`)
+})
+
 it('insert single-line HTML copied from Windows desktop Chrome at end of thought', async () => {
   const html = `<html>
 <body>
