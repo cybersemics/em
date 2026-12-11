@@ -207,7 +207,7 @@ const ThoughtAnnotationContainer = React.memo(
     env?: LazyEnv
     focusOffset?: number
     invalidState?: boolean
-    /** A note row shows no link icon, email icon or superscript. Parity with main for the first #5491 PR. Remove when notes become first-class thoughts (#5491). */
+    /** A note row shows no link icon, email icon or superscript. Parity with main for the first #5491 PR. Remove when notes show link icons and superscripts (#6530). */
     isNote?: boolean
     minContexts?: number
     multiline?: boolean

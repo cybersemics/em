@@ -95,7 +95,7 @@ it('pressing Enter mid-note with multiple thoughts multiselected creates an empt
 `)
 })
 
-// Parity with main for the first #5491 PR. Remove when notes become first-class thoughts (#5491).
+// Parity with main for the first #5491 PR. Remove when notes show link icons and superscripts (#6530).
 it('wraps a note that contains a url rather than truncating it', async () => {
   const url = `https://example.com/${'very-'.repeat(60)}long-path`
   await paste(`
