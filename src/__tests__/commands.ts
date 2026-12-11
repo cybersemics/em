@@ -337,6 +337,56 @@ describe('handleGestureEnd', () => {
   })
 })
 
+// https://github.com/cybersemics/em/issues/6516
+describe('handleGestureEnd alert', () => {
+  beforeEach(initStore)
+
+  it('do not dismiss the alert of a previous command on Cursor Back', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    // Archive
+    handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+    expect(store.getState().alert?.value).toBe('Deleted b')
+
+    // Cursor Back
+    handleGestureEnd({ sequence: 'r', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert?.value).toBe('Deleted b')
+  })
+
+  it('dismiss the gesture label of a previous command on Cursor Back', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+        `,
+      }),
+      setCursor(['a']),
+    ])
+
+    // New Thought
+    handleGestureEnd({ sequence: 'rd', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+    expect(store.getState().alert?.value).toBe('New Thought')
+
+    // Cursor Back
+    handleGestureEnd({ sequence: 'r', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert).toBe(null)
+  })
+})
+
 // Each pair below depends on its order: the first test leaves module state behind in commands.ts, and the second checks
 // that it did not reach it. The store is initialized and the fake clock installed once per describe, so no test
 // reinstalls the clock and discards what the last one left; the only thing between the two tests is the reset that
