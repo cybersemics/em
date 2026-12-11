@@ -1,12 +1,14 @@
 import clickThought from '../helpers/clickThought'
 import exportThoughts from '../helpers/exportThoughts'
 import paste from '../helpers/paste'
+import pauseImportAfter from '../helpers/pauseImportAfter'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
 import useTestFlags from '../helpers/useTestFlags'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForThoughtspaceIdle from '../helpers/waitForThoughtspaceIdle'
 import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
 
@@ -34,11 +36,15 @@ it('resumes an interrupted paste after a refresh', async () => {
   await clickThought('x')
   await press('Enter')
   await waitForEditable('')
+  // The refresh drops writes still in flight, so save the starting thoughts before the import.
+  await waitForThoughtspaceIdle()
 
+  // Refresh partway through the children of a, once a and t1 to t7 are imported, so that the import resumes the rest of
+  // them into the a it imported before the refresh.
+  const paused = await pauseImportAfter(8)
   await setClipboard({ text: `- a\n${outline(children, 1)}\n${outline(siblings)}` })
   await press('Insert', { shift: true })
-  // refresh partway through the children of a, so that the import resumes them into the a it imported before the refresh
-  await waitForEditable('t7', { timeout: 20000 })
+  await paused()
 
   // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
   await refresh({ immediate: true })
@@ -83,14 +89,17 @@ it('resumes a paste into an empty thought before its next sibling', async () => 
   await clickThought('x')
   await press('Enter')
   await waitForEditable('')
+  // The refresh drops writes still in flight, so save the starting thoughts before the import.
+  await waitForThoughtspaceIdle()
 
   // Only a is imported before y ahead of the refresh, and its sibling b after it. Importing several thoughts before the
   // same sibling ahead of the refresh would put them in reverse order (#5471).
+  // Refresh partway through the children of a, once a, t1 and t2 are imported, so that both the rest of them and b are
+  // imported after the refresh. An import interrupted after its first thought is covered by the #6298 test.
+  const paused = await pauseImportAfter(3)
   await setClipboard({ text: `- a\n${outline(children, 1)}\n- b` })
   await press('Insert', { shift: true })
-  // Refresh partway through the children of a, so that both the rest of them and b are imported after the refresh. An
-  // import interrupted after its first thought is covered by the #6298 test.
-  await waitForEditable('t3', { timeout: 20000 })
+  await paused()
 
   // Reload on a slow CPU, so that the import resumes before a is loaded. The resumed import then has to load a itself
   // to put the remaining children into it. The resume starts on a timer, which the throttling does not slow down.
@@ -126,12 +135,14 @@ it('resumes a paste interrupted after its first thought into the thought it was 
   await clickThought('x')
   await press('Enter')
   await waitForEditable('')
+  // The refresh drops writes still in flight, so save the starting thoughts before the import.
+  await waitForThoughtspaceIdle()
 
+  // interrupt the import after its first thought
+  const paused = await pauseImportAfter(1)
   await setClipboard({ text: outline(values) })
   await press('Insert', { shift: true })
-  // The second thought is imported only once the first is saved and its checkpoint recorded, so refreshing as soon as it
-  // is shown interrupts the import after its first thought.
-  await waitForEditable('t2', { timeout: 20000 })
+  await paused()
 
   // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
   await refresh({ immediate: true })
@@ -153,17 +164,11 @@ it('resumes the children of a thought into it when an earlier sibling has the sa
   await press('Enter')
   await waitForEditable('')
 
+  // Refresh partway through the children of the second a, once both a's and u1 to u3 are imported.
+  const paused = await pauseImportAfter(5)
   await setClipboard({ text: `- a\n- a\n${outline(children, 1)}` })
   await press('Insert', { shift: true })
-  // Refresh partway through the children of the second a. They are not shown while it is collapsed, so time the refresh
-  // from the progress alert instead. u3 is the 5th of 12 thoughts, so it is recorded at 41.7%.
-  await page.waitForFunction(
-    () => {
-      const match = document.querySelector('[data-testid="alert-content"]')?.textContent?.match(/([\d.]+)%/)
-      return !!match && Number(match[1]) >= 40
-    },
-    { timeout: 20000, polling: 'mutation' },
-  )
+  await paused()
 
   // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
   await refresh({ immediate: true })

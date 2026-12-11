@@ -18,6 +18,7 @@ import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { updateThoughtsActionCreator as updateThoughts } from '../actions/updateThoughts'
 import { AlertType, HOME_PATH, HOME_TOKEN } from '../constants'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
+import testFlags from '../e2e/testFlags'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, findAnyChild, getAllChildren } from '../selectors/getChildren'
 import { getLexeme } from '../selectors/getLexeme'
@@ -191,6 +192,7 @@ export const importFilesActionCreator =
             )
 
             await manager.update(i + 1, pathImported)
+            if (testFlags.importPauseAfter === i + 1) await new Promise<never>(() => {})
           }
 
           const path = resume ? file.path : ancestors.length === 0 ? importPath : pathNew
