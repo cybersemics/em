@@ -3,6 +3,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Dev servers may be served over HTTP; the shell's allow-list accepts plain HTTP only for local hosts. -->
     <application android:usesCleartextTraffic="true">
+        <!-- Asks Play services to download the code scanner's module when the shell is installed, not on the first scan. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
         <!-- ShellActivity extends MainActivity and takes its place as the launcher activity. -->
         <activity android:name="com.emtheapp.em.MainActivity" tools:node="remove" />
         <activity

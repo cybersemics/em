@@ -18,6 +18,10 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import com.google.mlkit.common.MlKitException;
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 import java.net.Inet4Address;
 import java.net.URI;
 import java.util.ArrayDeque;
@@ -261,13 +265,32 @@ public class ShellSwitcherActivity extends AppCompatActivity {
         return button;
     }
 
-    /** Explains that scanning is not built yet, since Android has no QR reader without an added library. */
+    /**
+     * Reads the URL encoded by em's preview QR code with Google's code scanner and loads it like Enter URL, which
+     * validates it against the allow-list. Play services draws the camera view in its own process, so the shell needs
+     * no camera permission.
+     */
     private void scan() {
-        new AlertDialog.Builder(this)
-            .setTitle("Scan QR")
-            .setMessage("The Android shell cannot scan QR codes yet. Use Enter PR or Enter URL.")
-            .setPositiveButton("OK", null)
-            .show();
+        GmsBarcodeScannerOptions options = new GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build();
+        // A cancelled scan calls neither listener, so cancelling returns to the switcher with nothing to do.
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener(barcode -> {
+                String address = barcode.getRawValue();
+                // A code that holds binary data rather than text has no raw value, and no address to load.
+                if (isFinishing() || address == null) return;
+                load(address, false, () -> live(address, null, null, null));
+            })
+            .addOnFailureListener(error -> {
+                if (isFinishing()) return;
+                // Play services downloads the scanner on demand, and starting it before the download finishes fails.
+                boolean downloading = error instanceof MlKitException && ((MlKitException) error).getErrorCode() == MlKitException.UNAVAILABLE;
+                new AlertDialog.Builder(this)
+                    .setTitle("Scan QR")
+                    .setMessage(downloading ? "The scanner is still downloading. Try again in a moment." : error.getMessage())
+                    .setPositiveButton("OK", null)
+                    .show();
+            });
     }
 
     /** Opens the newest preview deployment of a pull request by number. */
