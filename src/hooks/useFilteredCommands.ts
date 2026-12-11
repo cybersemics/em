@@ -41,15 +41,22 @@ const useFilteredCommands = (
     const shortcutHash = search ? parseCommandShortcut(search) : null
 
     // if a chainable command is in progress, extend the command list with chained commands (first command + second command)
+    const chainableCommands = chainableCommandInProgressInclusive
+      ? globalCommands.filter(command => chainableCommandInProgressInclusive.isChainable?.(command))
+      : []
+    const chainableGestures = new Set(chainableCommands.map(gestureString))
+    const firstGesture = chainableCommandInProgressInclusive ? gestureString(chainableCommandInProgressInclusive) : ''
     const visibleCommandsChained = [
       ...globalCommands,
       ...(chainableCommandInProgressInclusive
-        ? [
-            // append chainable commands
-            ...globalCommands
-              .filter(command => chainableCommandInProgressInclusive.isChainable?.(command))
-              .map(command => chainCommand(chainableCommandInProgressInclusive, command)),
-          ]
+        ? chainableCommands
+            // A chain that collapses the swipe shared by the two gestures is not listed when the rest of its gesture is itself the gesture of a chainable command, since that chain takes precedence on release (see handleGestureEnd).
+            // e.g. ldrdr is listed only for Select All + Uncategorize (ldr + dr), not for Select All + New Subthought (ldr + rdr) (#6350).
+            .filter(command => {
+              const gesture = gestureString(command)
+              return !(firstGesture.endsWith(gesture[0]) && chainableGestures.has(gesture.slice(1)))
+            })
+            .map(command => chainCommand(chainableCommandInProgressInclusive, command))
         : []),
     ]
 
