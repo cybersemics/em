@@ -7,11 +7,11 @@ import { isTouch } from '../browser'
  * have another thought take the caret during the press, which keeps a drag from starting (#6504).
  *
  * While enabled, records whether a mouse button is down, with capture listeners on the document that run before the
- * browser moves the focus for the same press. Returns a function that takes two callbacks: onClick runs once the press
- * ends as a click, on mouseup, or at once if no press is in progress, and onDrag runs instead if the press ends as a
- * drag, on dragend. Desktop only: on touch onClick always runs at once.
+ * browser moves the focus for the same press. Returns a function that runs the given callback once the press ends as a
+ * click, on mouseup, or at once if no press is in progress. A press that ends as a drag, on dragend, drops the callback,
+ * since a drag is not a click. Desktop only: on touch the callback always runs at once.
  */
-const useAfterMousePress = (enabled: boolean): ((onClick: () => void, onDrag?: () => void) => void) => {
+const useAfterMousePress = (enabled: boolean): ((callback: () => void) => void) => {
   // Read when a blur fires, so it is a ref rather than state, and nothing renders when it changes.
   const pressedRef = useRef(false)
 
@@ -30,18 +30,17 @@ const useAfterMousePress = (enabled: boolean): ((onClick: () => void, onDrag?: (
     }
   }, [enabled])
 
-  return useCallback((onClick: () => void, onDrag?: () => void) => {
+  return useCallback((callback: () => void) => {
     if (!pressedRef.current) {
-      onClick()
+      callback()
       return
     }
-    /** Runs the callback for how the press ended, once. */
+    /** Runs the callback if the press ended as a click, once. */
     const onPressEnd = (e: Event) => {
       window.removeEventListener('mouseup', onPressEnd, { capture: true })
       window.removeEventListener('dragend', onPressEnd, { capture: true })
       pressedRef.current = false
-      if (e.type === 'dragend') onDrag?.()
-      else onClick()
+      if (e.type === 'mouseup') callback()
     }
     window.addEventListener('mouseup', onPressEnd, { capture: true })
     window.addEventListener('dragend', onPressEnd, { capture: true })

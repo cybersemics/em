@@ -15,6 +15,7 @@ import { setDescendantActionCreator as setDescendant } from '../actions/setDesce
 import { setNoteFocusActionCreator as setNoteFocus } from '../actions/setNoteFocus'
 import { toggleNoteActionCreator as toggleNote } from '../actions/toggleNote'
 import { isTouch } from '../browser'
+import { LongPressState } from '../constants'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
 import useAfterMousePress from '../hooks/useAfterMousePress'
@@ -67,6 +68,9 @@ const Note = React.memo(
     /** Gets the value of the note. Returns null if no note exists or if the context view is active. */
     const note = useSelector(state => noteValue(state, path))
     const editableNonce = useSelector(state => state.editableNonce)
+    const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
+    // Where the caret was when the note blurred during a press that may become a drag, or null if it did not.
+    const pressBlurRef = useRef<{ offset: number | null } | null>(null)
 
     // Formatting applied to the note while it was empty is held on the note's thought until the user types (#3910).
     // Style the placeholder with it so that the empty note previews the formatting its text will take.
@@ -128,6 +132,15 @@ const Note = React.memo(
         dispatch(setNoteFocus({ value: true, offset: null }))
       }
     }, [dispatch, editableNonce, hasFocus])
+
+    // A drag does not leave the note, so the caret returns to where it was once the drag ends, as useEditMode returns
+    // it to a thought (#6504).
+    useEffect(() => {
+      if (dragInProgress || !pressBlurRef.current) return
+      const { offset } = pressBlurRef.current
+      pressBlurRef.current = null
+      if (hasFocus) selection.set(noteRef.current, offset !== null ? { offset } : { end: true })
+    }, [dragInProgress, hasFocus])
 
     /** Handles note keyboard shortcuts. */
     const onKeyDown = useCallback(
@@ -299,17 +312,12 @@ const Note = React.memo(
           if (e.relatedTarget) {
             dispatch(setNoteFocus({ value: false }))
           } else {
-            const offset = noteRef.current ? (selection.offsetRange(noteRef.current)?.start ?? null) : null
-            afterMousePress(
-              () => {
-                if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
-              },
-              // A drag does not leave the note, so the caret returns to where it was once the drop is done.
-              () => {
-                if (!store.getState().noteFocus) return
-                selection.set(noteRef.current, offset !== null ? { offset } : { end: true })
-              },
-            )
+            pressBlurRef.current = {
+              offset: noteRef.current ? (selection.offsetRange(noteRef.current)?.start ?? null) : null,
+            }
+            afterMousePress(() => {
+              if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
+            })
           }
         }
         if (isTouch && !selection.isThought()) {
