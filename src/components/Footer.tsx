@@ -9,6 +9,7 @@ import { alertActionCreator as alert } from '../actions/alert'
 import fontSizeDown from '../actions/fontSizeDown'
 import fontSizeUp from '../actions/fontSizeUp'
 import { showModalActionCreator as showModal } from '../actions/showModal'
+import { isTouch } from '../browser'
 import { TUTORIAL2_STEP_SUCCESS } from '../constants'
 import { tsid } from '../data-providers/thoughtspaceSession'
 import scrollTo from '../device/scrollTo'
@@ -28,6 +29,7 @@ const useFooterUseSelectors = () => {
       tutorialStep: +(getSetting(state, 'Tutorial Step') || 1),
       isTutorialOn: isTutorial(state),
       fontSize: state.fontSize,
+      editing: state.isKeyboardOpen,
     }),
     shallowEqual,
   )
@@ -235,7 +237,7 @@ const BackgroundGlowPicker = () => {
 /** A footer component with some useful links. */
 const Footer = () => {
   const dispatch = useDispatch()
-  const { tutorialStep, isTutorialOn, fontSize } = useFooterUseSelectors()
+  const { tutorialStep, isTutorialOn, fontSize, editing } = useFooterUseSelectors()
 
   // useWhyDidYouUpdate('<Footer>', {
   //   authenticated,
@@ -277,6 +279,8 @@ const Footer = () => {
         width: '100%',
         zIndex: 'footer',
         color: 'fg',
+        // While the virtual keyboard is open, the footer belongs below it. Mobile Chrome and the Capacitor app never scroll the area under the keyboard into view, but Mobile Safari pans the visual viewport down to the end of the document, which would bring the footer up above the keyboard (#6487). Hide it rather than removing it, so that its height still counts towards the space below the thoughts and the scroll position does not jump when the keyboard opens or closes.
+        visibility: isTouch && editing ? 'hidden' : undefined,
       })}
     >
       <li className={liClass}>
