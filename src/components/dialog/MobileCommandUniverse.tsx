@@ -30,7 +30,6 @@ import CommandUniverseSortButton from '../CommandUniverseSortButton'
 import Kbd from '../Kbd'
 import ScaleFadeTransition from '../ScaleFadeTransition'
 import Dialog from './Dialog'
-import DialogFooter from './DialogFooter'
 import DialogGlass from './DialogGlass'
 
 /** Returns true if the command can be executed in the current state. */
@@ -276,13 +275,11 @@ const CommandUniverseSession = ({
         {isDesktop && <SelectionGlow row={focusedRow} isActive={isOpen && isCommandsPage} />}
       </div>
       {isDesktop && (
-        <DialogFooter>
-          <CommandUniverseFooter
-            canGoBack={nav.index > 0}
-            // On the list, Tab opens the focused row's details. On a detail page, it replays the forward history.
-            canGoDeeper={isCommandsPage ? focusedRow !== null : nav.index < nav.entries.length - 1}
-          />
-        </DialogFooter>
+        <CommandUniverseFooter
+          canGoBack={nav.index > 0}
+          // On the list, Tab opens the focused row's details. On a detail page, it replays the forward history.
+          canGoDeeper={isCommandsPage ? focusedRow !== null : nav.index < nav.entries.length - 1}
+        />
       )}
     </Dialog>
   )
