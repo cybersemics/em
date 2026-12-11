@@ -615,8 +615,8 @@ class MultiGesture extends React.Component<MultiGestureProps> {
       this.minDistanceSquared,
       // Favour the axis of the last swipe, which is usually still being drawn, since a new letter is appended as soon as
       // it is detected. A reversal such as Outdent (←→←) thus tolerates as much drift as a zigzag such as Archive (←↓←).
-      // Taking the bias from the second-to-last letter instead read a → that drifted down, or a ← that began with a
-      // downward curl, as ↓, which turned Outdent into Archive (#6508).
+      // Favouring the axis of the next turn in a zigzag instead would read an Outdent whose → drifts down, or whose last ←
+      // begins with a downward curl, as ←→↓←, an Archive alias (#6508).
       this.sequence.length > 1
         ? ['u', 'd'].includes(this.sequence[this.sequence.length - 1])
           ? 'VerticalBias'
