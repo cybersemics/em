@@ -135,8 +135,6 @@ export const ABSOLUTE_TOKEN = '00000000000000000000000000000003' as ThoughtId
 export const SETTINGS_TOKEN = '00000000000000000000000000000004' as ThoughtId
 export const SETTINGS_VALUE = 'Settings'
 
-export const TRANSIENT_THOUGHT_ID = '00000000000000000000000000ffffff' as ThoughtId
-
 export const ROOT_CONTEXTS = [HOME_TOKEN, ABSOLUTE_TOKEN]
 
 export const HOME_PATH = [HOME_TOKEN] as SimplePath
@@ -219,6 +217,7 @@ export const TOOLBAR_DEFAULT_COMMANDS: CommandId[] = [
   'splitSentences',
   'toggleHiddenThoughts',
   'exportContext',
+  'importFile',
   'devices',
   'settings',
   // 'archive',
@@ -546,7 +545,7 @@ export const COMMAND_DIFFICULTIES = [
       {
         id: 'creatingThoughts',
         title: 'Creating Thoughts',
-        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop'],
+        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop', 'quickAdd'],
       },
       {
         id: 'navigation',
@@ -563,6 +562,7 @@ export const COMMAND_DIFFICULTIES = [
           'navigateBack',
           'navigateForward',
           'openDesktopCommandUniverse',
+          'find',
           'home',
           'selectAll',
           'selectBetween',
@@ -666,6 +666,8 @@ export const COMMAND_DIFFICULTIES = [
           'toggleDone',
           'toggleHiddenThoughts',
           'settings',
+          'fontSizeUp',
+          'fontSizeDown',
           'customizeToolbar',
         ],
       },
