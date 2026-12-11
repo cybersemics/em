@@ -1,7 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <meta charset="utf-8" />
+    <!-- Opt out of full-page machine translation (Chrome, Edge, and other Chromium-based translators
+      honor translate="no" and the notranslate meta). Translators rewrite text nodes inside the
+      React-managed DOM, which desyncs the virtual DOM and crashes the app on the next commit with
+      "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node."
+    -->
+    <meta name="google" content="notranslate" />
     <!-- maximum-scale=1 to avoid editable autozoom on safari
       See: https://stackoverflow.com/questions/2989263/disable-auto-zoom-in-input-text-tag-safari-on-iphone
     -->
@@ -54,6 +60,20 @@
   <body>
     <!-- data-app="em" identifies this document as em's own HTML to the iOS origin health check. See: src/e2e/iOS/config/wdio.base.conf.ts -->
     <div id="root" data-app="em"></div>
+    <!-- Safari on macOS 26 and later tints the area beneath its toolbar, which shows when the page is pulled past its
+      top, to match a fixed element along the top edge of the page, and otherwise in the system's appearance. In Light
+      appearance over the dark theme, that is a grey bar above the toolbar (#6332). Safari takes the first such element
+      it finds and keeps it when it later finds none, and it finds none in the toolbar. So this strip, which is there
+      before the app renders, gives it the app's background color. It spans the width of the page and covers the band
+      4px to 6px below the top, where Safari samples the color, and the toolbar covers it. The script below shows it
+      only in Safari, which is the only browser that needs it. In Chrome, its presence changes how the text of some
+      views is anti-aliased. -->
+    <div
+      id="top-edge"
+      hidden
+      aria-hidden="true"
+      style="position: fixed; top: 0; left: 0; right: 0; height: 8px; pointer-events: none; z-index: 1"
+    ></div>
 
     <script>
       // Prevent the React DevTools advertisement in Puppeteer tests and development mode.
@@ -68,9 +88,14 @@
 
       // Load theme synchronously before React loads, otherwise it causes a white flash.
       const theme = localStorage.getItem('storageCache/theme')?.toLowerCase() || 'dark'
-      document.documentElement.style.backgroundColor = theme === 'dark' ? '#000' : '#fff'
+      const backgroundColor = theme === 'dark' ? '#000' : '#fff'
+      document.documentElement.style.backgroundColor = backgroundColor
+      const topEdge = document.getElementById('top-edge')
+      topEdge.style.backgroundColor = backgroundColor
+      // Safari, as isSafari in src/browser.ts detects it.
+      topEdge.hidden = !navigator.vendor.includes('Apple')
       document.body.setAttribute('data-color-mode', theme)
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#000' : '#fff')
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', backgroundColor)
       document.body.setAttribute('data-env', navigator.webdriver ? 'test' : '%MODE%')
 
       // Proactively load Radio Canada Big at startup so it is ready before the gesture menu opens.

@@ -12,6 +12,7 @@ import { EM_TOKEN, HOME_TOKEN } from '../constants'
 import db from '../data-providers/thoughtspace'
 import { getChildren } from '../selectors/getChildren'
 import getContexts from '../selectors/getContexts'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import thoughtToPath from '../selectors/thoughtToPath'
@@ -40,7 +41,7 @@ const initialPullQueue = (): Record<ThoughtId, true> => ({
 /** Appends all visible paths and their visible children to the pullQueue. */
 const expandPullQueue = (state: State): Record<ThoughtId, true> => {
   const { cursor } = state
-  const path = cursor || [HOME_TOKEN]
+  const path = cursor || getRootPath(state)
 
   // Generate a map of all visible paths, including the cursor, all its ancestors, and the expanded paths. Keyed by ThoughtId.
   const expandedPaths = {
