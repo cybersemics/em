@@ -1,7 +1,8 @@
 import { GestureResponderEvent } from 'react-native'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { chainCommand, executeCommand, handleGestureEnd } from '../../commands'
-import { AlertType } from '../../constants'
+import { chainCommand, executeCommand, executeCommandWithMulticursor, handleGestureEnd } from '../../commands'
+import { AlertType, HOME_TOKEN } from '../../constants'
+import exportContext from '../../selectors/exportContext'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import store from '../../stores/app'
 import initStore from '../../test-helpers/initStore'
@@ -9,12 +10,15 @@ import multicursorValues from '../../test-helpers/multicursorValues'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import { toggleMulticursorAtFirstMatchActionCreator as toggleMulticursor } from '../../test-helpers/toggleMulticursorAtFirstMatch'
 import indentCommand from '../indent'
+import mergeDuplicatesCommand from '../mergeDuplicates'
 import newUncleCommand from '../newUncle'
 import outdentCommand from '../outdent'
 import selectAllCommand from '../selectAll'
 import swapGrandparentCommand from '../swapGrandparent'
 import swapNoteCommand from '../swapNote'
 import swapParentCommand from '../swapParent'
+import toggleSortCommand from '../toggleSort'
+import toggleTableViewCommand from '../toggleTableView'
 
 beforeEach(initStore)
 
@@ -197,5 +201,92 @@ describe('chained commands', () => {
       alertType: AlertType.MulticursorError,
       value: 'Select All + Indent cannot be executed on 1 of the selected thoughts: "a"',
     })
+  })
+
+  // A command that acts on the parent of the selection runs once for the whole level, as if only one thought were selected (#5874).
+  it('runs Sort once on the parent', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - c
+            - a
+        `,
+      }),
+      setCursor(['x', 'a']),
+    ])
+
+    const selectAllSort = chainCommand(selectAllCommand, toggleSortCommand)
+    expect(selectAllSort.canExecute!(store.getState())).toBe(true)
+
+    executeCommandWithMulticursor(selectAllCommand, { store })
+    executeCommandWithMulticursor(toggleSortCommand, { store })
+
+    // Sorting once per sibling would rotate past ascending to descending.
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - x
+    - =sort
+      - Alphabetical
+        - Asc
+    - a
+    - c`)
+  })
+
+  // A command that acts on the parent of the selection runs once for the whole level, as if only one thought were selected (#5874).
+  it('runs Table View once on the parent', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+            - b
+        `,
+      }),
+      setCursor(['x', 'b']),
+    ])
+
+    const selectAllTableView = chainCommand(selectAllCommand, toggleTableViewCommand)
+    expect(selectAllTableView.canExecute!(store.getState())).toBe(true)
+
+    executeCommandWithMulticursor(selectAllCommand, { store })
+    executeCommandWithMulticursor(toggleTableViewCommand, { store })
+
+    // Toggling once per sibling would turn Table View on and then off again.
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - x
+    - =view
+      - Table
+    - a
+    - b`)
+  })
+
+  // A command that acts on the parent of the selection runs once for the whole level, as if only one thought were selected (#5874).
+  it('runs Merge Duplicates once on the level', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+              - w
+            - a
+              - y
+            - b
+        `,
+      }),
+      setCursor(['x', 'b']),
+    ])
+
+    const selectAllMergeDuplicates = chainCommand(selectAllCommand, mergeDuplicatesCommand)
+    expect(selectAllMergeDuplicates.canExecute!(store.getState())).toBe(true)
+
+    executeCommandWithMulticursor(selectAllCommand, { store })
+    executeCommandWithMulticursor(mergeDuplicatesCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - x
+    - a
+      - w
+      - y
+    - b`)
   })
 })
