@@ -69,7 +69,11 @@ const Note = React.memo(
     const note = useSelector(state => noteValue(state, path))
     const editableNonce = useSelector(state => state.editableNonce)
     const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
-    // Where the caret was when the note blurred during a press that may become a drag, or null if it did not.
+    // Where the caret was when the note blurred during a press that may become a drag, or null if it did not. It is kept
+    // here rather than read from noteOffset, which is a one-time request to the caret effect rather than a record of the
+    // caret: focusing the note sets it to null, and moving the caret within the note leaves it unchanged. Nor is it written
+    // to state on blur, since that would change the cursor during the press, which the undo enhancer records as
+    // navigation, clearing Redo.
     const pressBlurRef = useRef<{ offset: number | null } | null>(null)
 
     // Formatting applied to the note while it was empty is held on the note's thought until the user types (#3910).
