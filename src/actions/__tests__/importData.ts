@@ -716,6 +716,48 @@ it('records the progress of an import after every imported thought', async () =>
   expect(thoughtsImported).toEqual([[0], [1], [2], [3], []])
 })
 
+// https://github.com/cybersemics/em/issues/6465
+it.skip('does not import a thought again when an import is resumed from before it was recorded', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
+
+  const text = `
+- a
+  - b
+  - c
+  - d`
+
+  // import a, b and c
+  store.dispatch(
+    importFiles({
+      path: HOME_PATH,
+      files: [{ lastModified: 0, name: 'test', size: 0, text: async () => '- a\n  - b\n  - c' }],
+    }),
+  )
+  await vi.runOnlyPendingTimersAsync()
+
+  // Resume the import from the manifest as it was recorded once b was imported, as if it had been interrupted after c
+  // was saved but before it was recorded.
+  const manifest = setItem.mock.calls
+    .filter(([key]) => key === 'resume-imports')
+    .flatMap(([, value]) => Object.values(JSON.parse(value) as Record<string, ResumeImport>))
+    .find(resumeImport => resumeImport.thoughtsImported === 2)!
+  store.dispatch(importFiles({ resume: [{ ...manifest, text }] }))
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+  - b
+  - c
+  - d
+`)
+})
+
 // https://github.com/cybersemics/em/issues/6499
 // A resumed import does not import the thoughts of a previous session again, so it needs their Paths to import their
 // remaining descendants into them. Walking down by value would take the first a.
