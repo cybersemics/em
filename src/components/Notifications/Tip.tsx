@@ -4,6 +4,7 @@ import { css } from '../../../styled-system/css'
 import TipId from '../../@types/TipId'
 import { dismissTipActionCreator as dismissTip } from '../../actions/dismissTip'
 import { isTouch } from '../../browser'
+import useRemAsPx from '../../hooks/useRemAsPx'
 import fastClick from '../../util/fastClick'
 import CloseIcon from '../icons/CloseIcon'
 import NotificationSurface from './NotificationSurface'
@@ -13,6 +14,8 @@ const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
   const surfaceRef = useRef<{ dismiss: () => void }>(null)
   const dispatch = useDispatch()
   const tip = useSelector(state => state.tip)
+  // Sized with the Clear label beside it.
+  const closeIconSize = useRemAsPx(0.75)
 
   // Hide tips temporarily while another surface needs the user's attention.
   const isHidden = useSelector(
@@ -79,7 +82,7 @@ const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
         })}
         {...fastClick(() => surfaceRef.current?.dismiss())}
       >
-        <CloseIcon size={12} />
+        <CloseIcon size={closeIconSize} />
         <span className={css({ fontSize: '0.75rem' })}>Clear</span>
       </div>
     </NotificationSurface>

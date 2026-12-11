@@ -61,7 +61,8 @@ const notificationRecipe = defineSlotRecipe({
       display: 'flex',
       gap: '.5rem',
       flexDirection: 'column',
-      padding: '1rem 1.5rem',
+      // The horizontal padding is fixed, so that a larger font size leaves the width of the screen to the text.
+      padding: '1rem 24px',
       paddingTop: '4.5rem',
       touchAction: 'none',
     },
@@ -73,7 +74,11 @@ const notificationRecipe = defineSlotRecipe({
           '& [data-notification-blur-mobile]': { display: 'block' },
           // The rainbow glow's placement, read by the rainbow glow variant so it cannot override the pinned-command glow.
           '--notification-glow-flip': 'scaleX(-1)',
-          '--notification-glow-width': '175vw',
+          // 175vw at the default font size, pushing some of the glow image off-screen. It grows in proportion to the font
+          // size, so that as a larger font size makes the content taller, the glow scales as a whole and keeps roughly the
+          // crop it has at the default size. Otherwise `cover` would rescale and recrop the image to fit the taller box,
+          // moving its bright edge and spreading the glow out. NotificationSurface sets --notification-font-scale.
+          '--notification-glow-width': 'calc(175vw * var(--notification-font-scale, 1))',
           '--notification-glow-bottom': '-72px',
           '--notification-glow-left': '-16px',
           '--notification-glow-right': 'auto',
