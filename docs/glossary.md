@@ -198,7 +198,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ThoughtId** — Branded string identifying a thought: 32 lowercase hex characters (128 bits), the format TreeCRDT requires for a node id. Minted by [`createId`](../src/util/createId.ts). See [`@types/ThoughtId.ts`](../src/@types/ThoughtId.ts).
 
-**ThoughtPayload** — The bytes stored on a TreeCRDT node: JSON-encoded `value`, `created`, `lastUpdated`, `updatedBy`, and optional `archived` and `importKey`. See [`payload.ts`](../src/data-providers/treecrdt/payload.ts).
+**ThoughtPayload** — The bytes stored on a TreeCRDT node: JSON-encoded `value`, `created`, `lastUpdated`, `updatedBy`, and optional `archived`. See [`payload.ts`](../src/data-providers/treecrdt/payload.ts).
 
 **thoughtspace** — A user's complete thought tree, identified by *tsid*. The unit of sharing: switching `?share=<tsid>` switches the app onto a different thoughtspace.
 
