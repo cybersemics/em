@@ -149,11 +149,20 @@ interface Command {
   /** The top level menu of the desktop app's system menu bar that lists the command, with its keyboard shortcut as the accelerator. A command without one is not in the system menu. See desktop/menu.json, which is generated from it with `yarn tauri:menu`. */
   systemMenu?: SystemMenu
 
+  /** The native Edit item that the command's item takes the place of, at the top of the Edit menu. While a text field has the focus, choosing the item performs the text field's own undo or redo, as the native item would, since a text field keeps its own undo history. */
+  systemMenuRole?: 'undo' | 'redo'
+
   /** When true, hides the title for this command when shown in panels. */
   hideTitleInPanels?: boolean
 
   /** Return true if the given command's gesture can be chained after the current command's gesture without lifting the finger to execute one after another. For example, after entering the gesture for Select All, all of the multicursor commands can be executed by continuing with their gesture. */
   isChainable?: (command: Command) => boolean
+
+  /** For a chainable command, the state that the command leaves behind, as a pure function of the state before it runs. The gesture menu previews a chain before the first command has run, so the chain checks the second command's canExecute against this state. Omit when the command does not change whether the second command can run. A chain does not run a command that isActive, so neither is this applied then. */
+  chainedState?: (state: State) => State
+
+  /** For a chainable command, runs after the second command of the chain, inside the chain's command transaction. */
+  afterChain?: (dispatch: Dispatch) => void
 }
 
 export default Command
