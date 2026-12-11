@@ -72,6 +72,8 @@ fn hide_box<R: Runtime>(app: &AppHandle<R>) {
             eprintln!("Failed to hide the Quick Add box: {error}");
         }
     }
+    #[cfg(target_os = "macos")]
+    macos::let_main_window_take_keyboard(app, true);
 }
 
 /// Closes the capture box and queues its text for the main window, which is then told to take it.
@@ -122,6 +124,9 @@ pub use macos::{keep_main_window, plugin, setup};
 /// The shortcut and the box's panel, which exist only on macOS for now.
 #[cfg(target_os = "macos")]
 mod macos {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
     use objc2::runtime::{AnyObject, NSObject};
     use objc2::{define_class, msg_send, ClassType, MainThreadOnly};
     use objc2_app_kit::{
@@ -241,7 +246,7 @@ mod macos {
         })
     }
 
-    /// Creates the capture box, hidden, and closes it whenever it loses the keyboard.
+    /// Creates the capture box, hidden, and closes it whenever it loses the keyboard (see lost_keyboard).
     fn create_box<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         let window =
             WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("quick-add.html".into()))
@@ -259,10 +264,81 @@ mod macos {
         let window_ = window.clone();
         window.on_window_event(move |event| {
             if let WindowEvent::Focused(false) = event {
-                let _ = window_.hide();
+                let window = window_.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(KEYBOARD_SETTLE);
+                    let window_ = window.clone();
+                    let _ = window.run_on_main_thread(move || lost_keyboard(&window_));
+                });
             }
         });
         Ok(())
+    }
+
+    /// How long after the box loses the keyboard it is judged whether it has really lost it.
+    const KEYBOARD_SETTLE: Duration = Duration::from_millis(150);
+
+    /// How long after the box opens a loss of the keyboard is taken for macOS settling who has it, rather than the user
+    /// moving it elsewhere, which cannot be done that fast.
+    const OPENING: Duration = Duration::from_millis(500);
+
+    /// How many times the box takes the keyboard back while it is opening, so that it cannot fight another app over it.
+    const TAKE_BACKS: u8 = 2;
+
+    /// When the box last opened.
+    static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
+
+    /// How many times the box has taken the keyboard back since it last opened.
+    static TAKEN_BACK: Mutex<u8> = Mutex::new(0);
+
+    /// Closes the box if it has lost the keyboard.
+    ///
+    /// Right after the box opens, macOS can take the keyboard from it for a few milliseconds, give it to em's main
+    /// window, or give it back to the panel that the box opened over, such as Spotlight. The Focused(false) event for that
+    /// can arrive after the box has the keyboard again, so closing on the event alone closed the box as soon as it opened.
+    /// Instead the box closes only if, once the keyboard has settled, it is still open without the keyboard. While it is
+    /// opening, it takes the keyboard back instead, a limited number of times.
+    fn lost_keyboard<R: Runtime>(window: &WebviewWindow<R>) {
+        let Ok(ns_window) = window.ns_window() else {
+            return;
+        };
+        // SAFETY: ns_window is the window's NSWindow, which outlives this call since the window is held. This runs on the
+        // main thread, where AppKit objects must be used.
+        let ns_window = unsafe { &*(ns_window as *const NSWindow) };
+        if !ns_window.isVisible() || ns_window.isKeyWindow() {
+            return;
+        }
+        let opening = SHOWN_AT
+            .lock()
+            .ok()
+            .and_then(|shown| *shown)
+            .is_some_and(|shown| shown.elapsed() < OPENING);
+        let take_back = opening
+            && TAKEN_BACK.lock().is_ok_and(|mut taken| {
+                *taken += 1;
+                *taken <= TAKE_BACKS
+            });
+        if take_back {
+            ns_window.makeKeyWindow();
+        } else {
+            if let Err(error) = window.hide() {
+                eprintln!("Failed to hide the Quick Add box: {error}");
+            }
+            let_main_window_take_keyboard(window.app_handle(), true);
+        }
+    }
+
+    /// Whether em's main window can take the keyboard. It cannot while the box is open. When the box opens over a panel
+    /// that takes the keyboard back for a moment, such as Spotlight showing results, macOS would otherwise give the
+    /// keyboard to em's main window in between. macOS then remembers em's main window, instead of the panel, as where the
+    /// keyboard was before the box, and gives the keyboard to the frontmost app when the box closes instead of back to
+    /// the panel.
+    pub fn let_main_window_take_keyboard<R: Runtime>(app: &AppHandle<R>, focusable: bool) {
+        if let Some(main) = app.get_webview_window("main") {
+            if let Err(error) = main.set_focusable(focusable) {
+                eprintln!("Failed to set whether em's main window can take the keyboard: {error}");
+            }
+        }
     }
 
     /// Centers the box on the display that has the pointer, which is the display the user is working on.
@@ -292,8 +368,17 @@ mod macos {
             return;
         };
         let result = if window.is_visible().unwrap_or(false) {
-            window.hide()
+            let result = window.hide();
+            let_main_window_take_keyboard(app, true);
+            result
         } else {
+            let_main_window_take_keyboard(app, false);
+            if let Ok(mut shown) = SHOWN_AT.lock() {
+                *shown = Some(Instant::now());
+            }
+            if let Ok(mut taken) = TAKEN_BACK.lock() {
+                *taken = 0;
+            }
             center_on_pointer_display(&window)
                 // show makes the panel the key window without activating em. set_focus would activate em.
                 .and_then(|()| window.show())
