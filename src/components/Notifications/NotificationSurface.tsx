@@ -3,6 +3,7 @@ import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, us
 import { cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
 import { NOTIFICATION_EASING } from '../../constants'
+import usePositionFixed from '../../hooks/usePositionFixed'
 import useSwipeToClear from '../../hooks/useSwipeToClear'
 import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
@@ -78,6 +79,8 @@ const NotificationSurface = ({
   backdrop,
   children,
 }: NotificationSurfaceProps) => {
+  const positionFixedStyles = usePositionFixed()
+  const isTopAnchor = anchor === 'top' || anchor === 'top-left'
   const visibilityOpacity = useMotionValue(0)
 
   // The layers are mounted from when the surface is shown until it has faded out.
@@ -144,12 +147,24 @@ const NotificationSurface = ({
   }, [isVisible, mounted, onHidden, reset, slowFadeOut, visibilityOpacity])
 
   // The blur is strongest at the edge the surface is anchored to.
-  const blurDirection = anchor === 'top' || anchor === 'top-left' ? 'to bottom' : 'to top'
+  const blurDirection = isTopAnchor ? 'to bottom' : 'to top'
 
   if (!mounted) return null
 
   return (
-    <div className={slots.container}>
+    <div
+      className={slots.container}
+      style={
+        // Use usePositionFixed when alerts are anchored to the top of the screen, to make sure those notifications stay pinned top to the screens as the user scrolls in Mobile Safari.
+        isTopAnchor
+          ? {
+              ...positionFixedStyles,
+              // Top-anchored content already includes the safe-area inset in its padding.
+              top: `calc(${positionFixedStyles.top} - env(safe-area-inset-top))`,
+            }
+          : undefined
+      }
+    >
       {/* ProgressiveBlur keeps its own opacity so Safari can animate backdrop-filter correctly. */}
       <div data-notification-blur=''>
         <div data-notification-blur-mobile=''>
