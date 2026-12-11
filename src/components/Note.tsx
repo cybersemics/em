@@ -11,6 +11,7 @@ import { keyboardOpenActionCreator as keyboardOpen } from '../actions/keyboardOp
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { setDescendantActionCreator as setDescendant } from '../actions/setDescendant'
 import { isTouch } from '../browser'
+import { LongPressState } from '../constants'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
 import useFreshCallback from '../hooks/useFreshCallback'
@@ -81,6 +82,8 @@ const Note = React.memo(
       return !!noteText && !!noteOwner(state, appendToPath(appendToPath(path, noteId!), noteText.id))
     })
     const editableNonce = useSelector(state => state.editableNonce)
+    const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
+    const wasDragInProgress = usePrevious(dragInProgress)
 
     // Formatting applied to the note while it was empty is held on the note's thought until the user types (#3910).
     // Style the placeholder with it so that the empty note previews the formatting its text will take.
@@ -134,14 +137,19 @@ const Note = React.memo(
     // the note to keep. A forced render that leaves the note unchanged, such as Generate Emoji, must not move the caret:
     // cursorOffset is not updated as the caret moves, so it may be stale. cursorOffset is read from the store rather than
     // subscribed to, so that recording it with each edit does not re-place the caret while typing.
+    // A drag that starts while the note has the caret does not leave the note, so the caret also returns to it when the
+    // drag ends, as useEditMode returns it to a thought.
     useEffect(() => {
-      if (!hasFocus || !noteRef.current) return
-      const { cursorOffset } = store.getState()
+      if (!hasFocus || !noteRef.current || dragInProgress) return
+      const { cursorOffset, isKeyboardOpen } = store.getState()
       if (cursorOffset === null) return
+      // On touch, placing the caret opens the keyboard, and a drag ending is no request to edit, so as useEditMode does
+      // for a thought, the caret returns after a drag only while the keyboard is open.
+      if (wasDragInProgress && isTouch && !isKeyboardOpen) return
       if (document.activeElement === noteRef.current && note === previousNote) return
       selection.set(noteRef.current, { offset: cursorOffset })
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [editableNonce, hasFocus])
+    }, [editableNonce, hasFocus, dragInProgress])
 
     const onKeyDown = useNoteKeyDown(path)
 
@@ -274,6 +282,17 @@ const Note = React.memo(
       [noteRef],
     )
 
+    /** Records where a click inside the note put the caret, as a click in a thought does, so that state can return the caret there (e.g. after a drag). A click that focuses the note is recorded by onFocus. */
+    const onClick = useFreshCallback(() => {
+      if (!hasFocus || !noteRef.current) return
+      const offset = selection.offsetFromNode(noteRef.current)
+      const state = store.getState()
+      if (offset === null || offset === state.cursorOffset) return
+      const noteCursor = noteCursorPath(state, path)
+      if (!noteCursor) return
+      dispatch(setCursor({ path: noteCursor, offset }))
+    }, [dispatch, path])
+
     const onCopy = useCallback((e: React.ClipboardEvent) => {
       const html = selection.html()
       const text = selection.text()
@@ -374,6 +393,7 @@ const Note = React.memo(
               document.execCommand('insertText', false, text)
             }}
             onBlur={onBlur}
+            onClick={onClick}
             onFocus={onFocus}
             onMouseDown={onMouseDown}
             role='button'

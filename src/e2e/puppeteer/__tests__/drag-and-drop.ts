@@ -4,6 +4,7 @@ import newThoughtCommand from '../../../commands/newThought'
 import { AlertText, TIMEOUT_LONG_PRESS_THOUGHT } from '../../../constants'
 import sleep from '../../../util/sleep'
 import configureSnapshots from '../configureSnapshots'
+import click from '../helpers/click'
 import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
@@ -183,10 +184,18 @@ describe('drag', () => {
   ])('drags a thought after the caret was in %s', async (_description, text, expected) => {
     await paste(text)
     await clickNote('Note')
+    // Move the caret with a second click, inside the note that already has it.
+    await click('[aria-label="note-editable"]', { offset: 1 })
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(1)
 
     await dragAndDropThought('b', 'a', { position: 'before' })
 
     expect(await exportThoughts()).toBe(expected)
+
+    // A drag does not leave the note, so the caret returns to where it was in the note once the drag ends.
+    await page.waitForFunction(() => document.activeElement?.matches('[contenteditable="true"]'))
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('note-editable')
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(1)
   })
 
   // https://github.com/cybersemics/em/issues/5229

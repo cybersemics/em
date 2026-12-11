@@ -689,6 +689,25 @@ describe('=note/=path', () => {
   )
 
   // https://github.com/cybersemics/em/issues/5491
+  test('a click inside a path note that has the caret records where it put the caret', async () => {
+    await dispatch([
+      importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
+      setCursor(['a']),
+      toggleNote(),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+    const noteEditor = screen.getByLabelText('note-editable')
+
+    await act(async () => {
+      selectRange(noteEditor, 2, 2)
+      fireEvent.click(noteEditor)
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    expect(store.getState().cursorOffset).toBe(2)
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
   test.each([
     ['an existing target', '- Names\n    - Bind Thought\n    - Canonize', 'Bind Thought, Canonize'],
     ['an existing formatted target', '- *Names*\n    - Bind Thought\n    - Canonize', 'Bind Thought, Canonize'],
