@@ -18,7 +18,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+        #if TEST_SHELL
+        UIApplication.shared.shortcutItems = [UIApplicationShortcutItem(type: "shell.changeBuild", localizedTitle: "Change Build", localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "arrow.triangle.2.circlepath"), userInfo: nil)]
+        if connectionOptions.shortcutItem?.type == "shell.changeBuild" {
+            DispatchQueue.main.async { (self.window?.rootViewController as? DevServerViewController)?.showBuildSwitcher() }
+        }
+        #endif
     }
+
+    #if TEST_SHELL
+    /// Handles the native recovery action even when the web content has failed.
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        (window?.rootViewController as? DevServerViewController)?.showBuildSwitcher()
+        completionHandler(shortcutItem.type == "shell.changeBuild")
+    }
+    #endif
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)

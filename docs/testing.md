@@ -37,6 +37,18 @@ yarn test:android:browserstack  # BrowserStack credentials required
 > [!IMPORTANT]
 > See [WebdriverIO tests](#5-webdriverio-tests) for the full BrowserStack and local Appium prerequisites.
 
+### Local Capacitor test shell
+
+`scripts/build-test-shell.sh` builds an unsigned arm64 iOS Simulator app with `TEST_SHELL`, an iOS 17 minimum, and the separate identifier `com.thinkwithem.em.testshell`. It does not upload or deploy anything. The app is written to `.local/test-shell/DerivedData/Build/Products/Debug-iphonesimulator/App.app`; use `SHELL_CONFIGURATION=Release` to check a release shell, or `SKIP_WEB_BUILD=1` to reuse an existing `build/`. The script copies the web assets into Capacitor's ignored generated directory. A normal Capacitor build does not compile the shell code.
+
+The native **Change Build** button and home-screen quick action open the switcher independently of the web content. The bundled build and a separate sandbox can be loaded from runtime-selected folders without a network. Main uses the default WebKit data store; each other identity has a named persistent store, including its localStorage, IndexedDB, and OPFS. Switching recreates the whole bridge. These stores belong to the separate shell app, so they do not contain data from a normal em installation. A selection that never renders em rolls back to the previous selection on the next app launch; this checks rendering, not database health.
+
+The plus button accepts the main URL (`https://main.emthought.space`), em preview hosts matching `em-*-cybersemics.vercel.app`, and literal private IPv4, loopback, or `.local` hosts. Main and previews require HTTPS; dev servers can use HTTP or HTTPS. Relaxed certificate trust is limited to local hosts. An optional `pr-123` key keeps a PR's storage identity across addresses. Without a key, previews use their hostname and dev servers use their host and port. The scanner accepts the existing preview QR code's root URL; its camera requires a physical device. The preview hostname pattern must match the project's actual Vercel team alias before testing a preview with a different alias.
+
+`scripts/start-test-shell-dev.sh` starts the HTTPS dev server and advertises it over Bonjour on macOS. The native switcher discovers `_em-dev._tcp` services; the shell's generated Info.plist includes the local-network and camera permission descriptions. Set `EM_DEV_PORT` to choose a free port. Dev servers always load live and are never mirrored.
+
+`scripts/test-shell-manifest.mjs` writes `build/build-manifest.json` after a web build, listing every file's path, size, and SHA-256. The local shell build runs it automatically. The downloader stages a manifest-bearing remote build in Application Support, rejects unsafe paths and redirects, and verifies each asset before selection. Older deployments without a manifest load live and require a network. The **Download main for offline use** row also falls back to live mode when main has no manifest; check the saved row's mode. This local prototype does not change the Vercel workflows, publish manifests remotely, check main for updates automatically, delete old downloads or stores, or clean up closed PRs. Use disposable test data until thoughtspace isolation has been checked on a physical device.
+
 ### Run a specific test
 
 A full unit run is 263 files and takes several minutes, so run it once to survey, fix the environment from that single output, then iterate file-scoped and save the next full run for the end.
