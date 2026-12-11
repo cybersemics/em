@@ -725,7 +725,9 @@ const ThoughtContainer = ({
             env={env}
             isContextPending={isContextPending}
             isEditing={isEditing}
-            ellipsizedUrl={!isEditing && containsURL(value)}
+            // A note wraps in full and is not truncated at a URL. Parity with main for the first #5491 PR.
+            ellipsizedUrl={!isNote && !isEditing && containsURL(value)}
+            isNote={isNote}
             isPublishChild={isPublishChild}
             isVisible={isVisible}
             onEdit={!isTouch ? onEdit : undefined}

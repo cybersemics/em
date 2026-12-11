@@ -125,3 +125,37 @@ it('does not render the email annotation on a non-email thought', async () => {
 
   expect(screen.queryByLabelText('email-link')).toBeNull()
 })
+
+// Parity with main for the first #5491 PR. Remove when notes become first-class thoughts (#5491).
+it('does not render the url annotation on a note that contains a url', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a
+          - =note
+            - https://test.com
+      `,
+    }),
+  ])
+
+  await act(vi.runOnlyPendingTimersAsync)
+
+  expect(screen.queryByLabelText('url-link')).toBeNull()
+})
+
+// Parity with main for the first #5491 PR. Remove when notes become first-class thoughts (#5491).
+it('does not render the email annotation on a note that is an email address', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a
+          - =note
+            - foo@bar.com
+      `,
+    }),
+  ])
+
+  await act(vi.runOnlyPendingTimersAsync)
+
+  expect(screen.queryByLabelText('email-link')).toBeNull()
+})

@@ -198,6 +198,7 @@ const ThoughtAnnotationContainer = React.memo(
     ellipsizedUrl,
     placeholder,
     invalidState,
+    isNote,
     className,
     style,
     // only applied to the .subthought container
@@ -206,6 +207,8 @@ const ThoughtAnnotationContainer = React.memo(
     env?: LazyEnv
     focusOffset?: number
     invalidState?: boolean
+    /** A note row shows no link icon, email icon or superscript. Parity with main for the first #5491 PR. Remove when notes become first-class thoughts (#5491). */
+    isNote?: boolean
     minContexts?: number
     multiline?: boolean
     ellipsizedUrl?: boolean
@@ -267,10 +270,12 @@ const ThoughtAnnotationContainer = React.memo(
     )
 
     const showSuperscript =
+      !isNote &&
       !hideSuperscriptsSetting &&
       (REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, '')) ? false : minContexts === 0 || numContexts > 1)
 
     const url = useSelector(state => {
+      if (isNote) return null
       const childrenUrls = filterAllChildren(state, head(simplePath), child => containsURL(child.value))
       return (
         // link the thought if it contains a url, e.g. "Deep work https://calnewport.com/deep-work is a great book"
@@ -284,7 +289,7 @@ const ThoughtAnnotationContainer = React.memo(
 
     // Strip formatting tags (e.g. the font/span tags added by foreColor and backColor) before testing for an email address, otherwise the annotation disappears as soon as the thought is colored.
     const emailValue = stripTags(value)
-    const email = isEmail(emailValue) ? emailValue : undefined
+    const email = !isNote && isEmail(emailValue) ? emailValue : undefined
 
     // if a thought has the same value as editValue, re-render its ThoughtAnnotation in order to get the correct number of contexts
     editingValueStore.useSelector((editingValue: string | null) => value === editingValue)

@@ -7,6 +7,7 @@ import paste from '../helpers/paste'
 import press from '../helpers/press'
 import waitForEditingTextChange from '../helpers/waitForEditingTextChange'
 import waitForNoteFocus from '../helpers/waitForNoteFocus'
+import { page } from '../session'
 
 // https://github.com/cybersemics/em/issues/6001
 it('pressing Enter mid-note creates an empty sibling without changing the thought or the note', async () => {
@@ -92,4 +93,26 @@ it('pressing Enter mid-note with multiple thoughts multiselected creates an empt
     - hello world
 - 
 `)
+})
+
+// Parity with main for the first #5491 PR. Remove when notes become first-class thoughts (#5491).
+it('wraps a note that contains a url rather than truncating it', async () => {
+  const url = `https://example.com/${'very-'.repeat(60)}long-path`
+  await paste(`
+    - a
+      - =note
+        - ${url}
+    - b
+  `)
+  await clickThought('b')
+
+  const note = await page.waitForSelector('[aria-label="note-editable"]')
+  const { height, lineHeight, overflows } = await note!.evaluate(el => ({
+    height: el.getBoundingClientRect().height,
+    lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+    overflows: el.scrollWidth > el.clientWidth,
+  }))
+
+  expect(height).toBeGreaterThan(lineHeight * 1.5)
+  expect(overflows).toBe(false)
 })
