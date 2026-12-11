@@ -29,8 +29,6 @@ interface Payload {
   id?: ThoughtId
   /** Callback for when the updates have been synced with IDB. */
   idbSynced?: () => void
-  /** See Thought.importKey. Set by an import. */
-  importKey?: string
   path: Path
   /** When the thought was last updated. Defaults to now. An import passes the time recorded in its source. */
   lastUpdated?: Timestamp
@@ -43,7 +41,7 @@ interface Payload {
  */
 const createThought = (
   state: State,
-  { path, value, rank, id, idbSynced, importKey, splitSource, created, lastUpdated }: Payload,
+  { path, value, rank, id, idbSynced, splitSource, created, lastUpdated }: Payload,
 ) => {
   id = id || createId()
   const lexemeOld = getLexeme(state, value)
@@ -87,7 +85,6 @@ const createThought = (
     rank,
     updatedBy: clientId,
     value: newValue,
-    ...(importKey ? { importKey } : null),
     ...(splitSource ? { splitSource } : null),
   }
 
