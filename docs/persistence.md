@@ -19,7 +19,7 @@ Every `localStorage` read and write goes through [`util/storage.ts`](../src/util
 
 ## In-memory state (Redux)
 
-Thoughts live in `state.thoughts.thoughtIndex` (keyed by `ThoughtId`) and `state.thoughts.lexemeIndex` (keyed by hashed value). Only thoughts that are *visible* — the cursor, its ancestors, `state.expanded` paths, and any context-view contexts and their ancestors — are held in memory. Everything else has either never been pulled or was freed after going off-screen.
+Thoughts live in `state.thoughts.thoughtIndex` (keyed by `ThoughtId`) and `state.thoughts.lexemeIndex` (keyed by hashed value). Only thoughts that are *visible* — the cursor, its ancestors, `state.expanded` paths, and any context-view contexts and their ancestors — are held in memory, along with the ancestors of the contexts behind a visible superscript, which [`ThoughtAnnotation`](../src/components/ThoughtAnnotation.tsx) pulls so that a context inside a meta attribute is left out of the count. Everything else has either never been pulled or was freed after going off-screen.
 
 Thoughts that are known to exist but haven't been loaded yet are flagged with `pending: true` so the UI can render placeholder rows while the pull queue fetches them.
 
