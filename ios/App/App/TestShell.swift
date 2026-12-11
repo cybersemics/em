@@ -10,8 +10,12 @@ struct ShellBuild: Codable {
     var folder: String?
     var storageID: UUID
     var revision: String?
-
-    var mode: String { folder != nil ? "Available offline" : "Online" }
+    /// The pull request a preview was opened from, for its row in the switcher.
+    var pr: Int?
+    /// A name for the switcher row: a pull request title or a dev server's branch.
+    var title: String?
+    /// The commit a pull request's preview was built from, recorded when it was opened.
+    var commit: String?
 }
 
 /// Native selection and verified local assets, independent of the loaded JavaScript.
@@ -22,6 +26,8 @@ final class TestShell {
     var builds: [ShellBuild]
     var selected: ShellBuild { builds.first { $0.address == selectedAddress } ?? builds[0] }
     private var selectedAddress: String
+    /// The short SHA the selected build reported once it rendered, from em's `em-commit` meta tag.
+    private(set) var runningCommit: String?
 
     /// Starts at published main and restores URL-based selections without exposing storage keys.
     private init() {
@@ -47,12 +53,14 @@ final class TestShell {
         builds.removeAll { $0.address == build.address }
         builds.append(build)
         selectedAddress = build.address
+        runningCommit = nil
         save()
     }
 
-    /// Clears the launch marker only after the selected page has rendered em.
-    func confirmLaunch() {
+    /// Clears the launch marker only after the selected page has rendered em, and records the commit it reported.
+    func confirmLaunch(commit: String?) {
         UserDefaults.standard.removeObject(forKey: "shell.unconfirmedServer")
+        runningCommit = commit.flatMap { $0.isEmpty || $0 == "unknown" ? nil : $0 }
     }
 
     /// Saves only native metadata, never thoughtspace contents.
@@ -106,15 +114,21 @@ final class TestShell {
     }
 
     /// Downloads to an inactive directory, verifying every file before returning a selectable build.
-    func mirror(_ build: ShellBuild) async throws -> ShellBuild {
+    func mirror(_ build: ShellBuild, progress: (ShellMirrorEvent) -> Void = { _ in }) async throws -> ShellBuild {
         let base = try Self.validate(build.address)
-        guard !Self.isLocal(base.host!) else { return build } // Dev servers are never cached.
+        guard !Self.isLocal(base.host!) else {
+            progress(.live("Dev servers always load live."))
+            return build
+        }
         let session = URLSession(configuration: .ephemeral, delegate: ShellDownloadDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (data, response) = try await session.data(for: URLRequest(url: base.appendingPathComponent("build-manifest.json"), cachePolicy: .reloadIgnoringLocalCacheData))
         guard let response = response as? HTTPURLResponse else { throw ShellError.message("No manifest response.") }
         // Existing deployments rewrite missing files to index.html; those remain live.
-        if response.statusCode == 404 || response.value(forHTTPHeaderField: "Content-Type")?.contains("text/html") == true { return build }
+        if response.statusCode == 404 || response.value(forHTTPHeaderField: "Content-Type")?.contains("text/html") == true {
+            progress(.live("This deployment has no build manifest, so it loads live and needs a network."))
+            return build
+        }
         guard response.statusCode == 200 else { throw ShellError.message("Manifest returned HTTP \(response.statusCode).") }
         let manifest = try JSONDecoder().decode(ShellManifest.self, from: data)
         guard !manifest.files.isEmpty, manifest.files.count < 2000,
@@ -124,6 +138,7 @@ final class TestShell {
               manifest.files.reduce(Int64(0), { $0 + Int64($1.size) }) < 200_000_000 else {
             throw ShellError.message("Invalid build manifest.")
         }
+        progress(.manifest(files: manifest.files.count, bytes: manifest.files.reduce(Int64(0), { $0 + Int64($1.size) })))
         let manager = FileManager.default
         let root = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("TestShell", isDirectory: true)
@@ -139,6 +154,7 @@ final class TestShell {
                 let target = folder.appendingPathComponent(file.path)
                 try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try bytes.write(to: target, options: .atomic)
+                progress(.file(path: file.path, size: file.size))
             }
         } catch {
             try? manager.removeItem(at: folder)
@@ -185,154 +201,11 @@ final class ShellDownloadDelegate: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// A native switcher that remains available even if the loaded web build cannot start.
-@available(iOS 17.0, *)
-final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, NetServiceDelegate {
-    private let browser = NetServiceBrowser()
-    private var services: [NetService] = []
-    private var discovered: [String: String] = [:]
-    var onSelect: (() -> Void)?
-    private var busy = false
-    private var loading: Task<Void, Never>?
-    private var rows: [ShellBuild] { TestShell.shared.builds }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        title = "Change Build"
-        navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .close, target: self, action: #selector(close))
-        navigationItem.rightBarButtonItems = [
-            UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(add)),
-            UIBarButtonItem(title: "Scan QR", style: .plain, target: self, action: #selector(scan))
-        ]
-        browser.delegate = self
-        browser.searchForServices(ofType: "_em-dev._tcp.", inDomain: "local.")
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        if isBeingDismissed || navigationController?.isBeingDismissed == true {
-            loading?.cancel()
-            browser.stop()
-            services.forEach { $0.stop() }
-        }
-    }
-
-    /// Resolves advertised dev servers while retaining their services for removal notifications.
-    func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
-        services.append(service)
-        service.delegate = self
-        service.resolve(withTimeout: 5)
-    }
-
-    func netServiceDidResolveAddress(_ sender: NetService) {
-        guard let host = sender.hostName, sender.port > 0 else { return }
-        discovered[sender.name] = "https://\(host.trimmingCharacters(in: CharacterSet(charactersIn: "."))):\(sender.port)"
-        tableView.reloadData()
-    }
-
-    func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
-        discovered.removeValue(forKey: service.name)
-        services.removeAll { $0 == service }
-        tableView.reloadData()
-    }
-
-    @objc private func scan() {
-        guard !busy else { return }
-        let scanner = ShellQRScanner()
-        scanner.onCode = { [weak self] code in self?.load(address: code) }
-        present(scanner, animated: true)
-    }
-
-    @objc private func close() {
-        loading?.cancel()
-        dismiss(animated: true)
-    }
-
-    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        section == 0 ? rows.count : discovered.count
-    }
-    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        section == 0 ? "Servers" : "Nearby dev servers"
-    }
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
-        if indexPath.section == 0 {
-            let build = rows[indexPath.row]
-            cell.textLabel?.text = build.address
-            cell.textLabel?.numberOfLines = 0
-            cell.detailTextLabel?.text = build.mode
-            cell.accessoryType = build.address == TestShell.shared.selected.address ? .checkmark : .none
-        } else {
-            let name = discovered.keys.sorted()[indexPath.row]
-            cell.textLabel?.text = name
-            cell.detailTextLabel?.text = discovered[name]
-        }
-        return cell
-    }
-
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        guard !busy else { return }
-        if indexPath.section == 0 {
-            let build = rows[indexPath.row]
-            // Previously downloaded files remain usable offline; live servers reload their published content.
-            if TestShell.shared.localFolder(build) != nil { activate(build) }
-            else { load(address: build.address) }
-        } else {
-            let name = discovered.keys.sorted()[indexPath.row]
-            load(address: discovered[name]!)
-        }
-    }
-
-    /// Accepts a server address; storage is selected automatically.
-    @objc private func add() {
-        guard !busy else { return }
-        let alert = UIAlertController(title: "Load build", message: "Enter an em build or dev server address.", preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = "https://…"; $0.keyboardType = .URL; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Load", style: .default) { [weak self] _ in
-            self?.load(address: alert.textFields?[0].text ?? "")
-        })
-        present(alert, animated: true)
-    }
-
-    /// Verifies a downloadable build before changing the active web view.
-    private func load(address: String) {
-        busy = true
-        title = "Loading build…"
-        loading = Task { @MainActor in
-            defer { busy = false; title = "Change Build" }
-            do {
-                let live = try TestShell.shared.live(address: address.trimmingCharacters(in: .whitespacesAndNewlines))
-                let build = try await TestShell.shared.mirror(live)
-                try Task.checkCancellation()
-                activate(build)
-            } catch {
-                if !Task.isCancelled { showError(error) }
-            }
-        }
-    }
-
-    /// Displays actionable native failures without discarding the current build.
-    private func showError(_ error: Error) {
-        let alert = UIAlertController(title: "Couldn’t load build", message: error.localizedDescription, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
-        present(alert, animated: true)
-    }
-
-    /// Dismisses before replacing the bridge so old native plugins can release their observers.
-    private func activate(_ build: ShellBuild) {
-        TestShell.shared.select(build)
-        let completion = onSelect
-        dismiss(animated: true) { completion?() }
-    }
-}
-
 /// Receives a startup signal without retaining the bridge view controller.
 final class ShellReadyHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame else { return }
-        TestShell.shared.confirmLaunch()
+        TestShell.shared.confirmLaunch(commit: message.body as? String)
     }
 }
 

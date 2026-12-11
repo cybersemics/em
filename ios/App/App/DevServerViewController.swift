@@ -41,37 +41,24 @@ class DevServerViewController: CAPBridgeViewController {
         return configuration
     }
 
-    /// Adds a native recovery control for simulator testing as well as home-screen quick actions.
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        if view.viewWithTag(9751) == nil {
-            let button = UIButton(type: .system)
-            button.tag = 9751
-            button.setTitle("Change Build", for: .normal)
-            button.setTitleColor(.systemBlue, for: .normal)
-            button.backgroundColor = .secondarySystemBackground
-            button.layer.cornerRadius = 12
-            button.translatesAutoresizingMaskIntoConstraints = false
-            button.addTarget(self, action: #selector(showBuildSwitcher), for: .touchUpInside)
-            view.addSubview(button)
-            NSLayoutConstraint.activate([
-                button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
-                button.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-                button.widthAnchor.constraint(equalToConstant: 120), button.heightAnchor.constraint(equalToConstant: 32)
-            ])
-        }
-    }
-
-    /// Replaces the entire bridge, since a WebKit data store cannot change in place.
-    @objc func showBuildSwitcher() {
+    /// Opens the switcher from the home-screen quick action; the app itself shows no build controls.
+    /// Selecting a build replaces the entire bridge, since a WebKit data store cannot change in place.
+    func showBuildSwitcher() {
         guard #available(iOS 17.0, *), presentedViewController == nil else { return }
+        // A sheet does not take first responder from the web view, so the keyboard of a thought being edited
+        // would stay up over the switcher, and comes back with the app from the home screen. Resigning it here is
+        // enough: WebKit does not raise the keyboard again while the sheet is up or after it closes.
+        view.endEditing(true)
         let switcher = ShellSwitcher(style: .insetGrouped)
         switcher.onSelect = { [weak self] in
             guard let window = self?.view.window else { return }
             self?.webView?.stopLoading()
             window.rootViewController = DevServerViewController()
         }
-        present(UINavigationController(rootViewController: switcher), animated: true)
+        let navigation = UINavigationController(rootViewController: switcher)
+        // Always dark, like em, whatever the system appearance. Pushed pages inherit it; ShellSwitcher sets it on what it presents.
+        navigation.overrideUserInterfaceStyle = .dark
+        present(navigation, animated: true)
     }
     #endif
 
@@ -82,7 +69,9 @@ class DevServerViewController: CAPBridgeViewController {
         configuration.userContentController.addUserScript(WKUserScript(source: """
             (() => {
                 const ready = () => document.querySelector('[data-app="em"]')?.children.length > 0;
-                const report = () => window.webkit.messageHandlers.shellReady.postMessage('ready');
+                // Reports the running commit, which em's build names in a meta tag, so the switcher can offer updates.
+                const report = () => window.webkit.messageHandlers.shellReady.postMessage(
+                    document.querySelector('meta[name="em-commit"]')?.content ?? '');
                 if (ready()) { report(); return; }
                 const observer = new MutationObserver(() => {
                     if (ready()) { observer.disconnect(); report(); }

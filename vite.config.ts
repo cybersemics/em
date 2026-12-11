@@ -62,6 +62,14 @@ function tunnelTokenGate(): Plugin {
   }
 }
 
+/** Vite plugin that names the build's commit in a `<meta name="em-commit">` tag, so a native test shell can read which commit is running (ios/App/App/ShellSwitcher.swift). */
+function commitMeta(): Plugin {
+  return {
+    name: 'em-commit-meta',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'em-commit', content: commitHash }, injectTo: 'head' }],
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
@@ -85,6 +93,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    commitMeta(),
     treecrdt({ outDir: 'public/wa-sqlite' }),
     // Do not run vite-plugin-checker during tests, as it will clear the test output.
     // The dev server is usually running anyway, and tsc is run in lint:tsc which is triggered prepush.
