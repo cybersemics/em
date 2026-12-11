@@ -14,7 +14,8 @@ it('the toolbar backdrop below the toolbar buttons is hit-testable', async () =>
     const { left, right, bottom } = backdrop.getBoundingClientRect()
     // the bottom row of the backdrop lies below the toolbar buttons, so nothing in the toolbar covers it
     const element = document.elementFromPoint((left + right) / 2, bottom - 1)
-    return element?.closest('[aria-label="toolbar"]') ? 'toolbar' : (element?.id ?? element?.tagName ?? null)
+    // compare against the backdrop itself, so a button or scroller that comes to cover this point fails the test
+    return element === backdrop ? 'toolbar-backdrop' : element?.id || element?.tagName || null
   })
-  expect(hit).toBe('toolbar')
+  expect(hit).toBe('toolbar-backdrop')
 })
