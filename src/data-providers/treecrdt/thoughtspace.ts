@@ -102,7 +102,6 @@ const getThoughtByIdFromClient = async (client: TreecrdtClient, id: ThoughtId): 
     parentId,
     childrenMap,
     ...(payload.archived !== undefined && { archived: payload.archived as Timestamp }),
-    ...(payload.importKey !== undefined && { importKey: payload.importKey }),
   }
 
   return thought
@@ -194,7 +193,6 @@ const updateThoughtsForClient = async (
       lastUpdated: thought.lastUpdated,
       updatedBy: thought.updatedBy,
       ...(thought.archived !== undefined && { archived: thought.archived }),
-      ...(thought.importKey !== undefined && { importKey: thought.importKey }),
     })
 
     const exists = (await client.tree.get(thoughtId)) !== undefined
