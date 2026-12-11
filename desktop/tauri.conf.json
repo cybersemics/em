@@ -19,7 +19,10 @@
         "minHeight": 480,
         "resizable": true,
         "fullscreen": false,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "titleBarStyle": "Transparent",
+        "theme": "Dark",
+        "backgroundColor": "#000000"
       }
     ],
     "security": {
