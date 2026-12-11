@@ -357,6 +357,9 @@ const globalCss = defineGlobalStyles({
     border: 'solid 1px {colors.inputBorder}',
     outline: '0 none',
   },
+  /** The matches of the find bar (see FindBar), painted with the CSS Custom Highlight API. */
+  '::highlight(find-match)': { backgroundColor: 'yellow', color: 'black' },
+  '::highlight(find-match-current)': { backgroundColor: 'orange', color: 'black' },
   /** Aligns checkbox and label vertically. */
   "input[type='checkbox']": {
     verticalAlign: 'middle',
@@ -533,6 +536,10 @@ export default defineConfig({
             // The help genie flies over everything, including the Command Universe dialog it is let out from. Its
             // canvas ignores pointer events, so it never blocks what is beneath it.
             'helpGenie',
+            // Mobile Safari only: the strips along the left and right edges that disable swipe navigation sit above
+            // everything that takes touches, since a swipe from an edge must land on one wherever it starts. See
+            // MultiGesture.
+            'swipeNavigationEdge',
             // Above dialogs so the pinned command stays visible over the Mobile Command Universe. See docs/learning.md.
             'pinnedCommandExpanded',
             // Keep the menu above the trace without raising generic popups above dialogs.
