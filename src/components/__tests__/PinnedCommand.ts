@@ -3,22 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { toggleCommandUniverseActionCreator as toggleCommandUniverse } from '../../actions/toggleCommandUniverse'
 import store from '../../stores/app'
+import viewportStore from '../../stores/viewportStore'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
-import useViewportForSuite from '../../test-helpers/useViewportForSuite'
-import durations from '../../util/durations'
 
 // These tests cover pinning, not elapsed motion time. Use real Motion with zero-duration settings.
 vi.mock('../CommandUniverse/commandUniverseMotion', () => ({ default: { duration: 0, ease: 'linear' } }))
 
-const originalDurationMode = durations.get('fast') === 0
-beforeEach(() => durations.setInTest(true))
 beforeEach(createTestApp)
-useViewportForSuite({ width: 320 })
+beforeEach(() => act(() => viewportStore.update({ innerWidth: 320 })))
 afterEach(async () => {
   // Motion schedules cleanup on its shared frame loop. Unmount before flushing/resetting the fake clock.
   cleanup()
   await cleanupTestApp()
-  durations.setInTest(originalDurationMode)
 })
 
 it('show the pinned command in the corner widget after pressing Pin Command on its detail page', async () => {

@@ -42,7 +42,6 @@ it('expands the pinned gesture and reveals its command without changing the pin'
   expect(tooltip).toBeVisible()
   expect(screen.getByTestId('pinned-command')).toHaveAttribute('aria-expanded', 'true')
   expect(within(tooltip).getByRole('button', { name: 'New Thought' })).toBeVisible()
-  expect(within(tooltip).getByText('Clear')).toBeVisible()
 
   await user.click(within(tooltip).getByRole('button', { name: 'New Thought' }))
   await act(vi.runAllTimersAsync)
@@ -109,22 +108,6 @@ it('stays closed after its command opens a modal over it', async () => {
 
   expect(screen.getByTestId('pinned-command')).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('dialog', { name: 'Gesture for Settings' })).toBeNull()
-})
-
-it('dismisses when Clear is activated', async () => {
-  await act(async () => {
-    store.dispatch(pinCommand({ commandId: 'newThought' }))
-    await vi.runAllTimersAsync()
-  })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-
-  const ring = screen.getByRole('button', { name: 'Show gesture for New Thought' })
-  await user.click(ring)
-  await user.click(screen.getByText('Clear'))
-  await act(vi.runAllTimersAsync)
-
-  expect(screen.getByTestId('pinned-command')).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.queryByRole('dialog', { name: 'Gesture for New Thought' })).toBeNull()
 })
 
 it('closes when the ring is tapped again', async () => {

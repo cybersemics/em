@@ -5,6 +5,7 @@ import { css } from '../../../styled-system/css'
 import Command from '../../@types/Command'
 import State from '../../@types/State'
 import { alertActionCreator as alert } from '../../actions/alert'
+import { alertCommandBlockersActionCreator as alertCommandBlockers } from '../../actions/alertCommandBlockers'
 import { commandUniverseBackActionCreator as commandUniverseBack } from '../../actions/commandUniverseBack'
 import { commandUniverseNavigateActionCreator as commandUniverseNavigate } from '../../actions/commandUniverseNavigate'
 import { toggleCommandUniverseActionCreator } from '../../actions/toggleCommandUniverse'
@@ -12,7 +13,7 @@ import { executeCommandWithMulticursor } from '../../commands'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useCommandList from '../../hooks/useCommandList'
 import commandUniverseSearchSortStore from '../../stores/commandUniverseSearchSortStore'
-import storageModel from '../../stores/storageModel'
+import addRecentCommand from '../../util/addRecentCommand'
 import CommandUniverseGrid from '../CommandUniverseGrid'
 import CommandUniverseList from '../CommandUniverseList'
 import CommandUniverseSearch from '../CommandUniverseSearch'
@@ -55,14 +56,16 @@ const CommandUniverseCommandPage = ({
   const activate = (command: Command) => {
     dispatch((dispatch, getState) => {
       if (!isExecutable(getState(), command)) {
-        dispatch(alert(`${command.label} isn't available right now`))
+        // A command that the selected thoughts or the cursor thought block is refused with an alert naming them. Close the
+        // Command Universe so that the alert and the thoughts it refers to can be seen.
+        if (dispatch(alertCommandBlockers(command))) dispatch(toggleCommandUniverseActionCreator({ value: false }))
+        else dispatch(alert(`${command.label} isn't available right now`))
         return
       }
       onBeforeExecute?.()
       dispatch(toggleCommandUniverseActionCreator({ value: false }))
       executeCommandWithMulticursor(command, { store: commandStore, type: 'commandUniverse' })
-      const recent = storageModel.get('recentCommands')
-      storageModel.set('recentCommands', [command.id, ...recent.filter(id => id !== command.id)].slice(0, 5))
+      addRecentCommand(command.id)
     })
   }
 

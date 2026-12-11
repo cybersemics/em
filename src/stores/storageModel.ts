@@ -72,7 +72,7 @@ const storageModel = storage.model({
     },
     encode: (value: LearningState) => JSON.stringify(value),
   },
-  // recent commands, listed by the Command Universe's Recently used sort and the gesture menu
+  // recent commands, listed by the Command Universe's Recently used sort and the gesture menu, written through addRecentCommand
   recentCommands: {
     default: [] as CommandId[],
   },

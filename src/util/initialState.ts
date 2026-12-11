@@ -156,6 +156,7 @@ const initialState = (created: Timestamp = timestamp()) => {
     showUndoSlider: false,
     showCommandUniverse: false,
     showGestureMenu: false,
+    showFindBar: false,
     remoteSearch: false,
     searchContexts: null,
     showHiddenThoughts: false,
