@@ -7,6 +7,7 @@ import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForThoughtspaceIdle from '../helpers/waitForThoughtspaceIdle'
 import { usePersistentTreecrdtStorage } from '../setup'
 
 vi.setConfig({ testTimeout: 60000 })
@@ -29,6 +30,8 @@ it('resumes an interrupted paste after a refresh', async () => {
   await clickThought('x')
   await press('Enter')
   await waitForEditable('')
+  // The refresh drops writes still in flight, so save the starting thoughts before the import.
+  await waitForThoughtspaceIdle()
 
   // Refresh partway through the children of a, once a and t1 to t7 are imported, so that the import resumes the rest of
   // them into the a it imported before the refresh.
