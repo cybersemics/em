@@ -553,6 +553,7 @@ export default defineConfig({
             'notification',
             'cloneDroppedThought',
             'hoverArrow',
+            'formattingBar',
             'gestureContentBlur',
             'hamburgerMenu',
             'sidebar',
