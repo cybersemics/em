@@ -116,3 +116,35 @@ it('wraps a note that contains a url rather than truncating it', async () => {
   expect(height).toBeGreaterThan(lineHeight * 1.5)
   expect(overflows).toBe(false)
 })
+
+// https://github.com/cybersemics/em/issues/5491
+// The thought annotation is drawn over the note when it has a style annotation, and always on iOS Safari for the faux caret.
+it('leaves the same space after a note with a thought annotation as after one without', async () => {
+  await paste(`
+    - a
+      - =note
+        - Plain note
+    - b
+      - =note
+        - Highlighted note
+          - =styleAnnotation
+            - backgroundColor
+              - rgb(0, 0, 255)
+    - c
+  `)
+  await clickThought('c')
+
+  const { afterPlain, afterHighlighted } = await page.evaluate(() => {
+    /** Returns the bounding rect of the editable with the given text. */
+    const rect = (text: string) =>
+      Array.from(document.querySelectorAll('[data-editable]'))
+        .find(el => (el as HTMLElement).innerText === text)!
+        .getBoundingClientRect()
+    return {
+      afterPlain: rect('b').top - rect('Plain note').bottom,
+      afterHighlighted: rect('c').top - rect('Highlighted note').bottom,
+    }
+  })
+
+  expect(afterHighlighted).toBeCloseTo(afterPlain, 0)
+})

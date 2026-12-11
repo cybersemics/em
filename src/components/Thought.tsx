@@ -709,6 +709,18 @@ const ThoughtContainer = ({
                       paddingTop: 0,
                       wordBreak: 'normal',
                     },
+                    // The thought annotation lays out a copy of the text over the editable, for the faux caret on iOS
+                    // Safari and for a style annotation, so it takes the editable's spacing. Otherwise it keeps the vertical
+                    // spacing of a thought's text, and since VirtualThought measures the taller of the two, the row is 7px
+                    // too tall.
+                    '& [aria-label="thought-annotation"] > div': {
+                      marginBottom: 0,
+                      marginLeft: 0,
+                      marginRight: 0,
+                      marginTop: 0,
+                      paddingBottom: 0,
+                      paddingTop: 0,
+                    },
                   }),
                 ),
               }
