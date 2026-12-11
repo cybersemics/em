@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Default capabilities for the main em window.",
   "windows": ["main"],
-  "permissions": ["core:default", "opener:default"]
+  "permissions": [
+    "core:default",
+    "core:webview:allow-set-webview-background-color",
+    "core:window:allow-set-background-color",
+    "core:window:allow-set-theme",
+    "opener:default"
+  ]
 }

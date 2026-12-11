@@ -19,11 +19,9 @@ import SimplePath from './SimplePath'
 import StorageCache from './StorageCache'
 import ThoughtId from './ThoughtId'
 import ThoughtIndices from './ThoughtIndices'
-import Timestamp from './Timestamp'
 import Tip from './TipId'
 
 interface State {
-  absoluteContextTime?: Timestamp
   /** A dismissable informational popup. See actions/alert.ts and components/Alert.tsx. */
   alert?: Alert | null
   archived?: boolean
@@ -40,6 +38,7 @@ interface State {
    * See: /actions/cursorCleared.
    */
   cursorCleared: boolean
+  /** The cursor when the absolute context was entered, restored when it is left. See toggleAbsoluteContext. */
   cursorBeforeQuickAdd: Path | null
   cursorBeforeSearch: Path | null
   cursorHistory: Path[]
@@ -148,6 +147,7 @@ interface State {
   /** Redo history. Contains diffs that can be applied to State to restore actions that were reverted with undo. State.redoPatches[0] is the oldest action that was undone. */
   redoPatches: Patch[]
   remoteSearch: boolean
+  /** The root of the thoughts that are rendered: [HOME_TOKEN], or [ABSOLUTE_TOKEN] in the absolute context (Quick Add). */
   rootContext: Context
   search: string | null
   searchContexts: Index<Context> | null
@@ -170,6 +170,8 @@ interface State {
   showHiddenThoughts: boolean
   showSortPicker: boolean
   showCommandCenter: boolean
+  /** Whether the find bar is open. Desktop only (see FindBar). */
+  showFindBar: boolean
   /**
    * The currently shown modal dialog box.
    * Initialized to the welcome modal, unless already completed.
