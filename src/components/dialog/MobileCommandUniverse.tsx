@@ -30,7 +30,6 @@ import CommandUniverseSortButton from '../CommandUniverseSortButton'
 import Kbd from '../Kbd'
 import ScaleFadeTransition from '../ScaleFadeTransition'
 import Dialog from './Dialog'
-import DialogFooter from './DialogFooter'
 import DialogGlass from './DialogGlass'
 
 /** Returns true if the command can be executed in the current state. */
@@ -267,11 +266,7 @@ const CommandUniverseSession = ({
         </DialogGlass>
         {isDesktop && <SelectionGlow row={focusedRow} isActive={isOpen && isCommandsPage} />}
       </div>
-      {isDesktop && (
-        <DialogFooter>
-          <CommandUniverseFooter />
-        </DialogFooter>
-      )}
+      {isDesktop && <CommandUniverseFooter />}
     </Dialog>
   )
 }

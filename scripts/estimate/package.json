@@ -14,11 +14,11 @@
   },
   "dependencies": {
     "dotenv": "^18.0.5",
-    "openai": "^7.25.0",
+    "openai": "^7.68.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.1",
     "typescript": "7.0.2"
   }
 }
