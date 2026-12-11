@@ -2,7 +2,9 @@ import { KnownDevices } from 'puppeteer'
 import clearThoughtCommand from '../../../commands/clearThought'
 import noteCommand from '../../../commands/note'
 import openCommandCenterCommand from '../../../commands/openCommandCenter'
+import selectBetweenCommand from '../../../commands/selectBetween'
 import click from '../helpers/click'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import clickToolbar from '../helpers/clickToolbar'
 import closeKeyboard from '../helpers/closeKeyboard'
@@ -261,5 +263,30 @@ describe('command center', () => {
     )
     expect(caret).toBeNull()
     expect(await page.$$('[aria-label="bullet"][data-highlighted="true"]')).toHaveLength(1)
+  })
+
+  // https://github.com/cybersemics/em/issues/6413
+  it('dismisses the keyboard when Select Between opens it from a note', async () => {
+    await paste(`
+      - a
+        - =note
+          - Lorem ipsum dolor sit amet
+      - b
+      - c
+    `)
+    await clickNote('Lorem ipsum dolor sit amet')
+    await waitForNoteFocus()
+
+    await gesture(selectBetweenCommand)
+    await waitForCommandCenterOpen()
+    await waitForBrowserSettled()
+
+    // the caret leaves the note so that the keyboard closes, as it does when Select All is drawn from the same note
+    const caret = await page.evaluate(() =>
+      document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable
+        ? document.activeElement.getAttribute('aria-label')
+        : null,
+    )
+    expect(caret).toBeNull()
   })
 })
