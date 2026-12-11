@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The shell build type's additions to the main manifest. See "Local Capacitor test shell" in docs/testing.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Dev servers may be served over HTTP; the shell's allow-list accepts plain HTTP only for local hosts. -->
+    <application android:usesCleartextTraffic="true">
+        <!-- ShellActivity extends MainActivity and takes its place as the launcher activity. -->
+        <activity android:name="com.emtheapp.em.MainActivity" tools:node="remove" />
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:name="com.emtheapp.em.shell.ShellActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/ShellLaunchTheme"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="com.emtheapp.em.shell.ShellSwitcherActivity"
+            android:label="Change Build"
+            android:theme="@style/ShellTheme"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false" />
+        <activity
+            android:name="com.emtheapp.em.shell.TestShell$RestartActivity"
+            android:process=":shellrestart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false" />
+    </application>
+</manifest>

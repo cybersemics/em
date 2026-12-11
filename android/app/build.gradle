@@ -22,6 +22,20 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // A separate app that switches between em builds, built by scripts/build-test-shell-android.sh.
+        // Only this build type compiles src/shell. See "Local Capacitor test shell" in docs/testing.md.
+        shell {
+            initWith debug
+            applicationIdSuffix '.testshell'
+            matchingFallbacks = ['debug']
+        }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('shell')) { variantBuilder ->
+        // The shell gives each build its own WebView data directory, which Android supports from API 28.
+        variantBuilder.minSdk = 28
     }
 }
 
@@ -37,6 +51,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    shellImplementation "androidx.webkit:webkit:$androidxWebkitVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
