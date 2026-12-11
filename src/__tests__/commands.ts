@@ -385,6 +385,51 @@ describe('handleGestureEnd alert', () => {
 
     expect(store.getState().alert).toBe(null)
   })
+
+  it('do not dismiss the alert of a previous command on a cancelled gesture', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    // Archive
+    handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+    expect(store.getState().alert?.value).toBe('Deleted b')
+
+    // a gesture that matches no command
+    handleGestureEnd({ sequence: 'ululul', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert?.value).toBe('Deleted b')
+  })
+
+  it('dismiss the gesture label of a previous command on a cancelled gesture', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+        `,
+      }),
+      setCursor(['a']),
+    ])
+
+    // New Thought
+    handleGestureEnd({ sequence: 'rd', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+    expect(store.getState().alert?.value).toBe('New Thought')
+
+    // a gesture that matches no command
+    handleGestureEnd({ sequence: 'ululul', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert).toBe(null)
+  })
 })
 
 // Each pair below depends on its order: the first test leaves module state behind in commands.ts, and the second checks

@@ -988,14 +988,13 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
       }
 
       // Do not clear the label shown above, nor the alert that the command raised in its place
+      // Clear only a gesture label left by a previous gesture. Any other alert stays up until it times out or is
+      // dismissed. (#6516)
       if (
         !showLabel &&
-        // Clear alert if gesture is cancelled (no command)
-        (!command ||
-          // On back/forward, and on any command in experience mode, clear only a gesture label left by a previous
-          // gesture. Any other alert stays up until it times out or is dismissed. (#6516)
-          ((command.id === 'cursorForward' || command.id === 'cursorBack' || experienceMode) &&
-            alertType === AlertType.GestureHint))
+        alertType === AlertType.GestureHint &&
+        // gesture cancelled (no command), back/forward, or any command in experience mode
+        (!command || command.id === 'cursorForward' || command.id === 'cursorBack' || experienceMode)
       ) {
         dispatch(alert(null))
       }
