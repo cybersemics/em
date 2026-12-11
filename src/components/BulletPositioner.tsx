@@ -20,6 +20,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isContextViewActive from '../selectors/isContextViewActive'
 import isMulticursorPath from '../selectors/isMulticursorPath'
 import isPinned from '../selectors/isPinned'
+import touchStore from '../stores/touchStore'
 import dndRef from '../util/dndRef'
 import fastClick from '../util/fastClick'
 import getBulletWidth from '../util/getBulletWidth'
@@ -145,6 +146,15 @@ const BulletPositioner = forwardRef<SVGSVGElement, PropsWithChildren<BulletPosit
         // useLongPress stop is activated in onMouseUp but is delayed to ensure that dragHold is still true here
         // stopping propagation from useLongPress was not working either due to bubbling order or mismatched event type
         if (dragHold) return
+
+        // The click of a completed long press can also arrive after the long press has ended, so check the suppression
+        // flag that the long press release sets (see useDragHold). Stop propagation as well, since by then
+        // state.longPress is Inactive and Content would treat the click as a click on empty space and close the
+        // dropdowns, ending the multiselect that the long press just started.
+        if (touchStore.getState().suppressCursorAfterTouch) {
+          e.stopPropagation()
+          return
+        }
 
         // short circuit if toggling multiselect
         // Shift + Click selects the thoughts in between, and Cmd/Ctrl + Click toggles the clicked thought (see Thought)
