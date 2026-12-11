@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "quick-add",
+  "description": "Capabilities for the Global Quick Add box, which only listens for being shown (see desktop/src/quick_add.rs).",
+  "windows": ["quick-add"],
+  "permissions": ["core:event:default"]
+}

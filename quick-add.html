@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The Global Quick Add box of the desktop app, a page of its own that renders only the box (see
+      src/components/GlobalQuickAddBox.tsx and desktop/src/quick_add.rs). The box is always dark, like em's dialogs. -->
+    <link href="/fonts/RadioCanadaBig/radio-canada-big.css" rel="stylesheet" />
+    <!-- The window is exactly the size of the box, so the page has nothing to scroll. The default body margin would
+      otherwise make it scroll vertically. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+    </style>
+    <title>Quick Add</title>
+  </head>
+  <body data-color-mode="dark">
+    <div id="root"></div>
+    <script type="module" src="/src/globalQuickAddBox.tsx"></script>
+  </body>
+</html>

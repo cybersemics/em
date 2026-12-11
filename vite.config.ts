@@ -72,6 +72,15 @@ export default defineConfig({
   },
   build: {
     outDir: 'build',
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        // The desktop app's Global Quick Add box, a page of its own so that it loads none of the em interface (see
+        // desktop/src/quick_add.rs). Only the desktop build has it: the Tauri CLI sets TAURI_ENV_PLATFORM for the
+        // build it runs, and the page does nothing outside the desktop app.
+        ...(process.env.TAURI_ENV_PLATFORM ? { quickAdd: path.resolve(__dirname, 'quick-add.html') } : null),
+      },
+    },
   },
   worker: {
     format: 'es',
