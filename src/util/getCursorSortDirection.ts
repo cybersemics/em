@@ -1,15 +1,16 @@
 import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
-import { HOME_TOKEN } from '../constants'
+import getRootPath from '../selectors/getRootPath'
 import getSortPreference from '../selectors/getSortPreference'
+import head from './head'
 
 /** Retrieves the parent ID from the state's cursor. */
 const getParentIdFromCursor = (state: State): ThoughtId | null => {
   const cursor = state.cursor
 
   if (!cursor || cursor.length < 2) {
-    // No cursor or cursor has less than 2 items (no parent)
-    return HOME_TOKEN
+    // No cursor or cursor has less than 2 items (no parent), so the parent is the root
+    return head(getRootPath(state))
   }
 
   // Return the parent ID, which is the second last item in the cursor

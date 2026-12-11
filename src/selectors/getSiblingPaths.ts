@@ -1,10 +1,10 @@
 import Path from '../@types/Path'
 import State from '../@types/State'
-import { HOME_PATH, HOME_TOKEN } from '../constants'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import { getChildrenSorted } from './getChildren'
 import getContextsSortedAndRanked from './getContextsSortedAndRanked'
+import getRootPath from './getRootPath'
 import getThoughtById from './getThoughtById'
 import isContextViewActive from './isContextViewActive'
 import rootedParentOf from './rootedParentOf'
@@ -12,7 +12,7 @@ import simplifyPath from './simplifyPath'
 
 /** Gets all sibling paths at the given path's visual level, including context-view boundaries. */
 const getSiblingPaths = (state: State, path: Path | null = state.cursor): Path[] => {
-  const parentPath = path ? rootedParentOf(state, path) : HOME_PATH
+  const parentPath = path ? rootedParentOf(state, path) : getRootPath(state)
 
   if (path && isContextViewActive(state, parentPath)) {
     const contextViewThought = getThoughtById(state, head(parentPath))
@@ -25,7 +25,7 @@ const getSiblingPaths = (state: State, path: Path | null = state.cursor): Path[]
       : []
   }
 
-  const parentId = path ? head(simplifyPath(state, parentPath)) : HOME_TOKEN
+  const parentId = path ? head(simplifyPath(state, parentPath)) : head(getRootPath(state))
   return getChildrenSorted(state, parentId).map(child => appendToPath(parentPath, child.id))
 }
 
