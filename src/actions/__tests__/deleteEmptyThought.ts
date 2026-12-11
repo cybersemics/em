@@ -16,6 +16,7 @@ import newSubthought from '../newSubthought'
 import newThought from '../newThought'
 import splitThought from '../splitThought'
 import toggleContextView from '../toggleContextView'
+import toggleHiddenThoughts from '../toggleHiddenThoughts'
 
 describe('normal view', () => {
   it('delete empty thought', () => {
@@ -95,6 +96,57 @@ describe('normal view', () => {
     - =a
     - =c
     - b`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6519
+  it('archive the hidden children of an empty thought while hidden thoughts are shown', () => {
+    const steps = [
+      importText({
+        text: `
+        -
+          - =note
+            - b`,
+      }),
+      setCursor(['']),
+      toggleHiddenThoughts,
+      deleteEmptyThought,
+    ]
+
+    const stateNew = reducerFlow(steps)(initialState())
+
+    const exported = exportContext(stateNew, [HOME_TOKEN], 'text/plain')
+
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - =archive
+    - =note
+      - b`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6519
+  it('archive the hidden children of an empty thought rather than merging it into its previous sibling while hidden thoughts are shown', () => {
+    const steps = [
+      importText({
+        text: `
+        - x
+        -
+          - =note
+            - b`,
+      }),
+      setCursor(['']),
+      toggleHiddenThoughts,
+      deleteEmptyThought,
+    ]
+
+    const stateNew = reducerFlow(steps)(initialState())
+
+    const exported = exportContext(stateNew, [HOME_TOKEN], 'text/plain')
+
+    // A meta attribute created while hidden thoughts are shown goes above the visible thoughts (getPrevRank).
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - =archive
+    - =note
+      - b
+  - x`)
   })
 
   // https://github.com/cybersemics/em/issues/3491
