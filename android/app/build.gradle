@@ -23,10 +23,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
         // A separate app that switches between em builds, built by scripts/build-test-shell-android.sh.
-        // Only this build type compiles src/shell. See "Local Capacitor test shell" in docs/testing.md.
+        // Only this build type compiles src/shell. See docs/capacitor.md.
         shell {
             initWith debug
-            applicationIdSuffix '.testshell'
             matchingFallbacks = ['debug']
         }
     }

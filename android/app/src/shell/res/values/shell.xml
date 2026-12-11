@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">em Test Shell</string>
-    <string name="title_activity_main">em Test Shell</string>
+    <string name="app_name">em</string>
+    <string name="title_activity_main">em</string>
 
     <!-- The shell's launch window, black rather than em's light system splash, which also shows while switching builds. -->
     <style name="ShellLaunchTheme" parent="AppTheme.NoActionBarLaunch">
