@@ -921,11 +921,15 @@ Increase the font size. Bigger is better!
 
 <kbd>Command + =</kbd> (desktop app only)
 
+Every change of the font size, from either command, the footer's font size buttons, or Settings, shows a "Font size" alert ([`Footer`](../src/components/Footer.tsx)). While the thoughts are laid out at the new size, the page scrolls with the cursor, so that the cursor stays where it is on the screen ([#6273](https://github.com/cybersemics/em/issues/6273), [#6274](https://github.com/cybersemics/em/issues/6274)). A change from the footer's own font size buttons scrolls with the footer instead, which keeps the buttons under the pointer as the thoughts above them grow or shrink ([#1152](https://github.com/cybersemics/em/issues/1152)). See [layout-rendering.md → `useFontSizeAnchor`](layout-rendering.md#usefontsizeanchor-font-size-changes).
+
 ### Decrease Font Size
 
 Decrease the font size. Get your reading glasses.
 
 <kbd>Command + -</kbd> (desktop app only)
+
+It shows the same alert and scrolls the same way as [Increase Font Size](#increase-font-size).
 
 In a browser tab, Command/Ctrl + = and Command/Ctrl + - are left to the browser's zoom, so the two shortcuts are bound only when `isTauri()` is true. Like browser zoom, both commands also run while a modal is open (`allowExecuteFromModal`), so a size can be tried from Settings, whose Font Size input shows the size from the state as it changes.
 
