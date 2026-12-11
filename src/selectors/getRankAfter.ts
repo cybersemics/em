@@ -1,9 +1,9 @@
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
-import { HOME_TOKEN } from '../constants'
 import { getChildrenRanked } from '../selectors/getChildren'
 import equalThoughtValue from '../util/equalThoughtValue'
 import head from '../util/head'
+import isRoot from '../util/isRoot'
 import getThoughtById from './getThoughtById'
 import rootedParentOf from './rootedParentOf'
 
@@ -20,9 +20,9 @@ const getRankAfter = (state: State, simplePath: SimplePath) => {
   if (children.length === 0) {
     return 0
   }
-  // if there is no value, it means nothing is selected
+  // if there is no value, or the path is a root, it means nothing is selected
   // get rank after the last child
-  else if (value === undefined || value === HOME_TOKEN) {
+  else if (value === undefined || isRoot(simplePath)) {
     // guard against NaN/undefined
     return (children[children.length - 1].rank || 0) + 1
   }

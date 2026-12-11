@@ -6,9 +6,9 @@ import { token } from '../../styled-system/tokens'
 import Command from '../@types/Command'
 import CommandId from '../@types/CommandId'
 import Key from '../@types/Key'
+import { alertCommandBlockersActionCreator as alertCommandBlockers } from '../actions/alertCommandBlockers'
 import { desktopCommandUniverseActionCreator as desktopCommandUniverse } from '../actions/desktopCommandUniverse'
-import { hashCommand, hashKeyDown } from '../commands'
-import { executeCommandWithMulticursor } from '../commands'
+import { executeCommandWithMulticursor, hashCommand, hashKeyDown } from '../commands'
 import openDesktopCommandUniverseCommand from '../commands/openDesktopCommandUniverse'
 import useCommandUniverseSelection from '../hooks/useCommandUniverseSelection'
 import useFilteredCommands from '../hooks/useFilteredCommands'
@@ -130,12 +130,13 @@ const DesktopCommandUniverse: FC<{
     (e: React.MouseEvent<Element, MouseEvent> | KeyboardEvent, command: Command) => {
       e.stopPropagation()
       e.preventDefault()
-      if (
-        unmounted.current ||
-        (command.canExecute && !command.canExecute(store.getState())) ||
-        (store.getState().showModal && !command.allowExecuteFromModal)
-      )
+      if (unmounted.current || (store.getState().showModal && !command.allowExecuteFromModal)) return
+      if (command.canExecute && !command.canExecute(store.getState())) {
+        // A command that the selected thoughts or the cursor thought block is refused with an alert naming them. Close the
+        // Command Universe so that the alert and the thoughts it refers to can be seen.
+        if (dispatch(alertCommandBlockers(command))) dispatch(desktopCommandUniverse())
         return
+      }
       const commandsNew = [command.id, ...recentCommands].slice(0, MAX_RECENT_COMMANDS)
       restoreSelection()
       dispatch(desktopCommandUniverse())
