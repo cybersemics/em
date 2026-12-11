@@ -1,5 +1,6 @@
 import { isCapacitor, isIOS, isSafari, isTouch } from '../browser'
 import { PREVENT_AUTOSCROLL_TIMEOUT, isPreventAutoscrollInProgress } from '../device/preventAutoscroll'
+import testFlags from '../e2e/testFlags'
 import viewportStore from '../stores/viewportStore'
 import debugLog from '../util/debugLog'
 import getVisibleBounds from './getVisibleBounds'
@@ -87,7 +88,7 @@ const scrollIntoViewIfNeeded = (y: number, height: number) => {
 
   window.scrollTo({
     top,
-    behavior: navigator.webdriver ? 'instant' : behavior,
+    behavior: !testFlags.animationEnabled ? 'instant' : behavior,
   })
 }
 
