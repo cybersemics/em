@@ -1,6 +1,7 @@
 import { AnimationPlaybackControls, animate } from 'motion/react'
 import { RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { hasElasticOverscroll, isAndroid } from '../browser'
+import { TOUCH_SLOP } from '../constants'
 
 // The observed UIScrollView rubber-band curve, with distance normalized by viewport height.
 // https://holko.pl/2014/07/06/inertia-bouncing-rubber-banding-uikit-dynamics/
@@ -15,8 +16,6 @@ const DECELERATION_TIME_CONSTANT = -1 / Math.log(0.998)
 const LAYOUT_TREE_ELASTIC_OFFSET = '--layout-tree-elastic-offset'
 const LAYOUT_TREE_SCROLL_REMAINDER = '--layout-tree-scroll-remainder'
 const TOUCH_VELOCITY_WINDOW = 80
-// Minimum CSS pixels of recent finger travel needed to start momentum.
-const MIN_INERTIA_DISTANCE = 5
 
 interface TouchSample {
   /** The finger's viewport coordinate. */
@@ -474,7 +473,7 @@ const useClampScroll = ({
         setScrollPosition(clampedScrollY)
         // Lifting a settled finger can produce a tiny, fast movement in touchmove or touchend.
         // Its fitted velocity must not turn that release jitter into a new coast.
-        if (recentTouches.length < 2 || Math.abs(recentTouches[0].y - lastTouch.y) < MIN_INERTIA_DISTANCE) {
+        if (recentTouches.length < 2 || Math.abs(recentTouches[0].y - lastTouch.y) < TOUCH_SLOP) {
           momentumInProgress.current = false
           return
         }

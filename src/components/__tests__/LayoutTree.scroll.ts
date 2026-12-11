@@ -285,6 +285,19 @@ it.each([
     maximumTravel: 1,
   },
   {
+    description: 'holds the release position when the finger slows and shifts back slightly at lift',
+    moves: [
+      { y: 260, time: 20, delivered: 20 },
+      { y: 250, time: 40, delivered: 40 },
+      { y: 249, time: 60, delivered: 60 },
+      { y: 255, time: 76, delivered: 76 },
+    ],
+    releaseTime: 80,
+    releaseDelivered: 80,
+    minimumTravel: -1,
+    maximumTravel: 1,
+  },
+  {
     description: 'follows the latest direction when a fast drag reverses before release',
     moves: [
       { y: 260, time: 20, delivered: 20 },
