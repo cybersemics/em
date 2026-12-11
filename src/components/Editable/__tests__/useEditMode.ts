@@ -53,7 +53,6 @@ it('opens the virtual keyboard when Clear Thought activates edit mode', async ()
         isEditing: true,
         path: store.getState().cursor!,
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
