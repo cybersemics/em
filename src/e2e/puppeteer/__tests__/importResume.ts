@@ -1,6 +1,7 @@
 import clickThought from '../helpers/clickThought'
 import exportThoughts from '../helpers/exportThoughts'
 import paste from '../helpers/paste'
+import pauseImportAfter from '../helpers/pauseImportAfter'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
 import setClipboard from '../helpers/setClipboard'
@@ -29,10 +30,12 @@ it('resumes an interrupted paste after a refresh', async () => {
   await press('Enter')
   await waitForEditable('')
 
+  // Refresh partway through the children of a, once a and t1 to t7 are imported, so that the import resumes the rest of
+  // them into the a it imported before the refresh.
+  const paused = await pauseImportAfter(8)
   await setClipboard({ text: `- a\n${outline(children, 1)}\n${outline(siblings)}` })
   await press('Insert', { shift: true })
-  // refresh partway through the children of a, so that the import resumes them into the a it imported before the refresh
-  await waitForEditable('t7', { timeout: 20000 })
+  await paused()
 
   // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
   await refresh({ immediate: true })
