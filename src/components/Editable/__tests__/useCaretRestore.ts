@@ -58,7 +58,6 @@ const mountEditMode = (editable: HTMLElement) =>
         isEditing: true,
         path: store.getState().cursor!,
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )

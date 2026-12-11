@@ -12,7 +12,7 @@ import { executeCommandWithMulticursor } from '../../commands'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useCommandList from '../../hooks/useCommandList'
 import commandUniverseSearchSortStore from '../../stores/commandUniverseSearchSortStore'
-import storageModel from '../../stores/storageModel'
+import addRecentCommand from '../../util/addRecentCommand'
 import CommandUniverseGrid from '../CommandUniverseGrid'
 import CommandUniverseList from '../CommandUniverseList'
 import CommandUniverseSearch from '../CommandUniverseSearch'
@@ -61,8 +61,7 @@ const CommandUniverseCommandPage = ({
       onBeforeExecute?.()
       dispatch(toggleMobileCommandUniverseActionCreator({ value: false }))
       executeCommandWithMulticursor(command, { store: commandStore, type: 'commandUniverse' })
-      const recent = storageModel.get('recentCommands')
-      storageModel.set('recentCommands', [command.id, ...recent.filter(id => id !== command.id)].slice(0, 5))
+      addRecentCommand(command.id)
     })
   }
 
