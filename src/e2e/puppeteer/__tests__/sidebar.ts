@@ -1,6 +1,7 @@
 import path from 'path'
 import configureSnapshots from '../configureSnapshots'
 import click from '../helpers/click'
+import clickThought from '../helpers/clickThought'
 import clickToolbar from '../helpers/clickToolbar'
 import hideVisibility from '../helpers/hideVisibility'
 import keyboard from '../helpers/keyboard'
@@ -97,7 +98,9 @@ describe('sidebar', () => {
 
   // https://github.com/cybersemics/em/issues/6232
   it('shows no scrollbar when the favorites fit', async () => {
-    await newThought('classroom')
+    // Arrange without typing. Typing triggers distraction-free typing, which unmounts the toolbar out from under the click.
+    await paste('classroom')
+    await clickThought('classroom')
     await clickToolbar('Add to Favorites')
     await openSidebar()
 
