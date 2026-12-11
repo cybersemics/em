@@ -15,8 +15,10 @@ import { setDescendantActionCreator as setDescendant } from '../actions/setDesce
 import { setNoteFocusActionCreator as setNoteFocus } from '../actions/setNoteFocus'
 import { toggleNoteActionCreator as toggleNote } from '../actions/toggleNote'
 import { isTouch } from '../browser'
+import { LongPressState } from '../constants'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
+import useAfterMousePress from '../hooks/useAfterMousePress'
 import useFreshCallback from '../hooks/useFreshCallback'
 import { firstVisibleChild, getChildrenSorted } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
@@ -66,6 +68,13 @@ const Note = React.memo(
     /** Gets the value of the note. Returns null if no note exists or if the context view is active. */
     const note = useSelector(state => noteValue(state, path))
     const editableNonce = useSelector(state => state.editableNonce)
+    const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
+    // Where the caret was when the note blurred during a press that may become a drag, or null if it did not. It is kept
+    // here rather than read from noteOffset, which is a one-time request to the caret effect rather than a record of the
+    // caret: focusing the note sets it to null, and moving the caret within the note leaves it unchanged. Nor is it written
+    // to state on blur, since that would change the cursor during the press, which the undo enhancer records as
+    // navigation, clearing Redo.
+    const pressBlurRef = useRef<{ offset: number | null } | null>(null)
 
     // Formatting applied to the note while it was empty is held on the note's thought until the user types (#3910).
     // Style the placeholder with it so that the empty note previews the formatting its text will take.
@@ -127,6 +136,15 @@ const Note = React.memo(
         dispatch(setNoteFocus({ value: true, offset: null }))
       }
     }, [dispatch, editableNonce, hasFocus])
+
+    // A drag does not leave the note, so the caret returns to where it was once the drag ends, as useEditMode returns
+    // it to a thought (#6504).
+    useEffect(() => {
+      if (dragInProgress || !pressBlurRef.current) return
+      const { offset } = pressBlurRef.current
+      pressBlurRef.current = null
+      if (hasFocus) selection.set(noteRef.current, offset !== null ? { offset } : { end: true })
+    }, [dragInProgress, hasFocus])
 
     /** Handles note keyboard shortcuts. */
     const onKeyDown = useCallback(
@@ -253,6 +271,8 @@ const Note = React.memo(
     )
 
     /** Trims the saved note and updates focus and keyboard state when editing ends. */
+    const afterMousePress = useAfterMousePress(!!hasFocus)
+
     const onBlur = useFreshCallback(
       (e: React.FocusEvent) => {
         if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
@@ -289,7 +309,20 @@ const Note = React.memo(
         })
         setNoteDraft(null)
         if (!selection.isNote(e.relatedTarget)) {
-          dispatch(setNoteFocus({ value: false }))
+          // A press that moves the focus nowhere may still become either a click or a drag, such as a thought being
+          // dragged. Leaving note focus right away would have the cursor thought take the caret during the press, which
+          // keeps the drag from starting (#6504). Leave it once the press has ended, unless something else has already
+          // left it, e.g. a click that moved the cursor, since leaving it moves the caret to the end of the cursor thought.
+          if (e.relatedTarget) {
+            dispatch(setNoteFocus({ value: false }))
+          } else {
+            pressBlurRef.current = {
+              offset: noteRef.current ? (selection.offsetRange(noteRef.current)?.start ?? null) : null,
+            }
+            afterMousePress(() => {
+              if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
+            })
+          }
         }
         if (isTouch && !selection.isThought()) {
           dispatch(keyboardOpen({ value: false }))
