@@ -131,6 +131,7 @@ describe('drag', () => {
       - b
     `)
     await clickNote('Note')
+    const noteOffset = await page.evaluate(() => window.getSelection()?.focusOffset)
 
     await dragAndDropThought('b', 'a', { position: 'before' })
 
@@ -140,6 +141,11 @@ describe('drag', () => {
   - =note
     - Note
 `)
+
+    // A drag does not leave the note, so the caret returns to it after the drop rather than to its thought.
+    await page.waitForFunction(() => document.activeElement?.matches('[contenteditable="true"]'))
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('note-editable')
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(noteOffset)
   })
 
   // https://github.com/cybersemics/em/issues/5229

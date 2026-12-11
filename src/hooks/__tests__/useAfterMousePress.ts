@@ -24,20 +24,22 @@ describe('useAfterMousePress', () => {
     expect(callback).toHaveBeenCalledOnce()
   })
 
-  it('runs the callback when a press in progress ends as a drag', () => {
+  it('runs the drag callback instead when a press in progress ends as a drag', () => {
     const { result } = renderHook(() => useAfterMousePress(true))
-    const callback = vi.fn()
+    const onClick = vi.fn()
+    const onDrag = vi.fn()
 
     fireEvent.mouseDown(document.body)
-    result.current(callback)
-    expect(callback).not.toHaveBeenCalled()
+    result.current(onClick, onDrag)
+    expect(onDrag).not.toHaveBeenCalled()
 
     // A drag ends with dragend and no mouseup.
     fireEvent.dragEnd(document.body)
-    expect(callback).toHaveBeenCalledOnce()
+    expect(onDrag).toHaveBeenCalledOnce()
 
     fireEvent.mouseUp(document.body)
-    expect(callback).toHaveBeenCalledOnce()
+    expect(onDrag).toHaveBeenCalledOnce()
+    expect(onClick).not.toHaveBeenCalled()
   })
 
   it('does not wait for a press that started while it was disabled', () => {

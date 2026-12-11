@@ -299,9 +299,17 @@ const Note = React.memo(
           if (e.relatedTarget) {
             dispatch(setNoteFocus({ value: false }))
           } else {
-            afterMousePress(() => {
-              if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
-            })
+            const offset = noteRef.current ? (selection.offsetRange(noteRef.current)?.start ?? null) : null
+            afterMousePress(
+              () => {
+                if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
+              },
+              // A drag does not leave the note, so the caret returns to where it was once the drop is done.
+              () => {
+                if (!store.getState().noteFocus) return
+                selection.set(noteRef.current, offset !== null ? { offset } : { end: true })
+              },
+            )
           }
         }
         if (isTouch && !selection.isThought()) {
