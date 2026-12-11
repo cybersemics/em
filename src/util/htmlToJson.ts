@@ -30,6 +30,29 @@ const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
   )
 }
 
+/** Returns true if the node is an element with the given tag name. */
+const isTag = (node: HimalayaNode | undefined, tagName: string): boolean =>
+  node?.type === 'element' && node.tagName === tagName
+
+/**
+ * Moves a <ul> that directly follows an <li> into that <li>, at every depth. Apple Notes puts each nested list on the clipboard beside the <li> it belongs to rather than inside it (<li>a</li><ul><li>b</li></ul>), which would otherwise lose a level of nesting. See https://github.com/cybersemics/em/issues/6509.
+ */
+const nestSiblingLists = (nodes: HimalayaNode[]): HimalayaNode[] =>
+  nodes.flatMap<HimalayaNode>((node, i) =>
+    node.type !== 'element'
+      ? [node]
+      : isTag(node, 'ul') && isTag(nodes[i - 1], 'li')
+        ? []
+        : [
+            {
+              ...node,
+              children: nestSiblingLists(
+                isTag(node, 'li') && isTag(nodes[i + 1], 'ul') ? [...node.children, nodes[i + 1]] : node.children,
+              ),
+            },
+          ],
+  )
+
 /** Retrieve content of Text element, optionally wrapped in a tag, and return Block. */
 const textNodeToBlock = (node: Text): Block => ({
   scope: node.content.trim(),
@@ -294,7 +317,7 @@ const htmlToJson = (html: string) => {
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(removeEmptyNodesAndComments(parse(strippedHtml)))
+  const blocks = himalayaToBlock(nestSiblingLists(removeEmptyNodesAndComments(parse(strippedHtml))))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 
