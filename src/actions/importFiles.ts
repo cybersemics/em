@@ -260,6 +260,15 @@ export const importFilesActionCreator =
           const importThoughtPath = ancestors.length === 0 && file.insertBefore ? file.path : parentPath
 
           const id = head(parentPath)
+
+          // A parent found by its recorded Path is loaded without its children. Load them before importing into it, since
+          // createThought drops the children of its parent that are not loaded.
+          const parentThought = getThoughtById(stateAfterPull, id)
+          if (parentThought && isPending(stateAfterPull, parentThought)) {
+            await dispatch(pull([id], { force: true, maxDepth: 1 }))
+          }
+          const stateBeforeImport = getState()
+
           // Do not treat empty thoughts as duplicates: an empty thought is a placeholder with no identity, so merging
           // it into an existing empty sibling would silently drop it (e.g. pasting a series with multiple empty thoughts).
           // See https://github.com/cybersemics/em/issues/4448.
@@ -268,15 +277,15 @@ export const importFilesActionCreator =
           const isMetaDuplicate = isAttribute(block.scope) || parentContext.some(isAttribute)
           const duplicate =
             block.scope !== '' && isMetaDuplicate
-              ? findAnyChild(stateAfterPull, id, child => child.value === block.scope)
+              ? findAnyChild(stateBeforeImport, id, child => child.value === block.scope)
               : undefined
-          const lexeme = getLexeme(stateAfterPull, block.scope)
+          const lexeme = getLexeme(stateBeforeImport, block.scope)
           const hasContext = !!lexeme?.contexts.includes(id)
 
           // The id of a new thought is assigned when it is created, so the Path of the imported thought is only known
           // once the thought exists: it is the child that was added to the parent. A duplicate is merged into rather
           // than created, so no child is added and the duplicate's own id is used.
-          const childrenBefore = new Set(getAllChildren(stateAfterPull, id))
+          const childrenBefore = new Set(getAllChildren(stateBeforeImport, id))
           /** Returns the Path of the imported thought, or null if it was not created. */
           const importedPath = (state: State): Path | null => {
             const idImported = duplicate ? duplicate.id : addedChild(state, id, childrenBefore)
