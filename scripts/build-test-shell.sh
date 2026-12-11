@@ -2,12 +2,14 @@
 # Builds a local iOS simulator shell. No signing, upload, or deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ "${SKIP_WEB_BUILD:-0}" != 1 ]]; then
-  yarn build
-fi
-node scripts/test-shell-manifest.mjs
-NODE_ENV=production BUILD_MODE=static yarn exec cap copy ios
-mkdir -p .local/test-shell
+# Capacitor requires an index.html to create its bridge, even when loading a remote server.
+# Package only a connection screen; em itself always comes from the selected server.
+mkdir -p .local/test-shell/web
+cat > .local/test-shell/web/index.html <<'HTML'
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="background:#000;color:#fff;font-family:system-ui;padding:2rem">Choose a server with Change Build.</body></html>
+HTML
+CAPACITOR_TEST_SHELL=1 NODE_ENV=production yarn exec cap copy ios
 python3 - <<'PY'
 import plistlib
 from pathlib import Path

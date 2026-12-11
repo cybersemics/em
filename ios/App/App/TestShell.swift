@@ -4,15 +4,14 @@ import WebKit
 import CryptoKit
 @preconcurrency import AVFoundation
 
-/// A selected web build. Storage identity is independent of its downloaded revision.
+/// A server and its optional verified download. Storage belongs to the normalized server URL.
 struct ShellBuild: Codable {
-    var key: String
-    var address: String?
+    var address: String
     var folder: String?
-    var storageID: UUID?
+    var storageID: UUID
     var revision: String?
 
-    var mode: String { folder != nil ? "Offline copy" : address != nil ? "Live · online only" : "Bundled · offline" }
+    var mode: String { folder != nil ? "Available offline" : "Online" }
 }
 
 /// Native selection and verified local assets, independent of the loaded JavaScript.
@@ -21,44 +20,45 @@ final class TestShell {
     static let shared = TestShell()
     static let mainAddress = "https://main.emthought.space"
     var builds: [ShellBuild]
-    var selected: ShellBuild { builds.first { $0.key == selectedKey } ?? builds[0] }
-    private var selectedKey: String
+    var selected: ShellBuild { builds.first { $0.address == selectedAddress } ?? builds[0] }
+    private var selectedAddress: String
 
-    /// Restores native state; bundled main remains available without a network.
+    /// Starts at published main and restores URL-based selections without exposing storage keys.
     private init() {
-        builds = (UserDefaults.standard.data(forKey: "shell.builds")
-            .flatMap { try? JSONDecoder().decode([ShellBuild].self, from: $0) })
-            ?? [ShellBuild(key: "main", address: nil, folder: nil, storageID: nil)]
-        selectedKey = UserDefaults.standard.string(forKey: "shell.selected") ?? "main"
-        // A build that never rendered em is rolled back on the next app launch.
-        if let data = UserDefaults.standard.data(forKey: "shell.unconfirmed"),
+        let main = ShellBuild(address: Self.mainAddress, storageID: Self.storageIdentifier(Self.mainAddress))
+        builds = UserDefaults.standard.data(forKey: "shell.servers")
+            .flatMap { try? JSONDecoder().decode([ShellBuild].self, from: $0) } ?? []
+        if !builds.contains(where: { $0.address == Self.mainAddress }) { builds.insert(main, at: 0) }
+        selectedAddress = UserDefaults.standard.string(forKey: "shell.selectedServer") ?? Self.mainAddress
+        // Keep the original prototype's stores on disk; its keys and bundled choices are no longer used.
+        if let data = UserDefaults.standard.data(forKey: "shell.unconfirmedServer"),
            let fallback = try? JSONDecoder().decode(ShellBuild.self, from: data) {
-            builds.removeAll { $0.key == fallback.key }
+            builds.removeAll { $0.address == fallback.address }
             builds.append(fallback)
-            selectedKey = fallback.key
-            UserDefaults.standard.removeObject(forKey: "shell.unconfirmed")
+            selectedAddress = fallback.address
+            UserDefaults.standard.removeObject(forKey: "shell.unconfirmedServer")
             save()
         }
     }
 
-    /// Commits selection before a replacement bridge is created.
+    /// Commits the server selection before a replacement bridge is created.
     func select(_ build: ShellBuild) {
-        UserDefaults.standard.set(try? JSONEncoder().encode(selected), forKey: "shell.unconfirmed")
-        builds.removeAll { $0.key == build.key }
+        UserDefaults.standard.set(try? JSONEncoder().encode(selected), forKey: "shell.unconfirmedServer")
+        builds.removeAll { $0.address == build.address }
         builds.append(build)
-        selectedKey = build.key
+        selectedAddress = build.address
         save()
     }
 
     /// Clears the launch marker only after the selected page has rendered em.
     func confirmLaunch() {
-        UserDefaults.standard.removeObject(forKey: "shell.unconfirmed")
+        UserDefaults.standard.removeObject(forKey: "shell.unconfirmedServer")
     }
 
     /// Saves only native metadata, never thoughtspace contents.
     func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(builds), forKey: "shell.builds")
-        UserDefaults.standard.set(selectedKey, forKey: "shell.selected")
+        UserDefaults.standard.set(try? JSONEncoder().encode(builds), forKey: "shell.servers")
+        UserDefaults.standard.set(selectedAddress, forKey: "shell.selectedServer")
     }
 
     /// Recognizes literal local addresses without trusting public DNS names as private hosts.
@@ -72,41 +72,42 @@ final class TestShell {
 
     /// Accepts explicit em hosts and private development servers, refusing credentials and deep paths.
     nonisolated static func validate(_ address: String) throws -> URL {
-        guard let url = URL(string: address), let host = url.host?.lowercased(),
+        guard let url = URL(string: address), let host = url.host?.lowercased(), let scheme = url.scheme?.lowercased(),
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               url.path.isEmpty || url.path == "/",
-              ["http", "https"].contains(url.scheme ?? "") else {
+              ["http", "https"].contains(scheme) else {
             throw ShellError.message("Enter a root http(s) address, without credentials or query parameters.")
         }
         let preview = host.hasPrefix("em-") && host.hasSuffix("-cybersemics.vercel.app")
-        guard isLocal(host) || (url.scheme == "https" && (host == "main.emthought.space" || preview)) else {
+        guard isLocal(host) || (scheme == "https" && (host == "main.emthought.space" || preview)) else {
             throw ShellError.message("Only main.emthought.space, em previews under cybersemics.vercel.app, and local network addresses are allowed.")
         }
-        return url
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        components.scheme = scheme
+        components.host = host
+        components.path = ""
+        if (components.scheme == "https" && components.port == 443) || (components.scheme == "http" && components.port == 80) {
+            components.port = nil
+        }
+        return components.url!
     }
 
-    /// Returns a live build; explicit PR numbers preserve identity across preview revisions.
-    func live(address: String, key: String?) throws -> ShellBuild {
-        let url = try Self.validate(address)
-        let host = url.host!.lowercased()
-        let customKey = key?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let customKey, !customKey.isEmpty, customKey != "main",
-           customKey.range(of: "^pr-[1-9][0-9]*$", options: .regularExpression) == nil {
-            throw ShellError.message("Use a PR identity such as pr-123, or leave the key empty.")
-        }
-        let defaultKey = Self.isLocal(host) ? "dev-\(host):\(url.port ?? (url.scheme == "http" ? 80 : 443))" : "preview-\(host)"
-        let identity = host == "main.emthought.space" ? "main" : (customKey?.isEmpty == false ? customKey! : defaultKey)
-        guard identity != "main" || host == "main.emthought.space" else {
-            throw ShellError.message("The main identity is reserved for main.emthought.space.")
-        }
-        return ShellBuild(key: identity, address: url.absoluteString, folder: nil,
-                          storageID: identity == "main" ? nil : builds.first { $0.key == identity }?.storageID ?? UUID())
+    /// Derives a stable persistent store from the complete normalized server origin.
+    nonisolated static func storageIdentifier(_ address: String) -> UUID {
+        let bytes = Array(SHA256.hash(data: Data(address.utf8)).prefix(16))
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+
+    /// Creates a live selection using the same URL identity for main, previews, and dev servers.
+    func live(address: String) throws -> ShellBuild {
+        let address = try Self.validate(address).absoluteString
+        return ShellBuild(address: address, storageID: Self.storageIdentifier(address))
     }
 
     /// Downloads to an inactive directory, verifying every file before returning a selectable build.
     func mirror(_ build: ShellBuild) async throws -> ShellBuild {
-        guard let address = build.address else { return build }
-        let base = try Self.validate(address)
+        let base = try Self.validate(build.address)
         guard !Self.isLocal(base.host!) else { return build } // Dev servers are never cached.
         let session = URLSession(configuration: .ephemeral, delegate: ShellDownloadDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
@@ -147,21 +148,6 @@ final class TestShell {
         mirrored.folder = folder.lastPathComponent
         mirrored.revision = manifest.commit
         return mirrored
-    }
-
-    /// Copies shipped assets into a runtime folder to exercise the same path as a downloaded build.
-    func bundled(key: String) throws -> ShellBuild {
-        let manager = FileManager.default
-        let root = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("TestShell", isDirectory: true)
-        try manager.createDirectory(at: root, withIntermediateDirectories: true)
-        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        guard let source = Bundle.main.url(forResource: "public", withExtension: nil) else {
-            throw ShellError.message("Bundled web assets are missing.")
-        }
-        try manager.copyItem(at: source, to: folder)
-        return ShellBuild(key: key, folder: folder.lastPathComponent,
-                          storageID: key == "main" ? nil : builds.first { $0.key == key }?.storageID ?? UUID())
     }
 
     /// Keeps a manifest from escaping its staging folder or rewriting a remote URL.
@@ -253,7 +239,7 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
     @objc private func scan() {
         guard !busy else { return }
         let scanner = ShellQRScanner()
-        scanner.onCode = { [weak self] code in self?.load(address: code, key: nil) }
+        scanner.onCode = { [weak self] code in self?.load(address: code) }
         present(scanner, animated: true)
     }
 
@@ -262,23 +248,22 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
         dismiss(animated: true)
     }
 
-    override func numberOfSections(in tableView: UITableView) -> Int { 3 }
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { section == 0 ? rows.count : section == 1 ? 3 : discovered.count }
+    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        section == 0 ? rows.count : discovered.count
+    }
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        section == 0 ? "Saved builds · \(TestShell.shared.selected.key) selected" : section == 1 ? "Local prototype" : "Nearby dev servers"
+        section == 0 ? "Servers" : "Nearby dev servers"
     }
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
         if indexPath.section == 0 {
             let build = rows[indexPath.row]
-            cell.textLabel?.text = build.key
-            cell.detailTextLabel?.numberOfLines = 2
-            cell.detailTextLabel?.text = "\(build.mode)\(build.revision.map { " · \($0.prefix(7))" } ?? "")\(build.address.map { "\n\($0)" } ?? "")"
-            cell.accessoryType = build.key == TestShell.shared.selected.key ? .checkmark : .none
-        } else if indexPath.section == 1 {
-            cell.textLabel?.text = ["Download main for offline use", "Bundled build (main storage)", "Bundled build (isolated sandbox)"][indexPath.row]
-        }
-        if indexPath.section == 2 {
+            cell.textLabel?.text = build.address
+            cell.textLabel?.numberOfLines = 0
+            cell.detailTextLabel?.text = build.mode
+            cell.accessoryType = build.address == TestShell.shared.selected.address ? .checkmark : .none
+        } else {
             let name = discovered.keys.sorted()[indexPath.row]
             cell.textLabel?.text = name
             cell.detailTextLabel?.text = discovered[name]
@@ -288,39 +273,37 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         guard !busy else { return }
-        if indexPath.section == 0 { activate(rows[indexPath.row]); return }
-        if indexPath.section == 2 {
+        if indexPath.section == 0 {
+            let build = rows[indexPath.row]
+            // Previously downloaded files remain usable offline; live servers reload their published content.
+            if TestShell.shared.localFolder(build) != nil { activate(build) }
+            else { load(address: build.address) }
+        } else {
             let name = discovered.keys.sorted()[indexPath.row]
-            load(address: discovered[name]!, key: nil)
-            return
+            load(address: discovered[name]!)
         }
-        if indexPath.row == 0 { load(address: TestShell.mainAddress, key: "main"); return }
-        let key = indexPath.row == 1 ? "main" : "sandbox"
-        do { activate(try TestShell.shared.bundled(key: key)) }
-        catch { showError(error) }
     }
 
-    /// Accepts an explicit PR identity, avoiding accidental sharing between different PRs.
+    /// Accepts a server address; storage is selected automatically.
     @objc private func add() {
         guard !busy else { return }
-        let alert = UIAlertController(title: "Load build", message: "Paste an em preview or local dev server address. Use pr-123 for a PR’s storage identity.", preferredStyle: .alert)
+        let alert = UIAlertController(title: "Load build", message: "Enter an em build or dev server address.", preferredStyle: .alert)
         alert.addTextField { $0.placeholder = "https://…"; $0.keyboardType = .URL; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
-        alert.addTextField { $0.placeholder = "Build key (e.g. pr-123)"; $0.autocapitalizationType = .none; $0.autocorrectionType = .no }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: "Load", style: .default) { [weak self] _ in
-            self?.load(address: alert.textFields?[0].text ?? "", key: alert.textFields?[1].text)
+            self?.load(address: alert.textFields?[0].text ?? "")
         })
         present(alert, animated: true)
     }
 
     /// Verifies a downloadable build before changing the active web view.
-    private func load(address: String, key: String?) {
+    private func load(address: String) {
         busy = true
         title = "Loading build…"
         loading = Task { @MainActor in
             defer { busy = false; title = "Change Build" }
             do {
-                let live = try TestShell.shared.live(address: address.trimmingCharacters(in: .whitespacesAndNewlines), key: key)
+                let live = try TestShell.shared.live(address: address.trimmingCharacters(in: .whitespacesAndNewlines))
                 let build = try await TestShell.shared.mirror(live)
                 try Task.checkCancellation()
                 activate(build)

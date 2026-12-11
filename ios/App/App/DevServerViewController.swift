@@ -32,11 +32,11 @@ class DevServerViewController: CAPBridgeViewController {
         return descriptor
     }
 
-    /// Each non-main identity has its own persistent WebKit storage, including OPFS.
+    /// Every server URL has its own persistent WebKit storage, including OPFS.
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let configuration = super.webViewConfiguration(for: instanceConfiguration)
-        if #available(iOS 17.0, *), let id = TestShell.shared.selected.storageID {
-            configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: id)
+        if #available(iOS 17.0, *) {
+            configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: TestShell.shared.selected.storageID)
         }
         return configuration
     }
