@@ -2,6 +2,7 @@
  * IOS Safari swipe-back tests.
  * Uses WDIO test runner with Mocha framework.
  */
+import dismissAlert from '../helpers/dismissAlert'
 import exportThoughts from '../helpers/exportThoughts'
 import getElementRectByScreen from '../helpers/getElementRectByScreen'
 import newThought from '../helpers/newThought'
@@ -27,7 +28,9 @@ describe('Safari swipe-back', () => {
     await openAfterAnotherPage()
 
     await newThought('hello')
+    await dismissAlert()
     await tapToolbar('Add to Favorites')
+    await dismissAlert()
     await tap(await waitForElement('[aria-label="menu"]'))
     await waitForElement('[data-testid="sidebar"]:not([inert])')
     const urlBeforeSwipe = await browser.getUrl()

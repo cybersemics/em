@@ -3,6 +3,7 @@
  * Uses WDIO test runner with Mocha framework.
  */
 import clickThought from '../helpers/clickThought'
+import dismissAlert from '../helpers/dismissAlert'
 import gesture from '../helpers/gesture'
 import getClearedPlaceholderStyle from '../helpers/getClearedPlaceholderStyle'
 import getEditingText from '../helpers/getEditingText'
@@ -86,6 +87,8 @@ describe('Format', () => {
     await browser.waitUntil(async () => (await thoughtHtml()) === 'One', {
       timeoutMsg: 'undo did not remove the green font color',
     })
+
+    await dismissAlert()
 
     // Re-open the picker and tap the same green swatch. The swatch is no longer selected, so this applies the color
     // rather than toggling it back off.

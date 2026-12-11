@@ -9,6 +9,7 @@ import clickThought from '../helpers/clickThought'
 import clickToolbar from '../helpers/clickToolbar'
 import closeKeyboard from '../helpers/closeKeyboard'
 import deviceEmulation from '../helpers/deviceEmulation'
+import dismissAlert from '../helpers/dismissAlert'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
 import getEditingText from '../helpers/getEditingText'
@@ -571,8 +572,9 @@ describe('mobile only', () => {
   // Regression test for https://github.com/cybersemics/em/issues/3996
   // .skip keeps normal CI green while the test is red; remove the .skip when the fix lands.
   it('tapping a text formatting button after the keyboard is manually dismissed should not open the keyboard', async () => {
-    // Step 1: create a thought
+    // Step 1: create a thought, and swipe away the gesture hint, which covers the toolbar
     await gesture(newThoughtCommand)
+    await dismissAlert()
     await keyboard.type('One')
     await waitForEditable('One')
 

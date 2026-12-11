@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react'
+import { MotionGlobalConfig, processFrame, time } from 'motion/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { AlertText, TIMEOUT_LONG_PRESS_THOUGHT } from '../../constants'
@@ -15,12 +16,23 @@ import getBulletByContext from '../../test-helpers/queries/getBulletByContext'
 */
 
 beforeEach(async () => {
+  // The alert unmounts once its fade-out has finished, and fake timers do not drive Motion's frameloop. Step its frames
+  // on a timeline the test controls instead, so the fade can be run to its end.
+  MotionGlobalConfig.useManualTiming = true
   await createTestApp()
 })
 
 afterEach(async () => {
   await cleanupTestApp()
+  MotionGlobalConfig.useManualTiming = false
 })
+
+/** Runs the alert's fade to its end. The first frame starts the animation and the second finishes it. */
+const finishFade = () =>
+  act(async () => {
+    processFrame(time.now() + 1000)
+    processFrame(time.now() + 1000)
+  })
 
 it('a left click on a bullet that opens a context menu does not activate drag and drop', async () => {
   await dispatch(importText({ text: '- One' }))
@@ -51,6 +63,7 @@ it('a long press on a bullet ends without selecting the thought when a context m
     fireEvent.contextMenu(bullet, { button: 2 })
   })
   await act(vi.runAllTimersAsync)
+  await finishFade()
 
   expect(screen.queryByText(AlertText.DragAndDrop)).toBeNull()
   expect(hasMulticursor(store.getState())).toBe(false)
