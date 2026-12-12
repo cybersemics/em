@@ -97,7 +97,13 @@ it('names formatted thoughts as visible text in the read-only alert', () => {
 
   const stateNew = reducerFlow(steps)(initialState())
 
-  expect(stateNew.alert?.value).toBe('"parent" is read-only so "<b>" may not be indented.')
+  expect(stateNew.alert?.value).toEqual([
+    '"',
+    { thought: '<b>parent</b>' },
+    '" is read-only so "',
+    { thought: '<i>&lt;b&gt;</i>' },
+    '" may not be indented.',
+  ])
 })
 
 it('indent empty thought to the end of a sorted context', () => {
@@ -122,4 +128,32 @@ it('indent empty thought to the end of a sorted context', () => {
     - c
     - d
     - ${''}`)
+})
+
+it.each([
+  { attribute: '=readonly', restriction: 'read-only' },
+  { attribute: '=uneditable', restriction: 'unextendable' },
+])('keeps both thoughts whole in the $restriction alert when indenting', ({ attribute, restriction }) => {
+  const text = `
+  - a parent thought far longer than sixteen characters
+    - ${attribute}
+    - b
+    - a child thought far longer than sixteen characters`
+
+  const stateNew = reducerFlow([
+    importText({ text }),
+    setCursor([
+      'a parent thought far longer than sixteen characters',
+      'a child thought far longer than sixteen characters',
+    ]),
+    indent,
+  ])(initialState())
+
+  expect(stateNew.alert?.value).toEqual([
+    '"',
+    { thought: 'a parent thought far longer than sixteen characters' },
+    `" is ${restriction} so "`,
+    { thought: 'a child thought far longer than sixteen characters' },
+    '" may not be indented.',
+  ])
 })

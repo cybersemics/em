@@ -11,7 +11,7 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import prevSibling from '../selectors/prevSibling'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
-import ellipsize from '../util/ellipsize'
+import composeAlert from '../util/composeAlert'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import isEM from '../util/isEM'
@@ -40,11 +40,11 @@ const indent = (state: State, { selectionOffset }: indentPayload = {}): State =>
   // cancel if parent is readonly or unextendable
   else if (findDescendant(state, head(parentOf(cursor)), '=readonly')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" is read-only so "${ellipsize(headValue(state, cursor))}" may not be indented.`,
+      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" may not be indented.`,
     })
   } else if (findDescendant(state, head(parentOf(cursor)), '=uneditable')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" is unextendable so "${ellipsize(headValue(state, cursor))}" may not be indented.`,
+      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" may not be indented.`,
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {

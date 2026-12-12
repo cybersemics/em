@@ -184,6 +184,19 @@ export const MAX_EXPAND_DEPTH = 10
 /** The “3 em” minimum content width for a thought node. */
 export const MIN_CONTENT_WIDTH_EM = 3
 
+/** Default number of characters ellipsize keeps, counting its trailing '...'. */
+export const ELLIPSIZE_MAX_CHARS = 16
+
+/** Share of the screen width available for alert text before thoughts are shortened. */
+export const ALERT_MAX_WIDTH_RATIO = 0.97
+
+/**
+ * Approximate width of one character of text, in em. This is 1ch in Helvetica, the app font: the "0" glyph is 556 of
+ * the font's 1000 em units wide. Prose averages a little narrower, so a character budget built on it is a slight
+ * underestimate.
+ */
+export const APPROXIMATE_CHAR_WIDTH_EM = 0.556
+
 // command ids of default buttons that appear in the toolbar
 // otherwise read from Settings thought
 export const TOOLBAR_DEFAULT_COMMANDS: CommandId[] = [

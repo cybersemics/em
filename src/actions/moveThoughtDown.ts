@@ -11,7 +11,7 @@ import nextSibling from '../selectors/nextSibling'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
-import ellipsize from '../util/ellipsize'
+import composeAlert from '../util/composeAlert'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
@@ -40,19 +40,19 @@ const moveThoughtDown = (state: State, { offset }: moveThoughtDownPayload = {}):
 
   if (findDescendant(state, thoughtId, '=readonly')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}" is read-only and cannot be moved.`,
+      value: composeAlert`"${{ thought: headValue(state, cursor) ?? 'MISSING_THOUGHT' }}" is read-only and cannot be moved.`,
     })
   } else if (findDescendant(state, thoughtId, '=immovable')) {
     return alert(state, {
-      value: `"${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}" is immovable.`,
+      value: composeAlert`"${{ thought: headValue(state, cursor) ?? 'MISSING_THOUGHT' }}" is immovable.`,
     })
   } else if (findDescendant(state, parentId, '=readonly')) {
     return alert(state, {
-      value: `Subthoughts of "${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" are read-only and cannot be moved.`,
+      value: composeAlert`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" are read-only and cannot be moved.`,
     })
   } else if (findDescendant(state, parentId, '=immovable')) {
     return alert(state, {
-      value: `Subthoughts of "${ellipsize(headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT')}" are immovable.`,
+      value: composeAlert`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" are immovable.`,
     })
   }
 

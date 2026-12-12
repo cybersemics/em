@@ -215,6 +215,8 @@ When a thought is dropped on the gutter:
 
 When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to delete cat"*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *empty thought*, without quotes, since quotes mark literal thought text.
 
+The hover alert and the *"Removed cat from favorites"* alert are built with [`composeAlert`](../src/util/composeAlert.ts), which stores the alert value as an array of pieces and marks the thought value as `{ thought }`. [`AlertMessage`](../src/components/AlertMessage.tsx) renders those pieces as ordinary wrapping text, with each thought inline. [`ellipsizeAlertThoughts`](../src/util/ellipsizeAlertThoughts.ts) cuts the thoughts only when the message would not fit on one line of the screen. It cuts every thought to the same length, the longest that still fits, found by binary search. It never cuts below [`ellipsize`](../src/util/ellipsize.ts)'s default of 16 characters. A message that still does not fit at 16 wraps. Only thoughts are cut, so *"from favorites"* stays visible.
+
 The previous `QuickDropIcon` / `DeleteDrop` / `CopyOneDrop` / `ExportDrop` icon stack has been removed; only the delete gutter remains.
 
 ### Helpers

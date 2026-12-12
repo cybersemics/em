@@ -16,11 +16,13 @@ const Notification: FC<
     transitionKey: string | number
     /** Optional content rendered after the value without padding or alignment. Must be positioned independently. */
     children?: ReactNode
+    /** Lets the content use the full screen width instead of stopping at 30em. PopupBase still keeps it on screen. */
+    fullWidth?: boolean
   } & Pick<
     ComponentProps<typeof PopupBase>,
     'onClose' | 'textAlign' | 'onMouseOver' | 'onMouseLeave' | 'onTouchStart' | 'onTouchEnd' | 'onTouchCancel'
   >
-> = ({ icon, onClose, value, transitionKey, children, ...props }) => {
+> = ({ icon, onClose, value, transitionKey, children, fullWidth, ...props }) => {
   const [isDismissed, setIsDismissed] = useState(false)
   // Share this ref between FadeTransition and PopupBase so the fade opacity is applied directly to the
   // positioned zIndex: 'popup' element rather than to an intermediate static <span>. Without a nodeRef,
@@ -74,7 +76,7 @@ const Notification: FC<
                 justifyContent: 'center',
                 alignItems: 'center',
                 padding: '0.85em 1.1em',
-                maxWidth: '30em',
+                maxWidth: fullWidth ? 'none' : '30em',
                 userSelect: 'none',
               })}
             >

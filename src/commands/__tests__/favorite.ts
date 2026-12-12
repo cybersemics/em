@@ -51,7 +51,7 @@ describe('favorite', () => {
 
     executeCommand(favorite, { store })
 
-    expect(store.getState().alert?.value).toBe('Added empty thought to favorites')
+    expect(store.getState().alert?.value).toEqual(['Added empty thought to favorites'])
   })
 
   // https://github.com/cybersemics/em/issues/5856
@@ -68,7 +68,42 @@ describe('favorite', () => {
 
     executeCommand(favorite, { store })
 
-    expect(store.getState().alert?.value).toBe('Removed empty thought from favorites')
+    expect(store.getState().alert?.value).toEqual(['Removed empty thought from favorites'])
+  })
+
+  it('keeps the thought whole in the alert when adding it to favorites', () => {
+    store.dispatch([
+      newThought({ value: 'a thought far longer than sixteen characters' }),
+      setCursor(['a thought far longer than sixteen characters']),
+    ])
+
+    executeCommand(favorite, { store })
+
+    expect(store.getState().alert?.value).toEqual([
+      'Added "',
+      { thought: 'a thought far longer than sixteen characters' },
+      '" to favorites',
+    ])
+  })
+
+  it('keeps the thought whole in the alert when removing it from favorites', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a thought far longer than sixteen characters
+            - =favorite
+        `,
+      }),
+      setCursor(['a thought far longer than sixteen characters']),
+    ])
+
+    executeCommand(favorite, { store })
+
+    expect(store.getState().alert?.value).toEqual([
+      'Removed "',
+      { thought: 'a thought far longer than sixteen characters' },
+      '" from favorites',
+    ])
   })
 
   describe('multicursor', () => {

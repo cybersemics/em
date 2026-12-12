@@ -6,7 +6,7 @@ import FavoritesIcon from '../components/icons/FavoritesIcon'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
-import ellipsize from '../util/ellipsize'
+import composeAlert from '../util/composeAlert'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 
@@ -51,11 +51,11 @@ const favorite = {
     const thought = getThoughtById(state, id)
     if (!thought) return
     const isFavorite = findDescendant(state, id, '=favorite')
-    const label = thought.value ? `"${ellipsize(thought.value)}"` : 'empty thought'
+    const label = thought.value ? composeAlert`"${{ thought: thought.value }}"` : 'empty thought'
     dispatch([
       // TODO: Fix single value to not overwrite other thought
       toggleAttribute({ path: cursor, values: ['=favorite', 'true'] }),
-      alert(isFavorite ? `Removed ${label} from favorites` : `Added ${label} to favorites`),
+      alert(isFavorite ? composeAlert`Removed ${label} from favorites` : composeAlert`Added ${label} to favorites`),
     ])
   },
 } satisfies Command

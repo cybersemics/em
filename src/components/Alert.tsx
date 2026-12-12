@@ -12,6 +12,8 @@ import { AlertType } from '../constants'
 import alertStore from '../stores/alertStore'
 import syncStatusStore from '../stores/syncStatusStore'
 import fastClick from '../util/fastClick'
+import getAlertPlainText from '../util/getAlertPlainText'
+import AlertMessage from './AlertMessage'
 import Notification from './Notification'
 import RedoIcon from './RedoIcon'
 import UndoIcon from './UndoIcon'
@@ -50,11 +52,16 @@ const Alert: FC = () => {
   const alert = useSelector(state => state.alert)
   const alertStoreValue = alertStore.useState()
   const alertValue = alertStoreValue ?? alert?.value ?? null
-  const valueText = typeof alertValue === 'string' ? alertValue : null
+  const valueText =
+    typeof alertValue === 'string' ? alertValue : Array.isArray(alertValue) ? getAlertPlainText(alertValue) : null
   const AlertValue = typeof alertValue === 'function' ? alertValue : null
-  const value = valueText ?? (AlertValue ? <AlertValue /> : null)
+  const value = Array.isArray(alertValue) ? (
+    <AlertMessage parts={alertValue} />
+  ) : (
+    (valueText ?? (AlertValue ? <AlertValue /> : null))
+  )
   const transitionKey =
-    typeof alertValue === 'string' ? valueText || '' : AlertValue ? AlertValue.name || alert?.alertType || 'alert' : ''
+    valueText !== null ? valueText : AlertValue ? AlertValue.name || alert?.alertType || 'alert' : ''
   const iconSize = useSelector(state => 0.78 * state.fontSize)
   const multicursor = useSelector(state => state.alert?.alertType === AlertType.MulticursorActive)
   const dispatch = useDispatch()
@@ -76,6 +83,7 @@ const Alert: FC = () => {
       value={alert ? value : null}
       // center the cancel controls below the message, which otherwise inherit the popup's start alignment
       textAlign='center'
+      fullWidth
       icon={Icon ? <Icon className={css({ cursor: 'default' })} size={iconSize} fill={token('colors.fg')} /> : null}
       // Pause the auto-dismiss timer while the user is engaging with the alert. Touch has to be tracked
       // separately: a touch browser synthesizes mouseover from a tap but no mouseout until the user taps

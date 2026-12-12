@@ -3,11 +3,11 @@ import { useSelector } from 'react-redux'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import getThoughtById from '../selectors/getThoughtById'
-import ellipsize from '../util/ellipsize'
+import composeAlert from '../util/composeAlert'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import isRoot from '../util/isRoot'
-import Link from './Link'
+import AlertMessage from './AlertMessage'
 
 interface MoveThoughtAlertProps {
   /** Value of the first moved thought. */
@@ -27,25 +27,17 @@ const MoveThoughtAlert: FC<MoveThoughtAlertProps> = ({ contextPath, from, numTho
   const isRootPath = isRoot(toPath)
   const to = useSelector(state => (isRootPath ? 'home' : getThoughtById(state, head(toPath))?.value || ''))
   const context = useSelector(state => (contextPath ? headValue(state, contextPath) : null))
-  const alertFrom = numThoughts === 1 ? (from ? `"${ellipsize(from)}"` : 'Empty thought') : `${numThoughts} thoughts`
+  const alertFrom =
+    numThoughts === 1 ? (from ? composeAlert`"${{ thought: from }}"` : 'Empty thought') : `${numThoughts} thoughts`
+  // The destination is a link to the thought, except home. An empty destination links as "empty thought", without quotes.
+  const alertTo = isRootPath
+    ? to
+    : to
+      ? composeAlert`"${{ thought: to, simplePath: toPath }}"`
+      : [{ thought: '', simplePath: toPath }]
+  const alertContext = contextPath ? composeAlert` in the context of ${{ thought: context || 'MISSING_CONTEXT' }}` : ''
 
-  return (
-    <span>
-      {alertFrom} moved to{top ? ' top of' : ''}{' '}
-      {isRootPath ? (
-        to
-      ) : to ? (
-        <>
-          &quot;
-          <Link simplePath={toPath} label={ellipsize(to)} style={{ cursor: 'pointer', textDecoration: 'underline' }} />
-          &quot;
-        </>
-      ) : (
-        <Link simplePath={toPath} label='empty thought' style={{ cursor: 'pointer', textDecoration: 'underline' }} />
-      )}
-      {contextPath ? ` in the context of ${ellipsize(context || 'MISSING_CONTEXT')}` : ''}.
-    </span>
-  )
+  return <AlertMessage parts={composeAlert`${alertFrom} moved to${top ? ' top of' : ''} ${alertTo}${alertContext}.`} />
 }
 
 export default MoveThoughtAlert
