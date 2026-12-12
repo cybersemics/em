@@ -6,7 +6,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ABSOLUTE_TOKEN** — Sentinel `ThoughtId` (`'__ABSOLUTE__'`) for the absolute root, the parallel root used for the absolute context view. See [`constants.ts`](../src/constants.ts).
 
-**absolute context** — A second root context whose ordering reflects recency rather than the home tree. `state.absoluteContextTime` is the timestamp captured when the absolute context was last entered; it shifts visibility for newly added thoughts so they surface in the absolute view. See `childrenFilterPredicate` in [`getChildren.ts`](../src/selectors/getChildren.ts).
+**absolute context** — A second root context, apart from the home tree, for thoughts captured without choosing where they go. The Quick Add command (<kbd>Command + Control + a</kbd>) toggles it, and it renders all of its thoughts in place of the home context's. Back with no cursor leaves it, and Home does too. See [`toggleAbsoluteContext`](../src/actions/toggleAbsoluteContext.ts) and [data-model.md → Special tokens](data-model.md#special-tokens).
 
 **accessToken** — Per-device 21-char nanoid stored in `localStorage`. The device's secret: *clientId* (and from it the *replicaId*) is derived from it, and it keys the device's entry in *permissionsStore*. Override with `?auth=<token>`. See [persistence.md → Identity & sharing](persistence.md#identity--sharing).
 
@@ -130,7 +130,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ministore** — Lightweight non-Redux store, in [`/src/stores`](../src/stores). Redux is the primary store for UI state, including state that never enters undo/redo or persistence, such as whether a panel is open (the `show*` flags). A ministore is for state that changes in real time, such as on `input` or `selectionchange`, or that is otherwise kept out of Redux on purpose (e.g. `editingValueStore`, `viewportStore`, `scrollTopStore`). A module may also create one for its own bookkeeping that must reset between tests — the pull queue's once-per-session favorites flag, the URL middleware's last path and cursor, the multiselect middleware's parked cursor — since every store the factory creates is restored by `resetStores`, while a module-level `let` would carry its value from one test into the next.
 
-**movePlacements** — `Index<ThoughtId | null>` on `PushBatch`. Keyed by moved thought; the value is the sibling to place it after (`null` = first). Carries reorder intent from the action layer to TreeCRDT, which stores sibling order directly instead of by rank. See [persistence.md → Order and placement](persistence.md#order-and-placement).
+**movePlacements** — `Index<ThoughtId | null>` on `PushBatch`. Keyed by new or moved thought; the value is the sibling to place it after (`null` = first). Carries sibling order from the action layer to TreeCRDT, which stores sibling order directly instead of by rank. See [persistence.md → Order and placement](persistence.md#order-and-placement).
 
 **multicursor** — Multiple selected thoughts. `state.multicursors: Index<Path>` keyed by `hashPath(path)`. Commands that support multicursor declare it via the `multicursor` field on `Command`. Drag picks up the full set into `draggingThoughts`. See [commands.md → Multicursor](commands.md#multicursor).
 

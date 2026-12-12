@@ -26,18 +26,14 @@ import unroot from '../util/unroot'
 import childIdsToThoughts from './childIdsToThoughts'
 import { anyChild, getAllChildrenAsThoughts } from './getChildren'
 import getContexts from './getContexts'
+import getRootPath from './getRootPath'
+import childrenPinned from './isChildrenPinned'
 import pinned from './isPinned'
 import rootedParentOf from './rootedParentOf'
 
 /** Returns true if a thought is marked as done. */
 const isDone = (state: State, id: ThoughtId | null): boolean => {
   return !!findDescendant(state, id, '=done')
-}
-
-/** Returns true if a thought's children are pinned with =children/=pin/true, false if =children/=pin/false, and null if not pinned. */
-const childrenPinned = (state: State, id: ThoughtId): boolean | null => {
-  const childrenAttributeId = findDescendant(state, id, '=children')
-  return pinned(state, childrenAttributeId)
 }
 
 /** Returns true if the context is in table view. */
@@ -205,7 +201,8 @@ function expandThoughts(state: State, path: Path | null): Index<Path | Context> 
   // case while a multiselect is being extended with Shift+ArrowUp/ArrowDown. A cursor that is not
   // selected expands normally.
   // https://github.com/cybersemics/em/issues/4738
-  const cursorExpansionPath = path && isMulticursorPath(state, path) ? rootedParentOf(state, path) : path || HOME_PATH
+  const rootPath = getRootPath(state)
+  const cursorExpansionPath = path && isMulticursorPath(state, path) ? rootedParentOf(state, path) : path || rootPath
 
   return [
     cursorExpansionPath,
@@ -213,7 +210,7 @@ function expandThoughts(state: State, path: Path | null): Index<Path | Context> 
   ].reduce(
     (acc, expansionPath) => ({
       ...acc,
-      ...expandThoughtsRecursive(state, expansionPath, HOME_PATH),
+      ...expandThoughtsRecursive(state, expansionPath, rootPath),
     }),
     {} as Index<Path | Context>,
   )
