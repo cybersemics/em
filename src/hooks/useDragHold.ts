@@ -6,7 +6,9 @@ import { alertActionCreator as alert } from '../actions/alert'
 import { longPressActionCreator as longPress } from '../actions/longPress'
 import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/toggleMulticursor'
 import { AlertType, LongPressState } from '../constants'
+import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
+import isMultiEditing from '../selectors/isMultiEditing'
 import debugLog from '../util/debugLog'
 import isCommandKey from '../util/isCommandKey'
 import useLongPress from './useLongPress'
@@ -61,8 +63,15 @@ const useDragHold = ({
 
         if (state.longPress === LongPressState.DragHold) {
           if (!hasMulticursor(state)) dispatch(alert(null))
-          if (toggleMulticursorOnLongPress && !multiselectModifier && !cancelled)
+          if (toggleMulticursorOnLongPress && !multiselectModifier && !cancelled) {
+            // An ordinary multiselection leaves the caret outside any editable, as Cmd/Ctrl + Click does (see
+            // handleMultiselect in Thought). On desktop the press on the bullet blurs the editable but leaves the
+            // browser selection in it, and Safari types into the editable that holds the selection, which would edit
+            // every selected thought (#6270). Not while the multiselection is being edited, since clearing the caret
+            // would blur the thought being edited and exit the cleared state (see onBlur in Editable).
+            if (!isMultiEditing(state)) selection.clear()
             dispatch(toggleMulticursor({ path: simplePath }))
+          }
         }
 
         dispatch([
