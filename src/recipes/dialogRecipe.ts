@@ -15,7 +15,6 @@ const dialogRecipe = defineSlotRecipe({
   className: 'dialog',
   slots: [
     'overlay',
-    'progressiveBlurLayer',
     'glassBackdropBlur',
     'appScrim',
     'backgroundGlow',
@@ -39,7 +38,7 @@ const dialogRecipe = defineSlotRecipe({
     'contentInner',
   ],
   base: {
-    /** Full-viewport backdrop. Mobile keeps its existing filter; desktop uses ProgressiveBlur. */
+    /** Full-viewport backdrop. Mobile keeps its existing filter; desktop dims the app with appScrim and blurs it only behind the glass (glassBackdropBlur). */
     overlay: {
       position: 'fixed',
       top: 0,
@@ -59,30 +58,17 @@ const dialogRecipe = defineSlotRecipe({
       touchAction: 'none',
     },
     /**
-     * Desktop progressive blur of the app. A sibling painted just below the overlay (same layer, earlier in the DOM),
-     * not a child of it; see Dialog. It covers the top 85% of the screen, fading to no blur at its bottom edge, rather
-     * than all of it: each blur layer costs the GPU in proportion to its area, most of all in the frame the dialog opens.
-     */
-    progressiveBlurLayer: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: '85vh',
-      zIndex: 'dialogContainer',
-      pointerEvents: 'none',
-      display: 'none',
-      lg: { display: 'block' },
-    },
-    /**
-     * Desktop blur of whatever is directly behind the glass, so the app never reads through the commands. It fills the same containing block as the glass, so CSS maintains its bounds.
+     * Desktop blur of whatever is directly behind the glass, so the app never reads through the commands. Rendered in the
+     * overlay rather than inside the scaling wrapper, which would cut it off from the app; CommandUniverseGlassBackdrop
+     * sizes and scales it to match the glass.
      */
     glassBackdropBlur: {
       position: 'absolute',
-      inset: 0,
       borderRadius: '32px',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
+      // One layer only. A blur that varied down the glass took eight masked layers, and redrawing them as the glass
+      // scaled and faded dropped patches of the screen for a frame at a time.
+      backdropFilter: 'blur(6px) saturate(1) brightness(1) contrast(1)',
+      WebkitBackdropFilter: 'blur(6px) saturate(1) brightness(1) contrast(1)',
       pointerEvents: 'none',
       display: 'none',
       lg: { display: 'block' },
@@ -95,7 +81,15 @@ const dialogRecipe = defineSlotRecipe({
       position: 'fixed',
       inset: 0,
       pointerEvents: 'none',
-      background: 'rgba(0, 0, 0, 0.15)',
+      background:
+        // Sized and placed in multiples of the glass's box (published by CommandUniverseGlassBackdrop), so it keeps its
+        // shape around the glass at any window size. Sized from the glass rather than the window on purpose: on a large
+        // window a window-sized scrim swallows the page, while the area around the glass should look the same. The centre is offset from the glass's centre in glass widths, and
+        // measured down from the glass's top edge in glass heights. The colour stops run from the centre (0%) to the
+        // radius (100%): half dark at the glass's centre, darkest around its edge, easing off beyond it; past the last stop
+        // its colour carries on to the edges of the screen.
+        'radial-gradient(calc(var(--cu-glass-width, 650px) * 1.55) calc(var(--cu-glass-height, 540px) * 1.71) at calc(var(--cu-glass-centre-x, 50%) + var(--cu-glass-width, 650px) * 0) calc(var(--cu-glass-top, 10.8vh) + var(--cu-glass-height, 540px) * 0.5), rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.8) 33.49%, rgba(0, 0, 0, 0.8) 61.1%, rgba(0, 0, 0, 0.39) 83.82%)',
+
       display: 'none',
       lg: { display: 'block' },
     },
@@ -124,8 +118,10 @@ const dialogRecipe = defineSlotRecipe({
       position: 'relative',
       maxWidth: '500px',
       width: '87.5%',
-      lg: { width: '80%', maxWidth: '650px' },
-      '2xl': { maxWidth: '826px' },
+      // rem, so the panel grows with the user's font size like its contents (650px and 826px at the default 16px), up
+      // to the 80% of the window it already stops at.
+      lg: { width: '80%', maxWidth: '40.625rem' },
+      '2xl': { maxWidth: '51.625rem' },
     },
     /** Light highlight image pinned to the top of the viewport — bleeds past the top edge of the glass to suggest light spilling onto the surrounding screen. Mobile-only: past lg the modal sits in too much surrounding space for the bleed-out effect to read. */
     highlightUnclipped: {
@@ -175,10 +171,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       lg: {
         display: 'block',
         position: 'absolute',
-        left: 'calc(50% - 380px)',
-        top: '-51px',
-        width: '966px',
-        height: '190px',
+        // rem, so the streak keeps its place on the glass's top edge as the glass grows with the font size.
+        left: 'calc(50% - 23.75rem)',
+        top: '-3.1875rem',
+        width: '60.375rem',
+        height: '11.875rem',
         backgroundImage: 'url(/img/dialog/dialog-shell-streak.avif)',
         backgroundSize: '100% 100%',
         // Applied here, not baked into the image, so the image keeps its full range of transparency levels.
@@ -240,13 +237,17 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     glassSheet: {
       color: 'fg',
       fontFamily: 'radioCanada',
-      borderRadius: '32px',
       width: '100%',
       boxSizing: 'border-box',
+      // Rectangular, so the list's autoscroll still finds the glass as the box that cuts the list off; the clip-path
+      // rounds it. Under a rounded overflow clip, WebKit paints the corners of the glass stroke without most of their
+      // fade, so Safari lit the two bottom corners brighter than the rest of the edge.
       overflow: 'hidden',
+      clipPath: 'inset(0 round 32px)',
       position: 'relative',
       maxHeight: '80dvh',
-      lg: { maxHeight: '560px' },
+      // 560px at the default font size, growing with it like the list inside (see CommandUniverse).
+      lg: { maxHeight: '35rem' },
       display: 'flex',
       flexDirection: 'column',
     },
@@ -267,19 +268,23 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       lg: {
         background: 'none',
         overflow: 'hidden',
-        maskImage: desktopLightMaskOnGlass,
-        WebkitMaskImage: desktopLightMaskOnGlass,
+        // The second layer is a flat floor that the fill never fades below (mask layers add).
+        opacity: '1',
+        maskImage: `${desktopLightMaskOnGlass}, linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))`,
+        WebkitMaskImage: `${desktopLightMaskOnGlass}, linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))`,
         '&::before': {
           content: '""',
           position: 'absolute',
           left: '47.8%',
           top: '71.1%',
-          // Just large enough to cover the largest glass (826 × 560) from the gradient's centre at any rotation: its
-          // farthest corner is 587px away. A larger square only adds area for the browser to rasterise.
-          width: '1200px',
-          height: '1200px',
+          // Just large enough to cover the largest glass (51.625rem × 35rem, 826 × 560 at the default font size) from
+          // the gradient's centre at any rotation: its farthest corner is 36.7rem away. A larger square only adds area
+          // for the browser to rasterise. In rem, so the fill grows with the glass.
+          width: '75rem',
+          height: '75rem',
           transform: 'translate(-50%, -50%) rotate(32deg)',
-          background: 'radial-gradient(594px 456px at 50% 50%, rgb(40, 21, 66) 0%, rgba(127, 123, 206, 0.32) 100%)',
+          background:
+            'radial-gradient(37.125rem 28.5rem at 50% 50%, rgb(40, 21, 66) 0%, rgba(127, 123, 206, 0.32) 100%)',
         },
       },
     },
@@ -297,8 +302,10 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       borderRadius: '32px',
       pointerEvents: 'none',
       lg: {
-        maskImage: desktopLightMaskOnGlass,
-        WebkitMaskImage: desktopLightMaskOnGlass,
+        maskImage:
+          'radial-gradient(calc(125.07% * 1) calc(141.6% * 1) at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%), linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))',
+        WebkitMaskImage:
+          'radial-gradient(calc(125.07% * 1) calc(141.6% * 1) at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%), linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0))',
       },
       maskImage:
         'radial-gradient(94.3% 90.61% at 46.96% 13.01%, {colors.white} 0%, {colors.dialogGlassMaskFade} 94.3%)',
@@ -316,6 +323,8 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       // Past lg, a slate-blue to light-grey edge; glassStrokeMask fades it out below the light.
       lg: {
         background: 'linear-gradient(180deg, rgb(127, 139, 175) 0%, rgb(240, 240, 240) 100%) border-box',
+        borderWidth: '1px',
+        opacity: '1',
       },
       background:
         'linear-gradient(180deg, {colors.dialogGlassStrokeMuted} 0%, {colors.dialogGlassStrokeMuted} 76%, {colors.dialogGlassStrokeBright} 100%) border-box',
@@ -358,10 +367,11 @@ radial-gradient(47.39% 55.25% at 37.07% 40.94%, rgba(131, 118, 248, 0.0890) 0%, 
       lg: {
         display: 'block',
         position: 'absolute',
-        left: 'calc(50% - 395px)',
-        top: '-66px',
-        width: '966px',
-        height: '190px',
+        // rem, like shellHalo, so it grows with the glass.
+        left: 'calc(50% - 24.6875rem)',
+        top: '-4.125rem',
+        width: '60.375rem',
+        height: '11.875rem',
         backgroundImage: 'url(/img/dialog/dialog-top-streak.avif)',
         backgroundSize: '100% 100%',
         // Applied here, not baked into the image, so the image keeps its full range of transparency levels.
