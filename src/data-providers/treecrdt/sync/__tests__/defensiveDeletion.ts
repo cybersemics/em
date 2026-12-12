@@ -44,7 +44,7 @@ it('shows a deleted branch again after syncing an unseen child edit', async () =
   await editingClient.ops.appendMany(await deletingClient.ops.all())
   const beforeDelete = await deletingClient.meta.headLamport()
 
-  const childPayload = await editingClient.tree.getPayload(childId)
+  const childPayload = await editingClient.tree.node(childId).payload()
   if (!childPayload) throw new Error('The editing client did not receive the child')
   const edit = await editingClient.local.payload(
     new Uint8Array(32).fill(2),
