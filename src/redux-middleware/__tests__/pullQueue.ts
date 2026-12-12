@@ -210,10 +210,9 @@ it.skip('keeps only the outside lexeme occurrence after deleting a branch with a
   expect(getThoughtById(store.getState(), inside.id)).toBeUndefined()
 
   await dispatch(deleteThoughtAtFirstMatchActionCreator(['branch']))
-  await waitForThoughtspaceIdle()
-  expect((await getLexeme(db, 'plum'))?.contexts).toEqual([outside.id])
-
   await refreshTestApp()
+
+  expect((await getLexeme(db, 'plum'))?.contexts).toEqual([outside.id])
   expect(getContexts(store.getState(), 'plum')).toEqual([outside.id])
 })
 
