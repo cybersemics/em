@@ -107,7 +107,7 @@ const initialState = (created: Timestamp = timestamp()) => {
     authenticated: false,
     autologin: storage.getItem('autologin') === 'true',
     commandUniverseNavigation: {
-      entries: [{ entryId: 'root', page: { pageId: 'grid', props: {} }, arrival: null }],
+      entries: [{ entryId: 'root', page: { pageId: 'commands', props: {} }, arrival: null }],
       index: 0,
     },
     contextViews: {},
@@ -157,6 +157,7 @@ const initialState = (created: Timestamp = timestamp()) => {
     showDesktopCommandUniverse: false,
     showMobileCommandUniverse: false,
     showGestureMenu: false,
+    showFindBar: false,
     remoteSearch: false,
     searchContexts: null,
     showHiddenThoughts: false,
