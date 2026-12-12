@@ -62,18 +62,7 @@ Each node carries a payload: a JSON-encoded `ThoughtPayload` ([`payload.ts`](../
 
 em binds its versioned SQL schema before seeding the tree or starting sync. TreeCRDT projects each winning payload onto `tree_nodes` in the transaction that stores the raw bytes. The columns are `value`, `created`, `last_updated`, `updated_by`, `archived`, and the binary `value_hash`. Clearing the payload clears all six columns. The flat schema supports fresh databases and reopening the same schema version.
 
-For this local prototype, use the TreeCRDT `codex/flat-payloads` checkout based on `@treecrdt/wa-sqlite@1.3.0`. From the em checkout, with `TREECRDT_DIR` set to that checkout and its Emscripten toolchain active, install em's locked dependencies and overlay the local distributions. The wa-sqlite package includes both worker and WASM assets. Repeat the copies after reinstalling em.
-
-```sh
-yarn install --immutable
-git -C "$TREECRDT_DIR" submodule update --init --recursive
-pnpm -C "$TREECRDT_DIR" install --frozen-lockfile
-pnpm -C "$TREECRDT_DIR" --filter @treecrdt/wa-sqlite-vendor build
-pnpm -C "$TREECRDT_DIR" --filter @treecrdt/interface --filter @treecrdt/wa-sqlite --filter @treecrdt/sync... run build
-cp -R "$TREECRDT_DIR/packages/treecrdt-ts/dist/." node_modules/@treecrdt/interface/dist/
-cp -R "$TREECRDT_DIR/packages/treecrdt-wa-sqlite/dist/." node_modules/@treecrdt/wa-sqlite/dist/
-cp -R "$TREECRDT_DIR/packages/treecrdt-sync/dist/." node_modules/@treecrdt/sync/dist/
-```
+Run `yarn install --immutable` to install the pinned TreeCRDT preview, including its worker and WASM assets. Use a fresh database for testing. A database created by the previous TreeCRDT schema requires a migration before it can open with this build. [TreeCRDT prerelease](https://github.com/cybersemics/treecrdt/releases/tag/pr-320-899f59b)
 
 - **`em_lexeme`** indexes `(value_hash, node)` for live nodes reachable from the root. TreeCRDT updates reachability when parentage or tombstones change. Reads wait for materialization, batch the requested hashes, and collect every live occurrence ID before returning each Lexeme. Large lists are read in pages. Context View uses the cached IDs to pull the thoughts and ancestors it needs for breadcrumb sorting. The SQLite row with the smallest occurrence ID supplies the compatibility Lexeme's timestamps and author.
 - **`em_favorites_order`** stores the local drag order of Favorites. Membership still comes from the lexeme index. New members without a recorded position follow the ordered entries.
