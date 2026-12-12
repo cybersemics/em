@@ -2,13 +2,17 @@ import { act } from 'react'
 import Context from '../../@types/Context'
 import Thought from '../../@types/Thought'
 import { clearActionCreator as clear } from '../../actions/clear'
+import { deleteThoughtActionCreator as deleteThought } from '../../actions/deleteThought'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { HOME_TOKEN } from '../../constants'
 import type { DataProvider } from '../../data-providers/DataProvider'
 import getContext from '../../data-providers/data-helpers/getContext'
+import getLexeme from '../../data-providers/data-helpers/getLexeme'
 import getThoughtByIdFromDB from '../../data-providers/data-helpers/getThoughtById'
 import db from '../../data-providers/thoughtspace'
+import getContexts from '../../selectors/getContexts'
+import getThoughtById from '../../selectors/getThoughtById'
 import store from '../../stores/app'
 import contextToThought from '../../test-helpers/contextToThought'
 import createTestApp, { cleanupTestApp, refreshTestApp } from '../../test-helpers/createTestApp'
@@ -18,6 +22,7 @@ import { editThoughtByContextActionCreator as editThought } from '../../test-hel
 import getAllChildrenByContext from '../../test-helpers/getAllChildrenByContext'
 import { moveThoughtAtFirstMatchActionCreator } from '../../test-helpers/moveThoughtAtFirstMatch'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 
 /*
   Note: sinon js fake timer is used to overcome some shortcomings we have with jest's fake timer.
@@ -182,6 +187,34 @@ it('delete thought with buffered descendants', async () => {
   expect(await getContextAsync(db, ['a', 'b', 'c'])).toBeFalsy()
   expect(await getContextAsync(db, ['a', 'b', 'c', 'd'])).toBeFalsy()
   expect(await getContextAsync(db, ['a', 'b', 'c', 'd', 'e'])).toBeFalsy()
+})
+
+// https://github.com/cybersemics/em/issues/2219
+it.skip('keeps only the outside lexeme occurrence after deleting a branch with an unloaded occurrence', async () => {
+  await dispatch(
+    importText({
+      text: `
+        - plum
+        - branch
+          - plum`,
+    }),
+  )
+  const state = store.getState()
+  const outside = contextToThought(state, ['plum'])!
+  const inside = contextToThought(state, ['branch', 'plum'])!
+  await waitForThoughtspaceIdle()
+  expect((await getLexeme(db, 'plum'))?.contexts).toIncludeSameMembers([inside.id, outside.id])
+
+  // Evict the inner occurrence the same way freeThoughts does.
+  await dispatch(deleteThought({ pathParent: [inside.parentId], thoughtId: inside.id, local: false, remote: false }))
+  expect(getThoughtById(store.getState(), inside.id)).toBeUndefined()
+
+  await dispatch(deleteThoughtAtFirstMatchActionCreator(['branch']))
+  await waitForThoughtspaceIdle()
+  expect((await getLexeme(db, 'plum'))?.contexts).toEqual([outside.id])
+
+  await refreshTestApp()
+  expect(getContexts(store.getState(), 'plum')).toEqual([outside.id])
 })
 
 it('move thought with buffered descendants', async () => {
