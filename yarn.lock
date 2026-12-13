@@ -5035,16 +5035,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pixi/react@npm:^8.0.5":
-  version: 8.0.5
-  resolution: "@pixi/react@npm:8.0.5"
+"@pixi/react@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "@pixi/react@npm:9.0.0"
   dependencies:
     its-fine: "npm:^2.0.0"
     react-reconciler: "npm:0.31.0"
   peerDependencies:
+    "@pixi/3d": ^0.1.0
     pixi.js: ^8.2.6
     react: ">=19.0.0"
-  checksum: 10c0/ca139da0f57c122d7db8cc71e94fcf009987b11efb2e940d96afb2f2501b518112c7d7336ddc4ceb03500358f5c510fe8480bd8c4935dc04e5554e03a885fad8
+  peerDependenciesMeta:
+    "@pixi/3d":
+      optional: true
+  checksum: 10c0/7ccd7f75827dfc4c3c2f25a7b169591948de28a89941eae9d1b71c985ebc238397148202e9c770d7fd01c29c57df4dc071e4d5aa80f6c4f9ce37c46bc6108efc
   languageName: node
   linkType: hard
 
@@ -11530,7 +11534,7 @@ __metadata:
     "@pandacss/eslint-plugin": "npm:^2.6.0"
     "@pandacss/preset-base": "npm:^2.6.0"
     "@pandacss/types": "npm:^2.6.0"
-    "@pixi/react": "npm:^8.0.5"
+    "@pixi/react": "npm:^9.0.0"
     "@radix-ui/react-dialog": "npm:^1.3.1"
     "@radix-ui/react-visually-hidden": "npm:^1.2.13"
     "@redux-devtools/extension": "npm:^4.0.1"
