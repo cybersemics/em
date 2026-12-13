@@ -1,5 +1,6 @@
 import type {} from 'vitest/jsdom'
 import viewportStore from '../../stores/viewportStore'
+import recognizeGestureTrace from '../../test-helpers/recognizeGestureTrace'
 import debugLog from '../../util/debugLog'
 import MultiGesture from '../MultiGesture'
 
@@ -48,11 +49,13 @@ const dispatchTouchEnd = (changedTouches: TouchPoint[] = []) => {
 const createMultiGesture = () => new MultiGesture({ minDistance: 10 })
 
 describe('MultiGesture', () => {
+  let multiGesture: MultiGesture
+
   beforeAll(() => {
     // Pin the viewport so gestureZonePoint reliably falls within the gesture zone regardless of the
     // environment's default window size.
     viewportStore.update({ innerWidth: 1024, innerHeight: 768, scrollZoneWidth: 192 })
-    createMultiGesture()
+    multiGesture = createMultiGesture()
   })
 
   beforeEach(() => {
@@ -73,6 +76,29 @@ describe('MultiGesture', () => {
     const move = dispatchTouch('touchmove', [gestureZonePoint, secondFingerPoint])
     // With two fingers the gesture is abandoned, so scroll is not disabled and no trace/menu/command is triggered.
     expect(move.defaultPrevented).toBe(false)
+  })
+
+  describe('recognizer', () => {
+    // https://github.com/cybersemics/em/issues/6508
+    it('reads an Outdent whose last ← starts with a downward curl as ←→←', () => {
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:239,416 73:231,416 88:229,416 91:223,416 105:215,416 122:204,416 138:192,417 155:179,419 171:167,420 188:156,422 205:147,423 221:139,424 238:134,425 255:131,426 272:130,426 288:130,427 322:130,427 355:130,427 372:132,428 388:135,429 405:142,431 422:152,435 438:164,438 455:175,442 472:186,445 489:196,449 505:206,452 522:215,455 538:221,457 555:225,460 572:227,461 588:228,462 605:228,463 622:228,463 639:228,464 689:227,464 706:222,464 722:212,464 739:196,465 756:179,467 773:162,469 789:146,473 805:133,476 822:123,478 839:118,480 856:116,480 939:117,480 956:118,480 972:119,480',
+        ),
+      ).toBe('lrl')
+    })
+
+    it('reads an Archive whose ↓ stroke drifts sideways as ←↓←', () => {
+      // The ↓ stroke drifts 40° to the right of vertical. A zigzag already favoured the stroke in progress, and this keeps a
+      // change to the bias from splitting the drift into an extra →.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:300,400 0:285,400 0:270,400 0:255,400 0:265,412 0:275,424 0:285,436 0:295,448 0:280,448 0:265,448 0:250,448',
+        ),
+      ).toBe('ldl')
+    })
   })
 
   describe('Safari edge taps', () => {
