@@ -2097,6 +2097,50 @@ it('strip formatting from single-line HTML copied from a web page', async () => 
   expect(value).toBe('aHello world of beautiful people')
 })
 
+// https://github.com/cybersemics/em/issues/6375
+it.skip('import each paragraph of pasted HTML as its own thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: '' }),
+    importDataAtFirstMatch([''], { html: '<p>a</p>\n<p>b</p>\n<p>c</p>', text: 'a\nb\nc' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+  - b
+  - c`)
+})
+
+// https://github.com/cybersemics/em/issues/6375
+it.skip('import each paragraph of pasted HTML without newlines as its own thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // the text/html that Chrome on macOS writes to the clipboard, which matches the single-line HTML regex
+  store.dispatch([
+    newThought({ value: '' }),
+    importDataAtFirstMatch([''], { html: "<meta charset='utf-8'><p>a</p><p>b</p>", text: 'a\nb' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+  - b`)
+})
+
 // https://github.com/cybersemics/em/issues/4161
 it('separate the text of adjacent block elements when stripping formatting from single-line HTML', async () => {
   // the text/html that Chrome writes to the clipboard when a heading and paragraph on a web page are copied

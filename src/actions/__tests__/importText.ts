@@ -1175,3 +1175,19 @@ describe('single-line paste into a thought', () => {
     expect(getThoughtById(stateNew, child)!.value).toBe('<font color="#00d26a">aaa bbb eeeccc</font>')
   })
 })
+
+// https://github.com/cybersemics/em/issues/6375
+it.skip('separate paragraphs within a formatting tag by a space', () => {
+  const text = '<ul><li><b><p>a</p><p>b</p></b></li><li>c</li></ul>'
+
+  const exported = importExport(text, 'text/html')
+
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li><b>a b</b></li>
+      <li>c</li>
+    </ul>
+  </li>
+</ul>`)
+})
