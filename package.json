@@ -98,12 +98,12 @@
     "scripts/issue-classifier"
   ],
   "dependencies": {
-    "@capacitor/android": "^9.0.0",
+    "@capacitor/android": "^9.1.1",
     "@capacitor/clipboard": "^9.0.2",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/core": "^9.1.1",
     "@capacitor/device": "^9.0.2",
     "@capacitor/haptics": "^9.0.0",
-    "@capacitor/ios": "^9.0.0",
+    "@capacitor/ios": "^9.1.1",
     "@capacitor/keyboard": "^9.0.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
@@ -179,7 +179,7 @@
   "devDependencies": {
     "@babel/core": "^8.1.5",
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
-    "@capacitor/cli": "^9.0.0",
+    "@capacitor/cli": "^9.1.1",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@pandacss/dev": "^2.6.0",
     "@pandacss/eslint-plugin": "^2.6.0",
