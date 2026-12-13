@@ -1,12 +1,18 @@
 import { Element, HimalayaNode, Text, parse } from 'himalaya'
 import _ from 'lodash'
 import Block from '../@types/Block'
-import { ALLOWED_TAGS, REGEX_PLAINTEXT_BULLET } from '../constants'
+import { ALLOWED_TAGS, REGEX_PLAINTEXT_BULLET, SEPARATING_TAGS } from '../constants'
 import formattingNodeToHtml from './formattingNodeToHtml'
 import isFormattingTag from './isFormattingTag'
 
 /** Always ignore these tags and their content. */
 const IGNORED_TAGS = ['head', 'meta', 'style', 'script']
+
+/** A <br> element, which separates the thoughts on either side of it. */
+const BR: Element = { type: 'element', tagName: 'br', attributes: [], children: [] }
+
+/** A space, which separates the text on either side of it within a thought. */
+const SPACE: Text = { type: 'text', content: ' ' }
 
 /** Retrieve attribute from Element node by key. */
 const getAttribute = (key: string, node: Element) => {
@@ -18,14 +24,24 @@ const getAttribute = (key: string, node: Element) => {
 /** Returns true if the text node is only whitespace. */
 const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 
-/** Removes empty nodes and comments from himalaya's JSON output. */
-const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
-  const filteredNodes = nodes.filter(
-    node => node.type !== 'comment' && (node.type === 'text' ? !isEmpty(node) : !IGNORED_TAGS.includes(node.tagName)),
+/** Removes empty nodes and comments from himalaya's JSON output. Whitespace that separates inline content, such as the space in <span> </span> or between <b>a</b> <i>b</i>, is kept so that the words on either side of it do not run together. Whitespace at either end of a formatting tag's content is removed. */
+const removeEmptyNodesAndComments = (nodes: HimalayaNode[], { inFormattingTag = false } = {}): HimalayaNode[] => {
+  const filteredNodes = nodes.filter((node, index) =>
+    node.type === 'comment'
+      ? false
+      : node.type === 'text'
+        ? !isEmpty(node) ||
+          // the only content of a formatting tag, such as the space in <span> </span>
+          (inFormattingTag && nodes.length === 1) ||
+          // text or formatting tags on both sides, which would otherwise run together
+          [nodes[index - 1], nodes[index + 1]].every(
+            sibling => !!sibling && (sibling.type === 'text' || isFormattingTag(sibling)),
+          )
+        : !IGNORED_TAGS.includes(node.tagName),
   )
   return filteredNodes.map(node =>
     node.type === 'element' && node.children.length > 0
-      ? { ...node, children: removeEmptyNodesAndComments(node.children) }
+      ? { ...node, children: removeEmptyNodesAndComments(node.children, { inFormattingTag: isFormattingTag(node) }) }
       : node,
   )
 }
@@ -155,7 +171,11 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
   }
 
   // handle <br> tag (which may be a WorkFlowy note or a normal line break)
-  const brIndex = nodes.findIndex(isBr)
+  // A <br> before a WorkFlowy note is handled first, since a <p> or <div> unwrapped by unwrapSeparatingElements may add another <br> before it.
+  const noteBrIndex = nodes.findIndex(
+    (node, index) => isBr(node) && !!nodes[index + 1] && isWorkflowyNote(nodes[index + 1]),
+  )
+  const brIndex = noteBrIndex !== -1 ? noteBrIndex : nodes.findIndex(isBr)
 
   if (brIndex !== -1) {
     const himalayaToBlocks = himalayaToBlock(handleBr(nodes, brIndex))
@@ -265,6 +285,25 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
   return result
 }
 
+/** Replaces each separating element without attributes that em does not keep, such as a bare <p> or <div>, with its children between two <br> tags, so that its text is imported as a thought of its own rather than run together with the text of its siblings (#6375). An element with attributes is left as it is, since it is already converted to a block of its own, and some sources rely on its attributes, such as the <p class="p1"> that ChatGPT uses for indentation. Within a formatting tag, which is kept whole as the value of one thought, the element is separated from the next one by a space instead, since a <br> would be saved into the value. */
+const unwrapSeparatingElements = (nodes: HimalayaNode[], { inFormattingTag = false } = {}): HimalayaNode[] =>
+  nodes.flatMap((node, index) => {
+    const children =
+      node.type === 'element'
+        ? unwrapSeparatingElements(node.children, { inFormattingTag: inFormattingTag || isFormattingTag(node) })
+        : []
+    return node.type !== 'element'
+      ? [node]
+      : SEPARATING_TAGS.includes(node.tagName) && !ALLOWED_TAGS.includes(node.tagName) && node.attributes.length === 0
+        ? inFormattingTag
+          ? // a space separates it from the next node, unless that node is whitespace already
+            nodes[index + 1] && !(nodes[index + 1].type === 'text' && isEmpty(nodes[index + 1] as Text))
+            ? [...children, SPACE]
+            : children
+          : [BR, ...children, BR]
+        : [{ ...node, children }]
+  })
+
 /** Gets all unique tag lists that is included in the text that we import. */
 const findUniqueTags = (nodes: Element[]): string[] => {
   const tagLists = nodes.reduce((accum, current) => {
@@ -292,9 +331,10 @@ const htmlToJson = (html: string) => {
       // They will be removed later in removeEmptyNodesAndComments.
       tag !== 'style',
   )
-  const regex = generateRegexToMatchTags(tagsToBeStripped)
+  // Separating tags are unwrapped on the parsed nodes by unwrapSeparatingElements rather than stripped here, so that their text is not run together with that of their siblings.
+  const regex = generateRegexToMatchTags(tagsToBeStripped.filter(tag => !SEPARATING_TAGS.includes(tag)))
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(removeEmptyNodesAndComments(parse(strippedHtml)))
+  const blocks = himalayaToBlock(removeEmptyNodesAndComments(unwrapSeparatingElements(parse(strippedHtml))))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 

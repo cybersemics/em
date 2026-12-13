@@ -2098,7 +2098,7 @@ it('strip formatting from single-line HTML copied from a web page', async () => 
 })
 
 // https://github.com/cybersemics/em/issues/6375
-it.skip('import each paragraph of pasted HTML as its own thought', async () => {
+it('import each paragraph of pasted HTML as its own thought', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2120,7 +2120,7 @@ it.skip('import each paragraph of pasted HTML as its own thought', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6375
-it.skip('import each paragraph of pasted HTML without newlines as its own thought', async () => {
+it('import each paragraph of pasted HTML without newlines as its own thought', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2142,25 +2142,32 @@ it.skip('import each paragraph of pasted HTML without newlines as its own though
 })
 
 // https://github.com/cybersemics/em/issues/4161
-it('separate the text of adjacent block elements when stripping formatting from single-line HTML', async () => {
+// https://github.com/cybersemics/em/issues/6375
+it('import adjacent block elements of pasted HTML as separate thoughts with the formatting within them', async () => {
   // the text/html that Chrome writes to the clipboard when a heading and paragraph on a web page are copied
   const html = `<h2 style="color: rgb(31, 35, 40); font-family: sans-serif;">Heading here</h2><p style="color: rgb(31, 35, 40); font-family: sans-serif;">Some<span> </span><b>para</b><span> </span>text</p>`
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
   store.dispatch(newThought({ value: 'a' }))
-  // capture the path before the import, since the pasted text changes the value of the thought
   const path = contextToPath(store.getState(), ['a'])!
   store.dispatch(importDataActionCreator({ path, html, text: 'Heading here\nSome para text' }))
 
   await vi.runOnlyPendingTimersAsync()
 
-  // read the raw value, since exporting as text/plain would strip the formatting
-  const value = getThoughtById(store.getState(), head(path))!.value
+  // export as text/html, since exporting as text/plain would strip the formatting
+  const exported = exportContext(store.getState(), ['a'], 'text/html')
 
   cleanup()
 
-  expect(value).toBe('aHeading here Some <b>para</b> text')
+  expect(exported).toBe(`<ul>
+  <li>a${EMPTY_SPACE}
+    <ul>
+      <li>Heading here</li>
+      <li>Some <b>para</b> text</li>
+    </ul>
+  </li>
+</ul>`)
 })
 
 // https://github.com/cybersemics/em/issues/4161

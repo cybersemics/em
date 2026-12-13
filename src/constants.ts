@@ -317,6 +317,40 @@ export const ALLOWED_TAGS = ['ul', 'li', 'br', ...ALLOWED_FORMATTING_TAGS]
 
 export const ALLOWED_ATTR = ['class', 'style', 'color']
 
+/** Elements that separate the text on either side of them, so that text never runs into the text of their siblings. */
+export const SEPARATING_TAGS = [
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'br',
+  'dd',
+  'div',
+  'dl',
+  'dt',
+  'figcaption',
+  'figure',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'hr',
+  'li',
+  'ol',
+  'p',
+  'pre',
+  'section',
+  'table',
+  'td',
+  'th',
+  'tr',
+  'ul',
+]
+
 export const EMPTY_SPACE = '  '
 
 export const META_PROGRAMMING_HELP = [

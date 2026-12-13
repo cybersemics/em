@@ -1177,7 +1177,7 @@ describe('single-line paste into a thought', () => {
 })
 
 // https://github.com/cybersemics/em/issues/6375
-it.skip('separate paragraphs within a formatting tag by a space', () => {
+it('separate paragraphs within a formatting tag by a space', () => {
   const text = '<ul><li><b><p>a</p><p>b</p></b></li><li>c</li></ul>'
 
   const exported = importExport(text, 'text/html')
@@ -1190,4 +1190,18 @@ it.skip('separate paragraphs within a formatting tag by a space', () => {
     </ul>
   </li>
 </ul>`)
+})
+
+// https://github.com/cybersemics/em/issues/6375
+it('import a WorkFlowy note after a paragraph as a child of its thought', () => {
+  const text = '<ul><li><div>a</div><br><span aria-label="note">n</span></li><li>b</li></ul>'
+
+  const exported = importExport(text)
+
+  expect(exported).toBe(`
+- a
+  - =note
+    - n
+- b
+`)
 })
