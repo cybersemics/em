@@ -40,8 +40,7 @@ const reported = new Map<CommandId, ItemState>()
  * shortcut does not reach the menu at all (see desktop/src/menu.rs).
  */
 const canExecuteFromMenu = (state: State, command: Command): boolean =>
-  !state.showDesktopCommandUniverse &&
-  !state.showMobileCommandUniverse &&
+  !state.showCommandUniverse &&
   (!state.showModal || !!command.allowExecuteFromModal) &&
   (!command.canExecute || command.canExecute(state))
 
