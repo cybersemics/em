@@ -1,6 +1,8 @@
 import State from '../../@types/State'
 import importText from '../../actions/importText'
+import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
+import { ABSOLUTE_TOKEN } from '../../constants'
 import childIdsToThoughts from '../../selectors/childIdsToThoughts'
 import contextToPath from '../../selectors/contextToPath'
 import addMulticursor from '../../test-helpers/addMulticursorAtFirstMatch'
@@ -21,6 +23,16 @@ const multicursorContexts = (state: State): string[][] =>
   Object.values(state.multicursors).map(path => childIdsToThoughts(state, path).map(thought => thought.value))
 
 describe('normal view', () => {
+  // https://github.com/cybersemics/em/issues/5193
+  it('move to the first thought in the absolute context when there is no cursor', () => {
+    const steps = [newThought('a'), toggleAbsoluteContext, newThought('x'), cursorBack, cursorForward]
+
+    const stateNew = reducerFlow(steps)(initialState())
+
+    expect(stateNew.rootContext).toEqual([ABSOLUTE_TOKEN])
+    expectPathToEqual(stateNew, stateNew.cursor, ['x'])
+  })
+
   it('reverse cursorBack', () => {
     const steps = [newThought('a'), newSubthought('b'), cursorBack, cursorForward]
 

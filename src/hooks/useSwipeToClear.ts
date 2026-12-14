@@ -56,11 +56,20 @@ const useSwipeToClear = ({
     swipeDistance.set(0)
   }, [swipeDistance, onDismissed])
 
-  /** Allows the surface to be dismissed again, for its next showing. */
+  /**
+   * Allows the surface to be dismissed again, and shows it fully, for its next showing. A swipe can be left unfinished:
+   * the surface may be hidden and unmounted mid-swipe, so its touchend never arrives, or a dismiss animation from the
+   * last showing may still be running. Either would otherwise carry its fade, or its dismissal, into the new showing.
+   */
   const reset = useCallback(() => {
     dismissed.current = false
     dismissing.current = false
-  }, [])
+    lastTouch.current = null
+    velocity.current = 0
+    // Stopping the animation does not complete it, so a dismissal from the last showing does not dismiss this one.
+    swipeDistance.stop()
+    swipeDistance.set(0)
+  }, [swipeDistance])
 
   /** Animates swipeDistance to threshold (completion → 1), then calls onDismissed. When called without a duration (e.g. from a Clear button), uses the default medium duration. Does nothing if the surface is already being dismissed. */
   const dismiss = useCallback(

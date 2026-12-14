@@ -1,8 +1,9 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
-import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle } from 'react'
+import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
 import { NOTIFICATION_EASING } from '../../constants'
+import usePositionFixed from '../../hooks/usePositionFixed'
 import useSwipeToClear from '../../hooks/useSwipeToClear'
 import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
@@ -10,17 +11,28 @@ import ProgressiveBlur from '../ProgressiveBlur'
 type Anchor = 'bottom-full' | 'bottom-right'
 type Glow = 'rainbow' | 'pinnedCommand'
 
+/** CSS's ease-out, which the alert faded out with before it moved onto the surface. */
+const EASE_OUT = [0, 0, 0.58, 1] as const
+
 interface NotificationSurfaceProps {
   /** Runs the surface's guarded fade before notifying its owner. */
   ref?: Ref<{ dismiss: () => void }>
-  /** Where the notification sits at each breakpoint. */
-  anchor: Anchor | { base: Anchor; lg?: Anchor }
+  /** Where the notification sits at each breakpoint. The top anchors are the same at every breakpoint. */
+  anchor: 'top' | 'top-left' | Anchor | { base: Anchor; lg?: Anchor }
   /** The decorative image treatment. */
   glow: Glow
   /** Sets the glow's image: a className from css({ backgroundImage: 'url(...)' }) at the call site, so the image is in the CSS, where it is preloaded with the app's other background images. */
   glowClassName: string
-  /** Whether the consumer wants the surface visible. Hidden surfaces still mount for the fade. */
+  /**
+   * Whether the consumer wants the surface visible. The consumer keeps rendering the surface when it hides it: the
+   * surface fades out, and then renders nothing until it is visible again, so its blur layers do not linger.
+   */
   isVisible: boolean
+  /**
+   * Fade out over the slow duration with an ease-out when the consumer hides the surface, instead of the fast close
+   * fade, so the surface lingers as it leaves. A swipe or the imperative dismiss keeps its own fade.
+   */
+  slowFadeOut?: boolean
   /** Called once after a Clear action or successful swipe has finished fading the surface. */
   onDismiss?: () => void
   /** Receives the combined visibility and swipe opacity as it changes. */
@@ -39,8 +51,16 @@ interface NotificationSurfaceProps {
    * are not affected, so the consumer decides which of them dim along.
    */
   dimmed?: boolean
-  /** Notification-specific content. */
-  children: ReactNode
+  /**
+   * A dark shape the consumer draws in the scrim's layer, beneath the glow, for an anchor whose scrim has no shape of
+   * its own. It fades and dims with the scrim. It must not take pointer events.
+   */
+  backdrop?: ReactNode
+  /**
+   * Notification-specific content. A consumer with nothing left to show once it hides the surface, such as a cleared
+   * alert, may pass none: the surface then fades out the content it last had.
+   */
+  children?: ReactNode
 }
 
 /** A notification's positioned blur, glow, and interactive content layers. */
@@ -50,14 +70,31 @@ const NotificationSurface = ({
   glow,
   glowClassName,
   isVisible,
+  slowFadeOut = false,
   onDismiss,
   onOpacityChange,
   swipeToDismiss = false,
   pointerEventsPassThrough = false,
   dimmed = false,
+  backdrop,
   children,
 }: NotificationSurfaceProps) => {
+  const positionFixedStyles = usePositionFixed()
+  const isTopAnchor = anchor === 'top' || anchor === 'top-left'
   const visibilityOpacity = useMotionValue(0)
+
+  // The layers are mounted from when the surface is shown until it has faded out.
+  const [mounted, setMounted] = useState(isVisible)
+  if (isVisible && !mounted) {
+    setMounted(true)
+  }
+  const onHidden = useCallback(() => setMounted(false), [])
+
+  // The content the surface fades out with, when the consumer has nothing left to show.
+  const shownChildren = useRef(children)
+  if (children) {
+    shownChildren.current = children
+  }
 
   /** Notifies the owner. The swipe hook calls this once per showing, however the surface was dismissed. */
   const handleDismissed = useCallback(() => {
@@ -98,31 +135,53 @@ const NotificationSurface = ({
     // Each showing can be dismissed once.
     if (isVisible) reset()
     const target = isVisible ? 1 : 0
-    const duration = (isVisible ? durations.get('medium') : durations.get('fast')) / 1000
+    const duration = durations.get(isVisible ? 'medium' : slowFadeOut ? 'slow' : 'fast') / 1000
     const controls = animate(visibilityOpacity, target, {
       duration,
-      ease: isVisible ? NOTIFICATION_EASING.open : NOTIFICATION_EASING.close,
+      ease: isVisible ? NOTIFICATION_EASING.open : slowFadeOut ? EASE_OUT : NOTIFICATION_EASING.close,
+      // Stopping the animation does not complete it, so a surface shown again mid-fade is not reported hidden.
+      // A surface that was never shown has nothing to unmount.
+      onComplete: isVisible || !mounted ? undefined : onHidden,
     })
     return () => controls.stop()
-  }, [isVisible, reset, visibilityOpacity])
+  }, [isVisible, mounted, onHidden, reset, slowFadeOut, visibilityOpacity])
+
+  // The blur is strongest at the edge the surface is anchored to.
+  const blurDirection = isTopAnchor ? 'to bottom' : 'to top'
+
+  if (!mounted) return null
 
   return (
-    <div className={slots.container}>
+    <div
+      className={slots.container}
+      style={
+        // Use usePositionFixed when alerts are anchored to the top of the screen, to make sure those notifications stay pinned top to the screens as the user scrolls in Mobile Safari.
+        isTopAnchor
+          ? {
+              ...positionFixedStyles,
+              // Top-anchored content already includes the safe-area inset in its padding.
+              top: `calc(${positionFixedStyles.top} - env(safe-area-inset-top))`,
+            }
+          : undefined
+      }
+    >
       {/* ProgressiveBlur keeps its own opacity so Safari can animate backdrop-filter correctly. */}
       <div data-notification-blur=''>
         <div data-notification-blur-mobile=''>
-          <ProgressiveBlur direction='to top' maxBlur={24} layers={3} opacity={dimmedOpacity} />
+          <ProgressiveBlur direction={blurDirection} maxBlur={24} layers={3} opacity={dimmedOpacity} />
         </div>
         <div data-notification-blur-desktop=''>
           <ProgressiveBlur
-            direction='to top'
+            direction={blurDirection}
             maxBlur={24}
             layers={3}
             opacity={dimmedOpacity}
             mask='var(--notification-blur-feather)'
           />
         </div>
-        <motion.div data-notification-gradient='' style={{ opacity: dimmedOpacity }} />
+        <motion.div data-notification-gradient='' style={{ opacity: dimmedOpacity }}>
+          {backdrop}
+        </motion.div>
       </div>
       <motion.div data-notification-opacity-wrapper='' style={{ opacity }}>
         <motion.div className={cx(slots.glow, glowClassName)} style={{ opacity: dimOpacity }} />
@@ -131,7 +190,7 @@ const NotificationSurface = ({
           style={{ pointerEvents: isVisible && !pointerEventsPassThrough ? 'auto' : 'none' }}
           {...(swipeToDismiss ? touchHandlers : {})}
         >
-          {children}
+          {shownChildren.current}
         </div>
       </motion.div>
     </div>

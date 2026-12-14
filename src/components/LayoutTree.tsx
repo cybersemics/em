@@ -1,4 +1,4 @@
-import { isEqual, throttle } from 'lodash'
+import { isEqual } from 'lodash'
 import { RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { TransitionGroup } from 'react-transition-group'
@@ -51,7 +51,7 @@ const useSingleLineHeight = (heights: Index<{ height: number; isVisible: boolean
   return singleLineHeight
 }
 
-/** Measure the total height of the .nav and .footer elements on render. Always triggers a second render (which is nonconsequential since useSizeTracking already entails additional renders as heights are rendered). */
+/** Measure the total height of the .nav and .footer elements on render. Triggers a second render only when a height has changed. */
 const useNavAndFooterHeight = () => {
   // Get the nav and footer heights for the spaceBelow calculation.
   // Nav hight changes when the breadcrumbs wrap onto multiple lines.
@@ -59,19 +59,17 @@ const useNavAndFooterHeight = () => {
   const [navbarHeight, setNavbarHeight] = useState(0)
   const [footerHeight, setFooterHeight] = useState(0)
 
-  // Read the footer and nav heights on render and set the refs so that the spaceBelow calculation is updated on the next render.
-  // This works because there is always a second render due to useSizeTracking.
-  // No risk of infinite render since the effect cannot change the height of the nav or footer.
-  // nav/footer height -> effect -> setNavbarHeight/setFooterHeight -> render -> effect -> setNavbarHeight/setFooterHeight (same values)
+  // Read the footer and nav heights after every render so that the spaceBelow calculation is updated on the next render.
+  // Only set state when a height has actually changed. Setting state to an unchanged value can still schedule another render while the component has other pending updates, and since this effect runs after every commit, an import that adds thoughts every few milliseconds adds one more update per commit. This setState was the call that exceeded React's nested update limit in #6491.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(
-    throttle(() => {
-      const navEl = document.querySelector('[aria-label="nav"]')
-      const footerEl = document.querySelector('[aria-label="footer"]')
-      setNavbarHeight(navEl?.getBoundingClientRect().height || 0)
-      setFooterHeight(footerEl?.getBoundingClientRect().height || 0)
-    }, 16.666),
-  )
+  useEffect(() => {
+    const navEl = document.querySelector('[aria-label="nav"]')
+    const footerEl = document.querySelector('[aria-label="footer"]')
+    const navbarHeightNew = navEl?.getBoundingClientRect().height || 0
+    const footerHeightNew = footerEl?.getBoundingClientRect().height || 0
+    if (navbarHeightNew !== navbarHeight) setNavbarHeight(navbarHeightNew)
+    if (footerHeightNew !== footerHeight) setFooterHeight(footerHeightNew)
+  })
 
   return {
     navbarHeight,
