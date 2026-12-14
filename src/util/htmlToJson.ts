@@ -187,6 +187,10 @@ const ulToBlock = (node: Element, prevNode: Element) => {
 const isAppleParagraph = (node: HimalayaNode | undefined): boolean =>
   node?.type === 'element' && node.tagName === 'p' && /^p\d+$/.test(getAttribute('class', node) ?? '')
 
+/** Checks whether Apple's paragraph boundaries are needed anywhere in the pasted HTML. */
+const containsAppleParagraph = (nodes: HimalayaNode[]): boolean =>
+  nodes.some(node => isAppleParagraph(node) || (node.type === 'element' && containsAppleParagraph(node.children)))
+
 /** Converts a run of sibling <p> lines from one of Apple's HTML writers into nested Blocks. A nested list copied from ChatGPT gets a class per level (p1, p2, p3, etc.). A plain-text note copied from Notes is all p1, with the indentation written as leading whitespace (see markParagraphIndent). So a paragraph's level is its class, then its indentation. */
 const paragraphsToBlocks = (paragraphs: Element[]): Block[] => {
   const root: Block = { scope: '', children: [] }
@@ -330,20 +334,23 @@ const htmlToJson = (html: string) => {
   const nodes = parse(html) as Element[]
 
   const tags = findUniqueTags(nodes)
+  const hasAppleParagraphs = tags.includes('p') && containsAppleParagraph(nodes)
   const tagsToBeStripped = tags.filter(
     (tag: string) =>
       !ALLOWED_TAGS.includes(tag) &&
       // Do not remove <style> tags without removing their content.
       // They will be removed later in removeEmptyNodesAndComments.
       tag !== 'style' &&
-      // Do not remove </p>. The regex only matches a tag without attributes, so it strips the closing tag but leaves
-      // <p class="p1"> open. Without </p>, the content after a paragraph, such as a list Notes writes after a blank
-      // line, is parsed into it. Paragraphs are converted in himalayaToBlock.
-      tag !== 'p',
+      // Apple paragraphs need their closing tags so a following list stays outside the paragraph.
+      // Otherwise strip paragraph wrappers as usual so a list item's label stays attached to its nested list.
+      (tag !== 'p' || !hasAppleParagraphs),
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(removeEmptyNodesAndComments(markParagraphIndent(parse(strippedHtml))))
+  const strippedNodes = parse(strippedHtml)
+  const blocks = himalayaToBlock(
+    removeEmptyNodesAndComments(hasAppleParagraphs ? markParagraphIndent(strippedNodes) : strippedNodes),
+  )
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 
