@@ -5,6 +5,7 @@ import getEditingText from '../helpers/getEditingText'
 import longPressBullet from '../helpers/longPressBullet'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import setSelection from '../helpers/setSelection'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
@@ -254,4 +255,38 @@ it('formatting buttons reflect a long-pressed thought rather than a previously f
     Underline: false,
     Strikethrough: false,
   })
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it.skip('keeps the space between formatted words when several thoughts are copied and pasted', async () => {
+  await paste(`
+    - x
+      - a b
+      - c
+    - y
+  `)
+  await clickThought('x')
+  await clickThought('a b')
+  await setSelection(0, 1)
+  await press('b', { ctrl: true })
+  await setSelection(2, 3)
+  await press('i', { ctrl: true })
+
+  await clickThought('x')
+  await press('c', { ctrl: true })
+  await clickThought('y')
+  await press('Enter', { ctrl: true })
+  await waitForEditable('')
+  await press('Insert', { shift: true })
+  await waitForEditable('c')
+
+  expect(await exportThoughts()).toBe(`
+- x
+  - **a** *b*
+  - c
+- y
+  - x
+    - **a** *b*
+    - c
+`)
 })
