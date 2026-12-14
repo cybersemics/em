@@ -397,11 +397,28 @@ const useClampScroll = ({
         touchStartScrollY.current = window.scrollY
       }
       if (drag.current.suspended) return
-      // This must run on the first move, before native scrolling starts; stopping it at the boundary is too late.
-      if (drag.current.controlled) event.preventDefault()
+      const touch = event.touches[0]
+      if (drag.current.controlled) {
+        const delta = touch.clientY - drag.current.startClientY
+        const starting = !touchMoved.current
+        event.preventDefault()
+
+        // On a slow start WebKit may deliver the entire pan-recognition distance in one move.
+        // Prompt input and interrupted stretches should follow the finger from the first pixel.
+        const freshPan = starting && !drag.current.pin && !dragCarry.current
+        if (
+          hasElasticOverscroll &&
+          freshPan &&
+          event.timeStamp - touchSamples.current[0].time >= TOUCH_VELOCITY_WINDOW
+        ) {
+          if (Math.abs(delta) < TOUCH_SLOP) return
+          // Limit the offset so a fast flick after a hold still tracks the finger.
+          drag.current.panOffset = Math.sign(delta) * Math.min(Math.abs(delta), 2 * TOUCH_SLOP)
+        }
+      }
       touchMoved.current = true
-      drag.current.clientY = event.touches[0].clientY
-      sampleTouch(event.touches[0], event.timeStamp)
+      drag.current.clientY = touch.clientY
+      sampleTouch(touch, event.timeStamp)
       // Wait for native pan recognition so touches consumed by editor gestures never become scrolling.
       if (drag.current.panOffset !== null) clampScroll()
     }
@@ -449,7 +466,7 @@ const useClampScroll = ({
       const nativeVelocity =
         performance.now() - scrollSample.current.time < TOUCH_VELOCITY_WINDOW ? scrollSample.current.velocity : 0
       const velocity =
-        event.type === 'touchcancel' || drag.current.suspended
+        event.type === 'touchcancel' || drag.current.suspended || (drag.current.controlled && !touchMoved.current)
           ? 0
           : drag.current.panOffset !== null
             ? touchVelocity

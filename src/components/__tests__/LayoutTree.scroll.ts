@@ -41,7 +41,7 @@ afterEach(async () => {
 })
 
 // https://github.com/cybersemics/em/pull/5400#pullrequestreview-6309113414
-it.skip.each([
+it.each([
   {
     description: 'skips the initial jump on a sparse upward pan',
     moves: [

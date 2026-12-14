@@ -727,8 +727,11 @@ describe('iOS momentum', () => {
     await swipe.move('u', { segmentLength: 80, stepSize: 5 })
     await swipe.end()
 
+    // The first movement can go toward pan recognition. Measure coasting from release.
+    const topAtRelease = await getThoughtTop('1')
+    expect(topAtRelease).toBeLessThanOrEqual(topBeforeSwipe - 60)
     await waitForSmoothScroll('1')
-    expect(await getThoughtTop('1')).toBeLessThan(topBeforeSwipe - 80)
+    expect(await getThoughtTop('1')).toBeLessThan(topAtRelease)
     expect(await page.evaluate(() => window.scrollY)).toBeLessThan(maxScrollY - 20)
   })
 
