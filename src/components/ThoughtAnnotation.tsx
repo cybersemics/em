@@ -294,7 +294,8 @@ const ThoughtAnnotationContainer = React.memo(
           profileName: 'numContexts',
           transformArgs: ([state]) => {
             const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-            return [resolveArray(getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value))]
+            const contexts = getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)
+            return [resolveArray(contexts), state.showHiddenThoughts]
           },
         },
       ),
