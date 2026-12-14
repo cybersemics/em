@@ -61,10 +61,7 @@ describe('CommandUniverse', () => {
     await press('P', { meta: true })
 
     // wait for the Command Universe to appear before taking the screenshot
-    const search = await waitForSelector('input[aria-label="Search for a command"]')
-
-    // hide the blinking caret in the focused search box so that the snapshot does not depend on when it is taken
-    await search?.evaluate(el => (el as HTMLInputElement).style.setProperty('caret-color', 'transparent'))
+    await waitForSelector('input[aria-label="Search for a command"]')
 
     expect(await screenshot()).toMatchImageSnapshot({
       customSnapshotIdentifier: 'commandUniverse',
