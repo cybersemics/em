@@ -1,7 +1,8 @@
-import { createEvent, fireEvent, render } from '@testing-library/react'
+import { createEvent, fireEvent, render, renderHook } from '@testing-library/react'
 import { act, createElement } from 'react'
 import { Provider } from 'react-redux'
 import TreeThoughtPositioned from '../../@types/TreeThoughtPositioned'
+import useClampScroll from '../../hooks/useClampScroll'
 import usePositionedThoughts from '../../hooks/usePositionedThoughts'
 import store from '../../stores/app'
 import viewportStore from '../../stores/viewportStore'
@@ -37,6 +38,71 @@ afterEach(async () => {
   // Drain the cancelled frame so Motion can schedule again after Vitest resets the clock for the next test.
   await act(vi.runAllTimersAsync)
   vi.restoreAllMocks()
+})
+
+// https://github.com/cybersemics/em/pull/5400#pullrequestreview-6309113414
+it.skip.each([
+  {
+    description: 'skips the initial jump on a sparse upward pan',
+    moves: [
+      { y: 284, time: 642, scrollY: 1300 },
+      { y: 282, time: 680, scrollY: 1302 },
+    ],
+  },
+  {
+    description: 'recognizes a slow downward pan once and follows reversals immediately',
+    moves: [
+      { y: 304, time: 110, scrollY: 1300 },
+      { y: 313, time: 144, scrollY: 1300 },
+      { y: 319, time: 206, scrollY: 1294 },
+      { y: 315, time: 240, scrollY: 1298 },
+    ],
+  },
+  {
+    description: 'tracks prompt input without batching small moves into a single step',
+    moves: [
+      { y: 298, time: 15, scrollY: 1302 },
+      { y: 295, time: 31, scrollY: 1305 },
+      { y: 292, time: 48, scrollY: 1308 },
+      { y: 289, time: 65, scrollY: 1311 },
+    ],
+  },
+])('$description', async ({ moves }) => {
+  const originalScrollY = window.scrollY
+  Object.assign(window, { scrollY: 1300 })
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000)
+  vi.spyOn(window, 'scrollTo').mockImplementation(options => {
+    Object.assign(window, { scrollY: (options as ScrollToOptions).top })
+  })
+  const content = document.createElement('div')
+  content.id = 'content-wrapper'
+  document.body.append(content)
+  const ref = { current: content }
+  const { unmount } = renderHook(() =>
+    useClampScroll({ ref, viewportHeight: 800, visibleTop: 1600, visibleBottom: 2600 }),
+  )
+
+  try {
+    const start = createEvent.touchStart(content, { touches: [{ clientY: 300 }] })
+    Object.defineProperty(start, 'timeStamp', { value: 0 })
+    fireEvent(content, start)
+    moves.forEach(({ y, time, scrollY }) => {
+      const move = createEvent.touchMove(content, { touches: [{ clientY: y }] })
+      Object.defineProperty(move, 'timeStamp', { value: time })
+      expect(fireEvent(content, move)).toBe(false)
+      expect(window.scrollY).toBe(scrollY)
+    })
+
+    const end = createEvent.touchEnd(content, { touches: [] })
+    Object.defineProperty(end, 'timeStamp', { value: moves[moves.length - 1].time + 100 })
+    fireEvent(content, end)
+    await act(vi.runAllTimersAsync)
+    expect(window.scrollY).toBe(moves[moves.length - 1].scrollY)
+  } finally {
+    unmount()
+    content.remove()
+    Object.assign(window, { scrollY: originalScrollY })
+  }
 })
 
 // https://github.com/cybersemics/em/pull/5400#issuecomment-5935316452
