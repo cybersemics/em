@@ -7,8 +7,10 @@ import toggleTableViewCommand from '../../commands/toggleTableView'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
+import editableSyncStore from '../../stores/editableSyncStore'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import head from '../../util/head'
 import systemMenu from '../systemMenu'
 
 /** A menu item state, as the module sends it to update_system_menu in desktop/src/menu.rs. */
@@ -219,6 +221,35 @@ it('enables Undo and Redo while em has a change to undo and redo, and undoes and
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - b
   - a`)
+})
+
+// https://github.com/cybersemics/em/issues/6347
+it('enables Undo when whitespace typed at the start of a thought is all there is to undo', async () => {
+  systemMenu.init()
+  store.dispatch([
+    importText({
+      text: `
+        - a
+      `,
+    }),
+    setCursor(['a']),
+  ])
+  await vi.runAllTimersAsync()
+
+  expect(menuItem('undo').enabled).toBe(false)
+
+  // The editable shows a space typed before "a", which is never saved, so the input changes nothing in Redux.
+  const state = store.getState()
+  const editable = document.createElement('div')
+  editable.setAttribute('aria-label', `editable-${head(state.cursor!)}`)
+  editable.innerHTML = ' a'
+  document.body.appendChild(editable)
+  editableSyncStore.update({ unsavedInput: { undoPatches: state.undoPatches, offset: 1 } })
+  await vi.runAllTimersAsync()
+
+  expect(menuItem('undo').enabled).toBe(true)
+
+  editable.remove()
 })
 
 // https://github.com/cybersemics/em/issues/6214
