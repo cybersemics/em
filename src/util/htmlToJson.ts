@@ -30,29 +30,6 @@ const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
   )
 }
 
-/** Returns true if the node is an element with the given tag name. */
-const isTag = (node: HimalayaNode | undefined, tagName: string): boolean =>
-  node?.type === 'element' && node.tagName === tagName
-
-/**
- * Moves a <ul> that directly follows an <li> into that <li>, at every depth. Apple Notes puts each nested list on the clipboard beside the <li> it belongs to rather than inside it (<li>a</li><ul><li>b</li></ul>), which would otherwise lose a level of nesting. See https://github.com/cybersemics/em/issues/6509.
- */
-const nestSiblingLists = (nodes: HimalayaNode[]): HimalayaNode[] =>
-  nodes.flatMap<HimalayaNode>((node, i) =>
-    node.type !== 'element'
-      ? [node]
-      : isTag(node, 'ul') && isTag(nodes[i - 1], 'li')
-        ? []
-        : [
-            {
-              ...node,
-              children: nestSiblingLists(
-                isTag(node, 'li') && isTag(nodes[i + 1], 'ul') ? [...node.children, nodes[i + 1]] : node.children,
-              ),
-            },
-          ],
-  )
-
 /** Retrieve content of Text element, optionally wrapped in a tag, and return Block. */
 const textNodeToBlock = (node: Text): Block => ({
   scope: node.content.trim(),
@@ -142,6 +119,20 @@ const joinChildren = (nodes: (Block | Block[])[]) => {
   return parentsWithChildren.length === 1 ? parentsWithChildren[0] : parentsWithChildren
 }
 
+/** Apple Notes places each sublist beside its parent bullet. Pair them only within the same <ul>. */
+const nestSiblingLists = (children: HimalayaNode[]): HimalayaNode[] =>
+  children.flatMap((child, index) => {
+    const next = children[index + 1]
+    if (child.type === 'element' && child.tagName === 'li' && next?.type === 'element' && next.tagName === 'ul') {
+      return [{ ...child, children: [...child.children, next] }]
+    }
+
+    const previous = children[index - 1]
+    const paired =
+      child.type === 'element' && child.tagName === 'ul' && previous?.type === 'element' && previous.tagName === 'li'
+    return paired ? [] : [child]
+  })
+
 /** Converts an <li> element to a Block. */
 const liToBlock = (node: Element): Block | Block[] => {
   const [firstChild] = node.children
@@ -155,7 +146,7 @@ const liToBlock = (node: Element): Block | Block[] => {
       ? {
           scope: '',
           // eslint-disable-next-line @typescript-eslint/no-use-before-define
-          children: himalayaToBlock((firstChild as Element).children) as Block[],
+          children: himalayaToBlock(nestSiblingLists(firstChild.children)) as Block[],
         }
       : (himalayaToBlock(node.children) as Block[]) // eslint-disable-line @typescript-eslint/no-use-before-define
 }
@@ -163,7 +154,7 @@ const liToBlock = (node: Element): Block | Block[] => {
 /** Converts a <ul> element to a Block. */
 const ulToBlock = (node: Element, prevNode: Element) => {
   // eslint-disable-next-line @typescript-eslint/no-use-before-define
-  const converted = himalayaToBlock(node.children) as Block[]
+  const converted = himalayaToBlock(nestSiblingLists(node.children)) as Block[]
   return prevNode && prevNode.type === 'element' && getAttribute('aria-label', prevNode) === 'note'
     ? converted[0]
     : converted
@@ -317,7 +308,7 @@ const htmlToJson = (html: string) => {
   )
   const regex = generateRegexToMatchTags(tagsToBeStripped)
   const strippedHtml = html.replace(regex, '')
-  const blocks = himalayaToBlock(nestSiblingLists(removeEmptyNodesAndComments(parse(strippedHtml))))
+  const blocks = himalayaToBlock(removeEmptyNodesAndComments(parse(strippedHtml)))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 
