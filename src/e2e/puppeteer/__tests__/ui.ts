@@ -16,7 +16,6 @@ import setTheme from '../helpers/setTheme'
 import useTestFlags from '../helpers/useTestFlags'
 import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
 import waitForSelector from '../helpers/waitForSelector'
-import { page } from '../session'
 
 expect.extend({
   toMatchImageSnapshot: configureSnapshots({ fileName: path.basename(__filename).replace('.ts', '') }),
@@ -62,10 +61,7 @@ describe('CommandUniverse', () => {
     await press('P', { meta: true })
 
     // wait for the Command Universe to appear before taking the screenshot
-    const searchInput = 'input[aria-label="Search for a command"]'
-    await waitForSelector(searchInput)
-    // Keep the search field focused while excluding its blinking caret from both snapshots.
-    await page.addStyleTag({ content: `${searchInput} { caret-color: transparent; }` })
+    await waitForSelector('input[aria-label="Search for a command"]')
 
     expect(await screenshot()).toMatchImageSnapshot({
       customSnapshotIdentifier: 'commandUniverse',
