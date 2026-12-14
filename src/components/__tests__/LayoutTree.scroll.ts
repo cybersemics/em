@@ -106,7 +106,7 @@ it.each([
 })
 
 // https://github.com/cybersemics/em/pull/5400#issuecomment-7640952578
-it.skip('disables native panning on unfocused thoughts before a bounded swipe starts', () => {
+it('disables native panning on unfocused thoughts before a bounded swipe starts', () => {
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000)
   const ref = { current: document.createElement('div') }
   const { rerender, unmount } = renderHook(
@@ -127,7 +127,7 @@ it.skip('disables native panning on unfocused thoughts before a bounded swipe st
 })
 
 // https://github.com/cybersemics/em/pull/5400#issuecomment-7640952578
-it.skip('prevents a competing native fling on thought text but leaves the active editor in charge', () => {
+it('prevents a competing native fling on thought text but leaves the active editor in charge', () => {
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000)
   const content = document.createElement('div')
   content.id = 'content-wrapper'

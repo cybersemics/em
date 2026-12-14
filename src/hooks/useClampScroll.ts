@@ -98,6 +98,7 @@ const useClampScroll = ({
     suspended: false,
     pin: false,
     controlled: false,
+    onThought: false,
   })
   const scrollSample = useRef({ y: window.scrollY, time: performance.now(), velocity: 0 })
 
@@ -111,6 +112,7 @@ const useClampScroll = ({
   }, [viewportHeight, visibleTop, visibleBottom])
 
   useEffect(() => {
+    const tree = ref.current
     let nativeScrollOverflowY: string | undefined
     let nativeScrollOverflowPriority = ''
     let nativeMomentumInProgress = false
@@ -234,7 +236,8 @@ const useClampScroll = ({
         !drag.current.controlled &&
         dragCarry.current === 0 &&
         ((minScrollY === 0 && y < 0) || (maxScrollY === nativeMax && y > nativeMax))
-      return { y, clampedScrollY, minScrollY, maxScrollY, nativeMax, nativeOverscroll }
+      const bounded = minScrollY > 0 || maxScrollY < nativeMax
+      return { y, clampedScrollY, minScrollY, maxScrollY, bounded, nativeOverscroll }
     }
 
     /** Returns elastic displacement to a visible boundary with a fixed native scroll position. */
@@ -349,13 +352,17 @@ const useClampScroll = ({
       const target = event.target instanceof Element ? event.target : null
       // Take control from the first move. Correcting scrollY at the edge leaves UIKit's bounce or
       // Chromium's compositor pan running underneath, which makes the thoughts jump.
-      // Native editing controls and nested scrollers retain their own touch handling.
+      // Even an unfocused thought is contenteditable. Letting UIKit pan it leaves native momentum
+      // running under the return spring. Preserve native caret and selection drags in the active editor.
+      const editable = target?.closest('[contenteditable]')
+      const inactiveThought =
+        hasElasticOverscroll && editable?.hasAttribute('data-editable') && editable !== document.activeElement
       const controlled = !!(
         event.touches.length === 1 &&
-        bounds &&
-        (bounds.minScrollY > 0 || bounds.maxScrollY < bounds.nativeMax) &&
+        bounds?.bounded &&
         target?.closest('#content-wrapper, [aria-label="footer"]') &&
-        !target.closest('input, textarea, select, button, a, [contenteditable], [data-scroll-at-edge]')
+        (!editable || inactiveThought) &&
+        !target.closest('input, textarea, select, button, a, [data-scroll-at-edge]')
       )
       stopAnimation()
       momentumInProgress.current = false
@@ -373,6 +380,7 @@ const useClampScroll = ({
         panOffset: controlled ? 0 : null,
         suspended: event.touches.length !== 1,
         pin: interrupted,
+        onThought: !!inactiveThought,
         controlled,
       }
       const { viewportHeight } = geometry.current
@@ -401,6 +409,9 @@ const useClampScroll = ({
       if (drag.current.controlled) {
         const delta = touch.clientY - drag.current.startClientY
         const starting = !touchMoved.current
+        // Preventing a tiny move on thought text also prevents UIKit from focusing on tap.
+        // Claim the pan as soon as it reaches the tap threshold, before native momentum can start.
+        if (starting && drag.current.onThought && Math.abs(delta) < TOUCH_SLOP) return
         event.preventDefault()
 
         // On a slow start WebKit may deliver the entire pan-recognition distance in one move.
@@ -541,6 +552,9 @@ const useClampScroll = ({
 
     updateBounds.current = () => {
       const bounds = getBounds()
+      // WebKit decides whether to pan at touchstart. Waiting for a move large enough to rule out
+      // a tap lets the compositor start scrolling underneath a swipe on an unfocused editable.
+      if (hasElasticOverscroll) tree?.toggleAttribute('data-clamp-scroll', !!bounds?.bounded)
       // Inertia checks fresh bounds each frame. Compare a spring's native anchor on the same pixel
       // grid as its bounds, so an unchanged fractional boundary cannot cancel a valid return.
       if (
@@ -557,7 +571,7 @@ const useClampScroll = ({
       if (!touchInProgress.current) setElasticOffset(0)
       clampScroll()
     }
-    clampScroll()
+    updateBounds.current()
     // Android can receive touch events even when Chrome reports a fine primary pointer.
     if (hasElasticOverscroll || isAndroid) {
       window.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -579,6 +593,7 @@ const useClampScroll = ({
       window.removeEventListener('touchcancel', onTouchEnd)
       window.removeEventListener('scroll', clampScroll)
       restoreNativeScroll()
+      tree?.removeAttribute('data-clamp-scroll')
       updateBounds.current = null
       stopAnimation()
       touchInProgress.current = false
