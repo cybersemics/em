@@ -7,10 +7,11 @@ import Timestamp from '../@types/Timestamp'
 import editThought from '../actions/editThought'
 import setCursor from '../actions/setCursor'
 import updateThoughts from '../actions/updateThoughts'
-import { EXTERNAL_FORMATTING_TAGS, HOME_PATH } from '../constants'
+import { EXTERNAL_FORMATTING_TAGS } from '../constants'
 import { clientId } from '../data-providers/thoughtspaceSession'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import { anyChild, findAnyChild, getAllChildren } from '../selectors/getChildren'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
@@ -160,7 +161,7 @@ const importText = (
 ): State => {
   const isRoam = validateRoam(text)
 
-  path = path || HOME_PATH
+  path = path || getRootPath(state)
   const simplePath = simplifyPath(state, path)
   const convertedText = isRoam ? text : textToHtml(text)
   const numLines = (convertedText.match(REGEX_LIST_ITEM) || []).length
