@@ -132,6 +132,43 @@ describe('Gestures', () => {
     ).not.toBe('open')
   })
 
+  // https://github.com/cybersemics/em/issues/6313
+  it('repositions the caret without running Cursor Forward when a word in a note is selected', async () => {
+    const text = 'The quick brown fox jumps over the lazy dog.'
+    await disableTransitions()
+    await paste(`
+    - Review note
+      - =note
+        - ${text}`)
+
+    const note = await waitForElement('[aria-label="note-editable"]')
+    await tap(note, { pointerType: 'touch', offset: 14 })
+    await waitUntil(isKeyboardShown)
+    await tap(note, { pointerType: 'touch', offset: 7, count: 2 })
+    expect(await getSelection().toString()).toBe('quick')
+
+    // Cursor Forward can run without changing the focused note when there is no forward history.
+    await browser.execute(() => {
+      window.em.debugLog.setEnabled(true)
+      window.em.debugLog.clear()
+    })
+    const pressOffset = text.indexOf('the lazy') + 1
+    await holdAndSwipe(note, { offset: pressOffset, dx: -85, holdMs: 1000 })
+
+    expect(await getSelection().focusNode?.textContent).toBe(text)
+    expect(await getSelection().toString()).toBe('')
+    const caret = await getSelection().focusOffset
+    expect(caret).toBeGreaterThan(text.indexOf('brown') - 1)
+    expect(caret).toBeLessThan(pressOffset)
+    const commands = await browser.execute(() =>
+      window.em.debugLog
+        .read()
+        .filter(entry => entry.type === 'command')
+        .map(entry => entry.id),
+    )
+    expect(commands).not.toContain('cursorForward')
+  })
+
   // https://github.com/cybersemics/em/issues/3763
   it('runs a command when a gesture passes through the caret without starting on it', async () => {
     const text = 'one two three four five six seven eight'
