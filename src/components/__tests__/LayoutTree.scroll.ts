@@ -105,6 +105,60 @@ it.each([
   }
 })
 
+// https://github.com/cybersemics/em/pull/5400#issuecomment-7640952578
+it.skip('disables native panning on unfocused thoughts before a bounded swipe starts', () => {
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000)
+  const ref = { current: document.createElement('div') }
+  const { rerender, unmount } = renderHook(
+    (visibleBottom: number) => useClampScroll({ ref, viewportHeight: 800, visibleTop: 0, visibleBottom }),
+    { initialProps: 1600 },
+  )
+
+  try {
+    expect(ref.current.hasAttribute('data-clamp-scroll')).toBe(true)
+    rerender(5000)
+    expect(ref.current.hasAttribute('data-clamp-scroll')).toBe(false)
+    rerender(1600)
+    expect(ref.current.hasAttribute('data-clamp-scroll')).toBe(true)
+  } finally {
+    unmount()
+  }
+  expect(ref.current.hasAttribute('data-clamp-scroll')).toBe(false)
+})
+
+// https://github.com/cybersemics/em/pull/5400#issuecomment-7640952578
+it.skip('prevents a competing native fling on thought text but leaves the active editor in charge', () => {
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000)
+  const content = document.createElement('div')
+  content.id = 'content-wrapper'
+  const thought = document.createElement('div')
+  thought.setAttribute('data-editable', '')
+  thought.setAttribute('contenteditable', 'true')
+  const text = document.createElement('b')
+  thought.append(text)
+  content.append(thought)
+  document.body.append(content)
+  const ref = { current: content }
+  const { unmount } = renderHook(() => useClampScroll({ ref, viewportHeight: 800, visibleTop: 0, visibleBottom: 1600 }))
+
+  try {
+    fireEvent.touchStart(text, { touches: [{ clientY: 174 }] })
+    // A tap can drift without becoming a pan. Cancelling that move also prevents iOS from focusing.
+    expect(fireEvent.touchMove(text, { touches: [{ clientY: 181 }] })).toBe(true)
+    expect(fireEvent.touchMove(text, { touches: [{ clientY: 240 }] })).toBe(false)
+    fireEvent.touchCancel(text, { touches: [] })
+
+    thought.focus()
+    expect(document.activeElement).toBe(thought)
+    fireEvent.touchStart(text, { touches: [{ clientY: 174 }] })
+    expect(fireEvent.touchMove(text, { touches: [{ clientY: 240 }] })).toBe(true)
+    fireEvent.touchEnd(text, { touches: [] })
+  } finally {
+    unmount()
+    content.remove()
+  }
+})
+
 // https://github.com/cybersemics/em/pull/5400#issuecomment-5935316452
 it('cancels native panning on the first move of a bounded content swipe', async () => {
   const originalScrollY = window.scrollY
