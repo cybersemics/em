@@ -262,6 +262,7 @@ const Toolbar: FC<ToolbarProps> = ({ customize, onSelect, selected }) => {
         }}
       >
         <div
+          data-testid='toolbar-backdrop'
           className={css({
             position: 'absolute',
             /* sometimes the body peeks through with top:0 */
@@ -271,7 +272,9 @@ const Toolbar: FC<ToolbarProps> = ({ customize, onSelect, selected }) => {
             right: '-1.75em',
             backgroundColor: 'bg',
             maxWidth: '100%',
-            pointerEvents: 'none',
+            // Keep the backdrop hit-testable even though the container above has pointer-events: none. iOS WebKit only treats an opaque fixed element as the top edge of the page if hit testing reaches it; otherwise a Home Screen web app on iOS 27 dims the top of the screen, toolbar included (#6463). It ends above the band beside an open dropdown, which stays tappable.
+            // In the customize modal it extends over popup-close-x, so it lets taps through there.
+            pointerEvents: customize ? 'none' : 'auto',
             boxShadow: '-10px 10px 20px 0 {colors.bg}',
             ...(!customize && {
               boxShadow: '10px -20px 15px 25px {colors.bg}',

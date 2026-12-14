@@ -34,7 +34,6 @@ it('focuses the editable when the caret is placed with no prior selection on a t
         isEditing: true,
         path: store.getState().cursor!,
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
