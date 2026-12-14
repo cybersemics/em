@@ -46,6 +46,21 @@ it('nested lists without whitespace', async () => {
 `)
 })
 
+it('keeps a nested list under its paragraph-wrapped parent', async () => {
+  const actual = await importExport('<ul><li><p>Parent</p><ul><li><p>Child</p></li></ul></li><li><p>Next</p></li></ul>')
+  expect(actual.trim()).toBe(`- Parent
+  - Child
+- Next`)
+})
+
+it('keeps a nested list under a label made from two paragraphs', async () => {
+  const actual = await importExport('<ul><li><p>Parent</p><p> (continued)</p><ul><li>Child</li></ul></li></ul>')
+  expect(actual).toBe(`
+- Parent (continued)
+  - Child
+`)
+})
+
 // Regression test for https://github.com/cybersemics/em/issues/4448 (Issue B)
 // Pasting a series of thoughts that contains multiple empty thoughts routes through the multiline importFiles path,
 // where each empty thought was previously merged into the first imported empty sibling and silently dropped.
