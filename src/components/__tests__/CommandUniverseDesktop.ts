@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MotionGlobalConfig, processFrame, time } from 'motion/react'
 import { act } from 'react'
 import { toggleCommandUniverseActionCreator as toggleCommandUniverse } from '../../actions/toggleCommandUniverse'
 import { isMac } from '../../browser'
@@ -29,6 +30,7 @@ afterEach(async () => {
   cleanup()
   await cleanupTestApp()
   vi.restoreAllMocks()
+  MotionGlobalConfig.useManualTiming = false
 })
 
 it('opens with the desktop shortcut and navigates a disabled command to details, and retains search on Back', async () => {
@@ -40,8 +42,17 @@ it('opens with the desktop shortcut and navigates a disabled command to details,
   const search = screen.getByRole('textbox', { name: 'Search for a command' })
   expect(search).toHaveFocus()
   await user.type(search, 'indent')
+  // The alert fades in, and fake timers do not drive Motion's frameloop. Step its frames on a timeline the test controls
+  // instead, so the fade can be run to its end. The first frame starts the fade and the second finishes it.
+  MotionGlobalConfig.useManualTiming = true
   await user.click(screen.getByRole('option', { name: 'Indent' }))
+  await act(async () => {
+    processFrame(time.now() + 1000)
+    processFrame(time.now() + 1000)
+  })
   expect(screen.getByText("Indent isn't available right now")).toBeVisible()
+  // Hand the frameloop back to the clock, so the page transitions below run to their end.
+  MotionGlobalConfig.useManualTiming = false
   await user.click(search)
   await user.keyboard('{Tab}')
   await act(vi.runAllTimersAsync)
