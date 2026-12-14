@@ -6,6 +6,8 @@ import Command from '../../@types/Command'
 import Icon from '../../@types/IconType'
 import { isTouch } from '../../browser'
 import { executeCommandWithMulticursor } from '../../commands'
+import { ICON_SCALING_FACTOR } from '../../constants'
+import useFitText from '../../hooks/useFitText'
 import useRemAsPx from '../../hooks/useRemAsPx'
 import store from '../../stores/app'
 import fastClick from '../../util/fastClick'
@@ -58,6 +60,37 @@ const ActiveButtonGlowImage: FC<ActiveButtonGlowImageProps> = ({ isActive }) => 
   )
 }
 
+// The original 22px icon sits beside a 14px label. AnimatedIcon multiplies its size by
+// ICON_SCALING_FACTOR. At 32px the resulting artwork still fits between the button's vertical padding.
+const labelIcon = {
+  widthEm: (22 / 14) * ICON_SCALING_FACTOR,
+  maxWidthPx: MAX_LABEL_ICON_SIZE * ICON_SCALING_FACTOR,
+}
+
+/** Fit the label and its icon together so a larger icon never forces the label to get smaller. */
+const PanelCommandLabel: FC<React.PropsWithChildren<{ label: string }>> = ({ label, children }) => {
+  const ref = useRef<HTMLDivElement>(null)
+  useFitText(ref, { text: label, maxFontSize: useRemAsPx(0.875), inlineIcon: children ? labelIcon : undefined })
+  return (
+    <div
+      ref={ref}
+      className={css({
+        display: 'flex',
+        flex: 1,
+        alignItems: 'center',
+        gap: 'inherit',
+        minWidth: 0,
+        color: 'fg',
+        textAlign: 'left',
+        letterSpacing: '-2%',
+      })}
+    >
+      {children}
+      <span className={css({ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })}>{label}</span>
+    </div>
+  )
+}
+
 /** A single button in the Panel Command Grid. */
 const PanelCommand: FC<PanelCommandProps> = ({ command, size }) => {
   const [isAnimated, setIsAnimated] = useState(false)
@@ -90,6 +123,17 @@ const PanelCommand: FC<PanelCommandProps> = ({ command, size }) => {
     SVG = svg as React.FC<Icon>
   }
 
+  const hasLabel = !command.hideTitleInPanels && size === 'medium'
+  // AnimatedIcon sets a pixel height. The em limit follows the fitted label, including after a resize.
+  const icon = SVG && (
+    <SVG
+      style={{ justifySelf: 'center', maxHeight: hasLabel ? `${labelIcon.widthEm}em` : undefined }}
+      size={iconSize}
+      animated={isAnimated}
+      animationComplete={() => setIsAnimated(false)}
+    />
+  )
+
   return (
     <div
       className={css({
@@ -110,26 +154,7 @@ const PanelCommand: FC<PanelCommandProps> = ({ command, size }) => {
         )}
         {...fastClick(handleTap)}
       >
-        {SVG && (
-          <SVG
-            style={{ justifySelf: 'center' }}
-            size={iconSize}
-            animated={isAnimated}
-            animationComplete={() => setIsAnimated(false)}
-          />
-        )}
-        {!command.hideTitleInPanels && size === 'medium' && (
-          <div
-            className={css({
-              fontSize: '14px',
-              color: 'fg',
-              textAlign: 'left',
-              letterSpacing: '-2%',
-            })}
-          >
-            {command.label}
-          </div>
-        )}
+        {hasLabel ? <PanelCommandLabel label={command.label}>{icon}</PanelCommandLabel> : icon}
       </div>
     </div>
   )
