@@ -138,6 +138,8 @@ A stored `Path` names a chain of parents, so it goes stale as soon as a thought 
 - `state.multicursorAnchor`
 - `state.cursorBeforeQuickAdd`, the cursor that leaving the absolute context restores
 
+The cursor of a note inherited from `=children/=note` is the exception. It ends in the context's `=note`, which does not move with the thought, so a thought that leaves the context leaves its note behind. When the rebased cursor no longer matches the note cursor of the moved thought (see [`noteCursorPath`](../src/selectors/noteCursorPath.ts)), `moveThought` puts the cursor on the thought instead, at the end of its text.
+
 A new piece of selection state that stores a `Path` must be rebased there too. Do not fix a stale `Path` by resolving it again from the thought's id in the code that later finds it. That gives up which instance of a thought the `Path` named and how it reached it, as through a [context view](#views). Fix it at the source instead: the move that did not rebase it.
 
 #### Circular Paths

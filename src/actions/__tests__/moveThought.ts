@@ -1,29 +1,40 @@
+import Command from '../../@types/Command'
 import State from '../../@types/State'
+import { importTextActionCreator as importTextAction } from '../../actions/importText'
 import importText from '../../actions/importText'
 import moveThought from '../../actions/moveThought'
 import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
+import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
 import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
+import { executeCommandWithMulticursor } from '../../commands'
+import moveThoughtDownCommand from '../../commands/moveThoughtDown'
+import moveThoughtUpCommand from '../../commands/moveThoughtUp'
+import outdentCommand from '../../commands/outdent'
 import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import getContexts from '../../selectors/getContexts'
 import getLexeme from '../../selectors/getLexeme'
 import getRankAfter from '../../selectors/getRankAfter'
+import noteCursorPath from '../../selectors/noteCursorPath'
 import pathToThought from '../../selectors/pathToThought'
+import store from '../../stores/app'
 import addMulticursorAtFirstMatch from '../../test-helpers/addMulticursorAtFirstMatch'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import contextToThought from '../../test-helpers/contextToThought'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import getAllChildrenByContext from '../../test-helpers/getAllChildrenByContext'
 import getChildrenRankedByContext from '../../test-helpers/getChildrenRankedByContext'
+import initStore from '../../test-helpers/initStore'
 import moveThoughtAtFirstMatch from '../../test-helpers/moveThoughtAtFirstMatch'
 import newThoughtAtFirstMatch from '../../test-helpers/newThoughtAtFirstMatch'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
 import appendToPath from '../../util/appendToPath'
 import head from '../../util/head'
 import initialState from '../../util/initialState'
+import pathToContext from '../../util/pathToContext'
 import reducerFlow from '../../util/reducerFlow'
 
 // https://github.com/cybersemics/em/issues/5193
@@ -1057,4 +1068,67 @@ it('disable sort on move within context', () => {
   - b
   - c
   - a`)
+})
+
+// https://github.com/cybersemics/em/issues/5491
+describe('cursor in a note', () => {
+  beforeEach(initStore)
+
+  /** Imports the text, sets the caret in the note of the thought in the given context, and executes the command. */
+  const executeFromNote = (text: string, context: string[], command: Command) => {
+    store.dispatch(importTextAction({ text }))
+    const state = store.getState()
+    store.dispatch(setCursorByPath({ path: noteCursorPath(state, contextToPathOrThrow(state, context, 'note')) }))
+    executeCommandWithMulticursor(command, { store })
+  }
+
+  /** Returns the context of the cursor. */
+  const cursorContext = () => {
+    const state = store.getState()
+    return state.cursor && pathToContext(state, state.cursor)
+  }
+
+  const inherited = `
+    - b
+    - p
+      - =children
+        - =note
+          - Inherited text
+      - x
+      - y
+  `
+
+  // An inherited note belongs to the context, so a thought that leaves the context leaves its note behind.
+  it('returns the cursor to a thought that moves up out of the context whose inherited note the caret was in', () => {
+    executeFromNote(inherited, ['p', 'x'], moveThoughtUpCommand)
+
+    expect(cursorContext()).toEqual(['b', 'x'])
+    expect(store.getState().cursorOffset).toBe(1)
+  })
+
+  it('returns the cursor to a thought that is outdented out of the context whose inherited note the caret was in', () => {
+    executeFromNote(inherited, ['p', 'x'], outdentCommand)
+
+    expect(cursorContext()).toEqual(['x'])
+    expect(store.getState().cursorOffset).toBe(1)
+  })
+
+  it('keeps the caret in an inherited note when its thought moves within the context', () => {
+    executeFromNote(inherited, ['p', 'x'], moveThoughtDownCommand)
+
+    expect(cursorContext()).toEqual(['p', 'x', '=note'])
+  })
+
+  it.each([
+    ['a literal note', '- b\n- p\n  - a\n    - =note\n      - Note', ['b', 'a', '=note', 'Note']],
+    [
+      'a path note',
+      '- b\n- p\n  - a\n    - =note\n      - =path\n        - c\n    - c\n      - Note',
+      ['b', 'a', '=note'],
+    ],
+  ])('keeps the caret in %s when its thought moves to another context', (_description, text, expected) => {
+    executeFromNote(text, ['p', 'a'], moveThoughtUpCommand)
+
+    expect(cursorContext()).toEqual(expected)
+  })
 })
