@@ -284,7 +284,8 @@ const globalCss = defineGlobalStyles({
     _test: {
       // Caret should be invisible in puppeteer tests as the blink timing differs between runs and will fail the screenshot tests.
       // Do this here rather than programmatically in order to avoid an extra page.evaluate.
-      caretColor: 'transparent',
+      // !important so that it also overrides a caret color set by a component, such as the Command Universe search field, which would otherwise win over this global rule.
+      caretColor: 'transparent !important',
     },
   },
   'html, body, #root, #app': { height: '100%', fontSize: '16px' },
