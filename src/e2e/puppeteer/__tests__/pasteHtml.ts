@@ -7,7 +7,7 @@ import waitUntil from '../helpers/waitUntil'
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
 
 // https://github.com/cybersemics/em/issues/6375
-it.skip('imports each pasted HTML paragraph as its own thought', async () => {
+it('imports each pasted HTML paragraph as its own thought', async () => {
   await press('Enter')
   await waitForEditable('')
   await setClipboard({ html: '<p>a</p>\n<p>b</p>\n<p>c</p>', text: 'a\nb\nc' })

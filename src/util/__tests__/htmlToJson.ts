@@ -11,7 +11,7 @@ const parseOutline = (html: string) => {
 }
 
 // https://github.com/cybersemics/em/issues/6451
-describe.skip('block elements', () => {
+describe('block elements', () => {
   it('parse a heading and a paragraph as siblings', () => {
     expect(parseOutline('<h2>Heading</h2><p>Some text</p>')).toBe(`- Heading
 - Some text
@@ -51,5 +51,54 @@ describe.skip('block elements', () => {
 - b
 - c
 `)
+  })
+})
+
+// https://github.com/cybersemics/em/issues/6451
+describe('structure from parsed nodes', () => {
+  it('keep a link in the text around it', () => {
+    expect(parseOutline('<p>Some <a href="https://example.com">link</a> text</p>')).toBe(`- Some link text
+`)
+  })
+
+  it('read a page wrapped in html and body', () => {
+    expect(parseOutline('<html><body><p>a</p><p>b</p></body></html>')).toBe(`- a
+- b
+`)
+  })
+
+  it('nest an ordered list inside a list item', () => {
+    expect(parseOutline('<ul><li>a<ol><li>b</li><li>c</li></ol></li></ul>')).toBe(`- a
+  - b
+  - c
+`)
+  })
+
+  it('read a paragraph inside a list item as the text of the item', () => {
+    expect(parseOutline('<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>')).toBe(`- a
+  - b
+`)
+  })
+
+  it('apply a formatting tag that wraps several paragraphs to each one', () => {
+    expect(parseOutline('<i><p>a</p><p>b</p></i>')).toBe(`- <i>a</i>
+- <i>b</i>
+`)
+  })
+
+  it('drop the plain bold wrapper that Google Docs puts around a copy', () => {
+    expect(parseOutline('<b style="font-weight:normal;" id="docs-internal-guid-1"><p>a</p><p>b</p></b>')).toBe(`- a
+- b
+`)
+  })
+
+  it('split formatted text at a line break, as unformatted text is', () => {
+    expect(parseOutline('<p><b>a<br>b</b></p>')).toBe(`- <b>a</b>
+- <b>b</b>
+`)
+  })
+
+  it('import nothing from blank lines', () => {
+    expect(parseOutline('<p><b><br></b></p><p><b><br></b></p><p><b><br></b></p>')).toBe('')
   })
 })
