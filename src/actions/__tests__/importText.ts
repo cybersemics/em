@@ -1177,7 +1177,7 @@ describe('single-line paste into a thought', () => {
 })
 
 // https://github.com/cybersemics/em/issues/6375
-it.skip('import each paragraph within a formatting tag as its own thought with the formatting', () => {
+it('import each paragraph within a formatting tag as its own thought with the formatting', () => {
   const text = '<ul><li><b><p>a</p><p>b</p></b></li><li>c</li></ul>'
 
   const exported = importExport(text, 'text/html')

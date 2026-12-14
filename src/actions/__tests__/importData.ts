@@ -2142,7 +2142,7 @@ it('import each paragraph of pasted HTML without newlines as its own thought', a
 })
 
 // https://github.com/cybersemics/em/pull/6542#issuecomment-7695115337
-it.skip('import nothing from pasted HTML that only holds blank lines', async () => {
+it('import nothing from pasted HTML that only holds blank lines', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2165,7 +2165,7 @@ it.skip('import nothing from pasted HTML that only holds blank lines', async () 
 })
 
 // https://github.com/cybersemics/em/pull/6542#issuecomment-7695115337
-it.skip('clear the import alert after importing pasted HTML that only holds blank lines', async () => {
+it('clear the import alert after importing pasted HTML that only holds blank lines', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2189,7 +2189,7 @@ it.skip('clear the import alert after importing pasted HTML that only holds blan
 })
 
 // https://github.com/cybersemics/em/pull/6542#issuecomment-7695115337
-it.skip('skip the blank lines between pasted HTML paragraphs', async () => {
+it('skip the blank lines between pasted HTML paragraphs', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2220,7 +2220,7 @@ it.skip('skip the blank lines between pasted HTML paragraphs', async () => {
 })
 
 // https://github.com/cybersemics/em/pull/6542#issuecomment-7695743463
-it.skip('skip the blank paragraphs that Safari writes when copying from iCloud Notes', async () => {
+it('skip the blank paragraphs that Safari writes when copying from iCloud Notes', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2248,7 +2248,7 @@ it.skip('skip the blank paragraphs that Safari writes when copying from iCloud N
 })
 
 // https://github.com/cybersemics/em/pull/6542#issuecomment-7695743463
-it.skip('import each paragraph of pasted HTML within a formatting tag as its own thought', async () => {
+it('import each paragraph of pasted HTML within a formatting tag as its own thought', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
