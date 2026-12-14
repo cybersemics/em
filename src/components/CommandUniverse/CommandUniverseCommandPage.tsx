@@ -92,9 +92,8 @@ const CommandUniverseCommandPage = ({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.5rem',
-            paddingInline: '1rem',
-            paddingBlock: '0.5rem',
+            gap: '8px',
+            padding: '8px 16px',
             lg: { display: 'none' },
           })}
         >
@@ -166,9 +165,8 @@ const CommandUniverseCommandPage = ({
                       className={css({
                         display: 'flex',
                         alignItems: 'center',
-                        // 1rem horizontal gap between the title text and the gradient hairlines.
-                        gap: '1rem',
-                        paddingBlock: '1.25rem',
+                        gap: '16px',
+                        paddingBlock: '20px',
                       })}
                       // First section sits flush against the search row — skip its top padding so it doesn't double up.
                       style={index === 0 ? { paddingTop: 0 } : undefined}
@@ -190,7 +188,7 @@ const CommandUniverseCommandPage = ({
                           color: 'fg',
                           borderBottom: 'none',
                           margin: 0,
-                          whiteSpace: 'nowrap',
+                          textAlign: 'center',
                         })}
                       >
                         {section.title}
