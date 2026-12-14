@@ -55,7 +55,6 @@ it('opens the virtual keyboard when Clear Thought activates edit mode', async ()
         // No tap places a caret in this test.
         setCursorForTap: () => {},
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )

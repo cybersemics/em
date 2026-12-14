@@ -206,14 +206,9 @@ The magnifier can carry the selection out of a thought too, and not only into an
 
 ### `useEditMode`
 
-[`useEditMode`](../src/components/Editable/useEditMode.ts) is the declarative hook that lives inside every `Editable`. It does the work of "if this thought should have the caret right now, set it." Each `Editable` instance runs the hook, but the conditions inside ensure that exactly one thought (the cursor thought, or a transient editable) actually claims the caret.
+[`useEditMode`](../src/components/Editable/useEditMode.ts) is the declarative hook that lives inside every `Editable`. It does the work of "if this thought should have the caret right now, set it." Each `Editable` instance runs the hook, but the conditions inside ensure that exactly one thought, the cursor thought, actually claims the caret.
 
-The conditions for setting the selection are roughly:
-
-- `isEditing` — the thought is the current cursor target, or
-- `transient` — a transient editable (e.g. a freshly created thought before its `setCursor` has flushed)
-
-AND the following are all true:
+The selection is set when `isEditing` is true (the thought is the current cursor target) and the following are all true:
 
 - `editMode` is true (i.e. `!isTouch || state.isKeyboardOpen`).
 - Not in note focus (`!state.noteFocus`).
@@ -363,7 +358,7 @@ It is rendered as a sibling *after* the `ContentEditable`, and always in the sam
 
 ### Multi edit mode
 
-[`isMultiEditing`](../src/selectors/isMultiEditing.ts) is true when a multiselection is actually being *edited*: the keyboard is open, the cursor is a multicursor member, and the caret is in the cursor thought. Only Clear Thought puts the app in this state (via `useEditMode`'s relaxed multicursor guard); an ordinary multiselection leaves the caret outside any editable, so the predicate consults the DOM selection to tell the two apart. The commands that start or extend an ordinary multiselection uphold that by clearing the browser selection — [`selectAll`](../src/commands/selectAll.ts) as soon as it selects the thoughts, `cursorUp`/`cursorDown` on the next animation frame, and Cmd/Ctrl + Click and Shift + Click as soon as they toggle or extend the selection (see `handleMultiselect` in [`Thought`](../src/components/Thought.tsx)). A caret left behind in the cursor thought would otherwise read as multi edit mode, and the selection that surfaces such as the [Command Universe](../src/components/DesktopCommandUniverse.tsx) and [Copy Cursor](../src/commands/copyCursor.ts) save and restore would re-focus the editable and render a faux caret on every selected thought.
+[`isMultiEditing`](../src/selectors/isMultiEditing.ts) is true when a multiselection is actually being *edited*: the keyboard is open, the cursor is a multicursor member, and the caret is in the cursor thought. Only Clear Thought puts the app in this state (via `useEditMode`'s relaxed multicursor guard); an ordinary multiselection leaves the caret outside any editable, so the predicate consults the DOM selection to tell the two apart. The commands that start or extend an ordinary multiselection uphold that by clearing the browser selection — [`selectAll`](../src/commands/selectAll.ts) as soon as it selects the thoughts, `cursorUp`/`cursorDown` on the next animation frame, and Cmd/Ctrl + Click and Shift + Click as soon as they toggle or extend the selection (see `handleMultiselect` in [`Thought`](../src/components/Thought.tsx)). A caret left behind in the cursor thought would otherwise read as multi edit mode, and the selection that surfaces such as the [Command Universe](../src/components/dialog/CommandUniverse.tsx) and [Copy Cursor](../src/commands/copyCursor.ts) save and restore would re-focus the editable and render a faux caret on every selected thought.
 
 The caret is checked against the cursor thought specifically, not merely against some thought. Shift + ArrowUp/ArrowDown moves the cursor onto the next thought and only takes the caret out of the thought the multiselect started from on the following animation frame, so for that frame the caret is in a thought that is not the cursor. Accepting any thought would read that as multi edit mode and make every command below defer to the browser — most visibly Escape, which would exit an editing session that was never entered and leave the multiselection standing.
 
