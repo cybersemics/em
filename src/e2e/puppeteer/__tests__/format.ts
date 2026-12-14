@@ -258,7 +258,7 @@ it('formatting buttons reflect a long-pressed thought rather than a previously f
 })
 
 // https://github.com/cybersemics/em/issues/6450
-it.skip('keeps the space between formatted words when several thoughts are copied and pasted', async () => {
+it('keeps the space between formatted words when several thoughts are copied and pasted', async () => {
   await paste(`
     - x
       - a b

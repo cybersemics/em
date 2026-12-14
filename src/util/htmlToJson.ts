@@ -18,14 +18,28 @@ const getAttribute = (key: string, node: Element) => {
 /** Returns true if the text node is only whitespace. */
 const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 
-/** Removes empty nodes and comments from himalaya's JSON output. */
-const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
-  const filteredNodes = nodes.filter(
-    node => node.type !== 'comment' && (node.type === 'text' ? !isEmpty(node) : !IGNORED_TAGS.includes(node.tagName)),
+/** Returns true if the node is inline content: a formatting tag, or text that is not only whitespace. */
+const isInline = (node: HimalayaNode | undefined): boolean =>
+  !!node && (node.type === 'text' ? !isEmpty(node) : isFormattingTag(node))
+
+/**
+ * Removes empty nodes and comments from himalaya's JSON output. Whitespace between block elements, such as the
+ * indentation between <li>s, is markup formatting and is removed. Whitespace beside inline content or inside a
+ * formatting tag separates words, as in <b>a</b> <i>b</i> or the <span> </span> that Chrome copies between words, so
+ * it is kept, collapsed to one space as the browser displays it (#6450).
+ */
+const removeEmptyNodesAndComments = (nodes: HimalayaNode[], inFormattingTag = false): HimalayaNode[] => {
+  const contentNodes = nodes.filter(
+    node => node.type !== 'comment' && (node.type === 'text' || !IGNORED_TAGS.includes(node.tagName)),
   )
+  const filteredNodes = contentNodes.flatMap((node, i): HimalayaNode[] => {
+    if (node.type !== 'text' || !isEmpty(node)) return [node]
+    const separatesWords = inFormattingTag || isInline(contentNodes[i - 1]) || isInline(contentNodes[i + 1])
+    return separatesWords ? [{ ...node, content: ' ' }] : []
+  })
   return filteredNodes.map(node =>
     node.type === 'element' && node.children.length > 0
-      ? { ...node, children: removeEmptyNodesAndComments(node.children) }
+      ? { ...node, children: removeEmptyNodesAndComments(node.children, isFormattingTag(node)) }
       : node,
   )
 }
@@ -191,7 +205,8 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
     nodes.forEach((node, i) => {
       const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
-      const parentNodes = (node as Element).children as Element[]
+      // The text of each child is joined with spaces below, so the whitespace kept between them is not needed.
+      const parentNodes = (node as Element).children.filter((child): child is Element => child.type === 'element')
       const text = parentNodes
         .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
         .join(' ')

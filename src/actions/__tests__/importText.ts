@@ -940,6 +940,46 @@ it('preserve formatting tags', () => {
   expect(importExport('<b>one</b> and <i>two</i>', 'text/html')).toBe(expectedText)
 })
 
+// https://github.com/cybersemics/em/issues/6450
+it('keep the space between formatting tags in a list item', () => {
+  expect(
+    importExport(`<ul>
+  <li><b>a</b> <i>b</i></li>
+  <li>c</li>
+</ul>`),
+  ).toBe(`
+- a b
+- c
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it('keep the whitespace-only span that Chrome copies between words', () => {
+  expect(importExport('<ul><li><span>a</span><span> </span><span>b</span></li><li>c</li></ul>')).toBe(`
+- a b
+- c
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it('do not import the indentation between list items as part of a thought', () => {
+  expect(
+    importExport(`<ul>
+  <li>
+    <b>a</b>
+    <ul>
+      <li><i>b</i></li>
+    </ul>
+  </li>
+  <li>c</li>
+</ul>`),
+  ).toBe(`
+- a
+  - b
+- c
+`)
+})
+
 // TODO
 it.skip('WorkFlowy import with notes', () => {
   expect(
