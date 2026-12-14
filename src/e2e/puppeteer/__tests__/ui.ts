@@ -120,6 +120,23 @@ describe('GestureMenu', () => {
 
       expect(await screenshot()).toMatchImageSnapshot()
     })
+
+    // The gesture menu follows the user's font size. See docs/liminal-ui/a11y.md.
+    it.each([13, 30])('render 1 column at max at font size %i', async fontSize => {
+      await hideHUD()
+
+      await paste('Hello')
+      await clickThought('Hello')
+
+      await setFontSize(fontSize)
+
+      await gesture('rdldrd', { hold: true })
+      await waitForSelector('[data-testid=popup-value]')
+      await waitForBackgroundImage('[data-testid=glow-background]')
+      await hide('[data-testid=gesture-trace]')
+
+      expect(await screenshot()).toMatchImageSnapshot()
+    })
   })
 
   describe('wider viewport (>= 400px)', () => {

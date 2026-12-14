@@ -8,9 +8,9 @@ import { gestureString } from '../../commands'
 import useGestureHighlight from '../../hooks/useGestureHighlight'
 import {
   SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM,
-  SELECTED_ITEM_GAP_REM,
-  SELECTED_ITEM_PADDING_BOTTOM_REM,
-  SELECTED_ITEM_PADDING_TOP_REM,
+  SELECTED_ITEM_GAP_PX,
+  SELECTED_ITEM_PADDING_BOTTOM_PX,
+  SELECTED_ITEM_PADDING_TOP_PX,
 } from '../../hooks/useGestureMenuLayout'
 import store from '../../stores/app'
 import GestureDiagram from '../GestureDiagram'
@@ -59,18 +59,16 @@ const GestureMenuItem: FC<{
         display: 'flex',
         flexDirection: 'row',
         alignItems: selected ? 'stretch' : 'center',
-        gap: '0.89rem',
+        gap: '14.24px',
         // Allow the row to shrink within a grid cell so the label's nowrap text does not overflow the column.
         minWidth: 0,
       })}
-      // paddingTop/paddingBottom are computed from GESTURE_MENU_ITEM_SELECTED_PADDING_*_REM (shared
-      // with useGestureMenuLayout's reserve calc), so they're plain inline styles — panda's css()
-      // only extracts statically analyzable literals, not values from an imported constant.
+      // The layout hook reserves the same padding when it counts rows.
       style={{
         // Always reserve the top padding on a column's first row so selecting it doesn't shift the
         // column down and misalign its top from sibling columns.
-        paddingTop: selected || isFirstCommand ? `${SELECTED_ITEM_PADDING_TOP_REM}rem` : 0,
-        paddingBottom: selected ? `${SELECTED_ITEM_PADDING_BOTTOM_REM}rem` : 0,
+        paddingTop: selected || isFirstCommand ? SELECTED_ITEM_PADDING_TOP_PX : 0,
+        paddingBottom: selected ? SELECTED_ITEM_PADDING_BOTTOM_PX : 0,
       }}
     >
       <div
@@ -102,7 +100,7 @@ const GestureMenuItem: FC<{
           display: 'flex',
           flexDirection: 'column',
         })}
-        style={{ gap: `${SELECTED_ITEM_GAP_REM}rem` }}
+        style={{ gap: SELECTED_ITEM_GAP_PX }}
       >
         <div
           className={css({
