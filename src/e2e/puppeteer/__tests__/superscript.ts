@@ -75,3 +75,36 @@ it('removes the cursor superscript when hidden thoughts are turned off', async (
   await press('h', { alt: true, shift: true })
   await waitForCursorSuperscript(null)
 })
+
+// https://github.com/cybersemics/em/issues/6505
+it('counts a deep visible match without flashing the hidden match on refresh', async () => {
+  await paste(`
+    - a
+    - b
+      - c
+        - d
+          - e
+            - =note
+              - a
+            - visible
+              - a
+  `)
+  await clickThought('a')
+  await waitForCursorSuperscript('2')
+
+  // Start sampling before the app initializes. Waiting for the final 2 alone misses an earlier painted 3.
+  await page.evaluateOnNewDocument(() => {
+    /** Records the first badge rendered on the selected thought after refresh. */
+    const sample = () => {
+      const badge = document.querySelector('[data-editing=true] [role=superscript]')?.textContent
+      if (badge) sessionStorage.setItem('firstCursorSuperscript', badge)
+      else requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
+  await refresh()
+
+  await page.waitForFunction(() => sessionStorage.getItem('firstCursorSuperscript') !== null)
+  expect(await page.evaluate(() => sessionStorage.getItem('firstCursorSuperscript'))).toBe('2')
+  await waitForCursorSuperscript('2')
+})
