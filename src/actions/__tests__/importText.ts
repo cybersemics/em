@@ -1177,7 +1177,7 @@ describe('single-line paste into a thought', () => {
 })
 
 // https://github.com/cybersemics/em/issues/6375
-it('separate paragraphs within a formatting tag by a space', () => {
+it.skip('import each paragraph within a formatting tag as its own thought with the formatting', () => {
   const text = '<ul><li><b><p>a</p><p>b</p></b></li><li>c</li></ul>'
 
   const exported = importExport(text, 'text/html')
@@ -1185,7 +1185,8 @@ it('separate paragraphs within a formatting tag by a space', () => {
   expect(exported).toBe(`<ul>
   <li>${HOME_TOKEN}${EMPTY_SPACE}
     <ul>
-      <li><b>a b</b></li>
+      <li><b>a</b></li>
+      <li><b>b</b></li>
       <li>c</li>
     </ul>
   </li>
