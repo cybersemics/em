@@ -60,7 +60,6 @@ const mountEditMode = (editable: HTMLElement) =>
         // No tap places a caret in this test.
         setCursorForTap: () => {},
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )

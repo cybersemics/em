@@ -40,7 +40,6 @@ it('record the touchend of a tap on a thought', () => {
         // No tap places a caret in this test.
         setCursorForTap: () => {},
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
@@ -68,7 +67,6 @@ it('suppress the synthesized mousedown of a tap that already moved the cursor wi
         // No tap places a caret in this test.
         setCursorForTap: () => {},
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
@@ -104,7 +102,6 @@ it('allow mousedown on the cursor thought when no cursor-moving tap preceded it'
         // No tap places a caret in this test.
         setCursorForTap: () => {},
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
