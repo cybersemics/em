@@ -2,21 +2,24 @@ import Path from '../@types/Path'
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
 import setCursor from '../actions/setCursor'
-import { HOME_TOKEN } from '../constants'
 import { getChildrenSorted } from '../selectors/getChildren'
+import getRootPath from '../selectors/getRootPath'
 import prevThought from '../selectors/prevThought'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
+import head from '../util/head'
 
-/** Moves the cursor to the previous visible thought in visual order. If there is no cursor, sets the cursor on the last thought in the home context. */
+/** Moves the cursor to the previous visible thought in visual order. If there is no cursor, sets the cursor on the last thought in the root context. */
 const cursorUp = (state: State, { preserveMulticursor }: { preserveMulticursor?: boolean } = {}) => {
   const { cursor } = state
+
+  // if there is no cursor, get the last thought in the root context
+  const lastRootThought = !cursor ? getChildrenSorted(state, head(getRootPath(state))).at(-1) : undefined
 
   const path = cursor
     ? // if cursor exists, get the previous thought in visual order
       prevThought(state, cursor)
-    : // otherwise, get the last thought in the home context
-      getChildrenSorted(state, HOME_TOKEN).at(-1)?.id
-      ? ([getChildrenSorted(state, HOME_TOKEN).at(-1)!.id] as Path)
+    : lastRootThought
+      ? ([lastRootThought.id] as Path)
       : null
 
   // noop if there is no previous path, i.e. the cursor is on the very first thought
