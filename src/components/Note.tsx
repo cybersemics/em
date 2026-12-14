@@ -130,12 +130,11 @@ const Note = React.memo(
       }
     }, [dispatch, editableNonce, hasFocus])
 
-    // Release the caret when a multiselection starts, as Editable does for a thought. Otherwise a command that selects
-    // thoughts from a note, such as Select Between, opens the Command Center with the keyboard still up (#6413). The
-    // blur clears noteFocus and closes the keyboard (see onBlur).
+    // Clear the note caret when multiselection starts so the keyboard closes (#6413).
+    // Chromium retains the range after blur alone, so Copy would restore it and refocus the note.
     useEffect(() => {
       if (hasMulticursor && noteRef.current && noteRef.current === document.activeElement) {
-        noteRef.current.blur()
+        selection.clear()
       }
     }, [hasMulticursor])
 
