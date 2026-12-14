@@ -962,6 +962,14 @@ it('keep the whitespace-only span that Chrome copies between words', () => {
 })
 
 // https://github.com/cybersemics/em/issues/6450
+it('do not import a whitespace-only span between list items as a thought', () => {
+  expect(importExport('<ul><li>a</li><span> </span><li>b</li></ul>')).toBe(`
+- a
+- b
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
 it('do not import the indentation between list items as part of a thought', () => {
   expect(
     importExport(`<ul>

@@ -18,30 +18,55 @@ const getAttribute = (key: string, node: Element) => {
 /** Returns true if the text node is only whitespace. */
 const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 
-/** Returns true if the node is inline content: a formatting tag, or text that is not only whitespace. */
-const isInline = (node: HimalayaNode | undefined): boolean =>
-  !!node && (node.type === 'text' ? !isEmpty(node) : isFormattingTag(node))
+/** Returns true if the node is a comment or an ignored tag, which are not imported. */
+const isIgnored = (node: HimalayaNode): boolean =>
+  node.type === 'comment' || (node.type === 'element' && IGNORED_TAGS.includes(node.tagName))
+
+/** Returns true if the node is inline content: text, or a formatting tag. The same test groups the content that handleFormattingTags merges into one thought. */
+const isInline = (node: HimalayaNode): boolean => node.type === 'text' || isFormattingTag(node)
+
+/** Returns the text of a node and its descendants. */
+const textContent = (node: HimalayaNode): string =>
+  node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
+
+/** Removes comments and ignored tags from inline content, and collapses whitespace-only text to one space as the browser displays it. Whitespace inside inline content separates words, so none of it is removed. */
+const cleanInline = (nodes: HimalayaNode[]): HimalayaNode[] =>
+  nodes
+    .filter(node => !isIgnored(node))
+    .map(node =>
+      node.type === 'text'
+        ? isEmpty(node)
+          ? { ...node, content: ' ' }
+          : node
+        : node.type === 'element'
+          ? { ...node, children: cleanInline(node.children) }
+          : node,
+    )
 
 /**
- * Removes empty nodes and comments from himalaya's JSON output. Whitespace between block elements, such as the
- * indentation between <li>s, is markup formatting and is removed. Whitespace beside inline content or inside a
- * formatting tag separates words, as in <b>a</b> <i>b</i> or the <span> </span> that Chrome copies between words, so
- * it is kept, collapsed to one space as the browser displays it (#6450).
+ * Removes empty nodes and comments from himalaya's JSON output. Consecutive inline nodes form a run of text, which
+ * becomes a thought. Whitespace inside a run separates words, as in <b>a</b> <i>b</i> or the <span> </span> that
+ * Chrome copies between words, so it is kept (#6450). A run that is only whitespace, such as the indentation between
+ * <li>s, is markup formatting and is removed.
  */
-const removeEmptyNodesAndComments = (nodes: HimalayaNode[], inFormattingTag = false): HimalayaNode[] => {
-  const contentNodes = nodes.filter(
-    node => node.type !== 'comment' && (node.type === 'text' || !IGNORED_TAGS.includes(node.tagName)),
-  )
-  const filteredNodes = contentNodes.flatMap((node, i): HimalayaNode[] => {
-    if (node.type !== 'text' || !isEmpty(node)) return [node]
-    const separatesWords = inFormattingTag || isInline(contentNodes[i - 1]) || isInline(contentNodes[i + 1])
-    return separatesWords ? [{ ...node, content: ' ' }] : []
+const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
+  const runs = nodes
+    .filter(node => !isIgnored(node))
+    .reduce<HimalayaNode[][]>((accum, node) => {
+      const run = accum[accum.length - 1]
+      if (run && isInline(node) && isInline(run[run.length - 1])) run.push(node)
+      else accum.push([node])
+      return accum
+    }, [])
+
+  return runs.flatMap(run => {
+    if (!isInline(run[0])) {
+      const node = run[0] as Element
+      return [node.children.length > 0 ? { ...node, children: removeEmptyNodesAndComments(node.children) } : node]
+    }
+    const inline = cleanInline(run)
+    return inline.map(textContent).join('').trim() ? inline : []
   })
-  return filteredNodes.map(node =>
-    node.type === 'element' && node.children.length > 0
-      ? { ...node, children: removeEmptyNodesAndComments(node.children, isFormattingTag(node)) }
-      : node,
-  )
 }
 
 /** Retrieve content of Text element, optionally wrapped in a tag, and return Block. */
