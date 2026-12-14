@@ -102,3 +102,46 @@ describe('structure from parsed nodes', () => {
     expect(parseOutline('<p><b><br></b></p><p><b><br></b></p><p><b><br></b></p>')).toBe('')
   })
 })
+
+// https://github.com/cybersemics/em/issues/6451
+// https://github.com/cybersemics/em/issues/2467
+describe.skip('attributes of external HTML', () => {
+  it('drop the color of external text', () => {
+    expect(parseOutline('<ul><li><span style="color: red">red</span> text</li><li>b</li></ul>')).toBe(`- red text
+- b
+`)
+  })
+
+  it('drop the color of a font tag', () => {
+    expect(parseOutline('<ul><li><b style="color: red" class="x">a</b> <font color="blue">b</font></li></ul>'))
+      .toBe(`- <b>a</b> b
+`)
+  })
+
+  it('keep bold set by a style, as a bold tag', () => {
+    expect(parseOutline('<ul><li><span style="font-weight: 700; color: rgb(10, 20, 30)">bold</span> text</li></ul>'))
+      .toBe(`- <b>bold</b> text
+`)
+  })
+
+  it('keep italic set by a style, without its background color', () => {
+    expect(parseOutline('<ul><li><span style="font-style: italic; background-color: yellow">a</span></li></ul>'))
+      .toBe(`- <i>a</i>
+`)
+  })
+
+  it('keep underline and strikethrough set by a style, as tags', () => {
+    expect(
+      parseOutline(
+        '<ul><li><span style="text-decoration: underline">a</span> <span style="text-decoration: line-through">b</span></li></ul>',
+      ),
+    ).toBe(`- <u>a</u> <strike>b</strike>
+`)
+  })
+
+  it('keep the colors of HTML copied from em', () => {
+    expect(
+      htmlToJson(textToHtml('<ul><li><span style="color: red">red</span> text</li></ul>'), { isEmText: true })[0].scope,
+    ).toBe('<span style="color: red;">red</span> text')
+  })
+})

@@ -2463,3 +2463,35 @@ describe('paste over a selection', () => {
     expect(state.cursorOffset).toBe('\u00a0Bar'.length)
   })
 })
+
+// https://github.com/cybersemics/em/issues/2467
+describe.skip('colors of pasted HTML', () => {
+  const html = '<ul><li><span style="color: red">a</span></li><li>b</li></ul>'
+
+  it('drop the colors of HTML pasted from outside em as several thoughts', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, html, text: 'a\nb' }))
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+    cleanup()
+
+    expect(exported).not.toContain('color')
+    expect(exported).toContain('<li>a</li>')
+  })
+
+  it('keep the colors of HTML copied from em and pasted as several thoughts', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, html, text: 'a\nb', isEmText: true }))
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+    cleanup()
+
+    expect(exported).toContain('<span style="color: red;">a</span>')
+  })
+})
