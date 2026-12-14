@@ -203,6 +203,29 @@ describe('chained commands', () => {
     })
   })
 
+  // https://github.com/cybersemics/em/issues/6455
+  // Swap Parent can be executed on each sibling alone, but not on several siblings, so no single thought blocks it.
+  it('alerts that Select All + Swap Parent cannot be executed when the selection as a whole blocks it', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+            - b
+        `,
+      }),
+      setCursor(['x', 'a']),
+    ])
+
+    // Select All (ldr) + Swap Parent (ul)
+    handleGestureEnd({ sequence: 'ldrul', e: {} as GestureResponderEvent })
+
+    expect(store.getState().alert).toMatchObject({
+      alertType: AlertType.MulticursorError,
+      value: 'Select All + Swap Parent cannot be executed',
+    })
+  })
+
   // A command that acts on the parent of the selection runs once for the whole level, as if only one thought were selected (#5874).
   it('runs Sort once on the parent', () => {
     store.dispatch([
