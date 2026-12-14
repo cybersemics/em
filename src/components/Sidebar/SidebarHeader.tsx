@@ -2,6 +2,7 @@ import { ComponentType, useCallback, useMemo, useRef } from 'react'
 import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import { isAndroid } from '../../browser'
+import useRemAsPx from '../../hooks/useRemAsPx'
 import fastClick from '../../util/fastClick'
 import ChevronImg from '../ChevronImg'
 import { MEDIUM_DURATION, cssEaseOut } from './constants'
@@ -11,39 +12,41 @@ import { SidebarSection, SidebarSectionId } from './sidebarSections'
 const SidebarSectionRow = ({
   icon: Icon,
   label,
-  iconSize = 28,
 }: {
   icon: ComponentType<{ size?: number; fill?: string }>
   label: string
-  iconSize?: number
-}) => (
-  <div className={css({ display: 'flex', alignItems: 'center', gap: '0.75rem' })}>
-    <div
-      className={css({
-        width: '36px',
-        height: '36px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-      })}
-    >
-      <Icon size={iconSize} fill={token('colors.fgOverlay75')} />
+}) => {
+  // Keep the same space for every section icon. A wider slot would take room from the label.
+  const iconSize = Math.min(useRemAsPx(1.75), 36)
+  return (
+    <div className={css({ display: 'flex', alignItems: 'center', gap: '12px' })}>
+      <div
+        className={css({
+          width: '36px',
+          height: '36px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+        })}
+      >
+        <Icon size={iconSize} fill={token('colors.fgOverlay75')} />
+      </div>
+      <div
+        className={css({
+          color: 'fgOverlay75',
+          fontSize: '1.4rem',
+          lineHeight: '1.4rem',
+          letterSpacing: '-0.25px',
+          marginTop: 4,
+          fontWeight: 300,
+        })}
+      >
+        {label}
+      </div>
     </div>
-    <div
-      className={css({
-        color: 'fgOverlay75',
-        fontSize: '1.4rem',
-        lineHeight: '1.4rem',
-        letterSpacing: '-0.25px',
-        marginTop: 4,
-        fontWeight: 300,
-      })}
-    >
-      {label}
-    </div>
-  </div>
-)
+  )
+}
 
 /** Props for the SidebarHeader component. */
 interface SidebarHeaderProps {
@@ -103,7 +106,7 @@ const SidebarHeader = ({ sections, sectionId, onSectionChange, isOpen, setIsOpen
         className={css({
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '0.5rem',
+          gap: '8px',
         })}
       >
         {/* Reserve space for the selected dropdown row, which slides here when closed. */}
@@ -117,7 +120,7 @@ const SidebarHeader = ({ sections, sectionId, onSectionChange, isOpen, setIsOpen
             transition: `opacity ${MEDIUM_DURATION}s ${isOpen ? 'ease-out' : 'linear'} ${isOpen ? 0 : MEDIUM_DURATION}s`,
             willChange: isAndroid ? 'opacity' : undefined, // Android: avoid opacity-transition flicker.
           }}
-          className={css({ display: 'inline-flex', paddingTop: '0.375rem' })}
+          className={css({ display: 'inline-flex', paddingTop: '6px' })}
         >
           <ChevronImg
             onClickHandle={() => setIsOpen(!isOpen)}
@@ -185,8 +188,8 @@ const SidebarHeader = ({ sections, sectionId, onSectionChange, isOpen, setIsOpen
                 })}
                 className={css({
                   cursor: 'pointer',
-                  paddingTop: i === 0 ? 0 : '0.5rem',
-                  paddingBottom: '0.5rem',
+                  paddingTop: i === 0 ? 0 : '8px',
+                  paddingBottom: '8px',
                   display: 'flex',
                   opacity: isSelected ? 1 : 0.6,
                   '@media (hover: hover)': { _hover: { opacity: 1 } },
@@ -196,9 +199,9 @@ const SidebarHeader = ({ sections, sectionId, onSectionChange, isOpen, setIsOpen
                   willChange: isAndroid ? 'opacity' : undefined,
                 })}
               >
-                {/* All section icons render at the same size (28, the header size) so nothing
+                {/* All section icons use the same size as the header so nothing
                     resizes when the dropdown opens or the selection changes. */}
-                <SidebarSectionRow icon={s.icon} label={s.label} iconSize={28} />
+                <SidebarSectionRow icon={s.icon} label={s.label} />
               </div>
             </div>
           )
