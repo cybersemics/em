@@ -39,3 +39,19 @@ it('can be dismissed again after reset, for the next showing', () => {
 
   expect(onDismissed).toHaveBeenCalledTimes(2)
 })
+
+it('starts the next showing fully visible when a swipe never received its touchend', async () => {
+  const { result } = renderHook(() => useSwipeToClear({}))
+
+  // The surface is hidden and unmounted mid-swipe, e.g. when the alert is cleared, so its touchend never reaches the
+  // handlers.
+  act(() => {
+    result.current.touchHandlers.onTouchStart(touchAt(100, 300))
+    result.current.touchHandlers.onTouchMove(touchAt(400, 300))
+  })
+  act(() => result.current.reset())
+  // completion follows the swipe distance on the next frame.
+  await act(() => new Promise(requestAnimationFrame))
+
+  expect(result.current.completion.get()).toBe(0)
+})

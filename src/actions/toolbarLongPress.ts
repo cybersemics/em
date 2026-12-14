@@ -19,6 +19,7 @@ const toolbarLongPress = (state: State, { command }: Payload) => ({
         value: AlertText.DragAndDropToolbar,
         alertType: AlertType.DragAndDropToolbarHint,
         clearDelay: null,
+        userCanDismiss: false,
       })
     : state),
   toolbarLongPress: command,
