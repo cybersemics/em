@@ -289,4 +289,24 @@ describe('command center', () => {
     )
     expect(caret).toBeNull()
   })
+
+  it('keeps the Command Center open after copying a thought from a focused note', async () => {
+    await paste(`
+      - a
+        - =note
+          - A note
+    `)
+    await click('[aria-label="note-editable"]')
+    await waitForNoteFocus()
+    await gesture(openCommandCenterCommand)
+    await waitForCommandCenterOpen()
+
+    await page.locator('[data-testid="command-center-panel"] [aria-label="Copy"]').click()
+    await waitForAlert('Copied 1 thought')
+    await waitForBrowserSettled()
+
+    expect(await page.$('[aria-label="note-editable"]:focus')).toBeNull()
+    expect(await page.$$('[aria-label="bullet"][data-highlighted="true"]')).toHaveLength(1)
+    await waitForCommandCenterOpen()
+  })
 })
