@@ -45,6 +45,9 @@ export const LATEST_COMMAND_DIAGRAM_DURATION = 800
 // number of latest commands to show at a time
 export const LATEST_COMMAND_LIMIT = 3
 
+/** The maximum number of recently executed commands to store, shown first in the command universe. */
+export const MAX_RECENT_COMMANDS = 5
+
 /** Practice repetitions needed to learn a command. Captured into a command's progress record when it is first pinned, so changing this does not change existing records. Provisional value pending a product decision (see #5485). */
 export const LEARNING_TARGET_REPS = 5
 
@@ -132,8 +135,6 @@ export const ABSOLUTE_TOKEN = '00000000000000000000000000000003' as ThoughtId
 export const SETTINGS_TOKEN = '00000000000000000000000000000004' as ThoughtId
 export const SETTINGS_VALUE = 'Settings'
 
-export const TRANSIENT_THOUGHT_ID = '00000000000000000000000000ffffff' as ThoughtId
-
 export const ROOT_CONTEXTS = [HOME_TOKEN, ABSOLUTE_TOKEN]
 
 export const HOME_PATH = [HOME_TOKEN] as SimplePath
@@ -167,7 +168,7 @@ export const FONT_SCALE_INCREMENT = 1
 // to detect if field has multiline
 export const MIN_LINE_HEIGHT = 26
 
-// delay after gesture hint is activated before desktop command universe appears
+// delay after a gesture starts before the gesture menu appears
 export const COMMAND_PALETTE_TIMEOUT = 400
 
 // delay to show executed command after gesture is completed
@@ -544,7 +545,7 @@ export const COMMAND_DIFFICULTIES = [
       {
         id: 'creatingThoughts',
         title: 'Creating Thoughts',
-        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop'],
+        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop', 'quickAdd'],
       },
       {
         id: 'navigation',
@@ -560,7 +561,7 @@ export const COMMAND_DIFFICULTIES = [
           'moveCursorForward',
           'navigateBack',
           'navigateForward',
-          'openDesktopCommandUniverse',
+          'find',
           'home',
           'selectAll',
           'selectBetween',
@@ -664,6 +665,8 @@ export const COMMAND_DIFFICULTIES = [
           'toggleDone',
           'toggleHiddenThoughts',
           'settings',
+          'fontSizeUp',
+          'fontSizeDown',
           'customizeToolbar',
         ],
       },

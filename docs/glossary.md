@@ -6,7 +6,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ABSOLUTE_TOKEN** — Sentinel `ThoughtId` (`'__ABSOLUTE__'`) for the absolute root, the parallel root used for the absolute context view. See [`constants.ts`](../src/constants.ts).
 
-**absolute context** — A second root context whose ordering reflects recency rather than the home tree. `state.absoluteContextTime` is the timestamp captured when the absolute context was last entered; it shifts visibility for newly added thoughts so they surface in the absolute view. See `childrenFilterPredicate` in [`getChildren.ts`](../src/selectors/getChildren.ts).
+**absolute context** — A second root context, apart from the home tree, for thoughts captured without choosing where they go. The Quick Add command (<kbd>Command + Control + a</kbd>) toggles it, and it renders all of its thoughts in place of the home context's. Back with no cursor leaves it, and Home does too. See [`toggleAbsoluteContext`](../src/actions/toggleAbsoluteContext.ts) and [data-model.md → Special tokens](data-model.md#special-tokens).
 
 **accessToken** — Per-device 21-char nanoid stored in `localStorage`. The device's secret: *clientId* (and from it the *replicaId*) is derived from it, and it keys the device's entry in *permissionsStore*. Override with `?auth=<token>`. See [persistence.md → Identity & sharing](persistence.md#identity--sharing).
 
@@ -48,7 +48,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **command** — A user-triggered operation (keyboard shortcut, gesture, toolbar button, Command Universe entry, or system menu item). Single-file definition under [`/src/commands`](../src/commands) implementing the [`Command`](../src/@types/Command.ts) interface; auto-registered via the barrel import in [`commands.ts`](../src/commands.ts). The legacy name *shortcut* still appears in some places. See [commands.md](commands.md).
 
-**Command Universe** — Searchable list of all commands, opened with `Command/Ctrl + P` on desktop.
+**Command Universe** — Searchable dialog of all commands, opened with `Command/Ctrl + P` on desktop or the Open Command Universe gesture. Implemented by [`CommandUniverse`](../src/components/dialog/CommandUniverse.tsx); see [commands.md](commands.md).
 
 **Context** — `string[]` — a sequence of thought *values* from root to leaf, e.g. `['Animals', 'Cats']`. Ambiguous when duplicate values exist at the same level. Prefer `ThoughtId`/`Path` when an id is in scope. See [data-model.md → Context](data-model.md#context).
 
@@ -128,9 +128,9 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **meta-attribute** — See *attribute*.
 
-**ministore** — Lightweight non-Redux store for ephemeral UI state, in [`/src/stores`](../src/stores). Used when the value doesn't need to participate in undo/redo, persistence, or selectors (e.g. `editingValueStore`, `viewportStore`, `scrollTopStore`). A module may also create one for its own bookkeeping that must reset between tests — the pull queue's once-per-session favorites flag, the URL middleware's last path and cursor, the multiselect middleware's parked cursor — since every store the factory creates is restored by `resetStores`, while a module-level `let` would carry its value from one test into the next.
+**ministore** — Lightweight non-Redux store, in [`/src/stores`](../src/stores). Redux is the primary store for UI state, including state that never enters undo/redo or persistence, such as whether a panel is open (the `show*` flags). A ministore is for state that changes in real time, such as on `input` or `selectionchange`, or that is otherwise kept out of Redux on purpose (e.g. `editingValueStore`, `viewportStore`, `scrollTopStore`). A module may also create one for its own bookkeeping that must reset between tests — the pull queue's once-per-session favorites flag, the URL middleware's last path and cursor, the multiselect middleware's parked cursor — since every store the factory creates is restored by `resetStores`, while a module-level `let` would carry its value from one test into the next.
 
-**movePlacements** — `Index<ThoughtId | null>` on `PushBatch`. Keyed by moved thought; the value is the sibling to place it after (`null` = first). Carries reorder intent from the action layer to TreeCRDT, which stores sibling order directly instead of by rank. See [persistence.md → Order and placement](persistence.md#order-and-placement).
+**movePlacements** — `Index<ThoughtId | null>` on `PushBatch`. Keyed by new or moved thought; the value is the sibling to place it after (`null` = first). Carries sibling order from the action layer to TreeCRDT, which stores sibling order directly instead of by rank. See [persistence.md → Order and placement](persistence.md#order-and-placement).
 
 **multicursor** — Multiple selected thoughts. `state.multicursors: Index<Path>` keyed by `hashPath(path)`. Commands that support multicursor declare it via the `multicursor` field on `Command`. Drag picks up the full set into `draggingThoughts`. See [commands.md → Multicursor](commands.md#multicursor).
 
@@ -188,7 +188,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **=style** — Meta-attribute carrying CSS styles. Variants: `=children/=style` (apply to direct children), `=grandchildren/=style` (one level deeper).
 
-**system menu** — The menu bar of the macOS desktop app. It lists every command with a `systemMenu`, under the top level menu that the property names, with the command's keyboard shortcut as the accelerator. Built natively from [`desktop/menu.json`](../desktop/menu.json), which is generated from the commands. See [commands.md](commands.md#system-menu).
+**system menu** — The menu bar of the desktop app, on macOS, Windows, and Linux. It lists every command with a `systemMenu`, under the top level menu that the property names, with the command's keyboard shortcut beside it. Built natively from [`desktop/menu.json`](../desktop/menu.json), which is generated from the commands. See [commands.md](commands.md#system-menu).
 
 ## T
 

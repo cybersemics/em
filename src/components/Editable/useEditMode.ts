@@ -5,7 +5,7 @@ import { useDispatch } from 'react-redux'
 import Path from '../../@types/Path'
 import State from '../../@types/State'
 import { setCursorActionCreator as setCursor } from '../../actions/setCursor'
-import { isSafari, isTouch } from '../../browser'
+import { isAndroid, isSafari, isTouch } from '../../browser'
 import { LongPressState } from '../../constants'
 import asyncFocus from '../../device/asyncFocus'
 import getCaretOffset from '../../device/getCaretOffset'
@@ -33,7 +33,6 @@ const useEditMode = ({
   isEditing,
   path,
   style,
-  transient,
 }: {
   // expect all arguments to be passed, even if undefined
   // otherwise the hook will not be able to determine all conditions
@@ -41,7 +40,6 @@ const useEditMode = ({
   isEditing: boolean
   path: Path
   style: React.CSSProperties | undefined
-  transient: boolean | undefined
 }) => {
   // must re-render when noteFocus changes in order to set the selection
   const hasNoteFocus = useSelector(state => state.noteFocus && equalPath(state.cursor, path))
@@ -106,21 +104,19 @@ const useEditMode = ({
         }
       }
 
-      // allow transient editable to have focus on render
       const shouldSetSelection =
-        transient ||
-        (isEditing &&
-          editMode &&
-          !noteFocus &&
-          contentRef.current &&
-          (cursorOffset !== null || !selection.isThought()) &&
-          // Normally the selection is not set while a multiselection is active. However, when clearing multiple
-          // thoughts, the caret must be placed on the first (cursor) thought so the user can type. Only the cursor
-          // thought reaches this point (guarded by isEditing above); the other cleared thoughts show a faux caret.
-          (!isMulticursor || isCursorCleared) &&
-          !dragHold &&
-          !dragInProgress &&
-          !disabledRef.current)
+        isEditing &&
+        editMode &&
+        !noteFocus &&
+        contentRef.current &&
+        (cursorOffset !== null || !selection.isThought()) &&
+        // Normally the selection is not set while a multiselection is active. However, when clearing multiple
+        // thoughts, the caret must be placed on the first (cursor) thought so the user can type. Only the cursor
+        // thought reaches this point (guarded by isEditing above); the other cleared thoughts show a faux caret.
+        (!isMulticursor || isCursorCleared) &&
+        !dragHold &&
+        !dragInProgress &&
+        !disabledRef.current
 
       if (shouldSetSelection) {
         const shouldAsyncFocus =
@@ -136,7 +132,6 @@ const useEditMode = ({
           thoughtId: head(path),
           offset: cursorOffset,
           asyncFocus: shouldAsyncFocus,
-          transient: !!transient,
           hidden: style?.visibility === 'hidden',
         }))
 
@@ -191,7 +186,6 @@ const useEditMode = ({
       editing,
       editableNonce,
       store,
-      transient,
     ],
   )
 
@@ -333,6 +327,9 @@ const useEditMode = ({
         })
 
         if (offset !== null) {
+          // Read before setCaretOffset, which focuses the editable.
+          const focused = document.activeElement === editable
+
           // Prevent the browser from autoscrolling to this editable element.
           // For some reason doesn't work on touchend.
           preventAutoscroll(editable, {
@@ -348,7 +345,13 @@ const useEditMode = ({
           // It's important to avoid preventDefault when the tap is somewhere that can be handled by native browser selection behavior.
           // If the tap is prevented, it will interfere with functionality like double tap or the context menu. If the selection is
           // truly in a void area, then preventDefault will stop the caret from being placed on the wrong thought.
-          if (inVoidArea) {
+          //
+          // The exception to leaving a double tap to the browser is the second tap of a double tap whose first tap
+          // never focused the editable, such as one that ended a multiselect (#6171). Chrome for Android would still
+          // select the word under the finger, but without selection handles, since the selection was set and the
+          // editable focused from script during the gesture. A double tap that starts on an editable that is not
+          // focused places only the caret in Chrome, so keep the caret set above and stop the word selection.
+          if (inVoidArea || (isAndroid && e.detail >= 2 && !focused)) {
             e.preventDefault()
           }
         }
