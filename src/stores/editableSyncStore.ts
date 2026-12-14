@@ -1,7 +1,7 @@
 import Patch from '../@types/Patch'
 import reactMinistore from './react-ministore'
 
-/** State about an editable's content being out of step with Redux, either because it is being changed programmatically or because it holds input that was never saved. A ministore rather than mutable globals so that resetStores clears it between tests. Only the toolbar subscribes, to whether there is unsaved input, since that can enable Undo. */
+/** State about an editable's content being out of step with Redux, either because it is being changed programmatically or because it holds input that was never saved. A ministore rather than mutable globals so that resetStores clears it between tests. Only whether there is unsaved input is subscribed to, by the toolbar, the iOS undo availability report and the desktop app's Edit menu, since it can enable Undo. */
 const editableSyncStore = reactMinistore({
   /** Suppresses the Editable change handler so that it ignores the execCommands in registerNativeUndoStep and in device/nativeHistory.ts. */
   suppressChange: false,
