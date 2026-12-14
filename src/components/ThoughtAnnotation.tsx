@@ -10,7 +10,7 @@ import ThoughtId from '../@types/ThoughtId'
 import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAncestors'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { isSafari, isTouch } from '../browser'
-import { REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
+import { EM_TOKEN, REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
 import attributeEquals from '../selectors/attributeEquals'
 import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import findDescendant from '../selectors/findDescendant'
@@ -58,10 +58,13 @@ const isAncestryLoaded = (state: State, id: ThoughtId, visited: Set<ThoughtId> =
   if (visited.has(id)) return false
   visited.add(id)
   const thought = getThoughtById(state, id)
-  return !!thought && (isRoot([thought.parentId]) || isAncestryLoaded(state, thought.parentId, visited))
+  return (
+    !!thought &&
+    (thought.id === EM_TOKEN || isRoot([thought.parentId]) || isAncestryLoaded(state, thought.parentId, visited))
+  )
 }
 
-/** Pulls the ancestors of any context whose ancestry is not in memory, so that isVisibleContext can tell whether it is inside a meta attribute. A context with unloaded ancestors is otherwise counted as visible. Only thoughts are pulled, not their descendants. Re-renders the caller when a pull completes, so that it recounts. */
+/** Pulls unresolved contexts and triggers a recount when their ancestry is available. */
 const usePullContextAncestors = (contexts: ThoughtId[], { enabled }: { enabled: boolean }): void => {
   const dispatch = useDispatch()
   const [, setPullCount] = useState(0)
@@ -275,40 +278,43 @@ const ThoughtAnnotationContainer = React.memo(
 
     const isExpanded = useSelector(state => !!state.expanded[hashPath(simplePath)])
 
+    const canShowSuperscript = !hideSuperscriptsSetting && !REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))
+    const showHiddenThoughts = useSelector(state => state.showHiddenThoughts)
+    const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
+    const contextValue = isRealTimeContextUpdate ? liveValueIfEditing : value
+
     const numContexts = useSelector(
       moize(
         (state: State): number => {
-          if (!calculateContexts || hideSuperscriptsSetting) return 0
+          if (!calculateContexts || !canShowSuperscript || value === '') return 0
 
-          // only show real time update if being edited while having meta validation error
-          // do not increase numContexts when in an invalid state since the thought has not been updated in state
-          const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-
-          const contexts = getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)
-          return value === ''
-            ? 0
-            : contexts.filter(id => isVisibleContext(state, id)).length + (isRealTimeContextUpdate ? 1 : 0)
+          const contexts = getContexts(state, contextValue)
+          const visibleCount = state.showHiddenThoughts
+            ? contexts.length
+            : contexts.filter(id => isAncestryLoaded(state, id) && isVisibleContext(state, id)).length
+          return visibleCount + (isRealTimeContextUpdate ? 1 : 0)
         },
         {
           maxSize: 1000,
           profileName: 'numContexts',
           transformArgs: ([state]) => {
-            const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-            const contexts = getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)
+            const contexts = getContexts(state, contextValue)
             return [resolveArray(contexts), state.showHiddenThoughts]
           },
         },
       ),
     )
 
-    const contexts = useSelector(state => getContexts(state, value), shallowEqual)
+    const contexts = useSelector(state => getContexts(state, contextValue), shallowEqual)
 
-    // A context in a meta attribute is only excluded once its ancestors are loaded. Pulling them re-renders this component, which recreates the numContexts memo above and recounts.
-    usePullContextAncestors(contexts, { enabled: calculateContexts && numContexts > 1 })
+    // Unknown matches can raise a count of one above the superscript threshold.
+    const possibleCount = contexts.length + (isRealTimeContextUpdate ? 1 : 0)
+    usePullContextAncestors(contexts, {
+      enabled:
+        calculateContexts && canShowSuperscript && !showHiddenThoughts && possibleCount >= Math.max(1, minContexts),
+    })
 
-    const showSuperscript =
-      !hideSuperscriptsSetting &&
-      (REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, '')) ? false : minContexts === 0 || numContexts > 1)
+    const showSuperscript = canShowSuperscript && (minContexts === 0 || numContexts > 1)
 
     const url = useSelector(state => {
       const childrenUrls = filterAllChildren(state, head(simplePath), child => containsURL(child.value))
