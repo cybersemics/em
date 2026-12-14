@@ -211,9 +211,9 @@ const initEvents = (store: Store<State, any>) => {
 
   let lastState: number = historyState()
   let lastPath: Path | null
-  /** Where the caret was in the thought or note being edited when the current single-finger touch began on iOS, or null
+  /** The selection in the thought or note being edited when the current single-finger touch began on iOS, or null
    * outside such a touch. Set by onTouchStart, cleared by onTouchEnd, and compared by onSelectionChange. */
-  let caretAtTouchStart: selection.SavedSelection | null = null
+  let selectionAtTouchStart: selection.SavedSelection | null = null
 
   /** Tracks pushState/replaceState writes so popstate direction is based on fresh history state. */
   const trackHistoryState = () => {
@@ -307,9 +307,19 @@ const initEvents = (store: Store<State, any>) => {
     // caret or was held elsewhere in the text. Either way the touch belongs to native caret repositioning, so it is
     // latched like a press on the caret, and its gesture is abandoned on the next move (#6313). A gesture leaves the
     // caret where it is until the finger lifts.
-    if (caretAtTouchStart && !touchStore.getState().pressOnCaret) {
-      const caret = selection.save()
-      if (caret && (caret.node !== caretAtTouchStart.node || caret.offset !== caretAtTouchStart.offset)) {
+    if (selectionAtTouchStart && !touchStore.getState().pressOnCaret) {
+      const current = selection.save()
+      // A held press elsewhere in a note can also turn a selected word into a caret. Moving a selection handle keeps
+      // the range open, and moving focus to another editor does not reposition the caret in this note.
+      if (
+        current &&
+        (selectionAtTouchStart.anchor
+          ? !current.anchor &&
+            selection.isNote() &&
+            document.activeElement?.contains(selectionAtTouchStart.node) &&
+            document.activeElement.contains(current.node)
+          : current.node !== selectionAtTouchStart.node || current.offset !== selectionAtTouchStart.offset)
+      ) {
         touchStore.update({ pressOnCaret: true })
       }
     }
@@ -395,7 +405,7 @@ const initEvents = (store: Store<State, any>) => {
   const onTouchEnd = () => {
     scrollAtEdge.stop()
     scrollContainerStore.reset()
-    caretAtTouchStart = null
+    selectionAtTouchStart = null
     touchStore.update({ pressOnCaret: false, pressInEmptyThought: false })
   }
 
@@ -440,9 +450,14 @@ const initEvents = (store: Store<State, any>) => {
       suppressCursorAfterTouch: false,
     })
     // On iOS a press held anywhere in the text being edited raises the magnifier there, not only a press on the caret.
-    // Remember where the caret was, so that onSelectionChange can tell when iOS starts dragging it (#6313).
-    caretAtTouchStart =
-      isTouch && isSafari() && e.touches.length === 1 && selection.isThought() && selection.isCollapsed()
+    // Remember the selection so onSelectionChange can detect native caret repositioning (#6313).
+    selectionAtTouchStart =
+      isTouch &&
+      isSafari() &&
+      e.touches.length === 1 &&
+      selection.isThought() &&
+      (selection.isCollapsed() ||
+        (selection.isNote() && e.target instanceof Node && document.activeElement?.contains(e.target)))
         ? selection.save()
         : null
   }
