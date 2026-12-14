@@ -2,11 +2,11 @@ import { escape as escapeHtml } from 'html-escaper'
 import Block from '../@types/Block'
 import SimplePath from '../@types/SimplePath'
 import Thunk from '../@types/Thunk'
-import { HOME_PATH, IMPORT_RESUMABLE_THRESHOLD } from '../constants'
+import { IMPORT_RESUMABLE_THRESHOLD } from '../constants'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import * as selection from '../device/selection'
 import testFlags from '../e2e/testFlags'
-import rootedParentOf from '../selectors/rootedParentOf'
+import getRootPath from '../selectors/getRootPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import numBlocks from '../util/numBlocks'
@@ -16,14 +16,12 @@ import timestamp from '../util/timestamp'
 import validateRoam from '../util/validateRoam'
 import { importFilesActionCreator as importFiles } from './importFiles'
 import { importTextActionCreator as importText } from './importText'
-import { newThoughtActionCreator as newThought } from './newThought'
 
 interface ImportDataPayload {
   path?: SimplePath
   text?: string
   html?: string | null
   rawDestValue?: string
-  transient?: boolean
   isEmText?: boolean
 }
 
@@ -69,11 +67,10 @@ const htmlContent = (html: string): string => {
  * When the clipboard has both HTML and plain text, the HTML is used, since it carries formatting, unless its text is the multiline plain text. Some sources, such as the iOS share sheet, wrap multiline plain text in HTML that adds no markup of its own (#3067).
  *
  * @param payload - Configuration object for importing data.
- * @param payload.path - The path where the data should be imported. Defaults to HOME_PATH.
+ * @param payload.path - The path where the data should be imported. Defaults to the root of the current root context.
  * @param payload.text - The plain text to be imported, as it is rather than HTML-escaped. It is escaped here, unless it is a Roam JSON export.
  * @param payload.html - HTML content to be imported, or null if importing plain text.
  * @param payload.rawDestValue - The untrimmed destination value to preserve whitespace when combining with existing content.
- * @param payload.transient - If true, creates a new empty thought before importing the text.
  * @param payload.isEmText - If true, the HTML was copied from em and its formatting is preserved. Otherwise, HTML that is inserted inside a thought is sanitized to basic formatting within the text. Default: false.
  *
  * @returns A Thunk that imports the data.
@@ -83,22 +80,11 @@ export const importDataActionCreator = ({
   text,
   html,
   rawDestValue,
-  transient,
   // TODO: May need to be rewritten to avoid converting from HTML -> JSON -> text -> HTML. See commit.
   isEmText = false,
 }: ImportDataPayload): Thunk => {
   return (dispatch, getState) => {
     const state = getState()
-
-    // If transient first add new thought and then import the text
-    if (transient) {
-      dispatch(
-        newThought({
-          at: path ? rootedParentOf(state, path) : HOME_PATH,
-          value: '',
-        }),
-      )
-    }
 
     const plainText = text?.trim() ?? ''
     // Callers pass the plain text as it is. It is HTML-escaped here, since it is text rather than markup, except for a
@@ -145,7 +131,7 @@ export const importDataActionCreator = ({
             : null),
         }),
       )
-    } else if (!blocks || hasAttribute(blocks) || pathToContext(state, path ?? HOME_PATH).some(isAttribute)) {
+    } else if (!blocks || hasAttribute(blocks) || pathToContext(state, path ?? getRootPath(state)).some(isAttribute)) {
       // importFiles passes preventSetCursor: true to newThought so the selection will stay disabled
       selection.clear()
 

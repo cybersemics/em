@@ -1,8 +1,10 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { setCursorActionCreator as setCursorToPath } from '../../actions/setCursor'
+import { toggleAbsoluteContextActionCreator as toggleAbsoluteContext } from '../../actions/toggleAbsoluteContext'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { executeCommandWithMulticursor } from '../../commands'
-import { HOME_TOKEN } from '../../constants'
+import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
@@ -216,4 +218,16 @@ describe('multicursor', () => {
   - b
     - n`)
   })
+})
+
+// https://github.com/cybersemics/em/issues/5193
+it('merge duplicate siblings at the top level of the absolute context', () => {
+  store.dispatch([toggleAbsoluteContext(), newThought({ value: 'x' }), newThought({ value: 'x' })])
+
+  executeCommandWithMulticursor(mergeDuplicatesCommand, { store })
+
+  const exported = exportContext(store.getState(), [ABSOLUTE_TOKEN], 'text/plain')
+
+  expect(exported).toEqual(`- ${ABSOLUTE_TOKEN}
+  - x`)
 })

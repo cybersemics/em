@@ -11,11 +11,9 @@ import strip from '../../util/strip'
 const useOnPaste = ({
   contentRef,
   simplePath,
-  transient,
 }: {
   contentRef: React.RefObject<HTMLInputElement | null>
   simplePath: SimplePath
-  transient?: boolean
 }) => {
   const dispatch = useDispatch()
 
@@ -60,13 +58,12 @@ const useOnPaste = ({
             text: plainText,
             html: htmlText,
             rawDestValue: strip(contentRef.current!.innerHTML, { preserveFormatting: true, preventTrim: true }),
-            transient,
             isEmText,
           }),
         )
       }
     },
-    [simplePath, transient, contentRef, dispatch],
+    [simplePath, contentRef, dispatch],
   )
 }
 
