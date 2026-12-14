@@ -4,6 +4,7 @@ import Block from '../@types/Block'
 import { ALLOWED_TAGS, REGEX_PLAINTEXT_BULLET } from '../constants'
 import formattingNodeToHtml from './formattingNodeToHtml'
 import isFormattingTag from './isFormattingTag'
+import stripTags from './stripTags'
 
 /** Always ignore these tags and their content. */
 const IGNORED_TAGS = ['head', 'meta', 'style', 'script']
@@ -22,7 +23,7 @@ const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 const isIgnored = (node: HimalayaNode): boolean =>
   node.type === 'comment' || (node.type === 'element' && IGNORED_TAGS.includes(node.tagName))
 
-/** Returns true if the node is inline content: text, or a formatting tag. The same test groups the content that handleFormattingTags merges into one thought. */
+/** Returns true if the node is inline content: text, or a formatting tag. */
 const isInline = (node: HimalayaNode): boolean => node.type === 'text' || isFormattingTag(node)
 
 /** Returns the text of a node and its descendants. */
@@ -44,10 +45,10 @@ const cleanInline = (nodes: HimalayaNode[]): HimalayaNode[] =>
     )
 
 /**
- * Removes empty nodes and comments from himalaya's JSON output. Consecutive inline nodes form a run of text, which
- * becomes a thought. Whitespace inside a run separates words, as in <b>a</b> <i>b</i> or the <span> </span> that
- * Chrome copies between words, so it is kept (#6450). A run that is only whitespace, such as the indentation between
- * <li>s, is markup formatting and is removed.
+ * Removes empty nodes and comments from himalaya's JSON output, and merges each run of consecutive inline nodes into
+ * one text node with the formatting tags written as HTML. A run is the text of one thought. Whitespace inside a run
+ * separates words, as in <b>a</b> <i>b</i> or the <span> </span> that Chrome copies between words, so it is kept
+ * (#6450). A run that is only whitespace, such as the indentation between <li>s, is markup formatting and is removed.
  */
 const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
   const runs = nodes
@@ -59,13 +60,17 @@ const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
       return accum
     }, [])
 
-  return runs.flatMap(run => {
+  return runs.flatMap((run): HimalayaNode[] => {
     if (!isInline(run[0])) {
       const node = run[0] as Element
       return [node.children.length > 0 ? { ...node, children: removeEmptyNodesAndComments(node.children) } : node]
     }
     const inline = cleanInline(run)
-    return inline.map(textContent).join('').trim() ? inline : []
+    if (!inline.map(textContent).join('').trim()) return []
+    const content = inline
+      .map(node => (node.type === 'text' ? node.content : node.type === 'element' ? formattingNodeToHtml(node) : ''))
+      .join('')
+    return [{ type: 'text', content } as Text]
   })
 }
 
@@ -93,30 +98,6 @@ const workflowyNoteToBlock = (node: Element): Block => {
       },
     ],
   }
-}
-
-/** Merge formatting tags content together if it's necessary. */
-const handleFormattingTags = (nodes: HimalayaNode[]): HimalayaNode[] => {
-  if (nodes.length === 0) return []
-
-  const beforeFormattingTags = _.takeWhile(nodes, node => !(isFormattingTag(node) || node.type === 'text'))
-  if (beforeFormattingTags.length !== 0)
-    return [...beforeFormattingTags, ...handleFormattingTags(nodes.slice(beforeFormattingTags.length))]
-
-  const tagsToMerge = _.takeWhile(nodes, node => isFormattingTag(node) || node.type === 'text')
-  const mergedContent = tagsToMerge.reduce((accum: string, current: HimalayaNode) => {
-    const appendContent =
-      current.type === 'text' ? current.content : current.type === 'comment' ? '' : formattingNodeToHtml(current)
-    return accum + appendContent
-  }, '')
-
-  const mergedBlock = {
-    type: 'text',
-    content: mergedContent,
-  } as Text
-
-  const afterFormattingTags = nodes.slice(tagsToMerge.length)
-  return afterFormattingTags.length === 0 ? [mergedBlock] : [mergedBlock, ...handleFormattingTags(afterFormattingTags)]
 }
 
 /** Create new <ul> Element instead of <br> element and put all nodes after <br> as children of <ul>. */
@@ -201,12 +182,6 @@ const ulToBlock = (node: Element, prevNode: Element) => {
 
 /** Converts array of HimalayaNodes to Block or array of Blocks. */
 const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
-  // check if nodes have formatting tag nodes. in this case merge formatting tags together.
-  if (nodes.some(isFormattingTag)) {
-    const merged = handleFormattingTags(nodes)
-    return merged.length === 1 ? textNodeToBlock(_.head(merged) as Text) : himalayaToBlock(merged)
-  }
-
   // handle <br> tag (which may be a WorkFlowy note or a normal line break)
   const brIndex = nodes.findIndex(isBr)
 
@@ -230,11 +205,11 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
     nodes.forEach((node, i) => {
       const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
-      // The text of each child is joined with spaces below, so the whitespace kept between them is not needed.
-      const parentNodes = (node as Element).children.filter((child): child is Element => child.type === 'element')
-      const text = parentNodes
-        .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
-        .join(' ')
+      // The paragraph's inline content is merged into one text node, with formatting tags written as HTML.
+      const text = stripTags(
+        (node as Element).children.map(child => (child.type === 'text' ? child.content : '')).join(' '),
+      )
+        .replace(/\s+/g, ' ')
         // TODO: There must be a better place to remove bullet chars
         .replace(REGEX_PLAINTEXT_BULLET, '')
         .trim()
