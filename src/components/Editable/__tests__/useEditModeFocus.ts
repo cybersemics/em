@@ -36,7 +36,6 @@ it('focuses the editable when the caret is placed with no prior selection on a t
         // No tap happens in this test.
         setCursorForTap: () => {},
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )

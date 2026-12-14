@@ -32,7 +32,6 @@ const useEditMode = ({
   path,
   setCursorForTap,
   style,
-  transient,
 }: {
   // expect all arguments to be passed, even if undefined
   // otherwise the hook will not be able to determine all conditions
@@ -42,7 +41,6 @@ const useEditMode = ({
   /** Editable's setter for the cursor of a tap on this thought. The hook decides where the tap places the caret, Editable decides what the tap does to the cursor, and the selection effect places the caret from the result. */
   setCursorForTap: (options: { offset?: number }) => void
   style: React.CSSProperties | undefined
-  transient: boolean | undefined
 }) => {
   // must re-render when noteFocus changes in order to set the selection
   const hasNoteFocus = useSelector(state => state.noteFocus && equalPath(state.cursor, path))
@@ -125,9 +123,7 @@ const useEditMode = ({
         }
       }
 
-      // allow transient editable to have focus on render
       const shouldSetSelection =
-        transient ||
         isTapPlacement ||
         (isEditing &&
           editMode &&
@@ -155,7 +151,6 @@ const useEditMode = ({
           thoughtId: head(path),
           offset: cursorOffset,
           asyncFocus: shouldAsyncFocus,
-          transient: !!transient,
           hidden: style?.visibility === 'hidden',
         }))
 
@@ -217,7 +212,6 @@ const useEditMode = ({
       editableNonce,
       caretNonce,
       store,
-      transient,
     ],
   )
 
