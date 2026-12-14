@@ -37,6 +37,15 @@ const importExport = async (html: string, outputFormat: MimeType = 'text/plain')
 
 beforeEach(initStore)
 
+it('keeps a numbered list and a following bulleted list at the same level on paste', async () => {
+  const actual = await importExport('<ol><li>Preheat oven</li><li>Bake bread</li></ol><ul><li>Shopping list</li></ul>')
+  expect(actual).toBe(`
+- Preheat oven
+- Bake bread
+- Shopping list
+`)
+})
+
 it('nested lists without whitespace', async () => {
   const actual = await importExport(`<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>`)
   expect(actual).toBe(`
