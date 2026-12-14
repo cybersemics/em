@@ -7,6 +7,7 @@ import Index from '../@types/IndexType'
 import Lexeme from '../@types/Lexeme'
 import Patch, { CommandAttributedAction, PatchMetadataInput } from '../@types/Patch'
 import Path from '../@types/Path'
+import RedoBranch from '../@types/RedoBranch'
 import State from '../@types/State'
 import Thought from '../@types/Thought'
 import ThoughtId from '../@types/ThoughtId'
@@ -22,6 +23,7 @@ import getUndoStepCount from '../util/getUndoStepCount'
 import headValue from '../util/headValue'
 import reducerFlow from '../util/reducerFlow'
 import stripTags from '../util/stripTags'
+import timestamp from '../util/timestamp'
 
 /** Track a stream of editThought actions so that they can be merged,
  * allowing edits to be treated as a single undo/redo step when they involve adding new characters or else removing old characters. */
@@ -261,8 +263,44 @@ const createPatch = (ops: Operation[], metadata: PatchMetadataInput, actionType:
     ...metadata,
     actionTypes: [actionType],
     isNavigation: isNavigation(actionType),
+    createdAt: timestamp(),
   },
 })
+
+/**
+ * Sets the redo history aside as a branch at the current point of the undo history, instead of discarding it, when an action makes a new change while it could still be redone. Forks deeper than this point belong to the redo history that is set aside, since they are only reachable by redoing it, so they move into the new branch.
+ */
+const setAsideRedoPatches = (state: State): Pick<State, 'redoBranches' | 'redoPatches'> => {
+  const depth = state.undoPatches.length
+  if (!state.redoPatches.length) return { redoBranches: state.redoBranches, redoPatches: [] }
+  const branch: RedoBranch = {
+    depth,
+    patches: state.redoPatches,
+    branches: state.redoBranches.filter(branch => branch.depth > depth),
+  }
+  return {
+    redoBranches: [...state.redoBranches.filter(branch => branch.depth <= depth), branch],
+    redoPatches: [],
+  }
+}
+
+/**
+ * Makes the redo branch at the given index of state.redoBranches the redo history, so that Redo follows it. The redo history it replaces is set aside as a branch at the same fork, and the forks deeper in the chosen branch become reachable.
+ */
+const chooseRedoBranch = (state: State, index: number): State => {
+  const chosen = state.redoBranches[index]
+  // the chooser only offers the branches at the current point of the undo history
+  if (!chosen || chosen.depth !== state.undoPatches.length) return state
+  const { redoBranches } = setAsideRedoPatches({
+    ...state,
+    redoBranches: state.redoBranches.filter((_, i) => i !== index),
+  })
+  return {
+    ...state,
+    redoBranches: [...redoBranches, ...chosen.branches],
+    redoPatches: chosen.patches,
+  }
+}
 
 /** Actions that mutate state.multicursors. They are not undoable on their own, since selecting thoughts should not be an undo step, but they must be tracked while a multicursor command is executing. See the bail condition in the enhancer. */
 const multicursorActionTypes: Set<ActionType> = new Set(['addMulticursor', 'clearMulticursors', 'removeMulticursor'])
@@ -378,7 +416,7 @@ const undoReducer = (
 }
 
 /**
- * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action or a newThought. With count, restores exactly that many patches instead (see undoReducer).
+ * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action or a newThought, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
  */
 const redoReducer = (
   state: State,
@@ -388,7 +426,11 @@ const redoReducer = (
   const lastRedoPatch = nthLast(redoPatches, 1)
   if (!redoPatches.length) return state
 
-  const redoCount = count ?? getUndoStepCount(lastRedoPatch, nthLast(redoPatches, 2), { direction: 'redo' })
+  const stepCount = getUndoStepCount(lastRedoPatch, nthLast(redoPatches, 2), { direction: 'redo' })
+  // A step that spans two patches must not carry Redo past a fork between them, or the branch set aside there could never be reached again, e.g. two cursor moves undone as one step after an edit forked between them. Redo stops at the fork instead.
+  const depth = state.undoPatches.length
+  const nextFork = Math.min(...state.redoBranches.map(branch => branch.depth).filter(forkDepth => forkDepth > depth))
+  const redoCount = count ?? Math.min(stepCount, nextFork - depth)
 
   const poppedRedoPatches = redoPatches.slice(-redoCount)
 
@@ -424,7 +466,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
      */
     const undoAndRedoReducer = (state: State | undefined = initialState, action: A): State => {
       if (!state) return reducer(initialState, action)
-      const { redoPatches, undoPatches } = state as State
+      const { undoPatches } = state as State
       const actionType = action.type
       const commandMetadata = (action as A & CommandAttributedAction).commandMetadata
       // An action may name its undo step, e.g. setIsMulticursorExecuting for the batch it opens, formatSelection for a
@@ -452,12 +494,17 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         const cursorAtEnd = !!(action as UnknownAction).cursorAtEnd
         // The undo slider passes the exact number of patches to revert or restore.
         const count = (action as UnknownAction).count as number | undefined
+        // The branch of the redo history that was chosen at a fork. See redoActionCreator.
+        const branch = (action as UnknownAction).branch as number | null | undefined
+        const stateOnBranch = actionType === 'redo' && branch != null ? chooseRedoBranch(state, branch) : state
+        // a branch that cannot be chosen at this point of the undo history, e.g. from a stale chooser, redoes nothing rather than the redo history the user did not choose
+        if (stateOnBranch === state && actionType === 'redo' && branch != null) return state
 
         const undoOrRedoState =
           actionType === 'undo'
             ? undoReducer(state, undoPatches, { cursorAtEnd, count })
             : actionType === 'redo'
-              ? redoReducer(state, redoPatches, { cursorAtEnd, count })
+              ? redoReducer(stateOnBranch, stateOnBranch.redoPatches, { cursorAtEnd, count })
               : null
 
         // do not omit pushQueue because that includes updates added by updateThoughts
@@ -580,6 +627,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
                       isNavigation: lastUndoPatch
                         ? lastUndoPatch.metadata.isNavigation && isNavigation(actionType)
                         : isNavigation(actionType),
+                      createdAt: lastUndoPatch?.metadata.createdAt ?? timestamp(),
                     },
                   },
                 ]
@@ -601,7 +649,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         ? {
             ...newState,
             lastUndoableActionType: actionType,
-            redoPatches: [],
+            ...setAsideRedoPatches(state),
             undoPatches: [
               ...newState.undoPatches,
               createPatch(

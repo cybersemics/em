@@ -1,5 +1,6 @@
 import { MotionValue, motion } from 'motion/react'
 import React, { PropsWithChildren, useCallback, useEffect, useRef } from 'react'
+import { css, cx } from '../../../styled-system/css'
 import { dialogRecipe } from '../../../styled-system/recipes'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useOnClickOutside from '../../hooks/useOnClickOutside'
@@ -13,12 +14,21 @@ interface DialogProps {
    * backdrop-filter must live here rather than in children: inside the wrapper Chrome cannot see the app behind it.
    */
   backdrop?: React.ReactNode
+  /** Keep the dialog in the middle of the window on desktop too. By default, past lg the dialog sits near the top of the window, in the upper part of the room light, which suits a tall dialog such as the Command Universe; a short one, such as the Redo chooser, reads better centered. */
+  centered?: boolean
 }
 
 /**
  * Full-screen overlay and scaling wrapper for a liminal glass dialog. Callers compose its parts as children: the glass sheet (DialogGlass) and anything that sits outside it, such as a footer. All styling lives in dialogRecipe.
  */
-const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({ children, onClose, nodeRef, animation, backdrop }) => {
+const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
+  children,
+  onClose,
+  nodeRef,
+  animation,
+  backdrop,
+  centered,
+}) => {
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const dialog = dialogRecipe()
   const isDesktop = useBreakpoint('lg')
@@ -62,7 +72,11 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({ children, onClose, n
 
   return (
     <>
-      <motion.div ref={nodeRef} className={dialog.overlay} style={{ opacity: isDesktop ? 1 : animation.opacity }}>
+      <motion.div
+        ref={nodeRef}
+        className={cx(dialog.overlay, centered ? css({ lg: { alignItems: 'center', paddingTop: 0 } }) : undefined)}
+        style={{ opacity: isDesktop ? 1 : animation.opacity }}
+      >
         <motion.div className={dialog.appScrim} style={{ opacity: animation.opacity }} />
         {/* Soft full-screen color glow rendered behind the glass. */}
         <div className={dialog.backgroundGlow} />

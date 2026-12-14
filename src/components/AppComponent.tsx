@@ -36,6 +36,7 @@ import PinnedCommand from './Learning/PinnedCommand'
 import MultiGesture from './MultiGesture'
 import NativeTextDragCaret from './NativeTextDragCaret'
 import NavBar from './NavBar'
+import RedoChooser from './RedoChooser'
 import SelectionStems from './SelectionStems'
 import ShowTouches from './ShowTouches'
 import Sidebar from './Sidebar/Sidebar'
@@ -275,6 +276,7 @@ const AppComponent: FC = () => {
           <NavBar position='bottom' />
 
           <CommandCenter />
+          <RedoChooser />
           <div style={{ fontSize }}>
             <Footer />
           </div>

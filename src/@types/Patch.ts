@@ -2,6 +2,7 @@ import { Operation } from 'fast-json-patch'
 import ActionType from './ActionType'
 import CommandId from './CommandId'
 import CommandType from './CommandType'
+import Timestamp from './Timestamp'
 
 /** Metadata for a patch created by a user command. */
 export interface CommandPatchMetadata {
@@ -34,6 +35,8 @@ export type PatchMetadata = PatchMetadataInput & {
   actionTypes: [ActionType, ...ActionType[]]
   /** True when every recorded action only navigates state. */
   isNavigation: boolean
+  /** When the patch's first action was made. A merged patch keeps the time of the patch it was merged into. Used to show how long ago a branch of the redo history was made. */
+  createdAt: Timestamp
 }
 
 /** An exact state diff and the user-level source that produced it. */
