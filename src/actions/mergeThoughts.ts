@@ -5,7 +5,6 @@ import Path from '../@types/Path'
 import State from '../@types/State'
 import Thought from '../@types/Thought'
 import Thunk from '../@types/Thunk'
-import { HOME_TOKEN } from '../constants'
 import { clientId } from '../data-providers/thoughtspaceSession'
 import { getLexeme } from '../selectors/getLexeme'
 import getNextRank from '../selectors/getNextRank'
@@ -15,6 +14,7 @@ import appendToPath from '../util/appendToPath'
 import equalPath from '../util/equalPath'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
+import isRoot from '../util/isRoot'
 import keyValueBy from '../util/keyValueBy'
 import normalizeThought from '../util/normalizeThought'
 import parentOf from '../util/parentOf'
@@ -152,7 +152,8 @@ const mergeThoughts = (
     return state
   }
 
-  if (sourceParentThoughtUpdated.id !== HOME_TOKEN && !getThoughtById(state, sourceParentThoughtUpdated.parentId)) {
+  // A root (Home or the absolute context of Quick Add) has no parent thought, so it is exempt from this check.
+  if (!isRoot([sourceParentThoughtUpdated.id]) && !getThoughtById(state, sourceParentThoughtUpdated.parentId)) {
     console.warn(
       `mergeThoughts: sourceParentThoughtUpdated's parentId of ${sourceParentThoughtUpdated.parentId} is no longer valid. This could be due to a bad sync. Skipping merge.`,
       sourceParentThoughtUpdated,

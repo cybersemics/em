@@ -1,5 +1,6 @@
+import { GestureResponderEvent } from 'react-native'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { executeCommandWithMulticursor } from '../../commands'
+import { executeCommandWithMulticursor, handleGestureEnd } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
@@ -68,6 +69,48 @@ it('repeat does not repeat itself', () => {
   - c
   - d
   - a`)
+})
+
+it('repeats Uncategorize on the cursor thought after Select All + Uncategorize', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - source
+          - a
+            - aa
+          - b
+            - bb
+        - target
+          - eligible
+            - child
+          - leaf
+      `,
+    }),
+    setCursor(['source', 'b']),
+  ])
+
+  // Select All (ldr) + Uncategorize (dr).
+  handleGestureEnd({ sequence: 'ldrdr', e: {} as GestureResponderEvent })
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - source
+    - aa
+    - bb
+  - target
+    - eligible
+      - child
+    - leaf`)
+
+  store.dispatch(setCursor(['target', 'eligible']))
+  executeCommandWithMulticursor(repeatCommand, { store })
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - source
+    - aa
+    - bb
+  - target
+    - child
+    - leaf`)
 })
 
 it('do nothing when no command has been executed', () => {
