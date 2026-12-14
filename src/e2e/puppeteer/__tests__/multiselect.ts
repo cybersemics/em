@@ -471,7 +471,7 @@ describe('multiselect', () => {
 
     // the Command Universe restores the browser selection it saved when it opened, so the faux carets would be
     // rendered on the frame after it unmounts
-    await page.waitForSelector('[data-testid=desktop-command-universe]', { hidden: true })
+    await page.waitForSelector('input[aria-label="Search for a command"]', { hidden: true })
     await nextFrame()
     await nextFrame()
 
@@ -519,13 +519,13 @@ describe('multiselect', () => {
     await waitForHighlightedBullets(2)
 
     await press('P', { meta: true })
-    await waitForSelector('[data-testid=desktop-command-universe]')
+    await waitForSelector('input[aria-label="Search for a command"]')
     await page.keyboard.type('New Grandchild')
-    await click('[data-testid=desktop-command-universe] ::-p-text(Create a thought within the first subthought)')
+    await click('[role=listbox] ::-p-text(Create a thought within the first subthought)')
 
     await waitForAlert('New Grandchild cannot be executed on 1 of the selected thoughts: "c"')
     // the Command Universe fades out before it unmounts, so it may still be in the DOM when the alert appears
-    await waitForSelector('[data-testid=desktop-command-universe]', { hidden: true })
+    await waitForSelector('input[aria-label="Search for a command"]', { hidden: true })
   })
 
   it('should delete all selected thoughts when Backspace is pressed with Select All active', async () => {

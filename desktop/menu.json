@@ -272,9 +272,95 @@
       "checkable": true
     }
   ],
+  "Cursor": [
+    {
+      "id": "cursorBack",
+      "label": "Back",
+      "checkable": false
+    },
+    {
+      "id": "cursorForward",
+      "label": "Forward",
+      "checkable": false
+    },
+    {
+      "id": "home",
+      "label": "Home",
+      "accelerator": {
+        "windowsLinux": "Ctrl+Alt+H"
+      },
+      "checkable": false
+    },
+    {
+      "id": "jumpBack",
+      "label": "Jump Back",
+      "accelerator": {
+        "macos": "Cmd+J",
+        "windowsLinux": "Ctrl+J"
+      },
+      "checkable": false
+    },
+    {
+      "id": "jumpForward",
+      "label": "Jump Forward",
+      "accelerator": {
+        "macos": "Cmd+Shift+J",
+        "windowsLinux": "Ctrl+Shift+J"
+      },
+      "checkable": false
+    },
+    {
+      "id": "navigateBack",
+      "label": "Navigate Back",
+      "accelerator": {
+        "macos": "Cmd+[",
+        "windowsLinux": "Ctrl+["
+      },
+      "checkable": false
+    },
+    {
+      "id": "navigateForward",
+      "label": "Navigate Forward",
+      "accelerator": {
+        "macos": "Cmd+]",
+        "windowsLinux": "Ctrl+]"
+      },
+      "checkable": false
+    },
+    {
+      "id": "cursorNext",
+      "label": "Next Thought",
+      "accelerator": {
+        "macos": "Cmd+ArrowDown",
+        "windowsLinux": "Ctrl+ArrowDown"
+      },
+      "checkable": false
+    },
+    {
+      "id": "cursorPrev",
+      "label": "Previous Thought",
+      "accelerator": {
+        "macos": "Cmd+ArrowUp",
+        "windowsLinux": "Ctrl+ArrowUp"
+      },
+      "checkable": false
+    }
+  ],
+  "File": [
+    {
+      "id": "exportContext",
+      "label": "Export",
+      "checkable": false
+    },
+    {
+      "id": "importFile",
+      "label": "Import",
+      "checkable": false
+    }
+  ],
   "View": [
     {
-      "id": "openDesktopCommandUniverse",
+      "id": "openMobileCommandUniverse",
       "label": "Command Universe",
       "accelerator": {
         "macos": "Cmd+P",
@@ -388,92 +474,6 @@
         "macos": "Alt+R",
         "windowsLinux": "Alt+R"
       },
-      "checkable": false
-    }
-  ],
-  "Cursor": [
-    {
-      "id": "cursorBack",
-      "label": "Back",
-      "checkable": false
-    },
-    {
-      "id": "cursorForward",
-      "label": "Forward",
-      "checkable": false
-    },
-    {
-      "id": "home",
-      "label": "Home",
-      "accelerator": {
-        "windowsLinux": "Ctrl+Alt+H"
-      },
-      "checkable": false
-    },
-    {
-      "id": "jumpBack",
-      "label": "Jump Back",
-      "accelerator": {
-        "macos": "Cmd+J",
-        "windowsLinux": "Ctrl+J"
-      },
-      "checkable": false
-    },
-    {
-      "id": "jumpForward",
-      "label": "Jump Forward",
-      "accelerator": {
-        "macos": "Cmd+Shift+J",
-        "windowsLinux": "Ctrl+Shift+J"
-      },
-      "checkable": false
-    },
-    {
-      "id": "navigateBack",
-      "label": "Navigate Back",
-      "accelerator": {
-        "macos": "Cmd+[",
-        "windowsLinux": "Ctrl+["
-      },
-      "checkable": false
-    },
-    {
-      "id": "navigateForward",
-      "label": "Navigate Forward",
-      "accelerator": {
-        "macos": "Cmd+]",
-        "windowsLinux": "Ctrl+]"
-      },
-      "checkable": false
-    },
-    {
-      "id": "cursorNext",
-      "label": "Next Thought",
-      "accelerator": {
-        "macos": "Cmd+ArrowDown",
-        "windowsLinux": "Ctrl+ArrowDown"
-      },
-      "checkable": false
-    },
-    {
-      "id": "cursorPrev",
-      "label": "Previous Thought",
-      "accelerator": {
-        "macos": "Cmd+ArrowUp",
-        "windowsLinux": "Ctrl+ArrowUp"
-      },
-      "checkable": false
-    }
-  ],
-  "File": [
-    {
-      "id": "exportContext",
-      "label": "Export",
-      "checkable": false
-    },
-    {
-      "id": "importFile",
-      "label": "Import",
       "checkable": false
     }
   ],
