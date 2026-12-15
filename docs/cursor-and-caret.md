@@ -145,6 +145,8 @@ On iOS Capacitor, [`iOSCapacitorHandler`](../src/device/virtual-keyboard/handler
 
 On Android 11 and newer, the native [`AndroidKeyboardPlugin`](../android/app/src/main/java/com/emtheapp/em/AndroidKeyboardPlugin.java) reports the IME animation curve, duration, clock anchor, and discrete geometry changes. The Android handler reconstructs intermediate heights in JavaScript and publishes normalized `virtualKeyboardStore.height` and `open`, so fixed controls follow the keyboard through the shared [`usePositionFixed`](../src/hooks/usePositionFixed.ts) path. The WebView consumes IME insets instead of resizing; otherwise Android and em would both move the content. [`KeyboardWebView`](../android/app/src/main/java/com/emtheapp/em/KeyboardWebView.java) preserves the departing editor's keyboard layout hints during blur so Gboard does not change height halfway through its closing animation, while leaving its input connection closed. The handler still publishes `closing` and `closed` separately for selection cleanup. Older Android uses the Capacitor Keyboard events for endpoint heights and phases.
 
+In Android Chrome, [`androidWebHandler`](../src/device/virtual-keyboard/handlers/androidWebHandler.ts) publishes the keyboard’s visibility and height to `virtualKeyboardStore` on `geometrychange`. Chrome can drop the bottom safe-area inset while the keyboard is visible. The handler adds back only the lost inset because `usePositionFixed` already accounts for the current inset.
+
 ### Caret and selection color
 
 On mobile, em's dark theme draws the caret and selection handles in `selectionHandle` (royal blue, `#4169e1`). In the light theme the web caret keeps the platform's native color. Each platform needs its own mechanism, because the handles are drawn natively:
