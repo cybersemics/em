@@ -1,13 +1,26 @@
+import { MotionValue, useMotionValue } from 'motion/react'
+import { useCallback, useLayoutEffect } from 'react'
 import { isCapacitor, isSafari } from '../browser'
 import viewportStore from '../stores/viewportStore'
 import virtualKeyboardStore from '../stores/virtualKeyboardStore'
 import useScrollTop from './useScrollTop'
+
+type PositionFixedOptions = {
+  /** Anchor the element to the bottom instead of the top. */
+  fromBottom?: boolean
+  /** Additional pixel offset from the anchored edge (top or bottom). */
+  offset?: number
+  /** Container height for bottom positioning on mobile Safari. */
+  height?: number
+}
 
 /**
  * Safe-area-aware, keyboard-aware and iOS-safe fixed positioning for mobile.
  *
  * Returns `{ position, top, bottom }` styles that keep an element pinned to a viewport edge, while offsetting the
  * position of the element to ensure it remains visible when the keyboard is open and avoids safe areas.
+ * Bottom-anchored consumers receive MotionValues for their keyboard-dependent styles and must use a Motion element.
+ * Scalar store subscriptions update those values without rendering the consumer on each keyboard frame.
  *
  * The hook handles three concerns:
  *
@@ -23,78 +36,79 @@ import useScrollTop from './useScrollTop'
  * fixed positioning.
  *
  */
-const usePositionFixed = ({
-  fromBottom,
-  offset = 0,
-  height,
-}: {
-  /** Anchor position for the element. */
-  fromBottom?: boolean
-  /** Additional pixel offset from the anchored edge (top or bottom). */
-  offset?: number
-  /** The height of the container, used to calculate the bottom offset on mobile safari. Only use with `fromBottom`. */
-  height?: number
-} = {}): {
+function usePositionFixed(options?: PositionFixedOptions & { fromBottom?: false }): {
   position: 'fixed' | 'absolute'
   top?: string
   bottom?: string
-} => {
-  const virtualKeyboard = virtualKeyboardStore.useState()
-
+}
+function usePositionFixed(options: PositionFixedOptions): {
+  position: 'fixed' | 'absolute'
+  top?: string | MotionValue<string>
+  bottom?: string
+  translate?: MotionValue<string>
+}
+function usePositionFixed({ fromBottom, offset = 0, height }: PositionFixedOptions = {}): {
+  position: 'fixed' | 'absolute'
+  top?: string | MotionValue<string>
+  bottom?: string
+  translate?: MotionValue<string>
+} {
+  const keyboardOpen = virtualKeyboardStore.useSelector(state => state.open)
   // On iOS Safari, emulate `position: fixed` using absolute positioning when the virtual keyboard is open.
-  const position = virtualKeyboard.open && isSafari() && !isCapacitor() ? 'absolute' : 'fixed'
+  const position = keyboardOpen && isSafari() && !isCapacitor() ? 'absolute' : 'fixed'
 
   // Only subscribe to scroll events when emulating with position: fixed. mode — in fixed mode, scroll position
   // is irrelevant and listening would cause unnecessary re-renders.
   const scrollTop = useScrollTop({ disabled: position === 'fixed' })
   const { innerHeight } = viewportStore.useState()
 
-  let top, bottom
+  const bodyHeight = position === 'absolute' && fromBottom ? document.body.scrollHeight : 0
+  const currentHeight = virtualKeyboardStore.getState().height
+  const keyboardTranslate = useMotionValue(`0 ${-currentHeight}px`)
 
-  // Calculate `top` values for absolute positioning (emulating `position: fixed`)
-  if (position === 'absolute') {
-    if (fromBottom) {
-      // Position the element at the bottom of the visible area, above the keyboard.
-      //
-      // The visible bottom edge is calculated with:
-      //   scrollTop + innerHeight - virtualKeyboard.height
-      //
-      // We clamp this to document.body.scrollHeight so the element never extends past
-      // the document boundary (e.g. when the page is shorter than the viewport).
-      //
-      // Then subtract the element's own height and offset if provided by the caller, and subtract the
-      // safe-area-bottom inset so the element doesn't overlap the rounded-screen home indicator.
-      //
-      const visibleBottom = Math.min(document.body.scrollHeight, scrollTop + innerHeight - virtualKeyboard.height)
-      top = `calc(${visibleBottom - (height ?? 0) - offset}px - env(safe-area-inset-bottom))`
-    } else {
-      // fromTop
-      // Position the element at the top of the visible area.
-      // scrollTop gives the top of the visible viewport. Add safe-area-top for
-      // rounded screens (e.g. iPhone notch) and any additional offset if provided.
-      top = `calc(${scrollTop}px + env(safe-area-inset-top) + ${offset}px)`
+  /**
+   * Clamp the visible bottom to the document, then subtract the popup height and both offsets.
+   * Keep the same MotionValue bound when switching to fixed positioning. Removing it leaves the last
+   * document coordinate on the element, displacing the popup by the page's scroll distance.
+   */
+  const calculateKeyboardTop = useCallback(
+    (value: number) =>
+      position === 'absolute'
+        ? `calc(min(${bodyHeight}px, ${scrollTop + innerHeight}px - ${value}px) - ${(height ?? 0) + offset}px - env(safe-area-inset-bottom))`
+        : 'auto',
+    [position, bodyHeight, scrollTop, innerHeight, height, offset],
+  )
+  const keyboardTop = useMotionValue(calculateKeyboardTop(currentHeight))
+  useLayoutEffect(() => {
+    if (!fromBottom) return
+    /** Maps scalar geometry directly to declarative styles, without another derived-value frame. */
+    const update = (value: number) => {
+      keyboardTranslate.set(`0 ${-value}px`)
+      keyboardTop.set(calculateKeyboardTop(value))
     }
-  }
+    update(virtualKeyboardStore.getState().height)
+    return virtualKeyboardStore.subscribeSelector(state => state.height, update)
+  }, [fromBottom, calculateKeyboardTop, keyboardTranslate, keyboardTop])
 
-  // Calculate `top` values for normal `position: fixed`.
-  if (position === 'fixed') {
-    if (fromBottom) {
-      // Normal fixed positioning anchored to the bottom — safe-area-bottom keeps the element
-      // above the home indicator on rounded screens, and virtualKeyboard.height pushes it
-      // above the keyboard when open.
-      bottom = `calc(env(safe-area-inset-bottom) + ${virtualKeyboard.height}px + ${offset}px)`
-    } else {
-      // fromTop
-      // Normal fixed positioning anchored to the top — safe-area-top keeps the element
-      // below the notch/status bar on rounded screens.
-      top = `calc(env(safe-area-inset-top) + ${offset}px)`
-    }
+  if (fromBottom) {
+    return position === 'absolute'
+      ? { position, top: keyboardTop }
+      : {
+          position,
+          top: keyboardTop,
+          bottom: `calc(env(safe-area-inset-bottom) + ${offset}px)`,
+          // Moving by the keyboard height with translate avoids a layout on each frame.
+          translate: keyboardTranslate,
+        }
   }
 
   return {
-    position: position ?? 'fixed',
-    top,
-    bottom,
+    position,
+    top:
+      position === 'absolute'
+        ? `calc(${scrollTop}px + env(safe-area-inset-top) + ${offset}px)`
+        : `calc(env(safe-area-inset-top) + ${offset}px)`,
+    bottom: undefined,
   }
 }
 
