@@ -82,7 +82,7 @@ it('keeps the absolute-position fallback on mobile Safari and updates its top wi
 })
 
 // https://github.com/cybersemics/em/pull/5787#issuecomment-7366817990
-it.skip('releases the document top when a bottom popup returns to fixed positioning on Safari', () => {
+it('releases the document top when a bottom popup returns to fixed positioning on Safari', () => {
   platform.safari = true
   vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1500)
   viewportStore.update({ innerHeight: 800 })
