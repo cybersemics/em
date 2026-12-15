@@ -1,4 +1,5 @@
 import { createEvent, fireEvent, render } from '@testing-library/react'
+import { processFrame, time } from 'motion/react'
 import { act, createElement } from 'react'
 import { Provider } from 'react-redux'
 import { clearActionCreator as clear } from '../../actions/clear'
@@ -7,11 +8,13 @@ import { toggleFormattingBarActionCreator as toggleFormattingBar } from '../../a
 import testFlags from '../../e2e/testFlags'
 import store from '../../stores/app'
 import virtualKeyboardStore from '../../stores/virtualKeyboardStore'
+import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import initialState from '../../util/initialState'
 import DragAndDropContext from '../DragAndDropContext'
+import Editable from '../Editable'
 import FormattingBar from '../FormattingBar'
 
 // The Formatting Bar is only rendered on a touch device. The whole app cannot be mounted with isTouch true, since
@@ -81,4 +84,42 @@ it('starts closed and persists opening and closing without releasing editor focu
   expect(close.defaultPrevented).toBe(true)
   expect(bar?.hasAttribute('inert')).toBe(true)
   expect(initialState().showFormattingBar).toBe(false)
+})
+
+// https://github.com/cybersemics/em/pull/5790#issuecomment-7363163189
+it('slides away on Safari blur and returns if editing resumes before the keyboard settles', async () => {
+  const vendor = vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Apple Computer, Inc.')
+  const scrollHeight = vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1200)
+  onTestFinished(() => {
+    vendor.mockRestore()
+    scrollHeight.mockRestore()
+  })
+  await dispatch([importText({ text: '- hello' }), setCursor(['hello']), toggleFormattingBar({ value: true })])
+  const path = contextToPathOrThrow(store.getState(), ['hello'], 'FormattingBar')
+  const { container } = renderWithStore(
+    createElement(Editable, { key: 'editor', isEditing: true, isVisible: true, path, rank: 0, simplePath: path }),
+    createElement(FormattingBar, { key: 'bar' }),
+  )
+  const editable = container.querySelector<HTMLElement>('[data-editable]')!
+  const bar = container.querySelector<HTMLElement>('[data-formatting-bar-open=true]')!
+  fireEvent.focus(editable)
+  expect(bar.hasAttribute('inert')).toBe(false)
+  const keyboardTop = bar.style.top
+  expect(keyboardTop).toContain('calc(')
+
+  // Safari has blurred the editor but still reports the full keyboard height.
+  fireEvent.blur(editable)
+  expect(bar.style.getPropertyValue('--keyboard-height')).toBe('300px')
+  expect(bar.hasAttribute('inert')).toBe(true)
+
+  // The keyboard spring must not move the bar a second time under its own slide.
+  act(() => virtualKeyboardStore.update({ height: 100 }))
+  act(() => processFrame(time.now() + 20))
+  expect(bar.style.top).toBe(keyboardTop)
+
+  fireEvent.focus(editable)
+  act(() => processFrame(time.now() + 40))
+  expect(bar.style.top).not.toBe(keyboardTop)
+  expect(bar.style.getPropertyValue('--keyboard-height')).toBe('0px')
+  expect(bar.hasAttribute('inert')).toBe(false)
 })

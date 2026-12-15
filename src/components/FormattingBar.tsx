@@ -1,8 +1,9 @@
 import { motion } from 'motion/react'
+import { useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import { toggleFormattingBarActionCreator as toggleFormattingBar } from '../actions/toggleFormattingBar'
-import { isTouch } from '../browser'
+import { isCapacitor, isSafari, isTouch } from '../browser'
 import usePositionFixed from '../hooks/usePositionFixed'
 import virtualKeyboardStore from '../stores/virtualKeyboardStore'
 import haptics from '../util/haptics'
@@ -13,6 +14,7 @@ const visibleWhenOpen = css.raw({
   opacity: 0,
   transition: 'opacity {durations.fast} ease',
   '[data-formatting-bar-open=true][data-keyboard-open=true] &': { opacity: 1 },
+  '[data-keyboard-closing=true] &': { transitionTimingFunction: 'ease-in' },
 })
 
 /** The opener keeps focus in the editor while revealing the bar. */
@@ -125,10 +127,16 @@ const FormattingBarShell = () => (
       borderTopRadius: '2rem',
       overflow: 'hidden',
       pointerEvents: 'none',
-      mixBlendMode: 'color-dodge',
-      backgroundImage:
-        'radial-gradient(130.84% 151.39% at 57.5% 55.06%, {colors.formattingBarFillStart} 0%, {colors.formattingBarFillEnd} 100%)',
       maskImage: 'linear-gradient(to top, transparent, #000 2rem)',
+      // Blend only the fill. On Safari, blending the stroke too makes it snap brighter when the fade ends.
+      _before: {
+        content: '""',
+        position: 'absolute',
+        inset: 0,
+        mixBlendMode: 'color-dodge',
+        backgroundImage:
+          'radial-gradient(130.84% 151.39% at 57.5% 55.06%, {colors.formattingBarFillStart} 0%, {colors.formattingBarFillEnd} 100%)',
+      },
     })}
   >
     {/* Both gradients paint the same rounded stroke. The first background is on top. */}
@@ -222,13 +230,21 @@ const FormattingBarControls = ({ isOpen }: { isOpen: boolean }) => {
 const FormattingBar = () => {
   const isOpen = useSelector(state => state.showFormattingBar)
   const keyboardOpen = virtualKeyboardStore.useSelector(state => state.open)
-  const position = usePositionFixed({ fromBottom: true, height: 0 })
+  // Safari blurs the editor before reporting the new viewport. Start sliding at blur, from the
+  // current keyboard edge, instead of following the spring to the bottom and only then hiding.
+  const editing = useSelector(state => state.isKeyboardOpen)
+  const safari = isSafari() && !isCapacitor()
+  const closing = keyboardOpen && !editing && safari
+  const exitHeight = useMemo(() => (closing ? virtualKeyboardStore.getState().height : 0), [closing])
+  const position = usePositionFixed({ fromBottom: true, height: 0, paused: closing })
+  const style = { ...position, '--keyboard-height': `${exitHeight}px` }
 
   return (
     <motion.div
       data-formatting-bar-open={isOpen}
-      data-keyboard-open={keyboardOpen}
-      inert={!keyboardOpen}
+      data-keyboard-open={keyboardOpen && !closing}
+      data-keyboard-closing={closing}
+      inert={!keyboardOpen || closing}
       className={css({
         left: 0,
         width: '100%',
@@ -236,8 +252,16 @@ const FormattingBar = () => {
         zIndex: 'formattingBar',
         pointerEvents: 'none',
         fontFamily: 'radioCanada',
+        // In a Safari tab the address bar moves out with the keyboard. In standalone mode the
+        // keyboard height alone accounts for the travel. The curve follows recorded Safari dismissals.
+        '&[data-keyboard-closing=true] > *': {
+          transform: navigator.standalone
+            ? 'translateY(var(--keyboard-height))'
+            : 'translateY(calc(100% + var(--keyboard-height)))',
+          transition: 'transform {durations.fast} cubic-bezier(0.33, 0.13, 0.4, 1), opacity {durations.fast} ease-in',
+        },
       })}
-      style={position}
+      style={style}
     >
       <FormattingBarOpener isOpen={isOpen} />
       <div
@@ -247,7 +271,9 @@ const FormattingBar = () => {
           width: '100%',
           display: 'grid',
           transform: 'translateY(100%)',
-          transition: 'transform {durations.fast} ease',
+          // Once Safari settles, reset the hidden panel without starting a second slide back up.
+          transition: safari && !keyboardOpen ? undefined : 'transform {durations.fast} ease',
+          willChange: safari && keyboardOpen ? 'transform' : undefined,
           '[data-formatting-bar-open=true][data-keyboard-open=true] &': { transform: 'translateY(0)' },
         })}
       >
