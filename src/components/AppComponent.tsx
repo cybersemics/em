@@ -28,6 +28,7 @@ import DropGutter from './DropGutter'
 import ErrorMessage from './ErrorMessage'
 import FindBar from './FindBar'
 import Footer from './Footer'
+import FormattingBar from './FormattingBar'
 import HamburgerMenu from './HamburgerMenu'
 import HelpGenie from './HelpGenie/HelpGenie'
 import LatestCommandsDiagram from './LatestCommandsDiagram'
@@ -247,6 +248,7 @@ const AppComponent: FC = () => {
         <>
           <Toolbar />
           <UndoSlider />
+          {isTouch && <FormattingBar />}
         </>
       )}
       <DropGutter />
