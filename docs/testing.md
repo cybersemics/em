@@ -445,7 +445,7 @@ In the following example, the superscript position broke so the snapshot test fa
 
 ![font-size-22-superscript-1-diff](https://github.com/user-attachments/assets/9325a0fa-f616-4582-b348-716e6d7e63f7)
 
-When running locally, the diff path is printed in the shell. On a pull request, the Puppeteer Diff Comment workflow posts the expected/current images inline and includes a targeted update command. The raw diffs are also downloadable from the `__diff_output__` workflow artifact:
+When running locally, the diff path is printed in the shell. On a pull request, the Puppeteer Diff Comment workflow posts the expected/current images inline and includes a targeted update command. The raw diffs are also downloadable from the `__diff_output__-<attempt>` workflow artifact, where `<attempt>` is the run attempt that failed (`__diff_output__-1` on a first run):
 
 <img width="587" alt="Screenshot 2024-11-08 at 11 30 25 AM" src="https://github.com/user-attachments/assets/8737a224-59b5-4736-99db-d9d9dacef0e3">
 
@@ -896,7 +896,7 @@ BrowserStack, BrowserStack Android, and Evals supersede too, each in its own gro
 | Workflow | File | What it runs | Notes |
 |---|---|---|---|
 | **Test** | [`.github/workflows/test.yml`](../.github/workflows/test.yml) | `yarn test` (Vitest unit + jsdom) | The fast tier. Should always pass. Filtered by `paths-ignore` (see above). |
-| **Puppeteer** | [`.github/workflows/puppeteer.yml`](../.github/workflows/puppeteer.yml) | `yarn test:puppeteer` against a pinned Browserless v2 service container on port 7566, with Microsoft Core Fonts installed at startup. | On failure, image-snapshot diffs are uploaded in the `__diff_output__` artifact. |
+| **Puppeteer** | [`.github/workflows/puppeteer.yml`](../.github/workflows/puppeteer.yml) | `yarn test:puppeteer` against a pinned Browserless v2 service container on port 7566, with Microsoft Core Fonts installed at startup. | On failure, image-snapshot diffs are uploaded in the `__diff_output__-<attempt>` artifact. |
 | **BrowserStack** | [`.github/workflows/ios.yml`](../.github/workflows/ios.yml) | `yarn test:ios` (an alias of `test:ios:browserstack`) against real iOS devices via BrowserStack. | Uses `pull_request_target` so credentials are available, guarded by `changed_files > 0` and `paths-ignore`, deduplicated per PR, and gated on live BrowserStack session availability (see [Layered BrowserStack concurrency](#layered-browserstack-concurrency)). |
 | **BrowserStack Android** | [`.github/workflows/android.yml`](../.github/workflows/android.yml) | `yarn test:android` (an alias of `test:android:browserstack`): the Android smoke suite against a real Android device (Chrome) via BrowserStack. | Mirrors BrowserStack: `pull_request_target`, `changed_files > 0`, `paths-ignore`, per-PR deduplication in its own group, and the live session wait. One worker, so it takes one parallel. |
 | **TDD** | [`.github/workflows/tdd.yml`](../.github/workflows/tdd.yml) | Runs newly added unit, Puppeteer, and iOS tests against the selected pre-fix commit. | Expects the new regression test to fail before the fix. Pull requests only. |
@@ -904,7 +904,7 @@ BrowserStack, BrowserStack Android, and Evals supersede too, each in its own gro
 | **Evals** | [`.github/workflows/evals.yml`](../.github/workflows/evals.yml) | `yarn test:evals` against the live OpenAI API, for the evaluations whose prompt or inputs the pull request changed. | Uses `pull_request_target` so the `OPENAI_API_KEY` repository secret (a dedicated, budgeted key) is available on fork pull requests, runs only on a `paths` allowlist of `packages/ai/src/{prompts,evals,completeChat.ts,@types}`, and deduplicates per PR. Nondeterministic by nature: a failed category is a signal to rerun and read, not proof of a regression. `workflow_dispatch` runs every evaluation against a branch. |
 | **Preview QR** | [`.github/workflows/preview-qr.yml`](../.github/workflows/preview-qr.yml) | Keeps one pull request comment with a collapsed QR code of the latest successful preview. | `workflow_run` on Vercel Preview, in the base-repo context; never checks out pull request code (see [Preview QR code](#preview-qr-code)). |
 
-When a Puppeteer snapshot test fails on a pull request, the [`Puppeteer Diff Comment`](../.github/workflows/puppeteer-diff-comment.yml) workflow safely publishes the diff images to the `snapshot-diffs` branch and upserts a PR comment with the affected files and targeted `yarn test:puppeteer -u ...` command. The raw `__diff_output__` artifact is also available from the workflow run. Locally, the diff path is printed in the test runner output. See [Visual snapshot tests](#visual-snapshot-tests).
+When a Puppeteer snapshot test fails on a pull request, the [`Puppeteer Diff Comment`](../.github/workflows/puppeteer-diff-comment.yml) workflow safely publishes the diff images to the `snapshot-diffs` branch and upserts a PR comment with the affected files and targeted `yarn test:puppeteer -u ...` command. The comment reflects only the run attempt that triggered it, so a re-run that passes clears diffs an earlier attempt reported. The raw `__diff_output__-<attempt>` artifact is also available from the workflow run. Locally, the diff path is printed in the test runner output. See [Visual snapshot tests](#visual-snapshot-tests).
 
 #### Preview QR code
 
