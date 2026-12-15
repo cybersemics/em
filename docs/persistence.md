@@ -185,7 +185,7 @@ When the cursor moves, the previous pull's `cancelRef.canceled` is set to `true`
 
 ### Superscript counts
 
-A Lexeme lists every occurrence, including buffered thoughts and text inside meta attributes. With Show Hidden Thoughts off, a superscript waits until it can classify every occurrence. With it on, the count comes directly from the Lexeme.
+A Lexeme lists every occurrence, including buffered thoughts and text inside meta attributes. With Show Hidden Thoughts off, a superscript waits until it can classify every occurrence. Annotations for the same Lexeme share one count within a Redux snapshot. A new snapshot rechecks ancestry even if the occurrence ids stayed the same. With Show Hidden Thoughts on, the count comes directly from the Lexeme.
 
 Before skipping a flush for unchanged visible ids, the pull queue checks repeated values in the view. In Context View, expanding a parent includes the children of each matching occurrence, even when normalized siblings share the same displayed path. For missing ancestors the queue reads just the value and parent from TreeCRDT, a level at a time in batches of up to 32. It keeps parent ids in `state.contextParents` and stops at hidden attributes (except `=archive`). A missing record stays unresolved until a later pass. These links never enter the editable thought cache, undo history or persistence queue. The queue prunes links as the view changes and `updateThoughts` invalidates them when the corresponding thoughts change.
 

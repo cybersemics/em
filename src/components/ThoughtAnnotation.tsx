@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { weakMapMemoize } from 'reselect'
 import { css } from '../../styled-system/css'
 import LazyEnv from '../@types/LazyEnv'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
+import ThoughtId from '../@types/ThoughtId'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { isSafari, isTouch } from '../browser'
 import { REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
@@ -186,6 +188,22 @@ const ThoughtAnnotation = React.memo(
     )
   },
 )
+
+/**
+ * Share one ancestry walk per Lexeme within a Redux snapshot. Weak keys retain neither the snapshot nor
+ * the context list. A new snapshot always rechecks visibility, even when an edit leaves the ids unchanged.
+ */
+const countVisibleContexts = weakMapMemoize((state: State, contexts: ThoughtId[]) => {
+  let count = 0
+  for (const id of contexts) {
+    const visible = getContextVisibility(state, id)
+    // An unresolved match could be either a note or a real context.
+    if (typeof visible !== 'boolean') return null
+    if (visible) count++
+  }
+  return count
+})
+
 /** Container for ThoughtAnnotation. */
 const ThoughtAnnotationContainer = React.memo(
   ({
@@ -246,17 +264,12 @@ const ThoughtAnnotationContainer = React.memo(
       // Invalid edits have not yet reached the Lexeme. Count the draft as one extra occurrence.
       const draft = invalidStateIfEditing ? liveValueIfEditing : null
       const contexts = getContexts(state, draft ?? value)
-      let count = draft === null ? 0 : 1
-      if (state.showHiddenThoughts) return count + contexts.length
-      if (minContexts > 0 && contexts.length + count < 2) return 0
+      const extra = draft === null ? 0 : 1
+      if (state.showHiddenThoughts) return contexts.length + extra
+      if (minContexts > 0 && contexts.length + extra < 2) return 0
 
-      // Wait for the entire count. An unresolved match could be either a note or a real context.
-      for (const id of contexts) {
-        const visible = getContextVisibility(state, id)
-        if (typeof visible !== 'boolean') return null
-        if (visible) count++
-      }
-      return count
+      const count = countVisibleContexts(state, contexts)
+      return count === null ? null : count + extra
     })
 
     const showSuperscript = eligible && numContexts !== null && (minContexts === 0 || numContexts > 1)
