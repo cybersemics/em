@@ -25,6 +25,7 @@ import { importTextActionCreator as importText } from '../importText'
 import { newThoughtActionCreator as newThought } from '../newThought'
 import { pullActionCreator as pull } from '../pull'
 import { setCursorActionCreator } from '../setCursor'
+import { undoActionCreator as undo } from '../undo'
 
 /** Helper function that initializes the store, imports html into the root, and exports it as plaintext to make easily readable assertions. This is async because importFiles is async. */
 const importExport = async (html: string, outputFormat: MimeType = 'text/plain') => {
@@ -1123,6 +1124,43 @@ describe('merge metaprogramming attributes', () => {
   - c
 `)
   })
+
+  // The descendants of an attribute are loaded with it (see fetchDescendants), so a tree pasted inside an attribute is
+  // committed atomically and still finds the duplicate.
+  it('merges a tree pasted inside an attribute into a duplicate child of the attribute', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =sort
+              - Alphabetical
+        `,
+      }),
+      (dispatch, getState) =>
+        dispatch(
+          importDataActionCreator({
+            path: contextToPath(getState(), ['a', '=sort'])!,
+            text: '- Alphabetical\n  - Desc',
+          }),
+        ),
+    ])
+
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- a
+  - =sort
+    - Alphabetical
+      - Desc
+`)
+  })
 })
 
 it('two root thoughts', async () => {
@@ -1667,6 +1705,26 @@ it('commit a multiline paste shorter than the resumable threshold atomically', a
   - c
 `)
   expect(resumeManifestWritten).toBe(false)
+})
+
+it('undo a multiline paste shorter than the resumable threshold in one step', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch(importText({ text: '- a' }))
+  store.dispatch(importDataAtFirstMatch(['a'], { text: '- b\n- c' }))
+  await vi.runOnlyPendingTimersAsync()
+
+  store.dispatch(undo())
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+`)
 })
 
 it('insert a single pasted metaprogramming attribute inside the thought', async () => {

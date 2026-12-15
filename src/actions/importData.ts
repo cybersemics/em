@@ -6,11 +6,9 @@ import { IMPORT_RESUMABLE_THRESHOLD } from '../constants'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import * as selection from '../device/selection'
 import testFlags from '../e2e/testFlags'
-import getRootPath from '../selectors/getRootPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import numBlocks from '../util/numBlocks'
-import pathToContext from '../util/pathToContext'
 import textToBlocks from '../util/textToBlocks'
 import timestamp from '../util/timestamp'
 import validateRoam from '../util/validateRoam'
@@ -62,7 +60,7 @@ const htmlContent = (html: string): string => {
  *
  * - Content at least IMPORT_RESUMABLE_THRESHOLD characters long is imported by importFiles without being parsed first. It is imported one thought at a time, and the import is resumed if the page is refreshed or the app is closed.
  * - Shorter content is parsed once. A single thought is inserted inside the destination thought at the caret by importText. A tree is committed atomically by importText, as a single undoable change that preserves the selection.
- * - A tree that contains a metaprogramming attribute, or is pasted inside one, is imported by importFiles whatever its size, since attributes are merged into an existing attribute of the same name, and only importFiles loads the destination's descendants to find it.
+ * - A tree that contains a metaprogramming attribute is imported by importFiles whatever its size, since attributes are merged into an existing attribute of the same name, and only importFiles loads the destination's descendants to find it.
  *
  * When the clipboard has both HTML and plain text, the HTML is used, since it carries formatting, unless its text is the multiline plain text. Some sources, such as the iOS share sheet, wrap multiline plain text in HTML that adds no markup of its own (#3067).
  *
@@ -131,7 +129,7 @@ export const importDataActionCreator = ({
             : null),
         }),
       )
-    } else if (!blocks || hasAttribute(blocks) || pathToContext(state, path ?? getRootPath(state)).some(isAttribute)) {
+    } else if (!blocks || hasAttribute(blocks)) {
       // importFiles passes preventSetCursor: true to newThought so the selection will stay disabled
       selection.clear()
 
