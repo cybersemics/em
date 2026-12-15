@@ -2662,6 +2662,10 @@ describe('paste over a selection', () => {
 })
 
 describe('Roam', () => {
+  afterEach(() => {
+    testFlags.importResumableThreshold = null
+  })
+
   it('imports a Roam export of several pages with the emails of their authors', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
@@ -2739,45 +2743,57 @@ describe('Roam', () => {
 `)
   })
 
-  /** Returns a Roam export of one page with the given number of blocks. */
-  const roamExport = (count: number) => [
+  const roamExport = [
     {
       title: 'Page',
-      children: Array.from({ length: count }, (_, i) => ({
-        uid: `uid${i}`,
-        string: `b${i}`,
-        'create-time': 1_600_000_000_000,
-        'create-email': 'a@example.com',
-        'edit-time': 1_600_000_500_000,
-        children: [],
-      })),
+      children: [
+        {
+          uid: 'uid0',
+          string: 'b0',
+          'create-time': 1_600_000_000_000,
+          'create-email': 'a@example.com',
+          'edit-time': 1_600_000_500_000,
+          children: [],
+        },
+        {
+          uid: 'uid1',
+          string: 'b1',
+          'create-time': 1_600_000_000_000,
+          'create-email': 'a@example.com',
+          'edit-time': 1_600_000_500_000,
+          children: [],
+        },
+      ],
     },
   ]
 
-  /** Returns the outline that a Roam export with the given number of blocks imports as. */
-  const roamOutline = (count: number) =>
-    [
-      '- Page',
-      ...Array.from({ length: count }, (_, i) => [`  - b${i}`, '    - =create-email', '      - a@example.com']).flat(),
-    ].join('\n')
-
-  // Every Roam block has a =create-email attribute, so a Roam export is imported by importFiles whatever its size.
-  // One too large for the router to parse is parsed by importFiles, and a pretty-printed one spans several lines.
+  // Every Roam block has a =create-email attribute, so a Roam export is imported by importFiles whatever its size. The
+  // threshold is lowered to 0 for an export too large for the router to parse, which importFiles parses itself. A
+  // pretty-printed export spans several lines.
   it.each([
-    ['a single-line export', JSON.stringify(roamExport(2)), 2],
-    ['a single-line export too large for the router to parse', JSON.stringify(roamExport(20)), 20],
-    ['a pretty-printed export', JSON.stringify(roamExport(2), null, 2), 2],
-  ])('imports %s as its outline', async (_, text, count) => {
+    ['a single-line export', JSON.stringify(roamExport), null],
+    ['a single-line export too large for the router to parse', JSON.stringify(roamExport), 0],
+    ['a pretty-printed export', JSON.stringify(roamExport, null, 2), null],
+  ])('imports %s as its outline', async (_, text, threshold) => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
+    testFlags.importResumableThreshold = threshold
 
     store.dispatch(importDataActionCreator({ path: HOME_PATH, text }))
     for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
 
-    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain')).trim()
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain'))
 
     cleanup()
 
-    expect(exported).toBe(roamOutline(count))
+    expect(exported).toBe(`
+- Page
+  - b0
+    - =create-email
+      - a@example.com
+  - b1
+    - =create-email
+      - a@example.com
+`)
   })
 })
