@@ -76,6 +76,7 @@ const Feedback = () => {
   const [keyboardDismissed, setKeyboardDismissed] = useState(false)
   const iosKeyboard = isIOS || (isTouch && !isCapacitor() && isSafari())
   const dialogHeight = keyboardDismissed ? undefined : availableHeight
+  const keyboardVisible = dialogHeight !== undefined
 
   /** Brings the focused text field toward the middle of the form while the keyboard is visible. */
   const scrollToField = useCallback(
@@ -89,7 +90,7 @@ const Feedback = () => {
         messageMissing && field === messageRef.current ? messageGroupRef.current?.getBoundingClientRect() : null
       const bounds = group && group.height <= viewport.height - 16 ? group : field.getBoundingClientRect()
       const offset =
-        dialogHeight !== undefined && bounds.height <= viewport.height - 16
+        keyboardVisible && bounds.height <= viewport.height - 16
           ? (bounds.top + bounds.bottom - viewport.top - viewport.bottom) / 2
           : bounds.top < viewport.top + 8
             ? bounds.top - viewport.top - 8
@@ -101,7 +102,7 @@ const Feedback = () => {
         scroller.scrollTop += offset
       }
     },
-    [dialogHeight, messageMissing],
+    [keyboardVisible, messageMissing],
   )
 
   useEffect(() => {
@@ -173,7 +174,9 @@ const Feedback = () => {
     }
   }, [])
 
-  useEffect(() => scrollToField(), [scrollToField])
+  // On iOS the prediction bar resizes mid-scroll. Only opening or closing the keyboard should interrupt it.
+  const resizeHeight = iosKeyboard ? undefined : dialogHeight
+  useEffect(() => scrollToField(), [scrollToField, resizeHeight])
 
   useEffect(
     () => () => {
@@ -474,9 +477,7 @@ const Feedback = () => {
           onFocusCapture={event => {
             if (keyboardDismissed && isFeedbackTextField(event.target)) setKeyboardDismissed(false)
             scrollToField(
-              dialogHeight !== undefined && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                ? 'smooth'
-                : 'instant',
+              keyboardVisible && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
             )
           }}
           onBlurCapture={handleFieldBlur}
