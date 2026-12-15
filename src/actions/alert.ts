@@ -21,11 +21,16 @@ interface Options {
 /** A special alert value that is masked by alertStore. This just needs to be a non-empty stable value to avoid Redux state changes. */
 const ALERT_WITH_MINITORE = '__ALERT_WITH_MINITORE__'
 
+/** Joins composeAlert pieces that hold no thought into a plain string, so an alert with nothing to ellipsize stays a plain string. */
+const normalizeAlertValue = (value: AlertValue): AlertValue =>
+  Array.isArray(value) && value.every(part => typeof part === 'string') ? value.join('') : value
+
 /** Set an alert with an optional close link. */
 const alertReducer = (
   state: State,
-  { alertType, value, subtitle, importFileId, clearDelay, userCanDismiss = true }: Options,
+  { alertType, value: rawValue, subtitle, importFileId, clearDelay, userCanDismiss = true }: Options,
 ) => {
+  const value = normalizeAlertValue(rawValue)
   // Compare deeply, since an composeAlert value is a new array on every dispatch.
   if (_.isEqual(value, state.alert?.value)) return state
   // Default clearDelay to 5000ms when undefined. Use null to prevent auto-dismiss.
@@ -77,6 +82,7 @@ export const alertActionCreator =
   ): Thunk =>
   (dispatch, getState) => {
     const { alert } = getState()
+    value = normalizeAlertValue(value)
 
     // do not show the same alert twice
     // do not clear an alert with a non-matching alertType

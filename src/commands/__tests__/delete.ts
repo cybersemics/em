@@ -49,7 +49,7 @@ describe('delete', () => {
 
     executeCommand(deleteCommand, { store })
 
-    expect(store.getState().alert?.value).toEqual(['Permanently deleted empty thought'])
+    expect(store.getState().alert?.value).toBe('Permanently deleted empty thought')
   })
 
   describe('multicursor', () => {
