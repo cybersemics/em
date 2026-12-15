@@ -1,5 +1,6 @@
-import { act, renderHook } from '@testing-library/react'
-import { MotionValue } from 'motion/react'
+import { act, render, renderHook } from '@testing-library/react'
+import { MotionValue, motion, processFrame, time } from 'motion/react'
+import { createElement } from 'react'
 import viewportStore from '../../stores/viewportStore'
 import virtualKeyboardStore from '../../stores/virtualKeyboardStore'
 import usePositionFixed from '../usePositionFixed'
@@ -77,5 +78,36 @@ it('keeps the absolute-position fallback on mobile Safari and updates its top wi
     'calc(min(1000px, 800px - 200px) - 60px - env(safe-area-inset-bottom))',
   )
   expect(rendered).toHaveBeenCalledOnce()
+  unmount()
+})
+
+// https://github.com/cybersemics/em/pull/5787#issuecomment-7366817990
+it.skip('releases the document top when a bottom popup returns to fixed positioning on Safari', () => {
+  platform.safari = true
+  vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1500)
+  viewportStore.update({ innerHeight: 800 })
+  virtualKeyboardStore.update({ open: true, height: 300 })
+
+  /** Render the styles through Motion, which writes the animated top directly to the element. */
+  const Popup = () =>
+    createElement(motion.div, { role: 'status', style: usePositionFixed({ fromBottom: true, height: 48, offset: 36 }) })
+  const { getByRole, unmount } = render(createElement(Popup))
+  const { style } = getByRole('status')
+  expect(style.position).toBe('absolute')
+  expect(style.top).toContain('calc(')
+
+  act(() => virtualKeyboardStore.update({ height: 0 }))
+  act(() => processFrame(time.now() + 20))
+  act(() => virtualKeyboardStore.update({ open: false }))
+  act(() => processFrame(time.now() + 40))
+  expect(style.position).toBe('fixed')
+  expect(style.top || 'auto').toBe('auto')
+  expect(style.bottom).toContain('36px')
+
+  act(() => virtualKeyboardStore.update({ open: true, height: 300 }))
+  act(() => processFrame(time.now() + 60))
+  expect(style.position).toBe('absolute')
+  expect(style.top).toContain('calc(')
+  expect(style.bottom || 'auto').toBe('auto')
   unmount()
 })
