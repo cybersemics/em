@@ -1080,6 +1080,43 @@ describe('merge metaprogramming attributes', () => {
   - c
 `)
   })
+
+  // The descendants of an attribute are loaded with it (see fetchDescendants), so a tree pasted inside an attribute is
+  // committed atomically and still finds the duplicate.
+  it('merges a tree pasted inside an attribute into a duplicate child of the attribute', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =sort
+              - Alphabetical
+        `,
+      }),
+      (dispatch, getState) =>
+        dispatch(
+          importDataActionCreator({
+            path: contextToPath(getState(), ['a', '=sort'])!,
+            text: '- Alphabetical\n  - Desc',
+          }),
+        ),
+    ])
+
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- a
+  - =sort
+    - Alphabetical
+      - Desc
+`)
+  })
 })
 
 it('two root thoughts', async () => {
