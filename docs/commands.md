@@ -169,6 +169,8 @@ The Toolbar renders a configurable subset of commands as buttons. The user's cus
 - **`overlay.gesture` / `overlay.keyboard`** — alternative shortcuts shown in the toolbar long-press overlay.
 - **`longPress(dispatch)`** — runs when a toolbar button is long-pressed.
 
+[`ToolbarButton`](../src/components/ToolbarButton.tsx) owns the pointer target; its decorative icon has `pointer-events: none`. Animated icons replace their SVG when the animation ends, so letting an SVG own a touch could remove its target while the finger is down. WebKit then misses the button's `touchend` handler and synthesizes a mouse event that blurs the editable and closes the keyboard. The persistent button receives the complete touch sequence while its icon animates. Pickers keep their own pointer targets.
+
 The **Command Universe** is the searchable command palette: [`CommandUniverse`](../src/components/dialog/CommandUniverse.tsx), a responsive dialog opened by Cmd/Ctrl+P or the Open Command Universe gesture, both bound to the `openMobileCommandUniverse` command. Cmd/Ctrl+P or Escape closes it. Below `lg`, it presents the mobile command grid. At `lg` and above, it presents a keyboard-driven list with search and sorting in the header and navigation hints in its footer. Enter or a row click executes a command; Tab opens its details, and Shift+Tab navigates back. Unavailable commands remain inspectable.
 
 In the grid, cells are native buttons, so Enter and Space open details. Every detail page has a Pin Command row that pins the command to the corner widget without executing it; see [learning.md](learning.md).

@@ -175,6 +175,7 @@ const AppComponent: FC = () => {
   useBodyAttribute('data-native', Capacitor.isNativePlatform() ? 'true' : 'false')
   useBodyAttribute('data-platform', isAndroid ? 'android' : isMac ? 'mac' : isiPhone ? 'iphone' : 'other')
   useBodyAttribute('data-browser', /Chrome/.test(navigator.userAgent) ? 'chrome' : isSafari() ? 'safari' : 'other')
+  useBodyAttribute('data-animation-enabled', String(testFlags.animationEnabled))
   useBodyAttributeSelector('data-color-mode', state => (theme(state) !== 'Light' ? 'dark' : 'light'))
   useBodyAttributeSelector('data-drag-in-progress', state => state.longPress === LongPressState.DragInProgress)
   useBodyAttributeSelector('data-drag-hold', state => state.longPress === LongPressState.DragHold)
