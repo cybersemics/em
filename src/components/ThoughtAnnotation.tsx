@@ -1,14 +1,16 @@
 import moize from 'moize'
 import React, { useEffect, useMemo, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import LazyEnv from '../@types/LazyEnv'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
+import ThoughtId from '../@types/ThoughtId'
+import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAncestors'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { isSafari, isTouch } from '../browser'
-import { REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
+import { EM_TOKEN, REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
 import attributeEquals from '../selectors/attributeEquals'
 import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import findDescendant from '../selectors/findDescendant'
@@ -24,6 +26,7 @@ import fastClick from '../util/fastClick'
 import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isEmail from '../util/isEmail'
+import isRoot from '../util/isRoot'
 import isVisibleContext from '../util/isVisibleContext'
 import lastURL from '../util/lastURL'
 import parentOf from '../util/parentOf'
@@ -48,6 +51,40 @@ const urlLinkStyle = css({
   textDecoration: 'none',
   verticalAlign: 'text-top',
 })
+
+/** Returns true if the thought and every ancestor up to a root context are in memory. */
+const isAncestryLoaded = (state: State, id: ThoughtId, visited: Set<ThoughtId> = new Set()): boolean => {
+  // a cycle cannot reach a root, and is already reported by thoughtToContext
+  if (visited.has(id)) return false
+  visited.add(id)
+  const thought = getThoughtById(state, id)
+  return (
+    !!thought &&
+    (thought.id === EM_TOKEN || isRoot([thought.parentId]) || isAncestryLoaded(state, thought.parentId, visited))
+  )
+}
+
+/** Pulls unresolved contexts and triggers a recount when their ancestry is available. */
+const usePullContextAncestors = (contexts: ThoughtId[], { enabled }: { enabled: boolean }): void => {
+  const dispatch = useDispatch()
+  const [, setPullCount] = useState(0)
+
+  useEffect(() => {
+    if (!enabled) return
+    const unmounted = { current: false }
+
+    dispatch(async (dispatch, getState) => {
+      const unloaded = contexts.filter(id => !isAncestryLoaded(getState(), id))
+      if (unloaded.length === 0) return
+      await dispatch(pullAncestors(unloaded, { maxDepth: 0 }))
+      if (!unmounted.current) setPullCount(n => n + 1)
+    })
+
+    return () => {
+      unmounted.current = true
+    }
+  }, [contexts, enabled, dispatch])
+}
 
 /** Returns true if a link is to a thought within the user's thoughtspace. */
 const isInternalLink = (url: string) => typeof window === 'undefined' || url.startsWith(window.location.origin)
@@ -241,34 +278,43 @@ const ThoughtAnnotationContainer = React.memo(
 
     const isExpanded = useSelector(state => !!state.expanded[hashPath(simplePath)])
 
+    const canShowSuperscript = !hideSuperscriptsSetting && !REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))
+    const showHiddenThoughts = useSelector(state => state.showHiddenThoughts)
+    const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
+    const contextValue = isRealTimeContextUpdate ? liveValueIfEditing : value
+
     const numContexts = useSelector(
       moize(
         (state: State): number => {
-          if (!calculateContexts || hideSuperscriptsSetting) return 0
+          if (!calculateContexts || !canShowSuperscript || value === '') return 0
 
-          // only show real time update if being edited while having meta validation error
-          // do not increase numContexts when in an invalid state since the thought has not been updated in state
-          const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-
-          const contexts = getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)
-          return value === ''
-            ? 0
-            : contexts.filter(id => isVisibleContext(state, id)).length + (isRealTimeContextUpdate ? 1 : 0)
+          const contexts = getContexts(state, contextValue)
+          const visibleCount = state.showHiddenThoughts
+            ? contexts.length
+            : contexts.filter(id => isAncestryLoaded(state, id) && isVisibleContext(state, id)).length
+          return visibleCount + (isRealTimeContextUpdate ? 1 : 0)
         },
         {
           maxSize: 1000,
           profileName: 'numContexts',
           transformArgs: ([state]) => {
-            const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-            return [resolveArray(getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value))]
+            const contexts = getContexts(state, contextValue)
+            return [resolveArray(contexts), state.showHiddenThoughts]
           },
         },
       ),
     )
 
-    const showSuperscript =
-      !hideSuperscriptsSetting &&
-      (REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, '')) ? false : minContexts === 0 || numContexts > 1)
+    const contexts = useSelector(state => getContexts(state, contextValue), shallowEqual)
+
+    // Unknown matches can raise a count of one above the superscript threshold.
+    const possibleCount = contexts.length + (isRealTimeContextUpdate ? 1 : 0)
+    usePullContextAncestors(contexts, {
+      enabled:
+        calculateContexts && canShowSuperscript && !showHiddenThoughts && possibleCount >= Math.max(1, minContexts),
+    })
+
+    const showSuperscript = canShowSuperscript && (minContexts === 0 || numContexts > 1)
 
     const url = useSelector(state => {
       const childrenUrls = filterAllChildren(state, head(simplePath), child => containsURL(child.value))
