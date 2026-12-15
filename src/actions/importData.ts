@@ -2,7 +2,6 @@ import Block from '../@types/Block'
 import SimplePath from '../@types/SimplePath'
 import Thunk from '../@types/Thunk'
 import { IMPORT_RESUMABLE_THRESHOLD } from '../constants'
-import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import * as selection from '../device/selection'
 import testFlags from '../e2e/testFlags'
 import head from '../util/head'
@@ -70,7 +69,7 @@ const htmlContent = (html: string): string => {
  * - Shorter content is parsed once. A single thought is inserted inside the destination thought at the caret by importText. A tree is committed atomically by importText, as a single undoable change that preserves the selection.
  * - A tree that contains a metaprogramming attribute is imported by importFiles whatever its size, since attributes are merged into an existing attribute of the same name, and only importFiles loads the destination's descendants to find it.
  *
- * When the clipboard has both HTML and plain text, the HTML is used, since it carries formatting, unless its text is the multiline plain text. Some sources, such as the iOS share sheet, wrap multiline plain text in HTML that adds no markup of its own (#3067).
+ * When the clipboard has HTML, it is used rather than the plain text, since it carries formatting. HTML that only wraps lines of text, such as the <span> that the iOS share sheet puts around multiline plain text (#3067), is parsed as text by textToBlocks.
  *
  * @param payload - Configuration object for importing data.
  * @param payload.path - The path where the data should be imported. Defaults to the root of the current root context.
@@ -95,15 +94,9 @@ export const importDataActionCreator = ({
     const plainText = text?.trim() ?? ''
     const threshold = testFlags.importResumableThreshold ?? IMPORT_RESUMABLE_THRESHOLD
 
-    // The HTML flavor is used when there is one, since it carries formatting, unless its text is the multiline plain
-    // text, i.e. it wraps the plain text without adding any markup of its own (#3067). The plain text is HTML-escaped,
-    // so it is compared as text too. HTML too large to parse is not compared, and is imported as is.
-    const usePlainText =
-      !html ||
-      (html.length < threshold &&
-        plainText.includes('\n') &&
-        getTextContentFromHTML(html).trim() === getTextContentFromHTML(plainText).trim())
-    const content = usePlainText ? plainText : html.replace(/\n\s*\n+/g, '\n')
+    // The HTML flavor is used when there is one, since it carries formatting. HTML that only wraps lines of text is
+    // parsed as text by textToBlocks (#3067).
+    const content = html ? html.replace(/\n\s*\n+/g, '\n') : plainText
     // Content too large to parse in one pass is imported resumably, unparsed.
     const blocks = content.length < threshold ? textToBlocks(content) : null
 
@@ -120,9 +113,9 @@ export const importDataActionCreator = ({
           // This is necessary because rawDestValue is stripped of HTML tags, so a plain text offset is needed.
           caretPosition: (selection.isText() ? selection.offsetThought() || 0 : state.cursorOffset) || 0,
           path,
-          text: usePlainText ? plainText : htmlContent(html!),
+          text: html ? htmlContent(html) : plainText,
           isEmText,
-          isHtml: !usePlainText,
+          isHtml: !!html,
           // pass the untrimmed old value to importText so that the whitespace is not loss when combining the existing value with the pasted value
           rawDestValue,
           // use selection start and end for importText to replace (if the imported thoughts are one line)

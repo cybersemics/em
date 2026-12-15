@@ -1650,7 +1650,7 @@ describe('at the resumable threshold', () => {
   // Single-line markdown is spliced into the thought at the caret by importText, which writes no resume manifest.
 
   // https://github.com/cybersemics/em/issues/3067
-  it.skip('import HTML that wraps lines of text as separate thoughts', async () => {
+  it('import HTML that wraps lines of text as separate thoughts', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -1767,7 +1767,7 @@ it('import multiline plain text as separate thoughts when its HTML has no struct
 })
 
 // The HTML is used whenever there is HTML, even when its text is the same as the plain text, so its formatting is kept.
-it.skip('keep the formatting of a pasted list with a line break between its items', async () => {
+it('keep the formatting of a pasted list with a line break between its items', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -1787,6 +1787,29 @@ it.skip('keep the formatting of a pasted list with a line break between its item
   - **a**
   - b
 `)
+})
+
+// https://github.com/cybersemics/em/issues/3067
+// The lines of HTML that only wraps text are parsed as text, so markup that the HTML escaped stays text.
+it('keep escaped markup as text in HTML that wraps lines of text', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], {
+      html: `<span style="font-family: -apple-system;">a &lt;b&gt;\nc</span>`,
+      text: 'a &lt;b&gt;\nc',
+    }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['a &lt;b&gt;', 'c'])
 })
 
 it('splice pasted single-line markdown into the thought', async () => {
