@@ -71,24 +71,24 @@ function usePositionFixed({ fromBottom, offset = 0, height }: PositionFixedOptio
    * Keep the same MotionValue bound when switching to fixed positioning. Removing it leaves the last
    * document coordinate on the element, displacing the popup by the page's scroll distance.
    */
-  const getPopupTop = useCallback(
+  const calculateKeyboardTop = useCallback(
     (value: number) =>
       position === 'absolute'
         ? `calc(min(${bodyHeight}px, ${scrollTop + innerHeight}px - ${value}px) - ${(height ?? 0) + offset}px - env(safe-area-inset-bottom))`
         : 'auto',
     [position, bodyHeight, scrollTop, innerHeight, height, offset],
   )
-  const keyboardTop = useMotionValue(getPopupTop(currentHeight))
+  const keyboardTop = useMotionValue(calculateKeyboardTop(currentHeight))
   useLayoutEffect(() => {
     if (!fromBottom) return
     /** Maps scalar geometry directly to declarative styles, without another derived-value frame. */
     const update = (value: number) => {
       keyboardTranslate.set(`0 ${-value}px`)
-      keyboardTop.set(getPopupTop(value))
+      keyboardTop.set(calculateKeyboardTop(value))
     }
     update(virtualKeyboardStore.getState().height)
     return virtualKeyboardStore.subscribeSelector(state => state.height, update)
-  }, [fromBottom, getPopupTop, keyboardTranslate, keyboardTop])
+  }, [fromBottom, calculateKeyboardTop, keyboardTranslate, keyboardTop])
 
   if (fromBottom) {
     return position === 'absolute'
