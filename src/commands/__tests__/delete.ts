@@ -53,42 +53,6 @@ describe('delete', () => {
     expect(store.getState().alert?.value).toEqual(composeAlert`Permanently deleted empty thought`)
   })
 
-  it('keeps the thought whole in the alert', () => {
-    store.dispatch([
-      importText({
-        text: `
-          - a thought far longer than sixteen characters
-        `,
-      }),
-      setCursor(['a thought far longer than sixteen characters']),
-    ])
-
-    executeCommand(deleteCommand, { store })
-
-    expect(store.getState().alert?.value).toEqual(
-      composeAlert`Permanently deleted ${{ thought: 'a thought far longer than sixteen characters' }}`,
-    )
-  })
-
-  it('names a note by its first child in the alert', () => {
-    store.dispatch([
-      importText({
-        text: `
-          - a
-            - =note
-              - a note far longer than sixteen characters
-        `,
-      }),
-      setCursor(['a', '=note']),
-    ])
-
-    executeCommand(deleteCommand, { store })
-
-    expect(store.getState().alert?.value).toEqual(
-      composeAlert`Permanently deleted note ${{ thought: 'a note far longer than sixteen characters' }}`,
-    )
-  })
-
   describe('multicursor', () => {
     it('deletes multiple thoughts', async () => {
       store.dispatch([

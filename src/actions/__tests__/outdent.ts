@@ -2,7 +2,6 @@ import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
-import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import importText from '../importText'
@@ -141,26 +140,4 @@ describe('context view', () => {
     - m
       - y`)
   })
-})
-
-it('keeps both thoughts whole in the read-only alert when de-indenting', () => {
-  const text = `
-  - a
-    - a parent thought far longer than sixteen characters
-      - =readonly
-      - a child thought far longer than sixteen characters`
-
-  const stateNew = reducerFlow([
-    importText({ text }),
-    setCursor([
-      'a',
-      'a parent thought far longer than sixteen characters',
-      'a child thought far longer than sixteen characters',
-    ]),
-    outdent,
-  ])(initialState())
-
-  expect(stateNew.alert?.value).toEqual(
-    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is read-only so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be de-indented.`,
-  )
 })

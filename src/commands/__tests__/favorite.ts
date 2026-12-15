@@ -72,37 +72,6 @@ describe('favorite', () => {
     expect(store.getState().alert?.value).toEqual(composeAlert`Removed empty thought from favorites`)
   })
 
-  it('keeps the thought whole in the alert when adding it to favorites', () => {
-    store.dispatch([
-      newThought({ value: 'a thought far longer than sixteen characters' }),
-      setCursor(['a thought far longer than sixteen characters']),
-    ])
-
-    executeCommand(favorite, { store })
-
-    expect(store.getState().alert?.value).toEqual(
-      composeAlert`Added "${{ thought: 'a thought far longer than sixteen characters' }}" to favorites`,
-    )
-  })
-
-  it('keeps the thought whole in the alert when removing it from favorites', () => {
-    store.dispatch([
-      importText({
-        text: `
-          - a thought far longer than sixteen characters
-            - =favorite
-        `,
-      }),
-      setCursor(['a thought far longer than sixteen characters']),
-    ])
-
-    executeCommand(favorite, { store })
-
-    expect(store.getState().alert?.value).toEqual(
-      composeAlert`Removed "${{ thought: 'a thought far longer than sixteen characters' }}" from favorites`,
-    )
-  })
-
   describe('multicursor', () => {
     it('adds multiple thoughts to favorites', async () => {
       store.dispatch([

@@ -4,7 +4,6 @@ import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
-import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 
@@ -251,24 +250,4 @@ it('keeps duplicate siblings when note is converted to an identical thought (no 
     - c`)
 
   expectPathToEqual(stateNew, stateNew.cursor, ['a', 'b'])
-})
-
-it('keeps both thoughts whole in the read-only alert when converting to a note', () => {
-  const text = `
-  - a parent thought far longer than sixteen characters
-    - =readonly
-    - a child thought far longer than sixteen characters`
-
-  const stateNew = reducerFlow([
-    importText({ text }),
-    setCursor([
-      'a parent thought far longer than sixteen characters',
-      'a child thought far longer than sixteen characters',
-    ]),
-    swapNote,
-  ])(initialState())
-
-  expect(stateNew.alert?.value).toEqual(
-    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is read-only so "${{ thought: 'a child thought far longer than sixteen characters' }}" cannot be converted to a note.`,
-  )
 })

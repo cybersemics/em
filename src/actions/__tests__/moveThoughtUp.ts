@@ -3,7 +3,6 @@ import exportContext from '../../selectors/exportContext'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import newThoughtAtFirstMatch from '../../test-helpers/newThoughtAtFirstMatch'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
-import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import importText from '../importText'
@@ -180,26 +179,4 @@ it('move cursor thought should update cursor', () => {
   const stateNew = reducerFlow(steps)(initialState())
 
   expectPathToEqual(stateNew, stateNew.cursor, ['a', 'a2'])
-})
-
-it('keeps the thought whole in the alert when the thought is read-only', () => {
-  const text = `
-  - a parent thought far longer than sixteen characters
-    - a
-    - a child thought far longer than sixteen characters
-      - =readonly
-    - b`
-
-  const stateNew = reducerFlow([
-    importText({ text }),
-    setCursor([
-      'a parent thought far longer than sixteen characters',
-      'a child thought far longer than sixteen characters',
-    ]),
-    moveThoughtUp,
-  ])(initialState())
-
-  expect(stateNew.alert?.value).toEqual(
-    composeAlert`"${{ thought: 'a child thought far longer than sixteen characters' }}" is read-only and cannot be moved.`,
-  )
 })

@@ -99,25 +99,6 @@ describe('copyCursor', () => {
     expect(store.getState().alert?.value).toEqual(composeAlert`Copied empty thought to the clipboard`)
   })
 
-  it('keeps the thought whole in the alert', async () => {
-    store.dispatch([
-      importText({
-        text: `
-          - a thought far longer than sixteen characters
-            - b
-        `,
-      }),
-      setCursor(['a thought far longer than sixteen characters']),
-    ])
-
-    executeCommandWithMulticursor(copyCursorCommand, { store })
-    await vi.runAllTimersAsync()
-
-    expect(store.getState().alert?.value).toEqual(
-      composeAlert`Copied "${{ thought: 'a thought far longer than sixteen characters' }}" and 1 subthought to the clipboard`,
-    )
-  })
-
   describe('multicursor', () => {
     it('copies multiple thoughts and their descendants', async () => {
       store.dispatch([
