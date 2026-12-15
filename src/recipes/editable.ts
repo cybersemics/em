@@ -26,6 +26,8 @@ const editableRecipe = defineRecipe({
     // and stops the browser from generating that gesture. Gestures are unaffected, as they are driven by raw touch
     // events rather than browser-recognized pans.
     touchAction: 'pan-y',
+    // Let useClampScroll handle the pan without cancelling small tap movements or native caret drags.
+    '[data-clamp-scroll] &[contenteditable]:not(:focus)': { touchAction: 'none' },
   },
 })
 

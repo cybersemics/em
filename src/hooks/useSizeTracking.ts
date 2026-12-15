@@ -15,7 +15,7 @@ const useSizeTracking = () => {
   // Track dynamic thought heights from inner refs via VirtualThought. These are used to set the absolute y position which enables animation between any two states. isVisible is used to crop hidden thoughts.
   const [heights, setHeights] = useState<Index<{ height: number; isVisible: boolean; cliff: number }>>({})
   // Track thought widths separately from heights. Only table col1 widths are read, to size the column.
-  // A width outlives its height: removeSize drops the height when VirtualThought unmounts, including when list virtualization unmounts a thought that is still in the tree, while removeWidth drops the width only when the thought leaves the tree. Otherwise col1 would narrow whenever its widest thought is virtualized, which moves that thought back above the virtualization cutoff, and it would flicker indefinitely.
+  // A width outlives its height: TreeNode releases the height on viewport eviction but keeps it through autofocus. It releases the width only when the thought leaves the tree. Otherwise col1 would narrow whenever its widest thought is virtualized, which moves that thought back above the virtualization cutoff, and it would flicker indefinitely.
   const [widths, setWidths] = useState<Index<number>>({})
   const unmounted = useRef(false)
 
