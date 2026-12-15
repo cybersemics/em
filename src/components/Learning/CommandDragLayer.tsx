@@ -149,6 +149,7 @@ const HintSurface = ({ isVisible }: { isVisible: boolean }) => {
  */
 const CommandDragLayer = () => {
   const drag = commandDragStore.useState()
+  const discovering = useSelector(state => !!state.commandDiscovery)
   const pinnedCommandId = useSelector(state => state.learning.pinnedCommandId)
   const pinnedCommand = pinnedCommandId ? commandById(pinnedCommandId) : undefined
 
@@ -175,7 +176,8 @@ const CommandDragLayer = () => {
     <>
       <HintSurface isVisible={!!drag} />
       <AnimatePresence>
-        {drag && (
+        {/* Discovery fades its own light so its slower transition ends with the screen on a successful drop. */}
+        {drag && !discovering && (
           <motion.div
             key='backdrop'
             aria-hidden

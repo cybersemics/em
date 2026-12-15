@@ -1,8 +1,9 @@
 import { GestureResponderEvent } from 'react-native'
 import { gestureMenuActionCreator as gestureMenu } from '../../actions/gestureMenu'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
-import { commandById, discoverFromGestureMenu, handleGestureEnd } from '../../commands'
+import { handleGestureEnd } from '../../commands'
 import store from '../../stores/app'
+import gestureStore, { clearGesture, updateGesture } from '../../stores/gestureStore'
 import storageModel from '../../stores/storageModel'
 import initStore from '../../test-helpers/initStore'
 
@@ -19,7 +20,7 @@ beforeEach(async () => {
 /** The number of thoughts in the thoughtspace, which New Subthought (above) would add to. */
 const thoughtCount = () => Object.keys(store.getState().thoughts.thoughtIndex).length
 
-it('releasing on an undiscovered command in the open Gesture Menu cancels, without performing or discovering it', () => {
+it('releasing on a ghost before it charges cancels without performing or discovering it', () => {
   store.dispatch(gestureMenu())
   const before = thoughtCount()
 
@@ -31,11 +32,13 @@ it('releasing on an undiscovered command in the open Gesture Menu cancels, witho
   expect(thoughtCount()).toBe(before)
 })
 
-it('holding still on the undiscovered command until it is charged discovers it and closes the Gesture Menu', () => {
+it('releasing on a fully charged ghost discovers it and closes the Gesture Menu without performing it', () => {
   store.dispatch(gestureMenu())
+  updateGesture(UNDISCOVERED_GESTURE)
+  gestureStore.update({ chargedCommandId: 'newSubthoughtTop' })
   const before = thoughtCount()
 
-  discoverFromGestureMenu(commandById('newSubthoughtTop'))
+  handleGestureEnd({ sequence: UNDISCOVERED_GESTURE, e: event })
 
   expect(store.getState().commandDiscovery).toBe('newSubthoughtTop')
   expect(store.getState().learning.discovered).toContain('newSubthoughtTop')
@@ -43,15 +46,17 @@ it('holding still on the undiscovered command until it is charged discovers it a
   expect(thoughtCount()).toBe(before)
 })
 
-it('releasing after the hold has discovered the command does not perform it', () => {
-  store.dispatch(gestureMenu())
-  discoverFromGestureMenu(commandById('newSubthoughtTop'))
-  const before = thoughtCount()
+it('cancelling a full hold leaves the next gesture uncharged', () => {
+  updateGesture(UNDISCOVERED_GESTURE)
+  gestureStore.update({ chargedCommandId: 'newSubthoughtTop' })
+  clearGesture()
 
+  store.dispatch(gestureMenu())
+  updateGesture(UNDISCOVERED_GESTURE)
   handleGestureEnd({ sequence: UNDISCOVERED_GESTURE, e: event })
 
-  expect(store.getState().commandDiscovery).toBe('newSubthoughtTop')
-  expect(thoughtCount()).toBe(before)
+  expect(store.getState().commandDiscovery).toBe(null)
+  expect(store.getState().learning.discovered).not.toContain('newSubthoughtTop')
 })
 
 it('a gesture released before the Gesture Menu opens is performed, and discovers its command', () => {

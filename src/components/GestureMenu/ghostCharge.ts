@@ -3,16 +3,16 @@ import { TOUCH_SLOP } from '../../constants'
 /** How long the finger must rest before the ghost starts to charge, so a pause on the way to a release never shows any. */
 export const GHOST_HOLD_GRACE_MS = 150
 
-/** How long the ghost takes to charge fully once the finger is holding still. */
-export const GHOST_CHARGE_MS = 1500
+/** The full hold includes the initial pause before the fog starts to fill. */
+const GHOST_HOLD_MS = 4000
+const GHOST_CHARGE_MS = GHOST_HOLD_MS - GHOST_HOLD_GRACE_MS
 
 /** How long a full charge takes to drain while the finger moves. Twice as fast as it charges. */
 export const GHOST_DRAIN_MS = GHOST_CHARGE_MS / 2
 
 /**
  * The charge levels at which the ghost ticks a haptic as it rises, from 0 to 1. Charging at a steady rate, they fall
- * closer and closer together (about 270 ms apart at first and 50 ms at the end), so the ticks quicken like a ratchet
- * winding up to the discovery.
+ * closer and closer together, so the ticks quicken like a ratchet winding up to the discovery.
  */
 export const GHOST_CHARGE_TICKS = [0.2, 0.38, 0.53, 0.66, 0.76, 0.84, 0.9, 0.95, 0.98]
 
@@ -56,9 +56,11 @@ const ghostCharge = (
   const anchor = strayed ? point : prev.anchor
   const stillFor = strayed ? 0 : prev.stillFor + dt
 
-  // Rises once the finger has rested past the grace period, and drains otherwise.
-  const rate = stillFor >= GHOST_HOLD_GRACE_MS ? 1 / GHOST_CHARGE_MS : -1 / GHOST_DRAIN_MS
-  const charge = Math.min(Math.max(prev.charge + rate * dt, 0), 1)
+  // A frame can straddle the end of the pause. Only its remaining time counts towards filling the fog.
+  const filling = Math.min(dt, Math.max(0, stillFor - GHOST_HOLD_GRACE_MS))
+  const remaining = Math.max(0, prev.charge - (dt - filling) / GHOST_DRAIN_MS)
+  // Compare elapsed time too, so rounding the fractional increments cannot cost a frame at the threshold.
+  const charge = stillFor >= GHOST_HOLD_MS ? 1 : Math.min(1, remaining + filling / GHOST_CHARGE_MS)
 
   return { charge, anchor, stillFor, ticks: GHOST_CHARGE_TICKS.filter(tick => charge >= tick).length }
 }

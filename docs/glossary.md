@@ -48,7 +48,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **command** — A user-triggered operation (keyboard shortcut, gesture, toolbar button, Command Universe entry, or system menu item). Single-file definition under [`/src/commands`](../src/commands) implementing the [`Command`](../src/@types/Command.ts) interface; auto-registered via the barrel import in [`commands.ts`](../src/commands.ts). The legacy name *shortcut* still appears in some places. See [commands.md](commands.md).
 
-**Command Discovery** — The full-screen moment that introduces a command the user has just discovered by holding still on its *ghost* in the Gesture Menu: its fog falls to rest, the help genie reveals its name and description, and it can be dragged into the pinned command ring. Open while `state.commandDiscovery` holds the command. See [learning.md → Command Discovery](learning.md#command-discovery).
+**Command Discovery** — The full-screen moment that introduces a command the user has just discovered by holding still on its *ghost* in the Gesture Menu for four seconds and releasing. On this screen, its fog falls to rest, the help genie reveals its name and description, and it can be dragged into the pinned command ring. Open while `state.commandDiscovery` holds the command. See [learning.md → Command Discovery](learning.md#command-discovery).
 
 **Command Universe** — Searchable list of all commands, opened with `Command/Ctrl + P` on desktop.
 
@@ -98,7 +98,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **generating** — Flag on `Thought` set while content is being produced by AI. Distinct from `pending` (loading from storage). Generate Thought, Generate Emoji, Organize Thoughts, and Define Term use it as a display-only signal: empty thoughts show a command-specific placeholder ("Generating Thought", "Generating Emoji", or "Reorganizing Thought") and all generating thoughts and their notes shimmer in their own text color, preserving background highlights, without writing a pending value. The shimmer animates a gradient mask over the existing rendering so colors, backgrounds, native emoji and editable HTML stay intact. Emoji wrappers exist only in the displayed HTML and are not stored. **generatingPlaceholder** is the in-memory label for that empty-thought placeholder and is not persisted.
 
-**ghost** — The one undiscovered command the Gesture Menu shows among the discovered ones, its name drawn as a blur of fog. Holding still on it discovers it (*Command Discovery*); releasing on it cancels. See [learning.md → Command Discovery](learning.md#command-discovery).
+**ghost** — The one undiscovered command the Gesture Menu shows among the discovered ones, its name drawn as a blur of fog. Releasing after a four-second hold opens *Command Discovery*. Releasing sooner cancels. See [learning.md → Command Discovery](learning.md#command-discovery).
 
 **GLOBAL_ROOT_TOKEN** — The root node of the TreeCRDT tree, and the value `ROOT_PARENT_ID` aliases. `HOME_TOKEN`, `EM_TOKEN`, and `ABSOLUTE_TOKEN` are inserted as its children during initialization. See [`constants.ts`](../src/constants.ts).
 

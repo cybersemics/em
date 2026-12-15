@@ -186,6 +186,9 @@ export const MIN_LINE_HEIGHT = 26
 // delay after gesture hint is activated before desktop command universe appears
 export const COMMAND_PALETTE_TIMEOUT = 400
 
+/** How long the background light fades when matching a ghost or dragging a discovered command, in seconds. */
+export const DISCOVERY_GLOW_FADE = 2
+
 // delay to show executed command after gesture is completed
 export const GESTURE_HINT_TIMEOUT = 5000
 

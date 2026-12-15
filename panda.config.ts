@@ -133,11 +133,6 @@ const hideCaretAnimationNames = [
 ]
 
 const keyframes = defineKeyframes({
-  // The undiscovered command in the Gesture Menu: its "hold to discover" hint rises in.
-  ghostHintIn: {
-    from: { opacity: 0, transform: 'translateY(-3px)' },
-    to: { opacity: 0.83, transform: 'translateY(0)' },
-  },
   fademostlyin: {
     from: {
       opacity: 0,

@@ -1,6 +1,8 @@
 import { MotionValue, useAnimationFrame, useMotionValue } from 'motion/react'
 import { useEffect, useRef } from 'react'
+import CommandId from '../../@types/CommandId'
 import gestureFingerStore from '../../stores/gestureFingerStore'
+import gestureStore from '../../stores/gestureStore'
 import haptics from '../../util/haptics'
 import discoveryHaptics from '../Learning/discoveryHaptics'
 import ghostCharge, { GHOST_CHARGE_TICKS, GhostCharge, initialGhostCharge } from './ghostCharge'
@@ -12,40 +14,23 @@ const MAX_FRAME_MS = 50
  * The ghost's charge while the gesture matches it: how long the user has held their finger still on it, from 0 to 1.
  * It is a MotionValue advanced on Motion's frame loop rather than React state, so the fog's fill follows it without
  * rendering. Holding still charges it, moving drains it, and a haptic ratchet clicks at each of GHOST_CHARGE_TICKS on the
- * way up, tightening as it goes. When it is full it calls onCharged, once. It resets whenever the ghost stops being matched.
+ * way up. A full charge stays ready until the user releases or swipes to another command.
  *
  * The finger's position comes from gestureFingerStore, which MultiGesture writes for the gesture's own finger, rather
  * than from listening to touches here, so a second finger cannot hold or drain the charge.
  */
-const useGhostCharge = ({
-  active,
-  onCharged,
-}: {
-  /** Whether the gesture matches the ghost. The charge runs only while it does. */
-  active: boolean
-  /** Called once, when the charge is full. */
-  onCharged: () => void
-}): MotionValue<number> => {
+const useGhostCharge = (commandId: CommandId, active: boolean): MotionValue<number> => {
   const charge = useMotionValue(0)
   // The charge and the finger's stillness as of the last frame.
   const stateRef = useRef<GhostCharge>(initialGhostCharge)
-  // Set once onCharged has been called, so it is called once per hold.
-  const chargedRef = useRef(false)
-  // The latest onCharged, called from the frame loop.
-  const onChargedRef = useRef(onCharged)
-  useEffect(() => {
-    onChargedRef.current = onCharged
-  }, [onCharged])
-
   // Start from empty each time the ghost is matched.
   useEffect(() => {
     stateRef.current = initialGhostCharge
-    chargedRef.current = false
     charge.set(0)
-  }, [active, charge])
+  }, [active, charge, commandId])
 
   useAnimationFrame((_, delta) => {
-    if (!active || chargedRef.current) return
+    if (!active || stateRef.current.charge === 1) return
     const next = ghostCharge(stateRef.current, {
       point: gestureFingerStore.getState().point,
       dt: Math.min(delta, MAX_FRAME_MS),
@@ -56,10 +41,7 @@ const useGhostCharge = ({
     }
     stateRef.current = next
     charge.set(next.charge)
-    if (next.charge >= 1) {
-      chargedRef.current = true
-      onChargedRef.current()
-    }
+    if (next.charge === 1) gestureStore.update({ chargedCommandId: commandId })
   })
 
   return charge

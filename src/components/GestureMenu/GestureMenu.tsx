@@ -1,3 +1,4 @@
+import { motion } from 'motion/react'
 import { FC, PropsWithChildren, useEffect, useRef, useState } from 'react'
 import { useSelector, useStore } from 'react-redux'
 import { css } from '../../../styled-system/css'
@@ -5,6 +6,7 @@ import { token } from '../../../styled-system/tokens'
 import Command from '../../@types/Command'
 import { commandById, gestureString } from '../../commands'
 import openMobileCommandUniverseCommand from '../../commands/openMobileCommandUniverse'
+import { DISCOVERY_GLOW_FADE } from '../../constants'
 import * as selection from '../../device/selection'
 import useFilteredCommands from '../../hooks/useFilteredCommands'
 import useGestureMenuLayout, {
@@ -241,9 +243,6 @@ function Glow() {
   )
 }
 
-/** How long the menu's background takes to give way to Command Discovery's while the gesture matches the ghost, in ms. */
-const GHOST_BASE_FADE = 250
-
 /**
  * While the gesture matches the undiscovered command, the menu's own background gives way to the picture Command
  * Discovery plays over (DiscoveryBase): the app dimmed, and the light waiting above the screen. Discovering the command
@@ -251,16 +250,21 @@ const GHOST_BASE_FADE = 250
  * background, out.
  */
 function GhostBase({ show, children }: PropsWithChildren<{ show: boolean }>) {
-  const transition = `opacity ${GHOST_BASE_FADE}ms ease-in-out`
+  // The gesture can already match the ghost on the first frame the menu is visible.
+  const transition = { duration: DISCOVERY_GLOW_FADE, ease: 'easeInOut' } as const
   return (
     <>
-      <div style={{ opacity: show ? 0 : 1, transition }}>{children}</div>
-      <div
+      <motion.div initial={{ opacity: 1 }} animate={{ opacity: show ? 0 : 1 }} transition={transition}>
+        {children}
+      </motion.div>
+      <motion.div
         className={css({ pointerEvents: 'none', position: 'absolute', top: 0, width: '100%', height: '100dvh' })}
-        style={{ opacity: show ? 1 : 0, transition }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: show ? 1 : 0 }}
+        transition={transition}
       >
         <DiscoveryBase />
-      </div>
+      </motion.div>
     </>
   )
 }

@@ -5,7 +5,7 @@ import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import Command from '../../@types/Command'
 import State from '../../@types/State'
-import { discoverFromGestureMenu, gestureString } from '../../commands'
+import { gestureString } from '../../commands'
 import useGestureHighlight from '../../hooks/useGestureHighlight'
 import {
   SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM,
@@ -15,6 +15,7 @@ import {
 } from '../../hooks/useGestureMenuLayout'
 import store from '../../stores/app'
 import commandDiscoveryStore from '../../stores/commandDiscoveryStore'
+import gestureStore from '../../stores/gestureStore'
 import GestureDiagram from '../GestureDiagram'
 import useGenieWarmup from '../HelpGenie/useGenieWarmup'
 import GhostFog from './GhostFog'
@@ -32,10 +33,11 @@ const CHARGE_EDGE = 18
  * The undiscovered command's title: a fog the width of its name rather than the name itself, drawn by blurring the
  * name until it cannot be read. While the gesture matches it, holding still charges it (useGhostCharge): a denser,
  * brighter fog spreads across it from the left, with a soft leading edge, and thickens as it goes. Moving the finger
- * drains it back. When it is full the command is discovered.
+ * drains it back. Once full, releasing the gesture discovers the command.
  */
 const GhostTitle = ({ command, selected, ref }: { command: Command; selected: boolean; ref?: Ref<HTMLDivElement> }) => {
-  const charge = useGhostCharge({ active: selected, onCharged: () => discoverFromGestureMenu(command) })
+  const charge = useGhostCharge(command.id, selected)
+  const charged = gestureStore.useSelector(state => state.chargedCommandId === command.id)
   // The genie performs the discovery the hold may lead to, so it starts while the user holds rather than in the middle
   // of the discovery.
   useGenieWarmup(selected)
@@ -51,7 +53,8 @@ const GhostTitle = ({ command, selected, ref }: { command: Command; selected: bo
   return (
     <div
       ref={ref}
-      aria-label='Undiscovered command'
+      role='img'
+      aria-label={charged ? 'Fully charged command' : 'Undiscovered command'}
       className={css({ position: 'relative', lineHeight: '1em', fontSize: '0.95rem', whiteSpace: 'nowrap' })}
     >
       <GhostFog label={command.label} chargedOpacity={chargedOpacity} chargedMask={maskImage} />
@@ -68,11 +71,7 @@ const GestureMenuItem: FC<{
   isLastCommand?: boolean
   /** Whether to scroll the selected row into view. Disabled in the non-scrolling multi-column grid. Defaults to true. */
   autoScroll?: boolean
-  /**
-   * The row is the menu's one undiscovered command: its title is a fog rather than a name, and once the gesture
-   * matches it, it invites the user to hold still on it to discover it instead of describing itself. See
-   * docs/learning.md.
-   */
+  /** The menu's undiscovered command has a foggy title and no description. */
   ghost?: boolean
 }> = ({ command, selected, gestureInProgress, isFirstCommand, isLastCommand, autoScroll = true, ghost = false }) => {
   const ref = useRef<HTMLDivElement | null>(null)
@@ -187,28 +186,6 @@ const GestureMenuItem: FC<{
           >
             {(isActive && command.labelInverse) || command.label}
           </div>
-        )}
-
-        {selected && ghost && (
-          <p
-            className={css({
-              fontFamily: 'radioCanada',
-              fontStyle: 'italic',
-              fontSize: '0.83rem',
-              fontWeight: 400,
-              marginBlock: 0,
-              opacity: 0.83,
-
-              backgroundImage: 'linear-gradient(90deg, {colors.ghostHintStart}, {colors.ghostHintEnd})',
-              backgroundClip: 'text',
-              color: 'transparent',
-              filter: 'drop-shadow(0 1px 7px {colors.ghostHintGlow})',
-              animation: 'ghostHintIn 0.5s ease-out both',
-            })}
-            style={{ lineHeight: `${SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM}rem` }}
-          >
-            hold to discover
-          </p>
         )}
 
         {selected && !ghost && (

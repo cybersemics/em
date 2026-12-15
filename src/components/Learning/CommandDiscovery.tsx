@@ -20,7 +20,7 @@ import { saveSelectionOffsetsActionCreator as saveSelectionOffsets } from '../..
 import { toggleHelpGenieActionCreator as toggleHelpGenie } from '../../actions/toggleHelpGenie'
 import { toggleMobileCommandUniverseActionCreator as toggleMobileCommandUniverse } from '../../actions/toggleMobileCommandUniverse'
 import { commandById, gestureString } from '../../commands'
-import { PINNED_COMMAND_RING_SIZE } from '../../constants'
+import { DISCOVERY_GLOW_FADE, PINNED_COMMAND_RING_SIZE } from '../../constants'
 import useCommandDrag from '../../hooks/useCommandDrag'
 import { SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM, SELECTED_ITEM_GAP_REM } from '../../hooks/useGestureMenuLayout'
 import useLockBodyScroll from '../../hooks/useLockBodyScroll'
@@ -53,7 +53,7 @@ const T = discoveryTimeline
 
 /**
  * The type, matched to the Gesture Menu's, so a command reads the same here as it did in the menu a moment before: the
- * name as a selected row's title, the description as the ghost's italic hint, and the note as a row's description. In
+ * name as a selected row's title, an italic description, and the instructions as a row's description. In
  * rem, so it follows the user's font size.
  */
 const TYPE = {
@@ -353,11 +353,13 @@ const Details = ({
   description,
   t,
   blockRef,
+  drag,
   onDone,
 }: {
   description: string | undefined
   t: MotionValue<number>
   blockRef: RefObject<HTMLDivElement | null>
+  drag: ReturnType<typeof useCommandDrag>
   onDone: () => void
 }) => {
   // The description and note develop: they sharpen as they brighten.
@@ -371,7 +373,12 @@ const Details = ({
   const donePointerEvents = useTransform(doneIn, p => (p > 0 ? 'auto' : 'none'))
   return (
     <div style={{ paddingLeft: ANCHORS.title.left - LAYOUT.rowLeft }}>
-      <div ref={blockRef} className={css({ width: 'fit-content' })}>
+      <div
+        ref={blockRef}
+        onPointerDown={drag.onPointerDown}
+        onContextMenu={drag.onContextMenu}
+        className={css({ width: 'fit-content', cursor: 'grab' })}
+      >
         <BlurCrossfade sharpness={developed} visibility={developed} blur={UNDEVELOPED_BLUR} bleed={FOG_BLEED}>
           <p
             className={css({
@@ -400,7 +407,7 @@ const Details = ({
               lineHeight: `${TYPE.note.lineHeight}rem`,
             }}
           >
-            This gesture will show up in the Gesture Menu from now on.
+            This gesture is now in the Gesture Menu. Repeat the swipe in the gesture zone to activate it.
           </p>
         </BlurCrossfade>
       </div>
@@ -797,6 +804,13 @@ const Discovery = ({ command }: { command: Command }) => {
         className={css({ position: 'fixed', inset: 0, zIndex: 'commandDiscoveryBase', pointerEvents: 'none' })}
       >
         <DiscoveryBase t={t} />
+        <motion.div
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: dragging ? 1 : 0 }}
+          transition={{ duration: DISCOVERY_GLOW_FADE, ease: 'easeInOut' }}
+          className={css({ position: 'absolute', inset: 0, background: 'commandDragBackdrop' })}
+        />
       </motion.div>
       <motion.div
         role='dialog'
@@ -839,7 +853,7 @@ const Discovery = ({ command }: { command: Command }) => {
             drag={drag}
             onOpen={finished ? openInCommandUniverse : undefined}
           />
-          <Details description={description} t={t} blockRef={blockRef} onDone={close} />
+          <Details description={description} t={t} blockRef={blockRef} drag={drag} onDone={close} />
         </motion.div>
         <Glitter dropped={dropped} />
         <Ring t={t} pinned={pinned} dragging={dragging} ringRef={ringRef} />
@@ -850,7 +864,7 @@ const Discovery = ({ command }: { command: Command }) => {
 
 /**
  * Command Discovery: the screen that introduces a command the user has just discovered in the Gesture Menu, by holding
- * still on its ghost. It plays the design made in EffectCraft (discoveryDesign). The fog the command was in falls from
+ * still on its ghost and releasing. It plays the design made in EffectCraft (discoveryDesign). The fog the command was in falls from
  * the menu while the light pours down into a pool that fills the screen. Then the help genie swoops in and skims the
  * fog, revealing the name behind it; loops over its end; orbits the description, which develops as it goes round;
  * hovers while Done rises in; and dips into the pinned command ring, leaving glitter behind it. Haptics mark each beat.
