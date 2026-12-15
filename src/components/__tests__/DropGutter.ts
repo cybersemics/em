@@ -11,8 +11,8 @@ import store from '../../stores/app'
 import viewportStore from '../../stores/viewportStore'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
-import Alert from '../Notifications/Alert'
 import DropGutter from '../DropGutter'
+import Alert from '../Notifications/Alert'
 
 // jsdom cannot drive react-dnd's hover detection, so useDrop reports a hover over the DropGutter from a favorite.
 vi.mock('react-dnd', async importOriginal => {

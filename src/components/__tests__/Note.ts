@@ -13,6 +13,7 @@ import editableSyncStore from '../../stores/editableSyncStore'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
+import queryThoughtByText from '../../test-helpers/queries/queryThoughtByText'
 import selectRange from '../../test-helpers/selectRange'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
@@ -827,7 +828,7 @@ describe('=note/=path', () => {
     expect(screen.queryByText('Hello')).toBeNull()
 
     // Verify the target thought is archived
-    expect(screen.queryByText('a')).toBeNull()
+    expect(await queryThoughtByText('a')).toBeNull()
   })
 })
 
