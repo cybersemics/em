@@ -25,6 +25,7 @@ import { importTextActionCreator as importText } from '../importText'
 import { newThoughtActionCreator as newThought } from '../newThought'
 import { pullActionCreator as pull } from '../pull'
 import { setCursorActionCreator } from '../setCursor'
+import { undoActionCreator as undo } from '../undo'
 
 /** Helper function that initializes the store, imports html into the root, and exports it as plaintext to make easily readable assertions. This is async because importFiles is async. */
 const importExport = async (html: string, outputFormat: MimeType = 'text/plain') => {
@@ -1623,6 +1624,26 @@ it('commit a multiline paste shorter than the resumable threshold atomically', a
   - c
 `)
   expect(resumeManifestWritten).toBe(false)
+})
+
+it('undo a multiline paste shorter than the resumable threshold in one step', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch(importText({ text: '- a' }))
+  store.dispatch(importDataAtFirstMatch(['a'], { text: '- b\n- c' }))
+  await vi.runOnlyPendingTimersAsync()
+
+  store.dispatch(undo())
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+`)
 })
 
 it('insert a single pasted metaprogramming attribute inside the thought', async () => {
