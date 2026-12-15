@@ -12,6 +12,8 @@ interface DialogProps {
   nodeRef: React.RefObject<HTMLDivElement | null>
   /** The unobscured viewport height when an overlay keyboard is visible. */
   availableHeight?: number
+  /** Keep the dialog anchored as the keyboard closes. */
+  alignTop?: boolean
   /**
    * Painted in the overlay just before the scaling wrapper, over the app and its scrim and under the glass. A
    * backdrop-filter must live here rather than in children: inside the wrapper Chrome cannot see the app behind it.
@@ -29,6 +31,7 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
   animation,
   backdrop,
   availableHeight,
+  alignTop,
 }) => {
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const dialog = dialogRecipe()
@@ -83,7 +86,7 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
         data-testid='dialog-overlay'
         className={cx(
           dialog.overlay,
-          availableHeight !== undefined
+          alignTop || availableHeight !== undefined
             ? css({
                 alignItems: 'flex-start',
                 paddingTop: 'calc(env(safe-area-inset-top) + 1rem)',

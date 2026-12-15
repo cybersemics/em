@@ -45,7 +45,7 @@ const Feedback = () => {
   const emailRef = useRef<HTMLInputElement>(null)
   const messageGroupRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
-  const safariBlurFrame = useRef<number | null>(null)
+  const blurFrame = useRef<number | null>(null)
   const busyRef = useRef(false)
   const attemptRef = useRef<{ id: string; token: string; key: string } | null>(null)
   const hasSelection = useSelector(state => !!state.cursor || hasMulticursor(state))
@@ -73,8 +73,9 @@ const Feedback = () => {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [availableHeight, setAvailableHeight] = useState<number>()
-  const [safariKeyboardDismissed, setSafariKeyboardDismissed] = useState(false)
-  const dialogHeight = safariKeyboardDismissed ? undefined : availableHeight
+  const [keyboardDismissed, setKeyboardDismissed] = useState(false)
+  const iosKeyboard = isIOS || (isTouch && !isCapacitor() && isSafari())
+  const dialogHeight = keyboardDismissed ? undefined : availableHeight
 
   /** Brings the focused text field toward the middle of the form while the keyboard is visible. */
   const scrollToField = useCallback(
@@ -176,27 +177,20 @@ const Feedback = () => {
 
   useEffect(
     () => () => {
-      if (safariBlurFrame.current !== null) cancelAnimationFrame(safariBlurFrame.current)
+      if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
     },
     [],
   )
 
-  /** Releases Safari's stale keyboard height when focus leaves text entry. */
+  /** Expand on blur while iOS is still reporting the previous keyboard height. */
   const handleFieldBlur = (event: FocusEvent<HTMLFormElement>) => {
-    if (
-      !isTouch ||
-      isCapacitor() ||
-      !isSafari() ||
-      !isFeedbackTextField(event.target) ||
-      isFeedbackTextField(event.relatedTarget)
-    )
-      return
+    if (!iosKeyboard || !isFeedbackTextField(event.target) || isFeedbackTextField(event.relatedTarget)) return
 
     // Finish dispatching the tap before changing layout so the intended control still receives its click.
-    if (safariBlurFrame.current !== null) cancelAnimationFrame(safariBlurFrame.current)
-    safariBlurFrame.current = requestAnimationFrame(() => {
-      safariBlurFrame.current = null
-      if (!isFeedbackTextField(document.activeElement)) setSafariKeyboardDismissed(true)
+    if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
+    blurFrame.current = requestAnimationFrame(() => {
+      blurFrame.current = null
+      if (!isFeedbackTextField(document.activeElement)) setKeyboardDismissed(true)
     })
   }
 
@@ -471,14 +465,14 @@ const Feedback = () => {
   })
 
   return (
-    <Dialog nodeRef={nodeRef} onClose={close} availableHeight={dialogHeight}>
+    <Dialog nodeRef={nodeRef} onClose={close} availableHeight={dialogHeight} alignTop={iosKeyboard}>
       <DialogGlass>
         <form
           ref={formRef}
           onSubmit={submit}
           onMouseDownCapture={focusField}
           onFocusCapture={event => {
-            if (safariKeyboardDismissed && isFeedbackTextField(event.target)) setSafariKeyboardDismissed(false)
+            if (keyboardDismissed && isFeedbackTextField(event.target)) setKeyboardDismissed(false)
             scrollToField(
               dialogHeight !== undefined && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 ? 'smooth'

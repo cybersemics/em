@@ -222,7 +222,7 @@ it('locks the page behind feedback while editing in iOS Capacitor', async () => 
 }, 15000)
 
 // https://github.com/cybersemics/em/pull/6073#pullrequestreview-6153200699
-it.skip('keeps the top of feedback in place when the Safari keyboard closes', async () => {
+it('keeps the top of feedback in place when the Safari keyboard closes', async () => {
   const fullHeight = await page.evaluate(() => window.innerHeight)
   await setVisualViewportHeight(fullHeight - 300, { emulateSafari: true })
   await gesture('rdldr')
