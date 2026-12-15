@@ -1,5 +1,6 @@
 /* eslint-disable import/prefer-default-export */
 import Command from '../@types/Command'
+import State from '../@types/State'
 import Thunk from '../@types/Thunk'
 import { alertActionCreator as alert } from '../actions/alert'
 import { AlertType } from '../constants'
@@ -17,12 +18,12 @@ const MAX_NAMED_BLOCKERS = 3
 const thoughtLabel = (value: string | undefined) => (value ? `"${ellipsize(value)}"` : 'an empty thought')
 
 /**
- * Alerts the thoughts that a command which acts on thoughts cannot be executed on. On a multiselect it names the selected thoughts that block it, e.g. `New Grandchild cannot be executed on 1 of the selected thoughts: "c"`. A command must be executable on every selected thought to execute on a multiselect, and its canExecute judges the selection as a whole, so each selected thought is judged again as if it were the only one selected. A requirement that only the selection as a whole fails, such as needing two or more selected thoughts, is not blocked by any thought in particular and raises no alert. Without a multiselect it names the cursor thought, e.g. `New Grandchild cannot be executed on "a"`. An empty thought has no value to quote, so it is called `an empty thought`, and several empty thoughts are counted after the named ones, e.g. `…3 of the selected thoughts: "a", 2 empty thoughts`. At most three thoughts are named and the rest are counted, e.g. `…5 of the selected thoughts: "a", "b", "c", and 2 other thoughts`, so that a long selection does not overflow the alert. Returns true if it alerted.
+ * Alerts the thoughts that a command which acts on thoughts cannot be executed on. On a multiselect it names the selected thoughts that block it, e.g. `New Grandchild cannot be executed on 1 of the selected thoughts: "c"`. A command must be executable on every selected thought to execute on a multiselect, and its canExecute judges the selection as a whole, so each selected thought is judged again as if it were the only one selected. A requirement that only the selection as a whole fails, such as needing two or more selected thoughts, is not blocked by any thought in particular and raises no alert. Without a multiselect it names the cursor thought, e.g. `New Grandchild cannot be executed on "a"`. The command is judged against the current state unless another is given, such as the state that the first command of a chain would leave behind. An empty thought has no value to quote, so it is called `an empty thought`, and several empty thoughts are counted after the named ones, e.g. `…3 of the selected thoughts: "a", 2 empty thoughts`. At most three thoughts are named and the rest are counted, e.g. `…5 of the selected thoughts: "a", "b", "c", and 2 other thoughts`, so that a long selection does not overflow the alert. Returns true if it alerted.
  */
 export const alertCommandBlockersActionCreator =
-  (command: Command): Thunk<boolean> =>
+  (command: Command, { state: stateToJudge }: { state?: State } = {}): Thunk<boolean> =>
   (dispatch, getState) => {
-    const state = getState()
+    const state = stateToJudge ?? getState()
     if (!command.canExecute || !command.multicursor) return false
 
     if (!hasMulticursor(state)) {
