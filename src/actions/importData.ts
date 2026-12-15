@@ -30,9 +30,28 @@ const hasAttribute = (blocks: Block[]): boolean =>
 const removeComments = (node: Node): void =>
   [...node.childNodes].forEach(child => (child.nodeType === Node.COMMENT_NODE ? child.remove() : removeComments(child)))
 
-/** Returns true if a node is the comment that Chrome on Windows puts at the start or end of the content it copies. */
+/** Returns true if a node is the comment that a Windows clipboard puts at the start or end of the content it copies. */
 const isFragmentMarker = (node: Node, marker: 'StartFragment' | 'EndFragment'): boolean =>
   node.nodeType === Node.COMMENT_NODE && (node as Comment).data === marker
+
+/**
+ * Windows clipboard quirk: Removes everything outside the <!--StartFragment--> and <!--EndFragment--> markers, which
+ * mark where the copy starts and ends in the whole document that a Windows clipboard wraps it in. Parsed into a
+ * template, the document's tags are dropped but the line breaks between them are kept, as text before and after the
+ * markers. They are not part of the copy, and would otherwise be inserted inside the thought (#6289). The markers
+ * themselves are comments, and are removed with the others.
+ *
+ * @example
+ * <html>\r\n<body>\r\n<!--StartFragment-->copied<!--EndFragment-->\r\n</body>\r\n</html>
+ */
+const removeOutsideFragment = (content: DocumentFragment): void => {
+  const nodes = [...content.childNodes]
+  const start = nodes.findIndex(node => isFragmentMarker(node, 'StartFragment'))
+  const end = nodes.findIndex(node => isFragmentMarker(node, 'EndFragment'))
+  if (start !== -1 && end > start) {
+    nodes.forEach((node, i) => (i < start || i > end) && node.remove())
+  }
+}
 
 /** Returns the content of an HTML document or fragment without the document wrappers, metadata, and comments that browsers add to clipboard HTML, such as the <meta charset> that Chrome prepends on macOS and the <html><body><!--StartFragment--> that it wraps around a copy on Windows. The content is what is inserted inside a thought. */
 const htmlContent = (html: string): string => {
@@ -40,19 +59,7 @@ const htmlContent = (html: string): string => {
   const template = document.createElement('template')
   template.innerHTML = html
   template.content.querySelectorAll('meta, title, style').forEach(element => element.remove())
-
-  // Chrome on Windows wraps what it copies in a whole document, and marks where the copy starts and ends with
-  // <!--StartFragment--> and <!--EndFragment-->. The template drops the document's tags but keeps the line breaks
-  // between them, as text before and after the markers. Everything outside the markers is removed here, since those
-  // line breaks are not part of the copy and would otherwise be inserted inside the thought (#6289). The markers
-  // themselves are comments, and are removed with the other comments below.
-  const nodes = [...template.content.childNodes]
-  const start = nodes.findIndex(node => isFragmentMarker(node, 'StartFragment'))
-  const end = nodes.findIndex(node => isFragmentMarker(node, 'EndFragment'))
-  if (start !== -1 && end > start) {
-    nodes.forEach((node, i) => (i < start || i > end) && node.remove())
-  }
-
+  removeOutsideFragment(template.content)
   removeComments(template.content)
   return template.innerHTML
 }
