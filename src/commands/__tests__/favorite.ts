@@ -7,6 +7,7 @@ import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import composeAlert from '../../util/composeAlert'
 import favorite from '../favorite'
 
 beforeEach(initStore)
@@ -51,7 +52,7 @@ describe('favorite', () => {
 
     executeCommand(favorite, { store })
 
-    expect(store.getState().alert?.value).toEqual(['Added empty thought to favorites'])
+    expect(store.getState().alert?.value).toEqual(composeAlert`Added empty thought to favorites`)
   })
 
   // https://github.com/cybersemics/em/issues/5856
@@ -68,7 +69,7 @@ describe('favorite', () => {
 
     executeCommand(favorite, { store })
 
-    expect(store.getState().alert?.value).toEqual(['Removed empty thought from favorites'])
+    expect(store.getState().alert?.value).toEqual(composeAlert`Removed empty thought from favorites`)
   })
 
   it('keeps the thought whole in the alert when adding it to favorites', () => {
@@ -79,11 +80,9 @@ describe('favorite', () => {
 
     executeCommand(favorite, { store })
 
-    expect(store.getState().alert?.value).toEqual([
-      'Added "',
-      { thought: 'a thought far longer than sixteen characters' },
-      '" to favorites',
-    ])
+    expect(store.getState().alert?.value).toEqual(
+      composeAlert`Added "${{ thought: 'a thought far longer than sixteen characters' }}" to favorites`,
+    )
   })
 
   it('keeps the thought whole in the alert when removing it from favorites', () => {
@@ -99,11 +98,9 @@ describe('favorite', () => {
 
     executeCommand(favorite, { store })
 
-    expect(store.getState().alert?.value).toEqual([
-      'Removed "',
-      { thought: 'a thought far longer than sixteen characters' },
-      '" from favorites',
-    ])
+    expect(store.getState().alert?.value).toEqual(
+      composeAlert`Removed "${{ thought: 'a thought far longer than sixteen characters' }}" from favorites`,
+    )
   })
 
   describe('multicursor', () => {

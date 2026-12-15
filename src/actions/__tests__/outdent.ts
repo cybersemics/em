@@ -2,6 +2,7 @@ import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
+import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import importText from '../importText'
@@ -162,11 +163,7 @@ it.each([
     outdent,
   ])(initialState())
 
-  expect(stateNew.alert?.value).toEqual([
-    '"',
-    { thought: 'a parent thought far longer than sixteen characters' },
-    `" is ${restriction} so "`,
-    { thought: 'a child thought far longer than sixteen characters' },
-    '" may not be de-indented.',
-  ])
+  expect(stateNew.alert?.value).toEqual(
+    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is ${restriction} so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be de-indented.`,
+  )
 })

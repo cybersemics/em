@@ -3,6 +3,7 @@ import exportContext from '../../selectors/exportContext'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import newThoughtAtFirstMatch from '../../test-helpers/newThoughtAtFirstMatch'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
+import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import importText from '../importText'
@@ -185,34 +186,22 @@ it.each([
   {
     attribute: '=readonly',
     on: 'thought',
-    message: [
-      '"',
-      { thought: 'a child thought far longer than sixteen characters' },
-      '" is read-only and cannot be moved.',
-    ],
+    message: composeAlert`"${{ thought: 'a child thought far longer than sixteen characters' }}" is read-only and cannot be moved.`,
   },
   {
     attribute: '=immovable',
     on: 'thought',
-    message: ['"', { thought: 'a child thought far longer than sixteen characters' }, '" is immovable.'],
+    message: composeAlert`"${{ thought: 'a child thought far longer than sixteen characters' }}" is immovable.`,
   },
   {
     attribute: '=readonly',
     on: 'parent',
-    message: [
-      'Subthoughts of "',
-      { thought: 'a parent thought far longer than sixteen characters' },
-      '" are read-only and cannot be moved.',
-    ],
+    message: composeAlert`Subthoughts of "${{ thought: 'a parent thought far longer than sixteen characters' }}" are read-only and cannot be moved.`,
   },
   {
     attribute: '=immovable',
     on: 'parent',
-    message: [
-      'Subthoughts of "',
-      { thought: 'a parent thought far longer than sixteen characters' },
-      '" are immovable.',
-    ],
+    message: composeAlert`Subthoughts of "${{ thought: 'a parent thought far longer than sixteen characters' }}" are immovable.`,
   },
 ])('keeps the thought whole in the alert when the $on has $attribute', ({ attribute, on, message }) => {
   const text =

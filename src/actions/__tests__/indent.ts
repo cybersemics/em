@@ -7,6 +7,7 @@ import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
+import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 
@@ -97,13 +98,9 @@ it('names formatted thoughts as visible text in the read-only alert', () => {
 
   const stateNew = reducerFlow(steps)(initialState())
 
-  expect(stateNew.alert?.value).toEqual([
-    '"',
-    { thought: '<b>parent</b>' },
-    '" is read-only so "',
-    { thought: '<i>&lt;b&gt;</i>' },
-    '" may not be indented.',
-  ])
+  expect(stateNew.alert?.value).toEqual(
+    composeAlert`"${{ thought: '<b>parent</b>' }}" is read-only so "${{ thought: '<i>&lt;b&gt;</i>' }}" may not be indented.`,
+  )
 })
 
 it('indent empty thought to the end of a sorted context', () => {
@@ -149,11 +146,7 @@ it.each([
     indent,
   ])(initialState())
 
-  expect(stateNew.alert?.value).toEqual([
-    '"',
-    { thought: 'a parent thought far longer than sixteen characters' },
-    `" is ${restriction} so "`,
-    { thought: 'a child thought far longer than sixteen characters' },
-    '" may not be indented.',
-  ])
+  expect(stateNew.alert?.value).toEqual(
+    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is ${restriction} so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be indented.`,
+  )
 })
