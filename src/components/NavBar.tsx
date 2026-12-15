@@ -87,6 +87,8 @@ const NavBar = ({ position }: { position: string }) => {
                   : undefined,
             }
           : undefined),
+        // While editing on touch, the nav bar is in normal flow at the end of the document, where it belongs below the virtual keyboard. Mobile Safari would pan it up above the keyboard, like the Footer (#6487).
+        visibility: isTouch && editing ? 'hidden' : undefined,
       })}
     >
       {/* {isTouch && <SidebarGutter />} */}
