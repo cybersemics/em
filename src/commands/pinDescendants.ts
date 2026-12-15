@@ -8,9 +8,9 @@ import { deleteAttributeActionCreator as deleteAttribute } from '../actions/dele
 import { setDescendantActionCreator as setDescendant } from '../actions/setDescendant'
 import { toggleAttributeActionCreator as toggleAttribute } from '../actions/toggleAttribute'
 import PinDescendantsIcon from '../components/icons/PinDescendantsIcon'
-import { HOME_PATH } from '../constants'
 import findDescendant from '../selectors/findDescendant'
 import { getAllChildren } from '../selectors/getChildren'
+import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
@@ -40,6 +40,7 @@ const getPinDescendantsState = (state: State, thoughtId: ThoughtId) => {
 const pinDescendantsCommand = {
   id: 'pinDescendants',
   label: 'Pin Descendants' as const,
+  systemMenu: 'View',
   labelInverse: 'Unpin Descendants',
   description: 'Pins open all descendants of the current thought.',
   descriptionInverse: 'Unpins all descendants of the current thought.',
@@ -107,7 +108,7 @@ const pinDescendantsCommand = {
   },
   isActive: state => {
     const { cursor } = state
-    const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
+    const path = cursor ? simplifyPath(state, cursor) : getRootPath(state)
     return !!isPinned(state, findDescendant(state, head(path), '=descendants'))
   },
 } satisfies Command

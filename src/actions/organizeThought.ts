@@ -358,7 +358,7 @@ const organizeThought =
     )
 
     if (needsPull) {
-      dispatch(alert('Loading thoughts...', { clearDelay: null }))
+      dispatch(alert('Loading thoughts...', { clearDelay: null, userCanDismiss: false }))
       await dispatch(pull(thoughtIds, { maxDepth: Infinity }))
       dispatch(alert(null))
     }

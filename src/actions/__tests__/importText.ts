@@ -891,6 +891,26 @@ it('simple ul', () => {
 `)
 })
 
+// Apple Notes puts each nested list beside the <li> it belongs to rather than inside it. The HTML is what Notes on iOS put on the clipboard, with its inline styles removed, and the empty bullet is kept as an empty thought like any other empty <li>.
+// See https://github.com/cybersemics/em/issues/6509.
+it('nest a <ul> that follows an <li> under that <li>', () => {
+  expect(
+    importExport(
+      '<head><meta charset="UTF-8"></head><ul class="ul1"><li class="li1"><span class="s1">aaa</span></li><li class="li1"><span class="s1">bbb</span></li><ul class="ul1"><li class="li1"><span class="s1">ccc</span></li><li class="li1"><span class="s1">ddd</span></li><ul class="ul1"><li class="li1"><span class="s1">eee</span></li><li class="li1"><span class="s1">fff</span></li><ul class="ul1"><li class="li1"><span class="s1"></span></li><li class="li1"><span class="s1">ggg</span></li></ul></ul></ul><li class="li1"><span class="s1">hhh</span></li></ul>',
+    ),
+  ).toBe(`
+- aaa
+- bbb
+  - ccc
+  - ddd
+    - eee
+    - fff
+      - 
+      - ggg
+- hhh
+`)
+})
+
 it('whitespace', () => {
   expect(importExport('  test  ')).toBe(`
 - test
@@ -1113,5 +1133,65 @@ describe('single-line paste into a thought', () => {
     ])(initialState())
 
     expect(getThoughtById(stateNew, contextToThoughtId(stateNew, ['fresh'])!)!.value).toBe('fresh')
+  })
+
+  // https://github.com/cybersemics/em/issues/6055
+  it('does not apply the background color at the caret to pasted text that has its own color', () => {
+    const value = '<font color="#000000" style="background-color: rgb(255, 208, 20);">aaaa bbbb cccc</font>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      // between "bbbb " and "cccc"
+      importTextAtFirstMatch({
+        at: [value],
+        text: '<font color="#ff573d">eee</font>',
+        caretPosition: 10,
+        isEmText: true,
+        isHtml: true,
+      }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe(
+      '<font color="#000000" style="background-color: rgb(255, 208, 20);">aaaa bbbb </font><font color="#ff573d">eee</font><font color="#000000" style="background-color: rgb(255, 208, 20);">cccc</font>',
+    )
+  })
+
+  // https://github.com/cybersemics/em/pull/6283#pullrequestreview-5868347122
+  it('does not apply the color at the caret to uncolored text copied from em', () => {
+    const value = '<font color="#00d26a">aaa bbb ccc</font>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      // between "bbb " and "ccc"
+      importTextAtFirstMatch({ at: [value], text: 'eee', caretPosition: 8, isEmText: true, isHtml: true }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe(
+      '<font color="#00d26a">aaa bbb </font>eee<font color="#00d26a">ccc</font>',
+    )
+  })
+
+  it('does not apply the background color at the caret to uncolored text copied from em', () => {
+    const value = '<span style="background-color: rgb(255, 208, 20);">aaa bbb ccc</span>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      importTextAtFirstMatch({ at: [value], text: 'eee', caretPosition: 8, isEmText: true, isHtml: true }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe(
+      '<span style="background-color: rgb(255, 208, 20);">aaa bbb </span>eee<span style="background-color: rgb(255, 208, 20);">ccc</span>',
+    )
+  })
+
+  it('applies the color at the caret to text pasted from outside em', () => {
+    const value = '<font color="#00d26a">aaa bbb ccc</font>'
+    const stateNew = reducerFlow([
+      newThought({ value }),
+      importTextAtFirstMatch({ at: [value], text: 'eee', caretPosition: 8 }),
+    ])(initialState())
+
+    const [child] = getAllChildren(stateNew, HOME_TOKEN)
+    expect(getThoughtById(stateNew, child)!.value).toBe('<font color="#00d26a">aaa bbb eeeccc</font>')
   })
 })

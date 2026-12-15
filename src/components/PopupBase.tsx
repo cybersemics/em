@@ -22,6 +22,8 @@ export type PopupBaseProps = PropsWithChildren<
     circledCloseButton?: boolean
     /** If true, the popup will take up the full width and height of the screen. */
     fullScreen?: boolean
+    /** The stacking layer for the popup. */
+    layer?: 'popup' | 'gestureMenu'
     /** If defined, will show a small x in the upper right corner. */
     onClose?: () => void
     padding?: string
@@ -41,6 +43,7 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
       children,
       circledCloseButton,
       fullScreen = false,
+      layer = 'popup',
       onClose,
       padding,
       showXOnHover,
@@ -103,7 +106,7 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
         className={css({
           boxSizing: 'border-box',
           textAlign,
-          zIndex: 'popup',
+          zIndex: layer === 'gestureMenu' ? 'gestureMenu' : 'popup',
           // leave space so the circledCloseButton doesn't get cut off from the screen
           maxWidth: circledCloseButton ? 'calc(100% - 2rem)' : '100%',
           maxHeight: '100%',
@@ -119,10 +122,15 @@ const PopupBase = React.forwardRef<HTMLDivElement, PopupBaseProps>(
               opacity: showXOnHover ? 1 : undefined,
             },
           },
-          /** It should be possible to drag elements through a popup without interference. */
-          pointerEvents: { _dragHold: 'none' },
+          /** It should be possible to drag elements through a popup without interference. During the drag too, since the
+           * touch backend finds the drop target under the finger with elementFromPoint, which would otherwise find the
+           * popup (#6281). */
+          pointerEvents: { _dragHold: 'none', _dragInProgress: 'none' },
         })}
         {...swipeProps}
+        // A drag held over a popup at the bottom of the screen drops just above it
+        // (see dropPoint in DragAndDropContext).
+        data-drop-above={anchorFromBottom && !fullScreen ? true : undefined}
         // the hook measures the element whether or not swipe-to-dismiss is enabled, so its ref is always attached
         ref={useCombinedRefs([ref, innerRef, useSwipeToDismissProps.ref])}
         // merge style with useSwipeToDismissProps.style (transform, transition, and touchAction for sticking to user's touch)
