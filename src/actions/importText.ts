@@ -123,7 +123,7 @@ export interface ImportTextPayload {
 
   skipRoot?: boolean
 
-  /** The text was copied from em, as identified by the EM_CLIPBOARD_TYPE clipboard marker. Together with isHtml, it decides how HTML is inserted inside the thought (single line only). Multiline imports are unaffected. HTML copied from em keeps its own colors, so it is not inserted inside the text or background color at the caret, even when it has no color of its own (#6055). HTML copied from anywhere else, such as a web page, is sanitized with sanitizeExternalHtml (#4161). */
+  /** The text was copied from em, as identified by the EM_CLIPBOARD_TYPE clipboard marker. Together with isHtml, it decides how HTML is inserted inside the thought (single line), and whether a multiline import is parsed as external, which drops its colors and other attributes (see htmlToJson). HTML copied from em keeps its own colors, so it is not inserted inside the text or background color at the caret, even when it has no color of its own (#6055). HTML copied from anywhere else, such as a web page, is sanitized with sanitizeExternalHtml (#4161). */
   isEmText?: boolean
 
   /** The text is the clipboard's HTML flavor rather than its plain text. */
@@ -229,7 +229,9 @@ const importText = (
         : null,
     ])(state)
   } else {
-    const json = isRoam ? roamJsonToBlocks(JSON.parse(convertedText) as RoamPage[]) : htmlToJson(convertedText)
+    const json = isRoam
+      ? roamJsonToBlocks(JSON.parse(convertedText) as RoamPage[])
+      : htmlToJson(convertedText, { external: isHtml && !isEmText })
 
     const destIsLeaf = !anyChild(state, head(simplePath))
 

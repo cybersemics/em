@@ -128,6 +128,8 @@ export const importDataActionCreator = ({
       dispatch(
         importFiles({
           path,
+          // HTML pasted from outside em loses its colors and other attributes
+          external: !!cleanedHtml && !isEmText,
           files: [
             {
               lastModified: timestamp(),

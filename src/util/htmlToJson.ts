@@ -58,6 +58,42 @@ const isInline = (node: HimalayaNode): boolean =>
   node.type === 'text' ||
   (node.type === 'element' && !isIgnored(node) && !isBlockContainer(node) && !isStructure(node) && !hasBlocks(node))
 
+/** Returns the formatting tags that a style sets, such as the font-weight that Google Docs writes for bold, as em writes them. */
+const styleToTags = (style: string): string[] => {
+  const declarations = style
+    .toLowerCase()
+    .split(';')
+    .map(declaration => declaration.split(':').map(part => part.trim()))
+  /** Returns the value of a property, or an empty string if it is not set. */
+  const value = (name: string) => declarations.find(([property]) => property === name)?.[1] ?? ''
+  const weight = value('font-weight')
+  const decoration = `${value('text-decoration')} ${value('text-decoration-line')}`
+  return [
+    ...(weight === 'bold' || weight === 'bolder' || +weight >= 500 ? ['b'] : []),
+    ...(/italic|oblique/.test(value('font-style')) ? ['i'] : []),
+    ...(decoration.includes('underline') ? ['u'] : []),
+    ...(decoration.includes('line-through') ? ['strike'] : []),
+  ]
+}
+
+/**
+ * Drops the attributes of HTML pasted from outside em, such as the colors of a web page, which suit that page rather
+ * than em (#2467). A <span> or <font> is replaced by the formatting tags its style sets, such as <b> for a bold
+ * font-weight, or by its content if it sets none. Other formatting tags are written without their attributes anyway
+ * (see formattingNodeToHtml). The attributes that structure is read from, such as ChatGPT's classes and WorkFlowy's
+ * notes, are read before anything is written, so they are unaffected.
+ */
+const dropExternalAttributes = (nodes: HimalayaNode[]): HimalayaNode[] =>
+  nodes.flatMap((node): HimalayaNode[] => {
+    if (node.type !== 'element') return [node]
+    const children = dropExternalAttributes(node.children)
+    if (!isFormattingTag(node) || !['span', 'font'].includes(node.tagName)) return [{ ...node, children }]
+    return styleToTags(getAttribute('style', node) ?? '').reduceRight<HimalayaNode[]>(
+      (content, tagName) => [{ type: 'element', tagName, attributes: [], children: content } as Element],
+      children,
+    )
+  })
+
 /** Returns the text of a node and its descendants. */
 const textContent = (node: HimalayaNode): string =>
   node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
@@ -392,9 +428,15 @@ const removeStrayFirstLi = (nodes: HimalayaNode[], html: string): HimalayaNode[]
     return { ...node, children: hasStrayFirstLi ? children.slice(1) : children }
   })
 
-/** Parses input HTML and saves in JSON array using Himalaya. */
-const htmlToJson = (html: string) => {
-  const nodes = removeEmptyNodesAndComments(parse(html, { ...parseDefaults, includePositions: true }))
+/**
+ * Parses input HTML and saves in JSON array using Himalaya.
+ *
+ * @param html The HTML to parse.
+ * @param options.external The HTML was pasted from outside em, so its colors and other attributes are dropped, and the formatting its styles set is kept as formatting tags. HTML that em wrote itself keeps them.
+ */
+const htmlToJson = (html: string, { external = false }: { external?: boolean } = {}) => {
+  const parsed = parse(html, { ...parseDefaults, includePositions: true })
+  const nodes = removeEmptyNodesAndComments(external ? dropExternalAttributes(parsed) : parsed)
   const blocks = himalayaToBlock(removeStrayFirstLi(nodes, html))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
