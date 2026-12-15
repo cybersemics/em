@@ -41,7 +41,6 @@ import getChildren from './selectors/getChildren'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
-import isAllSelected from './selectors/isAllSelected'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
@@ -357,6 +356,11 @@ export const chainCommand = (command1: Command, command2: Command): Command => {
     ...command2,
     gesture: chainedGesture,
     label: `${command1.label} + ${command2.label}`,
+    // Evaluate the second command against the state it will run in, so that a chain that can never do anything is shown disabled in the gesture menu (#5874).
+    // The first command runs first unless it is already active (see handleGestureEnd).
+    canExecute: state =>
+      !command2.canExecute ||
+      command2.canExecute(command1.chainedState && !command1.isActive?.(state) ? command1.chainedState(state) : state),
   }
   return chainedCommand
 }
@@ -771,13 +775,9 @@ export const executeCommandWithMulticursor = (
 export const handleGestureSegment = ({ sequence }: { gesture: Direction | null; sequence: Gesture }) => {
   const state = store.getState()
 
-  // Over the Mobile Command Universe the only gesture is a dry run of the pinned command, traced over its tooltip.
-  const isDryRun = state.showMobileCommandUniverse && state.showPinnedCommandTooltip
-  if (
-    state.showModal ||
-    state.longPress === LongPressState.DragInProgress ||
-    (state.showMobileCommandUniverse && !isDryRun)
-  )
+  // Over the Command Universe the only gesture is a dry run of the pinned command, traced over its tooltip.
+  const isDryRun = state.showCommandUniverse && state.showPinnedCommandTooltip
+  if (state.showModal || state.longPress === LongPressState.DragInProgress || (state.showCommandUniverse && !isDryRun))
     return
 
   // Stop gesture segment haptics when there are no more possible commands that can be completed from the current sequence.
@@ -836,7 +836,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     sequence === DOWNLOAD_DEBUG_LOG_GESTURE &&
     debugLog.isEnabled() &&
     !state.showModal &&
-    !state.showMobileCommandUniverse &&
+    !state.showCommandUniverse &&
     state.longPress !== LongPressState.DragInProgress
   ) {
     handleGestureCancel()
@@ -854,17 +854,15 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
   // If sequence starts with a chainable command gesture and has additional swipes, use the chained command with the longest matching gesture.
   // Otherwise use the normal command lookup.
   let command: Command | null = null
+  let secondCommand: Command | undefined
 
-  // mobile command universe
+  // command universe
   if (sequence?.toString().endsWith(openMobileCommandUniverseGesture)) {
     command = openMobileCommandUniverseCommand
   }
   // normal command
   else {
-    command =
-      !state.showDesktopCommandUniverse || !commandGestureIndex[sequence as string]?.hideFromHelp
-        ? commandGestureIndex[sequence as string]
-        : null
+    command = commandGestureIndex[sequence as string]
   }
 
   // The chainable command that is in progress (only if there is at least one additional swipe). Otherwise null.
@@ -883,9 +881,14 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     const chainedGesture1 = gestureString(chainableCommandInProgressExclusive)
     const chainedGestureCollapsed = sequence!.toString().slice(chainedGesture1.length - 1)
     const chainedGesture = sequence!.toString().slice(chainedGesture1.length)
-    const commandMatch = commandGestureIndex[chainedGestureCollapsed] ?? commandGestureIndex[chainedGesture]
-    // only chain a command that the first command allows to follow it, as the gesture menu does
-    if (commandMatch && chainableCommandInProgressExclusive.isChainable?.(commandMatch)) {
+    // Only chain a command that the first command allows to follow it, as the gesture menu does.
+    // When the swipes can be read both ways, the uncollapsed match takes precedence, e.g. ldrdr is Select All + Uncategorize (ldr + dr), not Select All + New Subthought (ldr + rdr with the shared swipe collapsed) (#6350).
+    // Fall back to the collapsed match when the uncollapsed one cannot be chained, e.g. Select All + New Thought (ldr + rd).
+    const commandMatch = [commandGestureIndex[chainedGesture], commandGestureIndex[chainedGestureCollapsed]].find(
+      match => match && chainableCommandInProgressExclusive.isChainable?.(match),
+    )
+    if (commandMatch) {
+      secondCommand = commandMatch
       command = chainCommand(chainableCommandInProgressExclusive, commandMatch)
     }
   }
@@ -908,7 +911,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
 
   // Over the Mobile Command Universe a trace over the pinned command's tooltip is a dry run: nothing executes and no
   // rep is earned, but tracing the pinned command's own gesture plays the ring's burst.
-  if (state.showMobileCommandUniverse && state.showPinnedCommandTooltip) {
+  if (state.showCommandUniverse && state.showPinnedCommandTooltip) {
     if (isPinnedGesture) commandEmitter.trigger('pinnedGestureDryRun')
     return
   }
@@ -922,34 +925,34 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
 
   // execute command
   // do not execute when modal is displayed or a drag is in progress
-  if (
-    command &&
-    !state.showModal &&
-    !state.showMobileCommandUniverse &&
-    state.longPress !== LongPressState.DragInProgress
-  ) {
+  if (command && !state.showModal && !state.showCommandUniverse && state.longPress !== LongPressState.DragInProgress) {
     commandEmitter.trigger('command', command)
-    if (chainableCommandInProgressExclusive) {
-      const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
-      store.dispatch(
-        commandTransaction(commandMetadata, dispatch => {
-          const scopedStore = { ...store, dispatch }
-          if (!isAllSelected(state)) {
-            executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+    if (chainableCommandInProgressExclusive && secondCommand) {
+      // Run neither command when the chain cannot run, so that Select All does not leave an empty step in the undo history.
+      if (!command.canExecute || command.canExecute(state)) {
+        const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
+        store.dispatch(
+          commandTransaction(commandMetadata, dispatch => {
+            const scopedStore = { ...store, dispatch }
+            // Running a command that is already active would toggle it off, e.g. Select All would deselect all on touch.
+            if (!chainableCommandInProgressExclusive.isActive?.(state)) {
+              executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+                event: e,
+                type: 'gesture',
+                store: scopedStore,
+              })
+            }
+            // The combined predicate previews the chain. Execution and Repeat use the second command's own predicate.
+            executeCommandWithMulticursor(secondCommand, {
               event: e,
               type: 'gesture',
               store: scopedStore,
             })
-          }
-          executeCommandWithMulticursor(command, {
-            event: e,
-            type: 'gesture',
-            store: scopedStore,
-          })
-          if (chainableCommandInProgressExclusive.id === 'selectAll') dispatch(clearMulticursors())
-        }),
-      )
-      recordLastCommand(command, commandMetadata, store.getState())
+            chainableCommandInProgressExclusive.afterChain?.(dispatch)
+          }),
+        )
+        recordLastCommand(secondCommand, commandMetadata, store.getState())
+      }
     } else {
       executeCommandWithMulticursor(command, { event: e, type: 'gesture', store })
     }
@@ -973,15 +976,13 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
       }
 
       // Do not clear the label shown above, nor the alert that the command raised in its place
+      // Clear only a gesture label left by a previous gesture. Any other alert stays up until it times out or is
+      // dismissed. (#6516)
       if (
         !showLabel &&
-        // Clear alert if gesture is cancelled (no command)
-        (!command ||
-          // Clear alert if back/forward
-          command?.id === 'cursorForward' ||
-          command?.id === 'cursorBack' ||
-          // In experience mode, clear any existing gesture hint
-          (experienceMode && alertType === AlertType.GestureHint))
+        alertType === AlertType.GestureHint &&
+        // gesture cancelled (no command), back/forward, or any command in experience mode
+        (!command || command.id === 'cursorForward' || command.id === 'cursorBack' || experienceMode)
       ) {
         dispatch(alert(null))
       }
@@ -1072,14 +1073,11 @@ export const keyDown = (e: KeyboardEvent) => {
     return
   }
 
-  // disable if desktop command universe is displayed
-  if (state.showDesktopCommandUniverse) return
-
   const command = commandByKeyDown(e)
   keyCommandIdStore.update({ id: command?.id ?? null })
 
   // disable if modal is shown, except for navigation commands
-  if (!command || state.showMobileCommandUniverse || (state.showModal && !command.allowExecuteFromModal)) return
+  if (!command || state.showCommandUniverse || (state.showModal && !command.allowExecuteFromModal)) return
 
   // A space typed in a note is text. Space-to-indent applies only when the caret is in the thought itself, so reject it
   // here rather than in indent's exec: executeCommandWithMulticursor sets the cursor on each selected thought before

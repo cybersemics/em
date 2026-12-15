@@ -4,8 +4,7 @@ import { css } from '../../../styled-system/css'
 import TipId from '../../@types/TipId'
 import { dismissTipActionCreator as dismissTip } from '../../actions/dismissTip'
 import { isTouch } from '../../browser'
-import fastClick from '../../util/fastClick'
-import CloseIcon from '../icons/CloseIcon'
+import NotificationClearButton from './NotificationClearButton'
 import NotificationSurface from './NotificationSurface'
 
 /** A tip notification with its own visibility rules, message, and Clear control. */
@@ -21,14 +20,16 @@ const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
 
   const isTipActive = tip === tipId
 
-  return isTipActive ? (
+  // The surface is rendered whether or not this tip is active, so that it fades out however the tip is dismissed,
+  // including from elsewhere, such as when a popup opens.
+  return (
     <NotificationSurface
       ref={surfaceRef}
       key={tipId}
       anchor={{ base: 'bottom-full', lg: 'bottom-right' }}
       glow='rainbow'
       glowClassName={css({ backgroundImage: 'url(/img/tip/tip-glow-alpha.webp)' })}
-      isVisible={!isHidden}
+      isVisible={isTipActive && !isHidden}
       swipeToDismiss
       onDismiss={() => dispatch(dismissTip())}
     >
@@ -62,28 +63,9 @@ const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
         {children}
       </div>
 
-      <div
-        className={css({
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.4rem',
-          cursor: 'pointer',
-          color: 'fg',
-          mixBlendMode: 'overlay',
-          opacity: 0.6,
-          textShadow: '0 0 8px {colors.fgOverlay20}',
-          WebkitTapHighlightColor: 'transparent',
-          transition: 'opacity {durations.fast} ease',
-          _hover: { opacity: 0.8 },
-          _active: { opacity: 0.4 },
-        })}
-        {...fastClick(() => surfaceRef.current?.dismiss())}
-      >
-        <CloseIcon size={12} />
-        <span className={css({ fontSize: '0.75rem' })}>Clear</span>
-      </div>
+      <NotificationClearButton onClick={() => surfaceRef.current?.dismiss()} />
     </NotificationSurface>
-  ) : null
+  )
 }
 
 Tip.displayName = 'Tip'

@@ -25,7 +25,7 @@ interface PushBatch {
    */
   remote?: boolean
   thoughtIndexUpdates: Index<Thought | null>
-  /** For treecrdt: per-moved-thought placement. Key = moved thought id, value = id of sibling after which to place (null = first). */
+  /** For treecrdt: placement per new or moved thought. Key = thought id, value = id of sibling after which to place (null = first). */
   movePlacements?: Index<ThoughtId | null>
 }
 

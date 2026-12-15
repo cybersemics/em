@@ -26,6 +26,7 @@ import head from '../../util/head'
 import CircleButton from '../dialog/CircleButton'
 import Dialog from '../dialog/Dialog'
 import DialogContent from '../dialog/DialogContent'
+import DialogGlass from '../dialog/DialogGlass'
 import DeleteIcon from '../icons/DeleteIcon'
 
 /** Identifies controls that open a text keyboard in the feedback form. */
@@ -471,262 +472,264 @@ const Feedback = () => {
 
   return (
     <Dialog nodeRef={nodeRef} onClose={close} availableHeight={dialogHeight}>
-      <form
-        ref={formRef}
-        onSubmit={submit}
-        onMouseDownCapture={focusField}
-        onFocusCapture={event => {
-          if (safariKeyboardDismissed && isFeedbackTextField(event.target)) setSafariKeyboardDismissed(false)
-          scrollToField(
-            dialogHeight !== undefined && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-              ? 'smooth'
-              : 'instant',
-          )
-        }}
-        onBlurCapture={handleFieldBlur}
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='feedback-title'
-        aria-busy={isSubmitting}
-        data-lock-feedback-scroll={isIOS || undefined}
-        className={css({
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          maxHeight: 'var(--dialog-max-height, 80dvh)',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        })}
-      >
-        <div
-          className={css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem' })}
+      <DialogGlass>
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          onMouseDownCapture={focusField}
+          onFocusCapture={event => {
+            if (safariKeyboardDismissed && isFeedbackTextField(event.target)) setSafariKeyboardDismissed(false)
+            scrollToField(
+              dialogHeight !== undefined && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 'smooth'
+                : 'instant',
+            )
+          }}
+          onBlurCapture={handleFieldBlur}
+          role='dialog'
+          aria-modal='true'
+          aria-labelledby='feedback-title'
+          aria-busy={isSubmitting}
+          data-lock-feedback-scroll={isIOS || undefined}
+          className={css({
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            maxHeight: 'var(--dialog-max-height, 80dvh)',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
+          })}
         >
-          <h2
-            id='feedback-title'
-            className={css({ margin: 0, fontSize: '1.25rem', fontWeight: 400, borderBottom: 'none' })}
-          >
-            Send Feedback
-          </h2>
-          <CircleButton ariaLabel='Close feedback' onClick={close} disabled={isSubmitting}>
-            ✕
-          </CircleButton>
-        </div>
-        <DialogContent scrollRef={scrollRef}>
-          <p className={css({ fontSize: '1rem', color: 'dim', marginTop: 0 })}>
-            Send us a bug report, feature request, or other feedback.
-          </p>
-          <fieldset
-            disabled={isSubmitting}
-            className={css({
-              border: 'none',
-              padding: 0,
-              margin: 0,
-              minWidth: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-              fontSize: '1rem',
-            })}
-          >
-            <label>
-              Name (optional)
-              <input
-                ref={nameRef}
-                className={inputClass}
-                autoComplete='name'
-                maxLength={200}
-                value={name}
-                onChange={event => changeIdentity('feedbackName', event.target.value)}
-              />
-            </label>
-            <label>
-              Email (optional)
-              <input
-                ref={emailRef}
-                className={inputClass}
-                type='email'
-                autoComplete='email'
-                maxLength={254}
-                value={email}
-                onChange={event => changeIdentity('feedbackEmail', event.target.value)}
-              />
-            </label>
-            <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
-              Name and email are remembered on this device. Clear either field to forget it.
-            </p>
-            <div ref={messageGroupRef}>
-              <label htmlFor='feedback-message'>Message</label>
-              {messageMissing && (
-                <p
-                  id='feedback-message-error'
-                  role='alert'
-                  className={css({ color: 'error', margin: '0.25em 0 0.5em' })}
-                >
-                  Please enter a message.
-                </p>
-              )}
-              <textarea
-                id='feedback-message'
-                ref={messageRef}
-                className={inputClass}
-                required
-                aria-invalid={messageMissing || undefined}
-                aria-describedby={messageMissing ? 'feedback-message-error' : undefined}
-                rows={4}
-                maxLength={feedbackConfig.maxMessageLength}
-                value={message}
-                onInvalid={event => {
-                  event.preventDefault()
-                  showMessageError()
-                }}
-                onChange={event => {
-                  const value = event.target.value
-                  setMessage(value)
-                  if (messageMissing && value.trim()) setMessageMissing(false)
-                }}
-              />
-            </div>
-            <div>
-              Attachments (optional)
-              <div className={css({ marginTop: '0.5em' })}>
-                <button
-                  type='button'
-                  className={anchorButtonRecipe({ actionButton: true, thin: true })}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Add attachment
-                </button>
-              </div>
-              <input
-                ref={fileInputRef}
-                type='file'
-                hidden
-                tabIndex={-1}
-                multiple
-                aria-label='Add attachments'
-                accept={Object.keys(feedbackConfig.fileTypes)
-                  .map(extension => `.${extension}`)
-                  .join(',')}
-                onChange={event => {
-                  addFiles(Array.from(event.target.files ?? []))
-                  event.target.value = ''
-                }}
-              />
-            </div>
-            <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
-              Images, text/logs, JSON, or PDF. Up to 5 files, 10 MB each, 25 MB total.
-            </p>
-            {files.length > 0 && (
-              <ul className={css({ margin: 0, paddingLeft: '1em' })}>
-                {files.map((file, index) => (
-                  <li key={index} className={css({ display: 'flex', alignItems: 'center', gap: '0.5em' })}>
-                    <span className={css({ overflowWrap: 'anywhere', minWidth: 0 })}>{file.name}</span>
-                    <CircleButton
-                      ariaLabel={`Remove ${file.name}`}
-                      disabled={isSubmitting}
-                      onClick={() => setFiles(files.filter((_, i) => i !== index))}
-                    >
-                      <DeleteIcon />
-                    </CircleButton>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <label className={css({ opacity: !hasSelection || isSubmitting ? 0.5 : 1 })}>
-              <input
-                type='checkbox'
-                checked={includeThoughts}
-                disabled={!hasSelection || isSubmitting}
-                onChange={event => setIncludeThoughts(event.target.checked)}
-              />{' '}
-              Include my current selected thought context
-            </label>
-            {includeThoughts && (
-              <div>
-                <p>
-                  Includes selected thoughts and all descendants, including notes, hidden attributes, and archived
-                  thoughts.
-                </p>
-                {thoughts === null ? (
-                  <p role='status'>Preparing selected thoughts…</p>
-                ) : (
-                  <pre aria-label='Selected thoughts preview' className={previewClass}>
-                    {thoughts}
-                  </pre>
-                )}
-              </div>
-            )}
-            <label>
-              <input
-                type='checkbox'
-                checked={!!resolution}
-                onChange={event => {
-                  const { innerWidth, innerHeight } = viewportStore.getState()
-                  setResolution(
-                    event.target.checked
-                      ? { width: innerWidth, height: innerHeight, pixelRatio: window.devicePixelRatio }
-                      : undefined,
-                  )
-                }}
-              />{' '}
-              Include my display resolution
-            </label>
-            {resolution && (
-              <pre aria-label='Display resolution preview' className={previewClass}>
-                {`${resolution.width} × ${resolution.height} CSS pixels\nDevice pixel ratio: ${resolution.pixelRatio}`}
-              </pre>
-            )}
-            <label>
-              <input type='checkbox' checked={log !== null} onChange={toggleLog} /> Include my debug log
-            </label>
-            {log !== null && (
-              <div>
-                <p>
-                  The log may contain thought text and device details. Review it before sending. The full thoughtspace
-                  dump and page URL header are omitted.
-                </p>
-                <pre aria-label='Debug log preview' className={previewClass}>
-                  {log}
-                </pre>
-              </div>
-            )}
-            <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
-              Feedback is shared privately with the <strong>em</strong> team and includes the app version, build,
-              browser, and platform.
-            </p>
-          </fieldset>
-          {error && (
-            <p role='alert' className={css({ color: 'error' })}>
-              {error}
-            </p>
-          )}
           <div
-            className={css({
-              display: 'flex',
-              gap: '0.5em',
-              justifyContent: 'center',
-              paddingBlock: '1rem',
-              fontSize: '1rem',
-            })}
+            className={css({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem' })}
           >
-            <button
-              type='button'
-              className={anchorButtonRecipe({ actionButton: true, thin: true })}
-              disabled={isSubmitting}
-              onClick={close}
+            <h2
+              id='feedback-title'
+              className={css({ margin: 0, fontSize: '1.25rem', fontWeight: 400, borderBottom: 'none' })}
             >
-              Cancel
-            </button>
-            <button
-              type='submit'
-              className={anchorButtonRecipe({ actionButton: true, thin: true })}
-              disabled={isSubmitting || (includeThoughts && thoughts === null)}
-            >
-              {isSubmitting ? 'Sending…' : 'Send'}
-            </button>
+              Send Feedback
+            </h2>
+            <CircleButton ariaLabel='Close feedback' onClick={close} disabled={isSubmitting}>
+              ✕
+            </CircleButton>
           </div>
-        </DialogContent>
-      </form>
+          <DialogContent scrollRef={scrollRef}>
+            <p className={css({ fontSize: '1rem', color: 'dim', marginTop: 0 })}>
+              Send us a bug report, feature request, or other feedback.
+            </p>
+            <fieldset
+              disabled={isSubmitting}
+              className={css({
+                border: 'none',
+                padding: 0,
+                margin: 0,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '1rem',
+                fontSize: '1rem',
+              })}
+            >
+              <label>
+                Name (optional)
+                <input
+                  ref={nameRef}
+                  className={inputClass}
+                  autoComplete='name'
+                  maxLength={200}
+                  value={name}
+                  onChange={event => changeIdentity('feedbackName', event.target.value)}
+                />
+              </label>
+              <label>
+                Email (optional)
+                <input
+                  ref={emailRef}
+                  className={inputClass}
+                  type='email'
+                  autoComplete='email'
+                  maxLength={254}
+                  value={email}
+                  onChange={event => changeIdentity('feedbackEmail', event.target.value)}
+                />
+              </label>
+              <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
+                Name and email are remembered on this device. Clear either field to forget it.
+              </p>
+              <div ref={messageGroupRef}>
+                <label htmlFor='feedback-message'>Message</label>
+                {messageMissing && (
+                  <p
+                    id='feedback-message-error'
+                    role='alert'
+                    className={css({ color: 'error', margin: '0.25em 0 0.5em' })}
+                  >
+                    Please enter a message.
+                  </p>
+                )}
+                <textarea
+                  id='feedback-message'
+                  ref={messageRef}
+                  className={inputClass}
+                  required
+                  aria-invalid={messageMissing || undefined}
+                  aria-describedby={messageMissing ? 'feedback-message-error' : undefined}
+                  rows={4}
+                  maxLength={feedbackConfig.maxMessageLength}
+                  value={message}
+                  onInvalid={event => {
+                    event.preventDefault()
+                    showMessageError()
+                  }}
+                  onChange={event => {
+                    const value = event.target.value
+                    setMessage(value)
+                    if (messageMissing && value.trim()) setMessageMissing(false)
+                  }}
+                />
+              </div>
+              <div>
+                Attachments (optional)
+                <div className={css({ marginTop: '0.5em' })}>
+                  <button
+                    type='button'
+                    className={anchorButtonRecipe({ actionButton: true, thin: true })}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Add attachment
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type='file'
+                  hidden
+                  tabIndex={-1}
+                  multiple
+                  aria-label='Add attachments'
+                  accept={Object.keys(feedbackConfig.fileTypes)
+                    .map(extension => `.${extension}`)
+                    .join(',')}
+                  onChange={event => {
+                    addFiles(Array.from(event.target.files ?? []))
+                    event.target.value = ''
+                  }}
+                />
+              </div>
+              <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
+                Images, text/logs, JSON, or PDF. Up to 5 files, 10 MB each, 25 MB total.
+              </p>
+              {files.length > 0 && (
+                <ul className={css({ margin: 0, paddingLeft: '1em' })}>
+                  {files.map((file, index) => (
+                    <li key={index} className={css({ display: 'flex', alignItems: 'center', gap: '0.5em' })}>
+                      <span className={css({ overflowWrap: 'anywhere', minWidth: 0 })}>{file.name}</span>
+                      <CircleButton
+                        ariaLabel={`Remove ${file.name}`}
+                        disabled={isSubmitting}
+                        onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                      >
+                        <DeleteIcon />
+                      </CircleButton>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label className={css({ opacity: !hasSelection || isSubmitting ? 0.5 : 1 })}>
+                <input
+                  type='checkbox'
+                  checked={includeThoughts}
+                  disabled={!hasSelection || isSubmitting}
+                  onChange={event => setIncludeThoughts(event.target.checked)}
+                />{' '}
+                Include my current selected thought context
+              </label>
+              {includeThoughts && (
+                <div>
+                  <p>
+                    Includes selected thoughts and all descendants, including notes, hidden attributes, and archived
+                    thoughts.
+                  </p>
+                  {thoughts === null ? (
+                    <p role='status'>Preparing selected thoughts…</p>
+                  ) : (
+                    <pre aria-label='Selected thoughts preview' className={previewClass}>
+                      {thoughts}
+                    </pre>
+                  )}
+                </div>
+              )}
+              <label>
+                <input
+                  type='checkbox'
+                  checked={!!resolution}
+                  onChange={event => {
+                    const { innerWidth, innerHeight } = viewportStore.getState()
+                    setResolution(
+                      event.target.checked
+                        ? { width: innerWidth, height: innerHeight, pixelRatio: window.devicePixelRatio }
+                        : undefined,
+                    )
+                  }}
+                />{' '}
+                Include my display resolution
+              </label>
+              {resolution && (
+                <pre aria-label='Display resolution preview' className={previewClass}>
+                  {`${resolution.width} × ${resolution.height} CSS pixels\nDevice pixel ratio: ${resolution.pixelRatio}`}
+                </pre>
+              )}
+              <label>
+                <input type='checkbox' checked={log !== null} onChange={toggleLog} /> Include my debug log
+              </label>
+              {log !== null && (
+                <div>
+                  <p>
+                    The log may contain thought text and device details. Review it before sending. The full thoughtspace
+                    dump and page URL header are omitted.
+                  </p>
+                  <pre aria-label='Debug log preview' className={previewClass}>
+                    {log}
+                  </pre>
+                </div>
+              )}
+              <p className={css({ margin: 0, color: 'dim', fontSize: '0.85rem' })}>
+                Feedback is shared privately with the <strong>em</strong> team and includes the app version, build,
+                browser, and platform.
+              </p>
+            </fieldset>
+            {error && (
+              <p role='alert' className={css({ color: 'error' })}>
+                {error}
+              </p>
+            )}
+            <div
+              className={css({
+                display: 'flex',
+                gap: '0.5em',
+                justifyContent: 'center',
+                paddingBlock: '1rem',
+                fontSize: '1rem',
+              })}
+            >
+              <button
+                type='button'
+                className={anchorButtonRecipe({ actionButton: true, thin: true })}
+                disabled={isSubmitting}
+                onClick={close}
+              >
+                Cancel
+              </button>
+              <button
+                type='submit'
+                className={anchorButtonRecipe({ actionButton: true, thin: true })}
+                disabled={isSubmitting || (includeThoughts && thoughts === null)}
+              >
+                {isSubmitting ? 'Sending…' : 'Send'}
+              </button>
+            </div>
+          </DialogContent>
+        </form>
+      </DialogGlass>
     </Dialog>
   )
 }

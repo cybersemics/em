@@ -30,6 +30,9 @@ const getAntialiasingCSS = (preserveFilters: boolean) => `
         transition: none !important;
         -webkit-animation: none !important;
         -webkit-transition: none !important;
+
+        /* Hide the text caret, which blinks on a timer and would otherwise appear in some screenshots and not others */
+        caret-color: transparent !important;
         
     
       }
