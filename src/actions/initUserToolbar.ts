@@ -5,14 +5,6 @@ import { deleteThoughtActionCreator as deleteThought } from '../actions/deleteTh
 import { importTextActionCreator as importText } from '../actions/importText'
 import { EM_TOKEN, TOOLBAR_DEFAULT_COMMANDS } from '../constants'
 import findDescendant from '../selectors/findDescendant'
-import textToBlocks from '../util/textToBlocks'
-
-/** The default toolbar, as an outline imported into the em context. */
-const toolbarText = `
-          - Settings
-            - Toolbar
-${TOOLBAR_DEFAULT_COMMANDS.map(commandId => '              - ' + commandId).join('\n')}
-        `
 
 /** Action-creator to initialize the user toolbar at /EM/Settings/Toolbar on demand. Does nothing if user toolbar has already been created. */
 export const initUserToolbarActionCreator =
@@ -33,8 +25,11 @@ export const initUserToolbarActionCreator =
       force || !userToolbarThoughtId
         ? importText({
             path: [EM_TOKEN],
-            text: toolbarText,
-            blocks: textToBlocks(toolbarText),
+            text: `
+          - Settings
+            - Toolbar
+${TOOLBAR_DEFAULT_COMMANDS.map(commandId => '              - ' + commandId).join('\n')}
+        `,
             preventSetCursor: true,
           })
         : null,
