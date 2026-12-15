@@ -98,13 +98,13 @@ interface Command {
   /** Do not show the alert after the command is executed in training mode. */
   hideAlert?: boolean
 
-  /** Hide the command in the DesktopCommandUniverse. */
+  /** Hide the command from the Command Universe's search and Recently used results on desktop. */
   hideFromDesktopCommandUniverse?: boolean
 
   /** Hide the command in the mobile GestureMenu. */
   hideFromGestureMenu?: boolean
 
-  /** Hide the command in the Help modal and DesktopCommandUniverse. */
+  /** Hide the command in the Help modal and the Command Universe on desktop. */
   hideFromHelp?: boolean
 
   /** A function that returns true if the command should be highlighted in the Toolbar. */
@@ -148,6 +148,9 @@ interface Command {
 
   /** The top level menu of the desktop app's system menu bar that lists the command, with its keyboard shortcut as the accelerator. A command without one is not in the system menu. See desktop/menu.json, which is generated from it with `yarn tauri:menu`. */
   systemMenu?: SystemMenu
+
+  /** The native Edit item that the command's item takes the place of, at the top of the Edit menu. While a text field has the focus, choosing the item performs the text field's own undo or redo, as the native item would, since a text field keeps its own undo history. */
+  systemMenuRole?: 'undo' | 'redo'
 
   /** When true, hides the title for this command when shown in panels. */
   hideTitleInPanels?: boolean
