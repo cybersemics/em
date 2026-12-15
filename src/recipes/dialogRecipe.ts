@@ -233,7 +233,7 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       pointerEvents: 'none',
       lg: { display: 'none' },
     },
-    /** The glass sheet itself — rounded translucent panel that hosts the dialog content and decorative layers. Lays out its in-flow content as a flex column so the scrollable region (`content`) can shrink to fill whatever space the header and search row leave, rather than overflowing this 80dvh budget and being clipped by `overflow: hidden`. Decorative layers are absolutely positioned and so sit outside this flex flow. */
+    /** The glass sheet itself — rounded translucent panel that hosts the dialog content and decorative layers. Lays out its in-flow content as a flex column so the scrollable region (`content`) can shrink to fill whatever space the header and search row leave, rather than overflowing the available height budget and being clipped by `overflow: hidden`. Defaults to 80dvh unless the caller supplies a keyboard-constrained maximum. Decorative layers are absolutely positioned and so sit outside this flex flow. */
     glassSheet: {
       color: 'fg',
       fontFamily: 'radioCanada',
@@ -245,9 +245,9 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       overflow: 'hidden',
       clipPath: 'inset(0 round 32px)',
       position: 'relative',
-      maxHeight: '80dvh',
+      maxHeight: 'var(--dialog-max-height, 80dvh)',
       // 560px at the default font size, growing with it like the list inside (see CommandUniverse).
-      lg: { maxHeight: '35rem' },
+      lg: { maxHeight: 'var(--dialog-max-height, 35rem)' },
       display: 'flex',
       flexDirection: 'column',
     },

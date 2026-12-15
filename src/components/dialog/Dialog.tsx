@@ -1,13 +1,19 @@
 import { MotionValue, motion } from 'motion/react'
-import React, { PropsWithChildren, useCallback, useEffect, useRef } from 'react'
+import React, { CSSProperties, PropsWithChildren, useCallback, useEffect, useRef } from 'react'
+import { css, cx } from '../../../styled-system/css'
 import { dialogRecipe } from '../../../styled-system/recipes'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useOnClickOutside from '../../hooks/useOnClickOutside'
+import usePositionFixed from '../../hooks/usePositionFixed'
 
 interface DialogProps {
-  animation: { opacity: MotionValue<number>; scale: MotionValue<number> }
+  animation?: { opacity: MotionValue<number>; scale: MotionValue<number> }
   onClose: () => void
   nodeRef: React.RefObject<HTMLDivElement | null>
+  /** The unobscured viewport height when an overlay keyboard is visible. */
+  availableHeight?: number
+  /** Keep the dialog anchored as the keyboard closes. */
+  alignTop?: boolean
   /**
    * Painted in the overlay just before the scaling wrapper, over the app and its scrim and under the glass. A
    * backdrop-filter must live here rather than in children: inside the wrapper Chrome cannot see the app behind it.
@@ -18,10 +24,23 @@ interface DialogProps {
 /**
  * Full-screen overlay and scaling wrapper for a liminal glass dialog. Callers compose its parts as children: the glass sheet (DialogGlass) and anything that sits outside it, such as a footer. All styling lives in dialogRecipe.
  */
-const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({ children, onClose, nodeRef, animation, backdrop }) => {
+const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
+  children,
+  onClose,
+  nodeRef,
+  animation,
+  backdrop,
+  availableHeight,
+  alignTop,
+}) => {
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const dialog = dialogRecipe()
   const isDesktop = useBreakpoint('lg')
+  const positionFixed = usePositionFixed({
+    keyboardOpen: availableHeight !== undefined,
+    safeArea: false,
+    scrollThrottle: 100,
+  })
 
   // Close the dialog when the user clicks or taps outside of it. A press on a surface layered above the dialog, marked
   // data-above-dialog, is not outside it: the dialog is still what the user is working in.
@@ -62,14 +81,40 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({ children, onClose, n
 
   return (
     <>
-      <motion.div ref={nodeRef} className={dialog.overlay} style={{ opacity: isDesktop ? 1 : animation.opacity }}>
-        <motion.div className={dialog.appScrim} style={{ opacity: animation.opacity }} />
+      <motion.div
+        ref={nodeRef}
+        data-testid='dialog-overlay'
+        className={cx(
+          dialog.overlay,
+          alignTop || availableHeight !== undefined
+            ? css({
+                alignItems: 'flex-start',
+                paddingTop: 'calc(env(safe-area-inset-top) + 1rem)',
+                paddingBottom: '1rem',
+                boxSizing: 'border-box',
+                touchAction: 'pan-y',
+              })
+            : undefined,
+        )}
+        style={{
+          opacity: isDesktop ? 1 : animation?.opacity,
+          ...(availableHeight !== undefined
+            ? ({
+                ...positionFixed,
+                height: availableHeight,
+                bottom: 'auto',
+                '--dialog-max-height': `calc(${availableHeight}px - env(safe-area-inset-top) - 2rem)`,
+              } as CSSProperties)
+            : undefined),
+        }}
+      >
+        <motion.div className={dialog.appScrim} style={{ opacity: animation?.opacity }} />
         {/* Soft full-screen color glow rendered behind the glass. */}
         <div className={dialog.backgroundGlow} />
         {backdrop}
 
         {/* Wrapper around the glass sheet — lets unclipped highlights bleed past the glass edges. */}
-        <motion.div ref={wrapperRef} className={dialog.wrapper} style={{ scale: animation.scale }}>
+        <motion.div ref={wrapperRef} className={dialog.wrapper} style={{ scale: animation?.scale }}>
           {/* Top-of-screen light highlight that bleeds past the glass top edge. */}
           <div className={dialog.highlightUnclipped} />
           {/* Rainbow refraction that bleeds past the glass top edge. */}

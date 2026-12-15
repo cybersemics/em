@@ -256,7 +256,7 @@ const CommandUniverseSession = ({
   animation,
 }: {
   isOpen: boolean
-  animation: ComponentProps<typeof Dialog>['animation']
+  animation: NonNullable<ComponentProps<typeof Dialog>['animation']>
 }) => {
   const dispatch = useDispatch()
   const dialog = dialogRecipe()

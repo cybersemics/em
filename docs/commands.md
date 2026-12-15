@@ -997,3 +997,26 @@ The selection glow lights the focused row. When the focus moves to another row, 
 During a Command Universe page zoom, the destination accepts input immediately. Focus moves at navigation start rather than completion, so completing the animation does not steal focus from a control already used. The selection glow fades back over the return zoom and returns at its normal size.
 
 The optional deferred-rendering layer draws twelve command rows initially and, from 50 ms after the opening animation ends, adds the rest six per frame, so no single frame renders them all. The complete navigation collection exists immediately. This approach remains a performance proposal: it needs measured opening-time benefit and review of interactions with rows not yet mounted before adoption.
+
+## Send Feedback
+
+**Send Feedback** opens the feedback glass dialog from Command Universe or with the `rdldr` gesture. A link in Help
+opens the same form. The command preserves the cursor and multiselection. Name and email are optional and remembered
+only on the current device; clearing a field removes its saved value. Cancel, outside click, or Escape discards the
+unsent draft. While the software keyboard is visible, the dialog fits above it and reveals focused fields by scrolling
+inside the form. Labels and instructions cannot be selected. Text in native fields and attachment previews remains
+selectable, and native editing remains independent of the thought editor. While sending, dismissal and repeated
+submissions are disabled; a failed send preserves the draft for retry.
+
+Thoughts, display resolution, and debug logs each require an unchecked-by-default opt-in. The thought attachment is
+an indented plain-text export of the selected subtrees in document order, including notes, attributes, and archived
+descendants. Overlapping selections are deduplicated and descendants are read from persistence before a preview is
+shown. With no selection, thought attachment is disabled. The debug-log preview omits the page URL header and the
+full thoughtspace dump, but event entries can contain thought text. Attaching it does not enable logging.
+The display-resolution preview shows the viewport width and height in CSS pixels and the device pixel ratio captured
+when checked. The submission includes those previewed values even if the viewport is resized before sending.
+
+The form also accepts private image, text/log, JSON, and PDF uploads (five files, 10 MiB each, 25 MiB combined).
+The server receives app version, build commit, browser user agent, and platform with each submission. Collection,
+protected read-only maintainer access, setup, and deployment are documented in
+[the feedback service README](../packages/feedback/README.md).

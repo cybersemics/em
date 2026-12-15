@@ -113,3 +113,32 @@ it('keeps the caret of a thought that has focus when the keyboard closes', async
 
   document.body.removeChild(editable)
 })
+
+// https://github.com/cybersemics/em/pull/6073#issuecomment-7348544841
+it('keeps the caret when a native input takes focus from a thought', async () => {
+  store.dispatch([importText({ text: '- Cybersemics' }), setCursor(['Cybersemics']), keyboardOpen({ value: true })])
+  const editable = document.createElement('div')
+  editable.setAttribute('contenteditable', 'true')
+  editable.setAttribute('data-editable', 'true')
+  document.body.appendChild(editable)
+  editable.focus()
+
+  iOSSafariHandler.init()
+  document.dispatchEvent(new Event('selectionchange'))
+  await vi.runAllTimersAsync()
+  expect(virtualKeyboardStore.getState().open).toBe(true)
+
+  // Opening Feedback ends thought editing, but the keyboard stays up for Name.
+  const input = document.createElement('input')
+  document.body.appendChild(input)
+  input.focus()
+  expect(window.getSelection()?.focusNode).toBe(input)
+  store.dispatch(keyboardOpen({ value: false }))
+  document.dispatchEvent(new Event('selectionchange'))
+  await vi.runAllTimersAsync()
+
+  expect(document.activeElement).toBe(input)
+  expect(window.getSelection()?.focusNode).toBe(input)
+  input.remove()
+  editable.remove()
+})
