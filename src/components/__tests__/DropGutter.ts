@@ -11,7 +11,7 @@ import store from '../../stores/app'
 import viewportStore from '../../stores/viewportStore'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
-import Alert from '../Alert'
+import Alert from '../Notifications/Alert'
 import DropGutter from '../DropGutter'
 
 // jsdom cannot drive react-dnd's hover detection, so useDrop reports a hover over the DropGutter from a favorite.

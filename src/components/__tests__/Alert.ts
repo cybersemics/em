@@ -7,7 +7,7 @@ import viewportStore from '../../stores/viewportStore'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import composeAlert from '../../util/composeAlert'
-import Alert from '../Alert'
+import Alert from '../Notifications/Alert'
 
 const parent = 'Plan for the family reunion weekend at the lake house in late August'
 const child = 'Book a larger table at the seafood restaurant near the marina for Saturday dinner'

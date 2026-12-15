@@ -8,7 +8,7 @@ import viewportStore from '../../stores/viewportStore'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
-import Alert from '../Alert'
+import Alert from '../Notifications/Alert'
 import MoveThoughtAlert from '../MoveThoughtAlert'
 
 beforeEach(() => {
