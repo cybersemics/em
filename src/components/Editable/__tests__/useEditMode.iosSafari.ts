@@ -38,7 +38,6 @@ it('record the touchend of a tap on a thought', () => {
         isEditing: true,
         path: store.getState().cursor!,
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
@@ -64,7 +63,6 @@ it('suppress the synthesized mousedown of a tap that already moved the cursor wi
         isEditing: true,
         path: store.getState().cursor!,
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )
@@ -98,7 +96,6 @@ it('allow mousedown on the cursor thought when no cursor-moving tap preceded it'
         isEditing: true,
         path: store.getState().cursor!,
         style: undefined,
-        transient: undefined,
       }),
     { wrapper: ({ children }) => createElement(Provider, { store, children }) },
   )

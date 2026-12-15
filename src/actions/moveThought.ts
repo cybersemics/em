@@ -24,6 +24,8 @@ import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import isDescendantPath from '../util/isDescendantPath'
+import isEmptyOrEmojiOnly from '../util/isEmptyOrEmojiOnly'
+import isRoot from '../util/isRoot'
 import keyValueBy from '../util/keyValueBy'
 import normalizeThought from '../util/normalizeThought'
 import pathToContext from '../util/pathToContext'
@@ -106,7 +108,12 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
   }
 
   // use parentid from oldPath until parentId data integrity issue is fixed
-  const sourceParentId = head(rootedParentOf(state, sourceThoughtPath))
+  // A top-level path names no parent, and rootedParentOf takes the root in view for it, which is not the source's root
+  // when a thought is moved in from the other one, e.g. a favorite in the home context dropped into Quick Add.
+  const sourceParentId =
+    sourceThoughtPath.length === 1 && isRoot([sourceThought.parentId])
+      ? sourceThought.parentId
+      : head(rootedParentOf(state, sourceThoughtPath))
   if (sourceThought.parentId !== sourceParentId) {
     console.warn(`Invalid parentId: sourceThought.parentId does not match parentOf(oldPath).`)
     console.info('oldPath', oldPath)
@@ -214,7 +221,15 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
       }
 
       // Moving within this context may have disabled sorting above.
-      const isSorted = getSortPreference(state, destinationThoughtId).type !== 'None'
+      const sortPreference = getSortPreference(state, destinationThoughtId)
+
+      // An empty or emoji-only thought has no meaningful sort key, so it keeps the rank the caller asked for, as
+      // newThought does when it inserts one into a sorted context. Otherwise indenting an empty thought into a sorted
+      // context would sort it to the top rather than to the end (#6066). Created is the exception, since there the
+      // point of creation is the sort key.
+      const isSorted =
+        sortPreference.type !== 'None' &&
+        (sortPreference.type === 'Created' || !isEmptyOrEmojiOnly(sourceThought.value))
 
       // A moved thought keeps its created timestamp, so a Created context sorts it by that rather than by its value.
       // Without it getSortedRank falls through to the alphabetical branch and ranks the thought against siblings it
@@ -276,10 +291,10 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
     !sameContext ? (state: State) => rerankUpdated(state, destinationThought.id) : null,
 
     // Rebase the selection Paths that run through the moved thought onto the thought's new location: the cursor, the
-    // multiselect, and the Select Between range and anchor. This knows both where the thought was and where it is now,
-    // which is lost once the move has happened. A Path left behind names a parent that no longer contains the thought,
-    // so nothing below it renders, and a multiselect that is dropped somewhere else would otherwise land the cursor on
-    // such a Path when the selection ends (see multiselectCursorMiddleware).
+    // multiselect, the Select Between range and anchor, and the cursor that leaving Quick Add restores. This knows both
+    // where the thought was and where it is now, which is lost once the move has happened. A Path left behind names a
+    // parent that no longer contains the thought, so nothing below it renders, and a multiselect that is dropped somewhere
+    // else would otherwise land the cursor on such a Path when the selection ends (see multiselectCursorMiddleware).
     state => {
       // Skipped when the thought no longer exists, i.e. it was merged into a duplicate in the destination.
       const isMovedThoughtLive = !!getThoughtById(state, sourceThought.id)
@@ -312,6 +327,7 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
         multicursors: rebaseIndex(state.multicursors),
         multicursorRange: rebaseIndex(state.multicursorRange),
         multicursorAnchor: state.multicursorAnchor && rebase(state.multicursorAnchor),
+        cursorBeforeQuickAdd: state.cursorBeforeQuickAdd && rebase(state.cursorBeforeQuickAdd),
         ...(state.cursor && offset != null ? { cursorOffset: offset } : null),
       }
     },

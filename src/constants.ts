@@ -8,6 +8,12 @@ import emojiRegex from './emojiRegex'
 
 export const TOOLBAR_HEIGHT = 50
 
+/** Notification fades use the Sidebar's entrance curve and the Command Center's gentle-start exit. */
+export const NOTIFICATION_EASING = {
+  open: [0.25, 0.1, 0.25, 1],
+  close: [0.4, 0, 0.6, 1],
+} as const
+
 // Placeholder for an empty thought. Shown in the outline once an empty thought has gone untouched for a few seconds, and in place of the text of an empty thought, or of an empty ancestor in its breadcrumbs, listed in Favorites, Recently Edited, or Recently Deleted.
 export const EMPTY_THOUGHT_PLACEHOLDER = 'This is an empty thought'
 
@@ -38,6 +44,18 @@ export const LATEST_COMMAND_DIAGRAM_DURATION = 800
 
 // number of latest commands to show at a time
 export const LATEST_COMMAND_LIMIT = 3
+
+/** The maximum number of recently executed commands to store, shown first in the command universe. */
+export const MAX_RECENT_COMMANDS = 5
+
+/** Practice repetitions needed to learn a command. Captured into a command's progress record when it is first pinned, so changing this does not change existing records. Provisional value pending a product decision (see #5485). */
+export const LEARNING_TARGET_REPS = 5
+
+/** Width and height of the pinned command ring's box in CSS px, from the Figma export. */
+export const PINNED_COMMAND_RING_SIZE = 73
+
+/** Horizontal space, in the nav bar's own (font-scaled) px, that the bottom chrome leaves free on the right while a command is pinned so that its text and buttons do not run under the ring or its extended tap target. */
+export const PINNED_COMMAND_RESERVED_WIDTH = 62
 
 // each tutorial step is defined as a constant for compile-time validation
 // all integers must existing between TUTORIAL_STEP_START and TUTORIAL_STEP_END
@@ -117,8 +135,6 @@ export const ABSOLUTE_TOKEN = '00000000000000000000000000000003' as ThoughtId
 export const SETTINGS_TOKEN = '00000000000000000000000000000004' as ThoughtId
 export const SETTINGS_VALUE = 'Settings'
 
-export const TRANSIENT_THOUGHT_ID = '00000000000000000000000000ffffff' as ThoughtId
-
 export const ROOT_CONTEXTS = [HOME_TOKEN, ABSOLUTE_TOKEN]
 
 export const HOME_PATH = [HOME_TOKEN] as SimplePath
@@ -134,6 +150,9 @@ export const AUTO_PROSE_VIEW_MIN_CHARS = 200
 
 /** The left and right padding of each toolbar button (px). */
 export const TOOLBAR_BUTTON_PADDING = 8
+
+/** The top padding of each toolbar button (px). Its icon sits just below it. */
+export const TOOLBAR_BUTTON_PADDING_TOP = 14
 
 /** The minimum horizontal finger travel (px) that distinguishes a toolbar swipe from a button tap. Used to suppress the button command when the user swipes even at a scroll boundary, where the toolbar cannot scroll and scrollLeft therefore cannot change. */
 export const TOOLBAR_SWIPE_THRESHOLD = 10
@@ -152,7 +171,7 @@ export const FONT_SCALE_INCREMENT = 1
 // to detect if field has multiline
 export const MIN_LINE_HEIGHT = 26
 
-// delay after gesture hint is activated before desktop command universe appears
+// delay after a gesture starts before the gesture menu appears
 export const COMMAND_PALETTE_TIMEOUT = 400
 
 // delay to show executed command after gesture is completed
@@ -201,6 +220,7 @@ export const TOOLBAR_DEFAULT_COMMANDS: CommandId[] = [
   'splitSentences',
   'toggleHiddenThoughts',
   'exportContext',
+  'importFile',
   'devices',
   'settings',
   // 'archive',
@@ -528,7 +548,7 @@ export const COMMAND_DIFFICULTIES = [
       {
         id: 'creatingThoughts',
         title: 'Creating Thoughts',
-        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop'],
+        commands: ['newThought', 'newThoughtAbove', 'newSubthought', 'newSubthoughtTop', 'quickAdd'],
       },
       {
         id: 'navigation',
@@ -544,7 +564,7 @@ export const COMMAND_DIFFICULTIES = [
           'moveCursorForward',
           'navigateBack',
           'navigateForward',
-          'openDesktopCommandUniverse',
+          'find',
           'home',
           'selectAll',
           'selectBetween',
@@ -648,6 +668,8 @@ export const COMMAND_DIFFICULTIES = [
           'toggleDone',
           'toggleHiddenThoughts',
           'settings',
+          'fontSizeUp',
+          'fontSizeDown',
           'customizeToolbar',
         ],
       },
@@ -682,12 +704,3 @@ export const DROPDOWN_STATE_KEYS: Record<DropdownType, DropdownStateKeys> = {
   commandCenter: 'showCommandCenter',
   undoSlider: 'showUndoSlider',
 }
-
-/** Practice repetitions needed to learn a command. Captured into a command's progress record when it is first pinned, so changing this does not change existing records. Provisional value pending a product decision (see #5485). */
-export const LEARNING_TARGET_REPS = 5
-
-/** Width and height of the pinned command ring's box in CSS px, from the Figma export. */
-export const PINNED_COMMAND_RING_SIZE = 73
-
-/** Horizontal space, in the nav bar's own (font-scaled) px, that the bottom chrome leaves free on the right while a command is pinned so that its text and buttons do not run under the ring or its extended tap target. */
-export const PINNED_COMMAND_RESERVED_WIDTH = 62

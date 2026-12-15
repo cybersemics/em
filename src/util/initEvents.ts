@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core'
 import _ from 'lodash'
 import lifecycle from 'page-lifecycle'
 import { Store } from 'redux'
@@ -10,12 +11,13 @@ import { errorActionCreator as error } from '../actions/error'
 import { gestureMenuActionCreator as gestureMenu } from '../actions/gestureMenu'
 import { longPressActionCreator as longPress } from '../actions/longPress'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
-import { isSafari, isTouch } from '../browser'
+import { isCapacitor, isSafari, isTouch } from '../browser'
 import { beforeInput, keyDown, keyUp } from '../commands'
 import { AlertType, DEFAULT_FONT_SIZE, LongPressState } from '../constants'
 import initKeyboardSelection from '../device/initKeyboardSelection'
 import nativeHistory from '../device/nativeHistory'
 import * as selection from '../device/selection'
+import systemMenu from '../device/systemMenu'
 import virtualKeyboardHandler from '../device/virtual-keyboard'
 import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import getThoughtById from '../selectors/getThoughtById'
@@ -53,9 +55,24 @@ const WINDOW_SCROLLATEDGE_SPEED = 2
 /** How often to save the selection offset to storage when it changes. */
 const SELECTION_CHANGE_THROTTLE = 200
 
+/** Set in sessionStorage once a selection has been shown in the tab on WebKit 27, after which WebKit withholds touches near the caret for the life of the tab, across reloads (#5895). */
+const WITHHOLDS_TOUCHES_KEY = 'em-withholds-touches'
+
 /** The pending selection.clear that fires if the device stays in the passive state (see onStateChange). A ministore whose dispose clears the timer, so that cleanup and a reset between tests cancel it rather than leaving it to fire later. */
 const passiveTimeoutStore = ministore<{ timer: Timer | null }>(
   { timer: null },
+  { dispose: ({ timer }) => clearTimeout(timer ?? undefined) },
+)
+
+/** How long the PWA must have been in the background, with the keyboard open when it left, before edit mode is ended on return. On iOS Safari the web view refocuses the thought it was editing and shrinks visualViewport to the keyboard-open height, but after a long enough absence it does not draw the keyboard, so the keyboard toolbar floats mid-screen over nothing. Both the 52s and 57-minute returns in the one log that captured this refocused and shrank the viewport; the user saw it after "more than a minute or so". Shorter returns are left alone so that switching apps to copy something and coming straight back keeps the keyboard. */
+const RESUME_STALE_KEYBOARD_DELAY = 30000
+
+/** How long after the app becomes active to end edit mode, so that it runs after iOS has restored focus to the editable. The focus events landed within 15ms of the active transition in the log that captured it. */
+const RESUME_BLUR_DELAY = 100
+
+/** When the app was last hidden, how long it stayed hidden until it became visible again (held until the active transition that follows), and the pending selection.clear that ends edit mode on return from a long absence. A ministore whose dispose clears the timer, like passiveTimeoutStore. */
+const resumeKeyboardStore = ministore<{ hiddenAt: number | null; hiddenFor: number | null; timer: Timer | null }>(
+  { hiddenAt: null, hiddenFor: null, timer: null },
   { dispose: ({ timer }) => clearTimeout(timer ?? undefined) },
 )
 
@@ -68,6 +85,12 @@ const resumeSettleTimeoutStore = ministore<{ timer: Timer | null }>(
   { dispose: ({ timer }) => clearTimeout(timer ?? undefined) },
 )
 
+/** The pending frame of the per-frame visual viewport watch that runs after the app resumes. A ministore whose dispose cancels the frame, like passiveTimeoutStore. */
+const resumeFrameWatchStore = ministore<{ frame: number | null }>(
+  { frame: null },
+  { dispose: ({ frame }) => cancelAnimationFrame(frame ?? 0) },
+)
+
 /** How long scrolling must pause before the scroll is considered finished and its end is logged. Covers the gaps between scroll events during momentum scrolling on iOS. */
 const SCROLL_END_DELAY = 150
 
@@ -77,7 +100,11 @@ const scrollEndTimeoutStore = ministore<{ timer: Timer | null }>(
   { dispose: ({ timer }) => clearTimeout(timer ?? undefined) },
 )
 
-/** An scroll-at-edge function that will continue scrolling smoothly in a given direction until scroll-at-edge.stop is called. Takes a number of pixels to scroll each iteration. */
+/** Whether a thought drag can scroll vertically at the edge of the screen. */
+const canScrollThoughtAtEdge = (state: State) =>
+  state.longPress === LongPressState.DragInProgress && state.alert?.alertType !== AlertType.DeleteDropHint
+
+/** A scroll-at-edge function that will continue scrolling smoothly in a given direction until scroll-at-edge.stop is called. Takes a number of pixels to scroll each iteration. */
 const scrollAtEdge = (() => {
   /** Cubic easing function. */
   const ease = (n: number) => Math.pow(n, 3)
@@ -90,6 +117,13 @@ const scrollAtEdge = (() => {
 
   /** Scroll vertically in the direction given by rate until stop is called. Defaults to scrolling the window, or you can pass an element to scroll. */
   const scroll = () => {
+    // Recheck eligibility even when the finger is still. The drag may have ended or entered the quick-delete gutter.
+    const state = store.getState()
+    if (!state.dragCommand && !canScrollThoughtAtEdge(state)) {
+      autoscrolling = false
+      return
+    }
+
     const scrollContainer = scrollContainerStore.getState().element
     const el = scrollContainer || window
 
@@ -106,6 +140,11 @@ const scrollAtEdge = (() => {
     }
 
     el.scrollTo(scrollLeftNew, scrollTopNew)
+    // Record where the window actually landed, which the browser clamps at the end of the page, so that the touch
+    // backend does not mistake the scroll event that follows for a native scroll and end the drag (#6281).
+    if (!scrollContainer || scrollContainer === window) {
+      scrollContainerStore.update({ windowScrollTop: document.documentElement.scrollTop })
+    }
     window.requestAnimationFrame(() => {
       if (autoscrolling) {
         scroll()
@@ -172,6 +211,9 @@ const initEvents = (store: Store<State, any>) => {
 
   let lastState: number = historyState()
   let lastPath: Path | null
+  /** The selection in the thought or note being edited when the current single-finger touch began on iOS, or null
+   * outside such a touch. Set by onTouchStart, cleared by onTouchEnd, and compared by onSelectionChange. */
+  let selectionAtTouchStart: selection.SavedSelection | null = null
 
   /** Tracks pushState/replaceState writes so popstate direction is based on fresh history state. */
   const trackHistoryState = () => {
@@ -247,6 +289,9 @@ const initEvents = (store: Store<State, any>) => {
     () => {
       // editables are not long-pressable on desktop, so the range will only be a concern on mobile
       if (isTouch) selectionRangeStore.update(!selection.isCollapsed())
+      if (isTouch && !selection.isCollapsed() && (osVersionStore.getState() ?? 0) >= 27) {
+        sessionStorage.setItem(WITHHOLDS_TOUCHES_KEY, 'true')
+      }
       storageModel.set('cursor', value => ({
         path: value?.path || store.getState().cursor,
         offset: selection.offsetThought(),
@@ -258,6 +303,27 @@ const initEvents = (store: Store<State, any>) => {
 
   /** Selection change event listener; save selection offset to storage, update command state store. */
   const onSelectionChange = () => {
+    // iOS moves the caret under a finger that is still down only when it is dragging it, whether the press began on the
+    // caret or was held elsewhere in the text. Either way the touch belongs to native caret repositioning, so it is
+    // latched like a press on the caret, and its gesture is abandoned on the next move (#6313). A gesture leaves the
+    // caret where it is until the finger lifts.
+    if (selectionAtTouchStart && !touchStore.getState().pressOnCaret) {
+      const current = selection.save()
+      // A held press elsewhere in a note can also turn a selected word into a caret. Moving a selection handle keeps
+      // the range open, and moving focus to another editor does not reposition the caret in this note.
+      if (
+        current &&
+        (selectionAtTouchStart.anchor
+          ? !current.anchor &&
+            selection.isNote() &&
+            document.activeElement?.contains(selectionAtTouchStart.node) &&
+            document.activeElement.contains(current.node)
+          : current.node !== selectionAtTouchStart.node || current.offset !== selectionAtTouchStart.offset)
+      ) {
+        touchStore.update({ pressOnCaret: true })
+      }
+    }
+
     // save selection offset to storage, throttled
     saveSelectionOffset()
 
@@ -309,12 +375,7 @@ const initEvents = (store: Store<State, any>) => {
       else {
         scrollAtEdge.stop()
       }
-    }
-    // do not scroll-at-edge when hovering over DropGutter component
-    else if (
-      state.longPress === LongPressState.DragInProgress &&
-      !(state.alert?.alertType === AlertType.DeleteDropHint)
-    ) {
+    } else if (canScrollThoughtAtEdge(state)) {
       const y = e.touches[0].clientY
       scrollContainerStore.update({ element: (target.closest('[data-scroll-at-edge]') as HTMLElement) || window })
 
@@ -344,6 +405,7 @@ const initEvents = (store: Store<State, any>) => {
   const onTouchEnd = () => {
     scrollAtEdge.stop()
     scrollContainerStore.reset()
+    selectionAtTouchStart = null
     touchStore.update({ pressOnCaret: false, pressInEmptyThought: false })
   }
 
@@ -363,7 +425,18 @@ const initEvents = (store: Store<State, any>) => {
     const isEmptyThought = !!state.cursor && getThoughtById(state, head(state.cursor))?.value === ''
     touchStore.update({
       pressOnCaret:
-        isTouch && (isSafari() || isEmptyThought) && !!touch && selection.isCaretNear(touch.clientX, touch.clientY),
+        isTouch &&
+        (isSafari() || isEmptyThought) &&
+        !!touch &&
+        // isCaretNear compares the point with the editable's rect, but the bullet overlaps the editable's left edge and a
+        // url icon its right, and a touch on either goes to that element. iOS then pans rather than raising the
+        // magnifier, and the moves that MultiGesture lets through after MAGNIFIER_DELAY scroll the page (#5844).
+        ((e.target instanceof Node &&
+          !!document.activeElement?.contains(e.target) &&
+          selection.isCaretNear(touch.clientX, touch.clientY)) ||
+          // a long press here could start a drag whose touchend never arrives
+          (!!sessionStorage.getItem(WITHHOLDS_TOUCHES_KEY) &&
+            selection.isInWithheldCaretZone(touch.clientX, touch.clientY))),
       pressInEmptyThought:
         isTouch &&
         isEmptyThought &&
@@ -376,6 +449,17 @@ const initEvents = (store: Store<State, any>) => {
        * phase (see the note on the touchmove listener below). */
       suppressCursorAfterTouch: false,
     })
+    // On iOS a press held anywhere in the text being edited raises the magnifier there, not only a press on the caret.
+    // Remember the selection so onSelectionChange can detect native caret repositioning (#6313).
+    selectionAtTouchStart =
+      isTouch &&
+      isSafari() &&
+      e.touches.length === 1 &&
+      selection.isThought() &&
+      (selection.isCollapsed() ||
+        (selection.isNote() && e.target instanceof Node && document.activeElement?.contains(e.target)))
+        ? selection.save()
+        : null
   }
 
   /**
@@ -419,7 +503,7 @@ const initEvents = (store: Store<State, any>) => {
   let lastViewportLogged = ''
 
   /** Logs the viewport geometry to the debug log. A resize entry is skipped when the geometry matches the last entry. Resume, settled, scrollStart and scrollEnd entries are always written, so the geometry at every resume and around every scroll is on record even when nothing changed. This makes a layout that was left at the wrong size visible in the log, such as the nav bar drawn mid-screen after returning to the app because iOS kept the keyboard-open viewport height. */
-  const logViewport = (reason: 'resize' | 'resume' | 'settled' | 'scrollStart' | 'scrollEnd') => {
+  const logViewport = (reason: 'resize' | 'resume' | 'settled' | 'scrollStart' | 'scrollEnd' | 'frame') => {
     // skip the layout reads below when nothing will be logged
     if (!debugLog.isEnabled()) return
     const visualViewport = window.visualViewport
@@ -428,15 +512,37 @@ const initEvents = (store: Store<State, any>) => {
       innerHeight: window.innerHeight,
       // height of the layout viewport, which position: fixed and position: sticky elements are laid out against
       clientHeight: document.documentElement.clientHeight,
+      visualViewportWidth: visualViewport ? Math.round(visualViewport.width) : null,
       visualViewportHeight: visualViewport ? Math.round(visualViewport.height) : null,
       visualViewportOffsetTop: visualViewport ? Math.round(visualViewport.offsetTop) : null,
       scrollY: Math.round(window.scrollY),
+      scrollHeight: document.documentElement.scrollHeight,
+      // whether the browser still considers the page landscape, since the visual viewport has been left corrupt after the app switcher's landscape snapshot (#5972)
+      orientation: window.screen.orientation?.type ?? null,
       isKeyboardOpen: store.getState().isKeyboardOpen,
     }
     const serialized = JSON.stringify(geometry)
     if (reason === 'resize' && serialized === lastViewportLogged) return
     lastViewportLogged = serialized
     debugLog.log('viewport', { reason, ...geometry })
+  }
+
+  /** Watches the visual viewport on every frame until the settled snapshot after the app resumes, and logs the viewport geometry on each frame in which the visual viewport changed. After the app switcher's landscape snapshot, visualViewport.height has gone bad a fraction of a second after resume without firing a resize event (#5972), so only a per-frame read can place the change between the entries around it. Runs for one second per resume, and only while the debug log is enabled. */
+  const watchViewportFrames = () => {
+    if (!debugLog.isEnabled() || !window.visualViewport) return
+    const visualViewport = window.visualViewport
+    let last = ''
+    /** Reads the visual viewport and logs it if it changed since the last frame. */
+    const onFrame = () => {
+      const current = `${visualViewport.width},${visualViewport.height},${visualViewport.offsetTop}`
+      // the first frame only records the starting point, which the resume entry already logged
+      if (last && current !== last) {
+        logViewport('frame')
+      }
+      last = current
+      resumeFrameWatchStore.update({ frame: requestAnimationFrame(onFrame) })
+    }
+    onFrame()
   }
 
   /** Logs the viewport geometry on resize. */
@@ -461,14 +567,50 @@ const initEvents = (store: Store<State, any>) => {
   const onStateChange = ({ oldState, newState }: { oldState: LifecycleState; newState: LifecycleState }) => {
     passiveTimeoutStore.reset()
 
+    const { hiddenAt } = resumeKeyboardStore.getState()
+    const hiddenFor = oldState === 'hidden' && hiddenAt !== null ? Date.now() - hiddenAt : null
+
     // Log lifecycle transitions so that events can be correlated with the app being backgrounded or foregrounded, e.g. a false Command Center open right before an app switch. More direct than inferring suspension from gaps in the log timeline.
-    debugLog.log('lifecycle', { oldState, newState })
+    debugLog.log('lifecycle', { oldState, newState, ...(hiddenFor !== null ? { hiddenFor } : null) })
+
+    if (newState === 'hidden') {
+      resumeKeyboardStore.reset()
+      resumeKeyboardStore.update({ hiddenAt: Date.now() })
+    } else if (oldState === 'hidden') {
+      // iOS goes hidden -> passive -> active, so hold the time hidden until the active transition
+      resumeKeyboardStore.update({ hiddenAt: null, hiddenFor })
+    }
+
+    // After a long absence, iOS Safari restores focus to the editable and reports a keyboard-height visual viewport
+    // without drawing the keyboard, leaving the keyboard toolbar shown over nothing. End edit mode so that the app
+    // matches what the user sees, as #1468 expects. selection.clear blurs the editable, whose onBlur closes the
+    // keyboard state. Capacitor reports the native keyboard itself, so it is left alone.
+    const resumedAfter = resumeKeyboardStore.getState().hiddenFor
+    if (newState === 'active' && resumedAfter !== null) {
+      resumeKeyboardStore.update({ hiddenFor: null })
+      if (
+        isTouch &&
+        isSafari() &&
+        !isCapacitor() &&
+        resumedAfter >= RESUME_STALE_KEYBOARD_DELAY &&
+        store.getState().isKeyboardOpen
+      ) {
+        resumeKeyboardStore.update({ timer: setTimeout(selection.clear, RESUME_BLUR_DELAY) })
+      }
+    }
 
     // Log the viewport geometry when the app resumes and again once it has had time to settle, so that a viewport left at the wrong size by the app switch shows up in the log.
     resumeSettleTimeoutStore.reset()
+    resumeFrameWatchStore.reset()
     if (newState === 'active') {
       logViewport('resume')
-      resumeSettleTimeoutStore.update({ timer: setTimeout(logViewport, RESUME_SETTLE_DELAY, 'settled') })
+      watchViewportFrames()
+      resumeSettleTimeoutStore.update({
+        timer: setTimeout(() => {
+          resumeFrameWatchStore.reset()
+          logViewport('settled')
+        }, RESUME_SETTLE_DELAY),
+      })
     }
 
     // dismiss the gesture alert on hide
@@ -600,6 +742,11 @@ const initEvents = (store: Store<State, any>) => {
   // Route iOS native undo/redo gestures through em's undo/redo in the Capacitor app
   nativeHistory.init()
 
+  // Connect the commands to the system menu of the desktop app
+  if (isTauri()) {
+    systemMenu.init()
+  }
+
   // clean up on app switch in PWA
   // https://github.com/cybersemics/em/issues/1030
   lifecycle.addEventListener('statechange', onStateChange)
@@ -607,6 +754,7 @@ const initEvents = (store: Store<State, any>) => {
   /** Remove window event handlers. */
   const cleanup = () => {
     passiveTimeoutStore.reset()
+    resumeKeyboardStore.reset()
     document.removeEventListener('selectionchange', onSelectionChange)
     document.removeEventListener('input', onInput)
     window.removeEventListener('beforeinput', onBeforeInput)
@@ -636,10 +784,12 @@ const initEvents = (store: Store<State, any>) => {
     resizeHost.removeEventListener('resize', onResizeLog)
     resizeHost.removeEventListener('scroll', onScrollLog)
     resumeSettleTimeoutStore.reset()
+    resumeFrameWatchStore.reset()
     scrollEndTimeoutStore.reset()
     unsubscribeKeyboardSelection()
     virtualKeyboardHandler.destroy()
     nativeHistory.destroy()
+    systemMenu.destroy()
     untrackHistoryState()
     eventHandlers = null
   }

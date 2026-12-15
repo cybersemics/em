@@ -13,10 +13,10 @@ import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } f
 import { showModalActionCreator as showModal } from '../actions/showModal'
 import { updateThoughtsActionCreator as updateThoughts } from '../actions/updateThoughts'
 import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
-import { HOME_TOKEN } from '../constants'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import requestAiDisclosure from '../util/aiDisclosure'
 import head from '../util/head'
@@ -92,7 +92,7 @@ const buildInput = (state: State, { simplePath, thought }: GenerationTarget): st
   // the device. The target is kept even when it is an attribute, otherwise the outline would have no [x] to replace.
   // Ancestors are not filtered: an attribute in the path to the target is the context the target actually lives in,
   // and dropping it would place the target under a parent that is not its own.
-  const siblings = getChildrenRanked(state, head(parentOf(simplePath)) ?? HOME_TOKEN).filter(
+  const siblings = getChildrenRanked(state, head(rootedParentOf(state, simplePath))).filter(
     sibling => sibling.id === thought.id || !isAttribute(sibling.value),
   )
   const ancestorLines = ancestors.map((ancestor, index) => `${'  '.repeat(index)}[]${ancestor ? ` ${ancestor}` : ''}`)
@@ -288,7 +288,7 @@ const generateThought = {
         // generated thought would land outside it and cost the user another undo.
         await Promise.resolve()
 
-        dispatch(setIsMulticursorExecuting({ value: true, undoLabel: 'generateThought' }))
+        dispatch(setIsMulticursorExecuting({ value: true }))
 
         // finally rather than a bare await, so that a rejected request cannot skip the dispatch below and leave the
         // bracket open over subsequent edits.
@@ -312,14 +312,16 @@ const generateThought = {
       return generateAllWithDisclosure()
     },
   },
-  canExecute: state => isDocumentEditable() && (!!state.cursor || hasMulticursor(state)),
+  // A thought already generating cannot be generated again. Checked here rather than in exec so that the invocation does not count as a success. Each multicursor thought already generating is skipped by generateThoughtAtPaths instead.
+  canExecute: state =>
+    isDocumentEditable() &&
+    (hasMulticursor(state) || (!!state.cursor && !getThoughtById(state, head(state.cursor))?.generating)),
   exec: async (dispatch, getState, e, commandContext) => {
     const state = getState()
     const cursor = state.cursor!
     const thought = getThoughtById(state, head(cursor))
 
-    // do nothing if generation is already in progress
-    if (!thought || thought.generating) return
+    if (!thought) return
 
     if (
       generatesWithAi(state, cursor) &&

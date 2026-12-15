@@ -13,6 +13,7 @@ import editableSyncStore from '../../stores/editableSyncStore'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
+import selectRange from '../../test-helpers/selectRange'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
 beforeEach(createTestApp)
@@ -131,6 +132,31 @@ describe('=note', () => {
     expect(screen.queryByLabelText('note-editable')).toBeNull()
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6397
+  test('names deleting an empty note in the undo alert', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
+    await act(vi.runOnlyPendingTimersAsync)
+    const noteEditor = screen.getByLabelText('note-editable')
+
+    // empty the note, then delete it with Backspace
+    await act(async () => {
+      fireEvent.input(noteEditor, { target: { innerHTML: '' } })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    await act(async () => {
+      fireEvent.keyDown(noteEditor, { key: 'Backspace' })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    expect(screen.queryByLabelText('note-editable')).toBeNull()
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'z', metaKey: true })
+    })
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Delete Note')
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
+    await act(vi.runOnlyPendingTimersAsync)
   })
 
   test('basic', async () => {
@@ -299,6 +325,101 @@ describe('=note', () => {
     await act(vi.runAllTimersAsync)
 
     expectPathToEqual(store.getState(), store.getState().cursor, ['b'])
+  })
+
+  // https://github.com/cybersemics/em/issues/3679
+  test('names adding and editing a note in the undo and redo alerts', async () => {
+    await dispatch([importText({ text: '- a' }), setCursor(['a'])])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'n', metaKey: true, altKey: true })
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    await act(async () => {
+      fireEvent.input(screen.getByLabelText('note-editable'), { target: { innerHTML: 'Redoo' } })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    expect(screen.getByLabelText('note-editable').textContent).toBe('Redoo')
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'z', metaKey: true })
+    })
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Edit Note')
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
+    expect(screen.getByLabelText('note-editable').textContent).toBe('')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'z', metaKey: true })
+    })
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Add Note')
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
+    expect(screen.queryByLabelText('note-editable')).toBeNull()
+    expect(screen.getByText('a', { selector: '[contenteditable="true"]' })).toBeVisible()
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
+    })
+    expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Add Note')
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
+    expect(screen.getByLabelText('note-editable').textContent).toBe('')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
+    })
+    expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Edit Note')
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
+    expect(screen.getByLabelText('note-editable').textContent).toBe('Redoo')
+  })
+
+  // https://github.com/cybersemics/em/issues/6345
+  test.each([
+    [
+      'the previous thought has no note',
+      `
+      - aaa
+      - bbb
+        - =note
+          - ccc`,
+      `- ${HOME_TOKEN}
+  - aaa
+  - bbb
+    - =note
+      - ccc`,
+    ],
+    [
+      'the previous thought has a note',
+      `
+      - aaa
+        - =note
+          - xxx
+      - bbb
+        - =note
+          - ccc`,
+      `- ${HOME_TOKEN}
+  - aaa
+    - =note
+      - xxx
+  - bbb
+    - =note
+      - ccc`,
+    ],
+  ])('Backspace at the start of a non-empty note does nothing when %s', async (_description, text, expected) => {
+    await dispatch([importText({ text }), setCursor(['bbb']), toggleNote()])
+    await act(vi.runOnlyPendingTimersAsync)
+    const noteEditor = screen.getByText('ccc')
+    selectRange(noteEditor, 0, 0)
+
+    await act(async () => {
+      fireEvent.keyDown(noteEditor, { key: 'Backspace' })
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(expected)
   })
 })
 

@@ -46,6 +46,11 @@ const colors = {
     selectionHighlightText: 'rgba(217, 225, 249, 1)', // fg seen through selectionHighlight, which iOS draws over the text
     selectionHighlightDimText: 'rgba(217, 225, 249, 0.5)', // dim seen through selectionHighlight
     vividHighlight: 'rgba(99, 201, 234, 1)', // #63c9ea
+    whiteOverlay6: 'rgba(255, 255, 255, 0.06)',
+    whiteOverlay40: 'rgba(255, 255, 255, 0.4)',
+    commandUniverseTitleMuted: 'rgba(234, 234, 234, 0.7)',
+    highlightedTextMatch: 'rgba(255, 255, 255, 1)',
+    highlightedTextUnmatched: 'rgba(255, 255, 255, 0.45)',
     white: 'rgba(255, 255, 255, 1)',
     yellow: 'rgba(255, 208, 20, 1)', // #ffd014
     inputBorder: 'rgba(153, 153, 153, 1)', // #999, also used in navBar
@@ -117,6 +122,11 @@ const colors = {
     commandUniverseSubtitleText: '#f4f0ffd6',
     commandUniverseGestureCaptionGradientStart: '#dbf5ff',
     commandUniverseGestureCaptionGradientEnd: '#a9bfd6',
+    // Pinned command overlay text, tuned against the design.
+    pinnedCommandTitle: '#e8dcf8',
+    pinnedCommandInstructionGradientStart: '#97a0c2',
+    pinnedCommandInstructionGradientEnd: '#9d75c2',
+    pinnedCommandGenieIcon: '#abaad3',
     gestureMenuLabel: 'rgba(255, 255, 255, 0.7)', // gesture menu – "Gestures" header label (always renders on the dark glow overlay, so it doesn't flip with theme)
     gestureMenuDivider: 'rgba(174, 168, 214, 0.59)', // gesture menu – gradient start stop of the divider under the "Gestures" header
   },
@@ -167,6 +177,11 @@ const colors = {
     selectionHighlightText: 'rgba(0, 24, 51, 1)', // fg seen through selectionHighlight, which iOS draws over the text
     selectionHighlightDimText: 'rgba(6, 30, 57, 0.5)', // dim seen through selectionHighlight
     vividHighlight: 'rgba(99, 201, 234, 1)', // #63c9ea
+    whiteOverlay6: 'rgba(255, 255, 255, 0.06)',
+    whiteOverlay40: 'rgba(255, 255, 255, 0.4)',
+    commandUniverseTitleMuted: 'rgba(234, 234, 234, 0.7)',
+    highlightedTextMatch: 'rgba(255, 255, 255, 1)',
+    highlightedTextUnmatched: 'rgba(255, 255, 255, 0.45)',
     white: 'rgba(255, 255, 255, 1)',
     yellow: 'rgba(255, 208, 20, 1)', // #ffd014
     inputBorder: 'rgba(238, 238, 238, 1)', // #eeeeee
@@ -238,6 +253,11 @@ const colors = {
     commandUniverseSubtitleText: '#f4f0ffd6',
     commandUniverseGestureCaptionGradientStart: '#dbf5ff',
     commandUniverseGestureCaptionGradientEnd: '#a9bfd6',
+    // Pinned command overlay text, tuned against the design.
+    pinnedCommandTitle: '#e8dcf8',
+    pinnedCommandInstructionGradientStart: '#97a0c2',
+    pinnedCommandInstructionGradientEnd: '#9d75c2',
+    pinnedCommandGenieIcon: '#abaad3',
     gestureMenuLabel: 'rgba(255, 255, 255, 0.7)',
     gestureMenuDivider: 'rgba(174, 168, 214, 0.59)',
   },

@@ -4,6 +4,8 @@ import { executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import childIdsToThoughts from '../../selectors/childIdsToThoughts'
 import exportContext from '../../selectors/exportContext'
+import getLexeme from '../../selectors/getLexeme'
+import thoughtToContext from '../../selectors/thoughtToContext'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
@@ -85,6 +87,56 @@ describe('canExecute', () => {
   })
 })
 
+// https://github.com/cybersemics/em/issues/3750
+it('carries the done state with the thought', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - a
+          - b
+            - =done
+      `,
+    }),
+    setCursor(['a', 'b']),
+  ])
+
+  executeCommandWithMulticursor(swapParentCommand, { store })
+
+  const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+
+  expect(exported).toEqual(`- ${HOME_TOKEN}
+  - b
+    - =done
+    - a`)
+})
+
+// https://github.com/cybersemics/em/issues/3750
+it('leaves the done state with the parent', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - a
+          - =done
+          - b
+            - c
+            - d
+      `,
+    }),
+    setCursor(['a', 'b']),
+  ])
+
+  executeCommandWithMulticursor(swapParentCommand, { store })
+
+  const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+
+  expect(exported).toEqual(`- ${HOME_TOKEN}
+  - b
+    - a
+      - =done
+      - c
+      - d`)
+})
+
 describe('multicursor', () => {
   it('swaps each selected thought with its own parent', () => {
     store.dispatch([
@@ -145,7 +197,8 @@ describe('multicursor', () => {
       - b2`)
   })
 
-  it('swaps selected siblings with their parent in turn', () => {
+  // https://github.com/cybersemics/em/issues/5874
+  it('does not swap selected siblings with their parent', () => {
     store.dispatch([
       importText({
         text: `
@@ -161,14 +214,11 @@ describe('multicursor', () => {
 
     executeCommandWithMulticursor(swapParentCommand, { store })
 
-    // b is swapped with a first, moving its sibling c under b. c is then swapped with its new parent b,
-    // moving b and its sibling a under c.
     const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
-
     expect(exported).toEqual(`- ${HOME_TOKEN}
-  - c
-    - a
-    - b`)
+  - a
+    - b
+    - c`)
   })
 
   it('restores the cursor and multicursors to the swapped thoughts', () => {
@@ -288,5 +338,28 @@ describe('multicursor', () => {
     - BBB
   - CCC
   - DDD`)
+  })
+})
+
+describe('meta attributes', () => {
+  // https://github.com/cybersemics/em/issues/3725
+  it('a favorited subthought stays in the Favorites list after swapping with its parent', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - b
+              - =favorite
+        `,
+      }),
+      setCursor(['a', 'b']),
+    ])
+
+    executeCommandWithMulticursor(swapParentCommand, { store })
+
+    const state = store.getState()
+    const favorites = getLexeme(state, '=favorite')!.contexts.map(id => thoughtToContext(state, id))
+
+    expect(favorites).toEqual([['b', '=favorite']])
   })
 })

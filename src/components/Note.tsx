@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import ContentEditable, { ContentEditableEvent } from 'react-contenteditable'
+import ContentEditableModule, { ContentEditableEvent } from 'react-contenteditable'
 import { useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
 import { textNoteRecipe } from '../../styled-system/recipes'
@@ -20,6 +20,7 @@ import * as selection from '../device/selection'
 import useFreshCallback from '../hooks/useFreshCallback'
 import { firstVisibleChild, getChildrenSorted } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
+import hasMulticursorSelector from '../selectors/hasMulticursor'
 import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
 import resolveNoteKey from '../selectors/resolveNoteKey'
@@ -37,6 +38,12 @@ import useCaretRestore from './Editable/useCaretRestore'
 import useOnCut from './Editable/useOnCut'
 import FauxCaret from './FauxCaret'
 
+// react-contenteditable is CommonJS that sets __esModule. Because em's package.json has "type": "module", Vite resolves
+// its default import to module.exports rather than module.exports.default, while Vitest unwraps it to the component.
+// See https://vite.dev/guide/migration#consistent-commonjs-interop.
+const ContentEditable =
+  (ContentEditableModule as unknown as { default?: typeof ContentEditableModule }).default ?? ContentEditableModule
+
 /** Renders an editable note that modifies the content of the hidden =note attribute. */
 const Note = React.memo(
   ({
@@ -52,6 +59,7 @@ const Note = React.memo(
     const fontSize = useSelector(state => state.fontSize)
     const generating = useSelector(state => !!getThoughtById(state, head(path))?.generating)
     const hasFocus = useSelector(state => state.noteFocus && equalPathHead(state.cursor, path))
+    const hasMulticursor = useSelector(hasMulticursorSelector)
     const [justPasted, setJustPasted] = useState(false)
     // A draft preserves the user's comma spacing while typing. A forced editor refresh (e.g. undo/redo)
     // invalidates it in the same render, before the caret effect runs, so it cannot mask the restored value.
@@ -122,6 +130,14 @@ const Note = React.memo(
       }
     }, [dispatch, editableNonce, hasFocus])
 
+    // Clear the note caret when multiselection starts so the keyboard closes (#6413).
+    // Chromium retains the range after blur alone, so Copy would restore it and refocus the note.
+    useEffect(() => {
+      if (hasMulticursor && noteRef.current && noteRef.current === document.activeElement) {
+        selection.clear()
+      }
+    }, [hasMulticursor])
+
     /** Handles note keyboard shortcuts. */
     const onKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
@@ -139,10 +155,16 @@ const Note = React.memo(
           e.preventDefault()
           dispatch(toggleNote())
         }
+        // Backspace in a non-empty note only edits the note text, which the browser does natively. Keep it from reaching
+        // the global Backspace command, which only checks that the caret is at offset 0 and would otherwise merge,
+        // delete, or outdent the thought the note belongs to (#6345). Deleting a non-empty note is still handled by the
+        // delete command, which allows the mobile gesture to work.
+        else if (e.key === 'Backspace' && note) {
+          e.stopPropagation()
+        }
         // delete empty note
-        // (delete non-empty note is handled by delete command, which allows mobile gesture to work)
         // note may be '' or null if the attribute child was deleted
-        else if (e.key === 'Backspace' && !note) {
+        else if (e.key === 'Backspace') {
           e.stopPropagation()
           e.preventDefault()
 
@@ -153,7 +175,7 @@ const Note = React.memo(
             const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
 
             if (targetThought) {
-              dispatch(deleteThought({ pathParent: path, thoughtId: targetThought.id }))
+              dispatch(deleteThought({ pathParent: path, thoughtId: targetThought.id, undoLabel: 'Delete Note' }))
             }
           })
 
@@ -199,6 +221,7 @@ const Note = React.memo(
                 noteOffset: noteOffset ?? undefined,
                 path: targetPath,
                 values,
+                undoLabel: 'Edit Note',
               }),
             )
             return
@@ -222,6 +245,7 @@ const Note = React.memo(
                 newValue: wrappedValue,
                 noteOffset: noteOffset ?? undefined,
                 force: wrappedValue !== value,
+                undoLabel: 'Edit Note',
               }),
             )
           } else {
@@ -229,6 +253,7 @@ const Note = React.memo(
               setDescendant({
                 path: targetPath,
                 values: [value],
+                undoLabel: 'Edit Note',
               }),
             )
           }
@@ -260,6 +285,7 @@ const Note = React.memo(
                   path: appendToPath(targetPath, thought.id) as SimplePath,
                   oldValue: thought.value,
                   newValue: value,
+                  undoLabel: 'Edit Note',
                 }),
               )
             }
@@ -267,7 +293,7 @@ const Note = React.memo(
             const children = getChildrenSorted(state, head(targetPath))
             const values = children.map(child => trimHtml(child.value))
             if (values.some((value, index) => value !== children[index].value)) {
-              dispatch(editNotePath({ path: targetPath, values }))
+              dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
             }
           }
         })
@@ -324,50 +350,71 @@ const Note = React.memo(
         <span className={css({ fontSize: '1.2em', position: 'absolute', margin: '-0.175em 0 0 0.0875em' })}>
           <FauxCaret caretType='noteStart' />
         </span>
-        <ContentEditable
-          html={(noteDraft?.editableNonce === editableNonce ? noteDraft.value : note) ?? ''}
-          innerRef={noteRef as React.RefObject<HTMLElement>}
-          aria-label='note-editable'
-          data-thought-id={head(path)}
-          placeholder='Enter a note'
-          data-placeholder-bold={placeholderCommandState?.bold || undefined}
-          data-placeholder-code={placeholderCommandState?.code || undefined}
-          data-placeholder-italic={placeholderCommandState?.italic || undefined}
-          data-placeholder-strikethrough={placeholderCommandState?.strikethrough || undefined}
-          data-placeholder-underline={placeholderCommandState?.underline || undefined}
-          style={{
-            ...(placeholderForeColor ? { '--placeholder-color': placeholderForeColor } : null),
-            ...(placeholderBackColor ? { '--placeholder-background-color': placeholderBackColor } : null),
-            ...(placeholderForeColor || placeholderBackColor ? { '--placeholder-opacity': 0.5 } : null),
-          }}
-          className={css({
-            display: 'inline-block',
-            padding: '0 1em 0 0.333em',
-            // Match thoughts so the browser keeps typed spaces as whitespace that trimHtml can trim.
-            whiteSpace: 'pre-wrap',
-          })}
-          // For some reason, pointerEvents: 'none' on ContentEditable or its parent does prevent onFocus.
-          // This is strange, as it seems to prevent onFocus in Subthought.tsx.
-          disabled={disabled}
-          // Prevent drag-and-drop of text selection between thoughts and notes. This also disables dragging
-          // text within the note, which was previously possible on mobile but not desktop. This may be addressed
-          // on both platforms by https://github.com/cybersemics/em/issues/3739.
-          onDrop={isTouch ? (e: React.DragEvent) => e.preventDefault() : undefined}
-          onKeyDown={onKeyDown}
-          onChange={onChange}
-          // Text copied from a note and pasted on a thought should not bring along the note's default color and italicization. (#3779)
-          onCopy={onCopy}
-          onCut={onCut}
-          onPaste={() => {
-            // set justPasted so onChange can strip HTML from the new value
-            // the default onPaste behavior is maintained for easier caret and selection management
-            setJustPasted(true)
-          }}
-          onBlur={onBlur}
-          onFocus={onFocus}
-          onMouseDown={onMouseDown}
-          role='button'
-        />
+        {/* The editing host is a block in an inline-block wrapper, like a thought's, rather than an inline-block
+            itself. Chrome maps a dragged caret or selection that leaves an atomic inline box to a position outside
+            it, in the non-editable wrapper, so the caret handle dragged beside the note lost the selection, which
+            dismissed the keyboard on Android, and could not reattach. A block editing host clamps it to its own
+            text instead. (#6393) */}
+        <span className={css({ display: 'inline-block' })}>
+          <ContentEditable
+            html={(noteDraft?.editableNonce === editableNonce ? noteDraft.value : note) ?? ''}
+            innerRef={noteRef as React.RefObject<HTMLElement>}
+            aria-label='note-editable'
+            data-thought-id={head(path)}
+            placeholder='Enter a note'
+            data-placeholder-bold={placeholderCommandState?.bold || undefined}
+            data-placeholder-code={placeholderCommandState?.code || undefined}
+            data-placeholder-italic={placeholderCommandState?.italic || undefined}
+            data-placeholder-strikethrough={placeholderCommandState?.strikethrough || undefined}
+            data-placeholder-underline={placeholderCommandState?.underline || undefined}
+            style={{
+              ...(placeholderForeColor ? { '--placeholder-color': placeholderForeColor } : null),
+              ...(placeholderBackColor ? { '--placeholder-background-color': placeholderBackColor } : null),
+              ...(placeholderForeColor || placeholderBackColor ? { '--placeholder-opacity': 0.5 } : null),
+            }}
+            className={css({
+              display: 'block',
+              padding: '0 1em 0 0.333em',
+              // Match thoughts so the browser keeps typed spaces as whitespace that trimHtml can trim.
+              whiteSpace: 'pre-wrap',
+            })}
+            // For some reason, pointerEvents: 'none' on ContentEditable or its parent does prevent onFocus.
+            // This is strange, as it seems to prevent onFocus in Subthought.tsx.
+            disabled={disabled}
+            // Prevent drag-and-drop of text selection between thoughts and notes. This also disables dragging
+            // text within the note, which was previously possible on mobile but not desktop. This may be addressed
+            // on both platforms by https://github.com/cybersemics/em/issues/3739.
+            onDrop={isTouch ? (e: React.DragEvent) => e.preventDefault() : undefined}
+            onKeyDown={onKeyDown}
+            onChange={onChange}
+            // Text copied from a note and pasted on a thought should not bring along the note's default color and italicization. (#3779)
+            onCopy={onCopy}
+            onCut={onCut}
+            onPaste={(e: React.ClipboardEvent) => {
+              // mobile Safari copies URLs as 'text/uri-list' when the share button is used
+              const text = e.clipboardData.getData('text/plain') || e.clipboardData.getData('text/uri-list')
+
+              // Pasting from mobile copy (e.g. Choose "Share" in Twitter and select "Copy") can result in a blank clipboard
+              // that the browser still pastes, so fall back to the default paste and strip the HTML it inserts in onChange.
+              // See: https://github.com/cybersemics/em/issues/286
+              if (!text) {
+                setJustPasted(true)
+                return
+              }
+
+              // Insert the plain text rather than letting the browser paste HTML. WebKit wraps pasted text in a span with
+              // inline styles and a trailing newline, and stripping them in onChange leaves a value that no longer matches
+              // the DOM, so the note re-renders and the caret jumps to the end on iOS and is dropped on Android (#3828).
+              // insertText leaves the caret after the pasted text and the DOM in sync with the value.
+              e.preventDefault()
+              document.execCommand('insertText', false, text)
+            }}
+            onBlur={onBlur}
+            onFocus={onFocus}
+            onMouseDown={onMouseDown}
+            role='button'
+          />
+        </span>
         <span className={css({ fontSize: '1.1em', position: 'absolute', margin: '-0.15em 0 0 -1.175em' })}>
           <FauxCaret caretType='noteEnd' />
         </span>

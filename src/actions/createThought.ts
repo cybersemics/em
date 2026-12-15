@@ -114,12 +114,16 @@ const createThought = (state: State, { path, value, rank, id, idbSynced, splitSo
     [hashThought(value)]: lexemeNew,
   }
 
-  // A new rank is invisible to the persistence layer on its own: sibling order is stored structurally there and only
-  // changes on a move, which is minted from an explicit placement (#5126).
-  const movePlacements: Index<ThoughtId | null> =
-    parentRank !== parent.rank
+  // Ranks are invisible to the persistence layer: sibling order is stored structurally there, so it needs to be told
+  // which sibling a thought belongs after. Without a placement, the new thought would be placed by comparing its rank to
+  // the positions of its stored siblings, which only match their ranks until the first insertion (#5471). The parent is
+  // only moved if it was re-ranked (#5126).
+  const movePlacements: Index<ThoughtId | null> = {
+    [id]: getMovePlacement(state, parentId, { id, rank }),
+    ...(parentRank !== parent.rank
       ? { [parentId]: getMovePlacement(state, parent.parentId, { id: parentId, rank: parentRank }) }
-      : {}
+      : null),
+  }
 
   return updateThoughts(state, { lexemeIndexUpdates, thoughtIndexUpdates, idbSynced, movePlacements })
 }

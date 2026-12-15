@@ -2,6 +2,7 @@
 import { defineConfig, defineGlobalStyles, defineKeyframes } from '@pandacss/dev'
 import breakpointsConfig from './src/breakpoints.config'
 import durationsConfig from './src/durations.config'
+import backgroundImageManifestPlugin from './src/panda-plugins/backgroundImageManifestPlugin'
 import anchorButtonRecipe from './src/recipes/anchorButton'
 import bulletRecipe from './src/recipes/bullet'
 import buttonRecipe from './src/recipes/button'
@@ -18,12 +19,12 @@ import linkRecipe from './src/recipes/link'
 import modalRecipe from './src/recipes/modal'
 import modalActionLinkRecipe from './src/recipes/modalActionLink'
 import modalTextRecipe from './src/recipes/modalText'
+import notificationRecipe from './src/recipes/notification'
 import panelCommandGroupRecipe from './src/recipes/panelCommandGroupRecipe'
 import panelCommandRecipe from './src/recipes/panelCommandRecipe'
 import slideTransitionRecipe from './src/recipes/slideTransition'
 import textNoteRecipe from './src/recipes/textNote'
 import thoughtRecipe from './src/recipes/thought'
-import toolbarPointerEventsRecipe from './src/recipes/toolbarPointerEvents'
 import tutorialBulletRecipe from './src/recipes/tutorialBullet'
 import convertColorsToPandaCSS from './src/util/convertColorsToPandaCSS'
 import keyValueBy from './src/util/keyValueBy'
@@ -356,6 +357,9 @@ const globalCss = defineGlobalStyles({
     border: 'solid 1px {colors.inputBorder}',
     outline: '0 none',
   },
+  /** The matches of the find bar (see FindBar), painted with the CSS Custom Highlight API. */
+  '::highlight(find-match)': { backgroundColor: 'yellow', color: 'black' },
+  '::highlight(find-match-current)': { backgroundColor: 'orange', color: 'black' },
   /** Aligns checkbox and label vertically. */
   "input[type='checkbox']": {
     verticalAlign: 'middle',
@@ -526,13 +530,29 @@ export default defineConfig({
         Keep these in one place to make it easier to determine interactions and prevent conflicts. */
         zIndex: {
           ...zIndexDescending([
+            // Show Touches draws over everything, since a touch can land anywhere. It ignores pointer events, so it
+            // never blocks what is beneath it.
+            'showTouches',
+            // The help genie flies over everything, including the Command Universe dialog it is let out from. Its
+            // canvas ignores pointer events, so it never blocks what is beneath it.
+            'helpGenie',
+            // Mobile Safari only: the strips along the left and right edges that disable swipe navigation sit above
+            // everything that takes touches, since a swipe from an edge must land on one wherever it starts. See
+            // MultiGesture.
+            'swipeNavigationEdge',
+            // Above dialogs so the pinned command stays visible over the Mobile Command Universe. See docs/learning.md.
+            'pinnedCommandExpanded',
+            // Keep the menu above the trace without raising generic popups above dialogs.
+            'gestureMenu',
+            // Above dialogs so a dry run traced over the pinned command's tooltip is drawn over the Mobile Command
+            // Universe, and below the tooltip, as in the thoughtspace.
+            'gestureTrace',
             'dialog',
             'dialogContainer',
             'popup',
-            'tip',
+            'notification',
             'cloneDroppedThought',
             'hoverArrow',
-            'gestureTrace',
             'gestureContentBlur',
             'hamburgerMenu',
             'sidebar',
@@ -574,7 +594,6 @@ export default defineConfig({
         editableRecipe,
         textNoteRecipe,
         modalActionLinkRecipe,
-        toolbarPointerEventsRecipe,
         tutorialBulletRecipe,
         dropHoverRecipe,
         dropEndRecipe,
@@ -586,6 +605,7 @@ export default defineConfig({
         dialogRecipe,
         modalRecipe,
         modalTextRecipe,
+        notificationRecipe,
         fadeTransitionRecipe,
         slideTransitionRecipe,
       },
@@ -650,4 +670,6 @@ export default defineConfig({
   // The output directory for your css system
   outdir: 'styled-system',
   presets: ['@pandacss/preset-base'],
+
+  plugins: [backgroundImageManifestPlugin],
 })

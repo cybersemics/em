@@ -158,7 +158,6 @@ const NavBar = ({ position }: { position: string }) => {
                     <>
                       {authenticated && <InvitesButton />}
                       {/* <FeedbackButton /> */}
-                      {/* <QuickAddButton /> */}
                     </>
                   </div>
                 </>

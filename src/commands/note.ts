@@ -3,8 +3,8 @@ import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggle
 import { toggleNoteActionCreator as toggleNote } from '../actions/toggleNote'
 import { isTouch } from '../browser'
 import PencilIcon from '../components/icons/PencilIcon'
-import { HOME_PATH } from '../constants'
 import asyncFocus from '../device/asyncFocus'
+import getRootPath from '../selectors/getRootPath'
 import hasMulticursor from '../selectors/hasMulticursor'
 import noteValue from '../selectors/noteValue'
 import simplifyPath from '../selectors/simplifyPath'
@@ -13,6 +13,7 @@ import isDocumentEditable from '../util/isDocumentEditable'
 const noteCommand = {
   id: 'note',
   label: 'Note' as const,
+  systemMenu: 'Edit',
   description: 'Add a small note beneath a thought. Cute!',
   keyboard: { key: 'n', alt: true, meta: true },
   gesture: 'rdlr',
@@ -38,7 +39,7 @@ const noteCommand = {
   },
   isActive: state => {
     const { cursor } = state
-    const path = cursor ? simplifyPath(state, cursor) : HOME_PATH
+    const path = cursor ? simplifyPath(state, cursor) : getRootPath(state)
     return noteValue(state, path) !== null
   },
 } satisfies Command

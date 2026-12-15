@@ -3,7 +3,7 @@ import { useDragDropManager } from 'react-dnd'
 import { useDispatch } from 'react-redux'
 import { useSelector } from 'react-redux'
 import { keyboardOpenActionCreator as keyboardOpen } from '../actions/keyboardOpen'
-import { isTouch } from '../browser'
+import { isMac, isTouch } from '../browser'
 import { LongPressState, TIMEOUT_LONG_PRESS_THOUGHT, noop } from '../constants'
 import allowTouchToScroll from '../device/allowTouchToScroll'
 import * as selection from '../device/selection'
@@ -31,12 +31,22 @@ export interface LongPressProps {
  **/
 const useLongPress = (
   onLongPressStart: (() => void) | null = noop,
-  onLongPressEnd: ((e?: React.MouseEvent | React.TouchEvent | MouseEvent) => void) | null = noop,
-  delay: number = TIMEOUT_LONG_PRESS_THOUGHT,
+  onLongPressEnd: ((e?: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) => void) | null = noop,
+  {
+    delay = TIMEOUT_LONG_PRESS_THOUGHT,
+    lockScroll = true,
+  }: {
+    /** Milliseconds to hold before the long press begins on desktop. On touch devices the TouchBackend's delayTouchStart is used instead. */
+    delay?: number
+    /** Block touch scrolling once the long press begins, so that iOS Safari cannot start a scroll before a drag begins (#3141). Disable for elements that cannot be dragged, so that a long press does not stop the user from scrolling (#3461). */
+    lockScroll?: boolean
+  } = {},
 ) => {
   const [pressing, setPressing] = useState(false)
   const longPressState = useSelector(state => state.longPress)
   const timerIdRef = useRef<number | undefined>(undefined)
+  // The element the press's touch began on, while the press lasts. Read by the unmount cleanup below.
+  const touchTargetRef = useRef<EventTarget | null>(null)
   const dispatch = useDispatch()
   const dragDropManager = useDragDropManager()
 
@@ -54,7 +64,9 @@ const useLongPress = (
       // react-dnd-touch-backend will call preventDefault on touchmove events once a drag has begun, but since there is a touchSlop threshold of 10px,
       // we can get iOS Safari to initiate a scroll before drag-and-drop begins. It is then impossible to cancel the scroll programatically. (#3141)
       // Calling preventDefault on all touchmove events blocks scrolling entirely, but calling it once long press begins can prevent buggy behavior.
-      allowTouchToScroll(false)
+      if (lockScroll) {
+        allowTouchToScroll(false)
+      }
 
       haptics.light()
       onLongPressStart?.()
@@ -75,7 +87,7 @@ const useLongPress = (
 
       return () => clearTimeout(timerIdRef.current)
     }
-  }, [delay, dragDropManager, onLongPressStart, pressing])
+  }, [delay, dragDropManager, lockScroll, onLongPressStart, pressing])
 
   // Desktop can initiate drag-and-drop without waiting for a long press, so the timer does generate an
   // 'Invalid longPress transition' error unless it cleans up the timer. This error doesn't have any effect
@@ -90,7 +102,11 @@ const useLongPress = (
    * we will know which element is being long-pressed. */
   const start = useCallback(
     (e: React.MouseEvent | React.TouchEvent) => {
-      if (e.nativeEvent instanceof MouseEvent && e.nativeEvent.button === 2) return
+      // A right-click opens the context menu rather than pressing. So does a Ctrl+click on macOS, which is a left click
+      // whose mouseup the menu takes, so a press it started would never end (#6406). Safari 27 dispatches its mousedown
+      // after the contextmenu, so ending the press in onContextMenu below is not enough there.
+      if (e.nativeEvent instanceof MouseEvent && (e.nativeEvent.button === 2 || (isMac && e.nativeEvent.ctrlKey)))
+        return
 
       // A press that lands on the caret is the user reaching for native caret repositioning, not the start of a drag.
       // Never marking the press keeps the rest of the chain — haptics, the scroll lock, DragHold — from running (#3763).
@@ -100,6 +116,7 @@ const useLongPress = (
       // On iOS 27 a withheld tap on an empty thought gives no sign that it lifted (#5660).
       if (touchStore.getState().pressInEmptyThought) return
 
+      touchTargetRef.current = e.type === 'touchstart' ? e.nativeEvent.target : null
       setPressing(true)
     },
     [setPressing],
@@ -109,7 +126,8 @@ const useLongPress = (
   // Note: This method is not guaranteed to be called, so make sure you perform any cleanup from onLongPressStart elsewhere (e.g. in useDragHold.)
   // TODO: Maybe an unmount handler would be better?
   const stop = useCallback(
-    (e?: React.MouseEvent | React.TouchEvent | MouseEvent) => {
+    (e?: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) => {
+      touchTargetRef.current = null
       setPressing(false)
 
       // Once the long press ends, we can allow touchmove events to cause scrolling again. If drag-and-drop has begun, then this will not fire,
@@ -128,6 +146,30 @@ const useLongPress = (
       }, 10)
     },
     [onLongPressEnd, setPressing],
+  )
+
+  // The page can scroll while a press is held, e.g. to bring the cursor into view, and virtualization then unmounts a
+  // pressed thought that scrolls below the viewport. The touch's touchend still goes to the element it began on, but
+  // once that element is detached the event no longer reaches React, so onTouchEnd never ends the press, and DragHold
+  // outlives the finger with nothing to clear it. A listener on the detached target itself still receives the event,
+  // so when the component unmounts mid-press, end the press from there.
+  const stopRef = useRef(stop)
+  stopRef.current = stop
+  useEffect(
+    () => () => {
+      const target = touchTargetRef.current
+      if (!target) return
+
+      /** Ends the press when the touch that began it ends. */
+      const onTouchEnd = (e: Event) => {
+        target.removeEventListener('touchend', onTouchEnd)
+        target.removeEventListener('touchcancel', onTouchEnd)
+        stopRef.current(e as TouchEvent)
+      }
+      target.addEventListener('touchend', onTouchEnd)
+      target.addEventListener('touchcancel', onTouchEnd)
+    },
+    [],
   )
 
   // iOS 27 can withhold a press's touchend until the next touch, but still fires mouseup when the finger lifts (#5660).
@@ -156,6 +198,14 @@ const useLongPress = (
   // Web passes React.MouseEvent
   const onContextMenu = useCallback(
     (e: React.MouseEvent | React.PointerEvent) => {
+      // On desktop the native context menu takes the mouseup that would end the press, so end it here. Otherwise
+      // DragHold outlives the press, and the caret is no longer placed on new thoughts (#6406). This covers a press
+      // that is already held when a menu opens, and a left click that opens one where start does not filter it out.
+      if (!isTouch) {
+        stop(e)
+        return
+      }
+
       // On Android, double tap activation of context menu produces a pointerType of `mouse` whereas long press produces `touch`
       if ('pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
         const state = store.getState()
@@ -174,7 +224,7 @@ const useLongPress = (
         dispatch(keyboardOpen({ value: false }))
       }
     },
-    [dispatch],
+    [dispatch, stop],
   )
 
   const props: LongPressProps = useMemo(

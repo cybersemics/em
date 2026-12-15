@@ -11,11 +11,11 @@ type CursorStorageType = { path: Path | null; offset: number | null }
 const storageModel = storage.model({
   // debug background glow overlay behind the thoughtspace (see BackgroundGlow)
   backgroundGlow: {
-    default: { image: null, opacity: 0.6 } as BackgroundGlowStorageType,
+    default: { image: null, opacity: 0.4 } as BackgroundGlowStorageType,
     // spread over the defaults so values stored before a field was added fall back to that field's default
     decode: (s: string | null): BackgroundGlowStorageType => ({
       image: null,
-      opacity: 0.6,
+      opacity: 0.4,
       ...(s ? (JSON.parse(s) as Partial<BackgroundGlowStorageType>) : null),
     }),
     encode: (value: BackgroundGlowStorageType) => JSON.stringify(value),
@@ -72,7 +72,7 @@ const storageModel = storage.model({
     },
     encode: (value: LearningState) => JSON.stringify(value),
   },
-  // recent commands executed from the desktop command universe
+  // recent commands, listed by the Command Universe's Recently used sort and the gesture menu, written through addRecentCommand
   recentCommands: {
     default: [] as CommandId[],
   },

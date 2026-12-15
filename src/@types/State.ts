@@ -7,6 +7,7 @@ import CommandId from './CommandId'
 import CommandUniverseNavigation from './CommandUniverseNavigation'
 import Context from './Context'
 import DragCommandZone from './DragCommandZone'
+import HelpGenieState from './HelpGenieState'
 import Index from './IndexType'
 import LearningState from './LearningState'
 import Modal from './Modal'
@@ -18,12 +19,10 @@ import SimplePath from './SimplePath'
 import StorageCache from './StorageCache'
 import ThoughtId from './ThoughtId'
 import ThoughtIndices from './ThoughtIndices'
-import Timestamp from './Timestamp'
 import Tip from './TipId'
 
 interface State {
-  absoluteContextTime?: Timestamp
-  /** A dismissable informational popup. See actions/alert.ts and components/Alert.tsx. */
+  /** A dismissable informational popup. See actions/alert.ts and components/Notifications/Alert.tsx. */
   alert?: Alert | null
   archived?: boolean
   authenticated: boolean
@@ -39,6 +38,7 @@ interface State {
    * See: /actions/cursorCleared.
    */
   cursorCleared: boolean
+  /** The cursor when the absolute context was entered, restored when it is left. See toggleAbsoluteContext. */
   cursorBeforeQuickAdd: Path | null
   cursorBeforeSearch: Path | null
   cursorHistory: Path[]
@@ -121,6 +121,8 @@ interface State {
   latestCommands: Command[]
   /** The learning journey: pinned command and per-command practice progress. See actions/pinCommand.ts and docs/learning.md. */
   learning: LearningState
+  /** Whether the help genie is out, where it has been sent, and whether it can run here. See actions/toggleHelpGenie.ts and docs/learning.md. */
+  helpGenie: HelpGenieState
   /** Tracks the state of long press and drag-and-drop. */
   longPress: LongPressState
   /** When a context is sorted, the manual sort order is saved so that it can be recovered when they cycle back through the sort options. If new thoughts have been added, their order relative to the original thoughts will be indeterminate, but both the old thoughts and the new thoughts will be sorted relative to themselves. The outer Index is keyed by parent ThoughtId, and the inner Index stores the manual ranks of each child at the time the context is sorted. This is stored in memory only and is lost when the app refreshes. */
@@ -145,6 +147,7 @@ interface State {
   /** Redo history. Contains diffs that can be applied to State to restore actions that were reverted with undo. State.redoPatches[0] is the oldest action that was undone. */
   redoPatches: Patch[]
   remoteSearch: boolean
+  /** The root of the thoughts that are rendered: [HOME_TOKEN], or [ABSOLUTE_TOKEN] in the absolute context (Quick Add). */
   rootContext: Context
   search: string | null
   searchContexts: Index<Context> | null
@@ -162,19 +165,22 @@ interface State {
   showBulletPicker: boolean
   showColorPicker: boolean
   showLetterCase: boolean
-  showDesktopCommandUniverse: boolean
   showGestureMenu: boolean
   showHiddenThoughts: boolean
   showSortPicker: boolean
   showCommandCenter: boolean
+  /** Whether the find bar is open. Desktop only (see FindBar). */
+  showFindBar: boolean
   /**
    * The currently shown modal dialog box.
    * Initialized to the welcome modal, unless already completed.
    * See: /src/actions/closeModal.ts.
    */
   showModal?: Modal | null
+  /** Whether the pinned command's tooltip is expanded. Only ever true while a command is pinned: changing the pin closes it. */
+  showPinnedCommandTooltip: boolean
   showSidebar: boolean
-  showMobileCommandUniverse?: boolean
+  showCommandUniverse?: boolean
   showUndoSlider: boolean
   /* Status:
       'disconnected'   Logged out or yet to connect, but not in explicit offline mode.

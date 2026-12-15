@@ -8,17 +8,16 @@ import { toggleUserSettingActionCreator as toggleUserSetting } from '../../actio
 import { isCapacitor } from '../../browser'
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, Settings } from '../../constants'
 import copy from '../../device/copy'
-import download from '../../device/download'
-import share from '../../device/share'
 import getUserSetting from '../../selectors/getUserSetting'
 import abandonImportStore from '../../stores/abandonImportStore'
+import showTouchesStore from '../../stores/showTouchesStore'
 import storageStatusStore from '../../stores/storageStatusStore'
 import { clearAiDisclosureAcknowledgement, hasAcknowledgedAiDisclosure } from '../../util/aiDisclosure'
 import debugLog from '../../util/debugLog'
 import fastClick from '../../util/fastClick'
 import haptics from '../../util/haptics'
+import saveDebugLog from '../../util/saveDebugLog'
 import storage from '../../util/storage'
-import timestamp from '../../util/timestamp'
 import ThemeSwitch from '../ThemeSwitch'
 import ActionButton from './../ActionButton'
 import Checkbox from './../Checkbox'
@@ -62,7 +61,9 @@ const Setting: FC<
 const FontSize = () => {
   const dispatch = useDispatch()
   const fontSizeSelector = useSelector(state => state.fontSize)
-  const [fontSize, setFontSize] = useState<number>(fontSizeSelector)
+  // A value typed outside the allowed range, which is shown until it is corrected or the input is left. Otherwise the input shows the font size in the state, which a command can change while Settings is open, e.g. Command + = in the desktop app (#6198).
+  const [outOfRange, setOutOfRange] = useState<number | null>(null)
+  const fontSize = outOfRange ?? fontSizeSelector
   const label =
     fontSize <= MIN_FONT_SIZE
       ? 'minimum reached'
@@ -89,27 +90,32 @@ const FontSize = () => {
         max={MAX_FONT_SIZE}
         value={fontSize}
         // reset on blur if font size is out of bounds
-        onBlur={() => {
-          if (fontSize < MIN_FONT_SIZE || fontSize > MAX_FONT_SIZE) {
-            setFontSize(fontSizeSelector)
-          }
-        }}
+        onBlur={() => setOutOfRange(null)}
         onKeyDown={onKeyDown}
         onChange={e => {
           const inputValue = +e.target.value
 
-          setFontSize(inputValue)
-          if (inputValue < MIN_FONT_SIZE || inputValue > MAX_FONT_SIZE) return
+          if (inputValue < MIN_FONT_SIZE || inputValue > MAX_FONT_SIZE) {
+            setOutOfRange(inputValue)
+            return
+          }
+          setOutOfRange(null)
           dispatch(fontSizeActionCreator(inputValue))
         }}
-        className={css({ padding: '0.5em' })}
+        className={css({
+          padding: '0.5em',
+          // Keep the step arrows visible without hovering (#6260). WebKit draws them for the page's color scheme, which
+          // is light unless declared, so on the dark theme they were dark on dark. Chrome draws them only on hover.
+          _dark: { colorScheme: 'dark' },
+          '&::-webkit-inner-spin-button': { opacity: 1 },
+        })}
         style={{ fontSize: fontSizeSelector }}
       />
       {fontSizeSelector !== DEFAULT_FONT_SIZE && (
         <a
           onClick={() => {
             dispatch(fontSizeActionCreator(DEFAULT_FONT_SIZE))
-            setFontSize(DEFAULT_FONT_SIZE)
+            setOutOfRange(null)
           }}
           className={css({ marginLeft: '0.5em' })}
         >
@@ -133,9 +139,7 @@ const DebugLogging = () => {
   const intro =
     'Records a rolling log of app events to help diagnose rare, hard-to-reproduce bugs (such as freezes). Everything is stored locally on this device and nothing is transmitted. '
 
-  // A native WebView has no download manager, so the anchor click that download() performs is silently ignored in
-  // the iOS and Android apps. There the native share sheet is the only way off the device, as in the Export modal.
-  // Mobile browsers are unaffected: iOS Safari and Android Chrome both save the blob to Files/Downloads.
+  // the native apps share rather than download (see saveDebugLog)
   const isNative = isCapacitor()
   const saveLabel = isNative ? 'Share debug log' : 'Download debug log'
 
@@ -168,14 +172,8 @@ const DebugLogging = () => {
               // dispatch a thunk to read fresh state, so format() can append the state.thoughts dump that resolves
               // the ids in the entries to values and shows current sibling order
               dispatch((_, getState) => {
-                const text = debugLog.format(getState())
-                const filename = `em-debug-log-${timestamp()}.txt`
-                if (isNative) {
-                  share({ text, title: filename })
-                } else {
-                  download(text, filename)
-                }
-                setStatus(`${isNative ? 'Shared' : 'Downloaded'} ${debugLog.read().length} entries`)
+                const entryCount = saveDebugLog(getState())
+                setStatus(`${isNative ? 'Shared' : 'Downloaded'} ${entryCount} entries`)
               })
             })}
             className={cx(extendTapRecipe(), css({ whiteSpace: 'nowrap' }))}
@@ -236,6 +234,32 @@ const AiAcknowledgement = () => {
       Allows AI features without asking each time on this device. Relevant thought content may be sent to an AI service
       when an AI feature is used.
     </Checkbox>
+  )
+}
+
+/** The Show Touches settings. Device-local rather than an /EM/Settings thought, so that turning it on to record one device does not start drawing on the account's other devices. */
+const ShowTouchesSetting = () => {
+  const { enabled, autoFade } = showTouchesStore.useState()
+  return (
+    <>
+      <Checkbox
+        checked={enabled}
+        parent
+        title='Show Touches'
+        onChange={() => showTouchesStore.update({ enabled: !enabled })}
+      >
+        Draws a dot where a finger first touches the screen and as it moves.
+      </Checkbox>
+      <Checkbox
+        checked={autoFade}
+        child
+        disabled={!enabled}
+        title='Auto Fade'
+        onChange={() => showTouchesStore.update({ autoFade: !autoFade })}
+      >
+        Fades out each dot after one second. Disable to keep the dots on the screen until the next touch clears them.
+      </Checkbox>
+    </>
   )
 }
 
@@ -352,6 +376,8 @@ const ModalSettings = () => {
         </Setting>
 
         <AiAcknowledgement />
+
+        <ShowTouchesSetting />
 
         <DebugLogging />
 
