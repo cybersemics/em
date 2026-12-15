@@ -18,7 +18,7 @@ import org.json.JSONObject;
  * Reads the open pull requests and their preview deployments from GitHub, without credentials.
  *
  * GitHub limits requests without a token per network, so the list is refreshed at most once a minute and kept across
- * launches, and a preview is looked up only when its pull request is tapped. Every method that reaches the network
+ * launches, and launch checks skip deployment lookup for unchanged downloads. Every method that reaches the network
  * blocks, so callers run it on {@link TestShell#background}.
  */
 final class ShellGitHub {
@@ -122,8 +122,21 @@ final class ShellGitHub {
         return Pull.fromJSON(new JSONObject(get("pulls/" + number)));
     }
 
+    /** Only a Vercel preview can take over a PR's persistent store. */
+    TestShell.ShellBuild preview(Pull pull) throws Exception {
+        String address = TestShell.validate(previewAddress(pull.headSHA));
+        if (!new URL(address).getHost().endsWith("-cybersemics.vercel.app")) {
+            throw new TestShell.ShellError("Unexpected preview address.");
+        }
+        TestShell.ShellBuild build = new TestShell.ShellBuild(address);
+        build.pr = pull.number;
+        build.title = pull.title;
+        build.commit = pull.headSHA;
+        return build;
+    }
+
     /** Finds the address of the newest successful preview deployment of a commit. */
-    String previewAddress(String sha) throws Exception {
+    private String previewAddress(String sha) throws Exception {
         JSONArray deployments = new JSONArray(get("deployments?environment=Preview&sha=" + sha));
         for (int i = 0; i < deployments.length(); i++) {
             JSONArray statuses = new JSONArray(get("deployments/" + deployments.getJSONObject(i).getLong("id") + "/statuses"));
@@ -147,9 +160,10 @@ final class ShellGitHub {
     /** Requests a repository API path, passing on GitHub's own message when it fails. */
     private static String get(String path) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(API + path).openConnection();
+        connection.setUseCaches(false);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setConnectTimeout(30_000);
-        connection.setReadTimeout(30_000);
+        connection.setConnectTimeout(6_000);
+        connection.setReadTimeout(6_000);
         int status = connection.getResponseCode();
         if (status == 200) return new String(TestShell.read(connection), StandardCharsets.UTF_8);
         String message = null;

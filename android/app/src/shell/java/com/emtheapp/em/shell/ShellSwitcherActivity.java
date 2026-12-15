@@ -172,7 +172,7 @@ public class ShellSwitcherActivity extends AppCompatActivity {
                 row.title = pull.title;
                 row.detail = pull.headSHA.substring(0, Math.min(7, pull.headSHA.length()));
                 row.selected = shell.selected().pr != null && shell.selected().pr == pull.number;
-                ShellUI.add(pullSection, ShellUI.buildRow(this, row, view -> load("#" + pull.number + " " + pull.title, true, () -> preview(pull))));
+                ShellUI.add(pullSection, ShellUI.buildRow(this, row, view -> load("#" + pull.number + " " + pull.title, true, () -> ShellGitHub.get(this).preview(pull))));
             }
             if (!showAllPulls && pulls.size() > 3) {
                 ShellUI.add(pullSection, ShellUI.textRow(this, "Show More", ShellUI.TINT, view -> {
@@ -310,7 +310,7 @@ public class ShellSwitcherActivity extends AppCompatActivity {
                     showError("Enter a pull request number.");
                     return;
                 }
-                load("#" + number, true, () -> preview(ShellGitHub.get(this).pull(number)));
+                load("#" + number, true, () -> ShellGitHub.get(this).preview(ShellGitHub.get(this).pull(number)));
             })
             .show();
     }
@@ -357,12 +357,6 @@ public class ShellSwitcherActivity extends AppCompatActivity {
         return build;
     }
 
-    /** Finds the preview deployment of a pull request's newest commit. */
-    private TestShell.ShellBuild preview(ShellGitHub.Pull pull) throws Exception {
-        String address = ShellGitHub.get(this).previewAddress(pull.headSHA);
-        return live(address, pull.number, pull.title, pull.headSHA);
-    }
-
     /** Shows the build being found, downloaded and verified on a page of its own, then opens it. */
     private void load(String subject, boolean findingPreview, Callable<TestShell.ShellBuild> prepare) {
         loading = new ShellLoading(
@@ -383,11 +377,11 @@ public class ShellSwitcherActivity extends AppCompatActivity {
 
     /** Selects a build and restarts the shell into it, since a process's WebView storage cannot change in place. */
     private void activate(TestShell.ShellBuild build) {
-        TestShell.get(this).select(build);
+        TestShell.get(this).select(build, true);
         TestShell.restart(this);
     }
 
-    /** Looks for dev servers that `scripts/start-test-shell-dev.sh` advertises on the local network. */
+    /** Looks for dev servers that `yarn start` advertises on the local network (vite.config.ts). */
     private void discover() {
         nsd = (NsdManager) getSystemService(Context.NSD_SERVICE);
         discovery = new NsdManager.DiscoveryListener() {
@@ -453,9 +447,13 @@ public class ShellSwitcherActivity extends AppCompatActivity {
         });
     }
 
-    /** Reads the branch from a dev server's advertised name, which the dev server script sets to "em (branch)". */
+    /**
+     * Reads the branch from a dev server's advertised name, "em (&lt;branch&gt;) on &lt;computer&gt;:&lt;port&gt;". The branch ends at
+     * the first closing parenthesis, so a name Bonjour has made unique with a " (2)" still reads correctly.
+     */
     private static String branch(String name) {
-        return name.startsWith("em (") && name.endsWith(")") ? name.substring(4, name.length() - 1) : name;
+        int close = name.indexOf(')', 4);
+        return name.startsWith("em (") && close > 4 ? name.substring(4, close) : name;
     }
 
     /** Shortens a commit to seven characters. */

@@ -11,7 +11,7 @@ struct ShellPull: Codable {
 /// Reads the open pull requests and their preview deployments from GitHub, without credentials.
 ///
 /// GitHub limits requests without a token per network, so the list is refreshed at most once a minute and kept
-/// across launches, and a preview is looked up only when its pull request is tapped.
+/// across launches, and launch checks skip deployment lookup for unchanged downloads.
 @MainActor
 final class ShellGitHub {
     static let shared = ShellGitHub()
@@ -73,8 +73,21 @@ final class ShellGitHub {
         return response.pull
     }
 
+    /// Only a Vercel preview can take over a PR's persistent store.
+    func preview(_ pull: ShellPull) async throws -> ShellBuild {
+        let address = try await previewAddress(sha: pull.headSHA)
+        var build = try TestShell.shared.live(address: address)
+        guard URL(string: build.address)?.host?.hasSuffix("-cybersemics.vercel.app") == true else {
+            throw ShellError.message("Unexpected preview address.")
+        }
+        build.pr = pull.number
+        build.title = pull.title
+        build.commit = pull.headSHA
+        return build
+    }
+
     /// Finds the address of the newest successful preview deployment of a commit.
-    func previewAddress(sha: String) async throws -> String {
+    private func previewAddress(sha: String) async throws -> String {
         let deployments: [APIDeployment] = try await get("deployments?environment=Preview&sha=\(sha)")
         for deployment in deployments {
             let statuses: [APIDeploymentStatus] = try await get("deployments/\(deployment.id)/statuses")
@@ -86,6 +99,8 @@ final class ShellGitHub {
     /// Requests a repository API path and decodes the response, passing on GitHub's own message when it fails.
     private func get<T: Decodable>(_ path: String) async throws -> T {
         var request = URLRequest(url: URL(string: path, relativeTo: Self.api)!)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 6
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

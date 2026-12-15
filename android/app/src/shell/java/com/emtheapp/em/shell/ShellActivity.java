@@ -1,11 +1,17 @@
 package com.emtheapp.em.shell;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
@@ -23,16 +29,66 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.concurrent.Future;
 import org.json.JSONObject;
 
 /**
- * The test shell's bridge activity, which replaces {@link MainActivity} as the launcher activity in the `shell`
+ * The test shell's bridge activity, which replaces {@link MainActivity} after the launcher checks for updates in the `shell`
  * build type. It loads the build selected in the switcher, live from its server or from a verified download, in that
  * build's own WebView data directory.
  */
 public class ShellActivity extends MainActivity {
 
     static final String ACTION_CHANGE_BUILD = "com.emtheapp.em.shell.CHANGE_BUILD";
+
+    /** Waits for a verified update before BridgeActivity creates its WebView. */
+    public static final class Launcher extends Activity {
+        private final Handler handler = new Handler(Looper.getMainLooper());
+        private Future<?> update;
+        private final Runnable timeout = () -> open(null);
+
+        @Override
+        protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            TestShell shell = TestShell.get(this);
+            TestShell.ShellBuild current = shell.selected();
+            if (shell.skipUpdate || (current.pr == null && !TestShell.MAIN_ADDRESS.equals(current.address))) {
+                open(null);
+                return;
+            }
+            FrameLayout frame = new FrameLayout(this);
+            frame.addView(new ProgressBar(this), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            setContentView(frame);
+            handler.postDelayed(timeout, 30_000);
+            update = TestShell.background.submit(() -> {
+                try {
+                    TestShell.ShellBuild next = shell.launchUpdate(current);
+                    handler.post(() -> open(next));
+                } catch (Exception ignored) {
+                    handler.post(timeout);
+                }
+            });
+        }
+
+        /** Discards late responses after a timeout or a Change Build shortcut. */
+        private void open(TestShell.ShellBuild next) {
+            if (isFinishing() || isDestroyed()) return;
+            TestShell shell = TestShell.get(this);
+            if (update == null || !shell.skipUpdate) {
+                if (next != null) shell.select(next, false);
+                startActivity(new Intent(this, ShellActivity.class));
+            }
+            finish();
+        }
+
+        @Override
+        protected void onDestroy() {
+            handler.removeCallbacksAndMessages(null);
+            if (update != null) update.cancel(true);
+            super.onDestroy();
+        }
+    }
 
     /** Reports the running commit, which em's build names in a meta tag, once em has rendered. */
     private static final String READY_SCRIPT = """
@@ -51,6 +107,7 @@ public class ShellActivity extends MainActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         TestShell shell = TestShell.get(this);
+        shell.skipUpdate = true;
         TestShell.ShellBuild selected = shell.selected();
         shell.chooseStorage();
         File folder = shell.localFolder(selected);
@@ -76,6 +133,15 @@ public class ShellActivity extends MainActivity {
     @Override
     protected void load() {
         WebView webView = findViewById(com.getcapacitor.android.R.id.webview);
+        TestShell shell = TestShell.get(this);
+        if (shell.localFolder(shell.selected()) != null) {
+            // The verified folder owns offline loading. A worker could serve the previous commit on first navigation.
+            webView.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                WebViewCompat.addDocumentStartJavaScript(webView,
+                    "delete Navigator.prototype.serviceWorker", Collections.singleton("https://localhost"));
+            }
+        }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addWebMessageListener(webView, "shellReady", Collections.singleton("*"), (view, message, origin, isMainFrame, reply) -> {
                 if (isMainFrame) TestShell.get(this).confirmLaunch(message.getData());

@@ -131,7 +131,7 @@ final class ShellLoading {
             set(0, State.DONE, ShellUI.hostAndPort(template.address));
             // A preview deployment never changes, so one already downloaded opens without the network.
             TestShell.ShellBuild saved = template.pr == null ? null : onMain(() -> savedDownload(shell, template.address));
-            if (saved != null) {
+            if (saved != null && template.pr.equals(saved.pr) && template.commit != null && template.commit.equals(saved.revision)) {
                 set(1, State.SKIPPED, "Already downloaded.");
                 set(2, State.SKIPPED, "Already downloaded.");
                 open(saved);
@@ -140,7 +140,7 @@ final class ShellLoading {
             set(1, State.ACTIVE, null);
             // The manifest's file count, recorded on this thread, since the page's copy is set on the main thread.
             int[] manifestFiles = { -1 };
-            TestShell.ShellBuild build = shell.mirror(template, new TestShell.MirrorListener() {
+            TestShell.ShellBuild build = shell.mirror(template, null, new TestShell.MirrorListener() {
                 @Override
                 public void manifest(int files, long bytes) {
                     manifestFiles[0] = files;

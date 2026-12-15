@@ -32,7 +32,7 @@ class DevServerViewController: CAPBridgeViewController {
         return descriptor
     }
 
-    /// Every server URL has its own persistent WebKit storage, including OPFS.
+    /// Each PR or standalone server gets persistent WebKit storage, including OPFS.
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let configuration = super.webViewConfiguration(for: instanceConfiguration)
         if #available(iOS 17.0, *) {

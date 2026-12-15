@@ -102,7 +102,7 @@ final class ShellLoadingViewController: UITableViewController {
             let template = try await prepare()
             set(0, .done(URL(string: template.address).map(hostAndPort)))
             // A preview deployment never changes, so one already downloaded opens without the network.
-            if template.pr != nil, let saved = TestShell.shared.builds.first(where: { $0.address == template.address }),
+            if template.pr != nil, let saved = TestShell.shared.builds.first(where: { $0.address == template.address && $0.pr == template.pr && $0.revision == template.commit }),
                TestShell.shared.localFolder(saved) != nil {
                 set(1, .skipped("Already downloaded."))
                 set(2, .skipped("Already downloaded."))

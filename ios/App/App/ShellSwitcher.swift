@@ -227,8 +227,7 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
         case .build(let build):
             return buildCell(indexPath, row(for: build))
         case .server(let name, let address):
-            // The dev server script advertises itself as "em (branch)".
-            let branch = name.hasPrefix("em (") && name.hasSuffix(")") ? String(name.dropFirst(4).dropLast()) : name
+            let branch = devServerBranch(name)
             let row = ShellRow(kind: .server, number: nil, title: branch, status: nil,
                                detail: URL(string: address).map(hostAndPort), selected: address == selected)
             return buildCell(indexPath, row)
@@ -279,10 +278,10 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
                 }
             }
         case .server(let name, let address):
-            let branch = name.hasPrefix("em (") && name.hasSuffix(")") ? String(name.dropFirst(4).dropLast()) : name
+            let branch = devServerBranch(name)
             load(branch) { try self.live(address, title: branch) }
         case .pull(let pull):
-            load("#\(pull.number) \(pull.title)", findingPreview: true) { try await self.preview(pull) }
+            load("#\(pull.number) \(pull.title)", findingPreview: true) { try await ShellGitHub.shared.preview(pull) }
         case .showMoreRecents:
             showAllRecents = true
             reload()
@@ -323,7 +322,7 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
             guard let self else { return }
             let text = (alert.textFields?[0].text ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "#").union(.whitespaces))
             guard let number = Int(text) else { return showError(ShellError.message("Enter a pull request number.")) }
-            load("#\(number)", findingPreview: true) { try await self.preview(ShellGitHub.shared.pull(number: number)) }
+            load("#\(number)", findingPreview: true) { try await ShellGitHub.shared.preview(ShellGitHub.shared.pull(number: number)) }
         })
         present(alert, animated: true)
     }
@@ -350,12 +349,6 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
         return build
     }
 
-    /// Finds the preview deployment of a pull request's newest commit.
-    private func preview(_ pull: ShellPull) async throws -> ShellBuild {
-        let address = try await ShellGitHub.shared.previewAddress(sha: pull.headSHA)
-        return try live(address, pr: pull.number, title: pull.title, commit: pull.headSHA)
-    }
-
     /// Shows the build being found, downloaded and verified on a page of its own, then opens it.
     private func load(_ subject: String, findingPreview: Bool = false, _ prepare: @escaping () async throws -> ShellBuild) {
         let page = ShellLoadingViewController(
@@ -379,6 +372,13 @@ final class ShellSwitcher: UITableViewController, NetServiceBrowserDelegate, Net
         let completion = onSelect
         dismiss(animated: true) { completion?() }
     }
+}
+
+/// Reads the branch from a dev server's advertised name, "em (<branch>) on <computer>:<port>". The branch ends at the
+/// first closing parenthesis, so a name Bonjour has made unique with a " (2)" still reads correctly.
+func devServerBranch(_ name: String) -> String {
+    guard name.hasPrefix("em ("), let close = name.dropFirst(4).firstIndex(of: ")") else { return name }
+    return String(name[name.index(name.startIndex, offsetBy: 4)..<close])
 }
 
 /// Formats a server as its host and port, without the scheme.

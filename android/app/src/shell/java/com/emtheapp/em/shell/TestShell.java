@@ -35,7 +35,7 @@ import org.json.JSONObject;
 /**
  * Native selection and verified local assets, independent of the loaded JavaScript.
  *
- * Every server URL has its own WebView data directory. Android fixes a process's data directory when the first
+ * Each PR or standalone server has its own WebView data directory. Android fixes a process's data directory when the first
  * WebView is created, so the selected build is chosen when the process starts, and choosing another build restarts
  * the process.
  */
@@ -53,14 +53,15 @@ final class TestShell {
     private final SharedPreferences preferences;
     private final File downloads;
     private String selectedAddress;
+    boolean skipUpdate;
+    private final ShellGitHub github;
     /** The short SHA the selected build reported once it rendered, from em's `em-commit` meta tag. */
     private String runningCommit;
 
-    /** A server and its optional verified download. Storage belongs to the normalized server URL. */
+    /** A server and its optional verified download. PR downloads share a local origin across deployments. */
     static final class ShellBuild {
 
         final String address;
-        final String storageId;
         String folder;
         String revision;
         /** The pull request a preview was opened from, for its row in the switcher. */
@@ -72,7 +73,6 @@ final class TestShell {
 
         ShellBuild(String address) {
             this.address = address;
-            this.storageId = storageIdentifier(address);
         }
 
         /** Copies the build, so a download can add its folder without changing the saved one. */
@@ -136,6 +136,7 @@ final class TestShell {
      * launch; if it has not rendered em by the launch after that, the shell rolls back to the previous build.
      */
     private TestShell(Context context) {
+        github = ShellGitHub.get(context);
         preferences = context.getSharedPreferences("shell", Context.MODE_PRIVATE);
         downloads = new File(context.getFilesDir(), "TestShell");
         try {
@@ -148,13 +149,14 @@ final class TestShell {
         selectedAddress = preferences.getString("shell.selectedServer", MAIN_ADDRESS);
         String fallback = preferences.getString("shell.unconfirmedServer", null);
         if (fallback == null) return;
+        skipUpdate = true;
         if (preferences.getInt("shell.unconfirmedLaunches", 0) == 0) {
             preferences.edit().putInt("shell.unconfirmedLaunches", 1).commit();
             return;
         }
         try {
             ShellBuild previous = ShellBuild.fromJSON(new JSONObject(fallback));
-            builds.removeIf(build -> build.address.equals(previous.address));
+            builds.removeIf(build -> build.address.equals(previous.address) || (previous.pr != null && previous.pr.equals(build.pr)));
             builds.add(previous);
             selectedAddress = previous.address;
         } catch (JSONException ignored) {
@@ -182,27 +184,30 @@ final class TestShell {
 
     /**
      * Points this process's WebViews at the selected build's data directory. Chromium keeps cookies, localStorage,
-     * IndexedDB, OPFS, Cache Storage and service workers there, so each server URL has separate data. It must run
+     * IndexedDB, OPFS, Cache Storage and service workers there, so each PR or standalone server has separate data. It must run
      * before the process creates its first WebView, and only once.
      */
     void chooseStorage() {
         if (storageChosen) return;
-        WebView.setDataDirectorySuffix("shell-" + selected().storageId);
+        ShellBuild build = selected();
+        // Preserve the original store for live URLs. Only downloads have a stable Capacitor origin.
+        String key = build.pr != null && build.folder != null ? "pr:" + build.pr : build.address;
+        WebView.setDataDirectorySuffix("shell-" + storageIdentifier(key));
         storageChosen = true;
     }
 
-    /** Commits the selection and the rollback marker before the process restarts. */
-    void select(ShellBuild build) {
+    /** Commits the selection and the rollback marker before a process restart or an in-process launch update. */
+    void select(ShellBuild build, boolean restarting) {
         try {
             preferences
                 .edit()
                 .putString("shell.unconfirmedServer", selected().toJSON().toString())
-                .putInt("shell.unconfirmedLaunches", 0)
+                .putInt("shell.unconfirmedLaunches", restarting ? 0 : 1)
                 .commit();
         } catch (JSONException ignored) {
             // Without a marker the selection simply cannot roll back.
         }
-        builds.removeIf(saved -> saved.address.equals(build.address));
+        builds.removeIf(saved -> saved.address.equals(build.address) || (build.pr != null && build.pr.equals(saved.pr)));
         builds.add(build);
         selectedAddress = build.address;
         runningCommit = null;
@@ -278,7 +283,7 @@ final class TestShell {
         return scheme + "://" + host + (port == -1 || defaultPort ? "" : ":" + port);
     }
 
-    /** Derives a stable storage identity from the complete normalized server origin, as the iOS shell does. */
+    /** Derives a stable storage identity from a PR number or normalized server origin, as the iOS shell does. */
     static String storageIdentifier(String address) {
         try {
             ByteBuffer bytes = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(address.getBytes(StandardCharsets.UTF_8)));
@@ -288,25 +293,42 @@ final class TestShell {
         }
     }
 
-    /** Creates a live selection using the same URL identity for main, previews, and dev servers. */
+    /** Normalizes a server before attaching any PR metadata. */
     ShellBuild live(String address) throws ShellError {
         return new ShellBuild(validate(address));
     }
 
+    /** Resolves the selected channel before opening the bridge. Only the launcher can commit the result. */
+    ShellBuild launchUpdate(ShellBuild current) throws Exception {
+        ShellBuild candidate = current;
+        if (current.pr != null) {
+            ShellGitHub.Pull pull = github.pull(current.pr);
+            if (pull.headSHA.equals(current.commit) && (current.folder == null || localFolder(current) != null)) return null;
+            candidate = github.preview(pull);
+        } else if (!MAIN_ADDRESS.equals(current.address)) return null;
+        ShellBuild update = mirror(candidate, current, null);
+        if (update == current || (update.folder == null && localFolder(current) != null)) return null;
+        return update;
+    }
+
     /** Downloads to an inactive directory, verifying every file before returning a selectable build. */
-    ShellBuild mirror(ShellBuild build, MirrorListener progress) throws Exception {
+    ShellBuild mirror(ShellBuild build, ShellBuild previous, MirrorListener progress) throws Exception {
         URI base = URI.create(validate(build.address));
         if (isLocal(base.getHost())) {
-            progress.live("Dev servers always load live.");
+            if (progress != null) progress.live("Dev servers always load live.");
             return build;
         }
         HttpURLConnection manifestConnection = connect(base, "build-manifest.json");
+        if (previous != null) {
+            manifestConnection.setConnectTimeout(6_000);
+            manifestConnection.setReadTimeout(6_000);
+        }
         int status = manifestConnection.getResponseCode();
         String type = manifestConnection.getContentType();
         // Existing deployments rewrite missing files to index.html; those remain live.
         if (status == 404 || (type != null && type.contains("text/html"))) {
             manifestConnection.disconnect();
-            progress.live("This deployment has no build manifest, so it loads live and needs a network.");
+            if (progress != null) progress.live("This deployment has no build manifest, so it loads live and needs a network.");
             return build;
         }
         if (status != 200) {
@@ -332,7 +354,25 @@ final class TestShell {
             valid = paths.add(path) && safePath(path) && size >= 0 && size < 50_000_000;
         }
         if (!valid || !paths.contains("index.html") || total >= 200_000_000) throw new ShellError("Invalid build manifest.");
-        progress.manifest(files.length(), total);
+        String revision = manifest.optString("commit", "");
+        if (revision.isEmpty() || (build.commit != null && !revision.equals(build.commit))) {
+            throw new ShellError("Unexpected build commit.");
+        }
+        if (previous != null && revision.equals(previous.revision) && localFolder(previous) != null) return previous;
+        ShellBuild mirrored = build.copy();
+        // A QR code contains just a URL. Confirm its advertised PR against GitHub before sharing a store.
+        if (build.pr == null && !MAIN_ADDRESS.equals(build.address) && manifest.optInt("pr") > 0) {
+            try {
+                ShellGitHub.Pull pull = github.pull(manifest.getInt("pr"));
+                if (revision.equals(pull.headSHA)) {
+                    ShellBuild preview = github.preview(pull);
+                    if (preview.address.equals(build.address)) mirrored = preview;
+                }
+            } catch (Exception ignored) {
+                // The URL can still open as an isolated deployment.
+            }
+        }
+        if (progress != null) progress.manifest(files.length(), total);
         File folder = new File(downloads, UUID.randomUUID().toString().toUpperCase(Locale.ROOT));
         if (!folder.mkdirs()) throw new ShellError("Could not create a folder for the download.");
         try {
@@ -352,15 +392,14 @@ final class TestShell {
                 try (FileOutputStream output = new FileOutputStream(target)) {
                     output.write(bytes);
                 }
-                progress.file(path, size);
+                if (progress != null) progress.file(path, size);
             }
         } catch (Exception error) {
             delete(folder);
             throw error;
         }
-        ShellBuild mirrored = build.copy();
         mirrored.folder = folder.getName();
-        mirrored.revision = manifest.optString("commit", null);
+        mirrored.revision = revision;
         return mirrored;
     }
 

@@ -4,11 +4,15 @@ import WebKit
 import CryptoKit
 @preconcurrency import AVFoundation
 
-/// A server and its optional verified download. Storage belongs to the normalized server URL.
+/// A server and its optional verified download. PR downloads share a local origin across deployments.
 struct ShellBuild: Codable {
     var address: String
     var folder: String?
-    var storageID: UUID
+    // Preserve the original store for live URLs. Only downloads have a stable Capacitor origin.
+    var storageID: UUID {
+        if let pr, folder != nil { return TestShell.storageIdentifier("pr:\(pr)") }
+        return TestShell.storageIdentifier(address)
+    }
     var revision: String?
     /// The pull request a preview was opened from, for its row in the switcher.
     var pr: Int?
@@ -26,12 +30,13 @@ final class TestShell {
     var builds: [ShellBuild]
     var selected: ShellBuild { builds.first { $0.address == selectedAddress } ?? builds[0] }
     private var selectedAddress: String
+    private(set) var rolledBack = false
     /// The short SHA the selected build reported once it rendered, from em's `em-commit` meta tag.
     private(set) var runningCommit: String?
 
     /// Starts at published main and restores URL-based selections without exposing storage keys.
     private init() {
-        let main = ShellBuild(address: Self.mainAddress, storageID: Self.storageIdentifier(Self.mainAddress))
+        let main = ShellBuild(address: Self.mainAddress)
         builds = UserDefaults.standard.data(forKey: "shell.servers")
             .flatMap { try? JSONDecoder().decode([ShellBuild].self, from: $0) } ?? []
         if !builds.contains(where: { $0.address == Self.mainAddress }) { builds.insert(main, at: 0) }
@@ -39,7 +44,8 @@ final class TestShell {
         // Keep the original prototype's stores on disk; its keys and bundled choices are no longer used.
         if let data = UserDefaults.standard.data(forKey: "shell.unconfirmedServer"),
            let fallback = try? JSONDecoder().decode(ShellBuild.self, from: data) {
-            builds.removeAll { $0.address == fallback.address }
+            rolledBack = true
+            builds.removeAll { $0.address == fallback.address || (fallback.pr != nil && $0.pr == fallback.pr) }
             builds.append(fallback)
             selectedAddress = fallback.address
             UserDefaults.standard.removeObject(forKey: "shell.unconfirmedServer")
@@ -50,7 +56,7 @@ final class TestShell {
     /// Commits the server selection before a replacement bridge is created.
     func select(_ build: ShellBuild) {
         UserDefaults.standard.set(try? JSONEncoder().encode(selected), forKey: "shell.unconfirmedServer")
-        builds.removeAll { $0.address == build.address }
+        builds.removeAll { $0.address == build.address || (build.pr != nil && $0.pr == build.pr) }
         builds.append(build)
         selectedAddress = build.address
         runningCommit = nil
@@ -100,27 +106,47 @@ final class TestShell {
         return components.url!
     }
 
-    /// Derives a stable persistent store from the complete normalized server origin.
+    /// Derives a stable persistent store from a PR number or normalized server origin.
     nonisolated static func storageIdentifier(_ address: String) -> UUID {
         let bytes = Array(SHA256.hash(data: Data(address.utf8)).prefix(16))
         return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
                            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
     }
 
-    /// Creates a live selection using the same URL identity for main, previews, and dev servers.
+    /// Normalizes a server before attaching any PR metadata.
     func live(address: String) throws -> ShellBuild {
         let address = try Self.validate(address).absoluteString
-        return ShellBuild(address: address, storageID: Self.storageIdentifier(address))
+        return ShellBuild(address: address)
+    }
+
+    /// Resolves the selected channel before creating the bridge. A failed check leaves the saved build untouched.
+    func launchUpdate() async throws -> ShellBuild? {
+        let current = selected
+        var candidate = current
+        if let number = current.pr {
+            let pull = try await ShellGitHub.shared.pull(number: number)
+            if pull.headSHA == current.commit && (current.folder == nil || localFolder(current) != nil) { return nil }
+            candidate = try await ShellGitHub.shared.preview(pull)
+        } else if current.address != Self.mainAddress {
+            return nil
+        }
+        let update = try await mirror(candidate, previous: current)
+        if update.folder == current.folder && update.address == current.address { return nil }
+        // A temporary HTML fallback must never displace a verified offline build.
+        if update.folder == nil && localFolder(current) != nil { return nil }
+        return update
     }
 
     /// Downloads to an inactive directory, verifying every file before returning a selectable build.
-    func mirror(_ build: ShellBuild, progress: (ShellMirrorEvent) -> Void = { _ in }) async throws -> ShellBuild {
+    func mirror(_ build: ShellBuild, previous: ShellBuild? = nil, progress: (ShellMirrorEvent) -> Void = { _ in }) async throws -> ShellBuild {
         let base = try Self.validate(build.address)
         guard !Self.isLocal(base.host!) else {
             progress(.live("Dev servers always load live."))
             return build
         }
-        let session = URLSession(configuration: .ephemeral, delegate: ShellDownloadDelegate(), delegateQueue: nil)
+        let configuration = URLSessionConfiguration.ephemeral
+        if previous != nil { configuration.timeoutIntervalForRequest = 6 }
+        let session = URLSession(configuration: configuration, delegate: ShellDownloadDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let (data, response) = try await session.data(for: URLRequest(url: base.appendingPathComponent("build-manifest.json"), cachePolicy: .reloadIgnoringLocalCacheData))
         guard let response = response as? HTTPURLResponse else { throw ShellError.message("No manifest response.") }
@@ -131,12 +157,21 @@ final class TestShell {
         }
         guard response.statusCode == 200 else { throw ShellError.message("Manifest returned HTTP \(response.statusCode).") }
         let manifest = try JSONDecoder().decode(ShellManifest.self, from: data)
-        guard !manifest.files.isEmpty, manifest.files.count < 2000,
+        guard !manifest.commit.isEmpty, build.commit == nil || build.commit == manifest.commit,
+              !manifest.files.isEmpty, manifest.files.count < 2000,
               manifest.files.contains(where: { $0.path == "index.html" }),
               Set(manifest.files.map(\.path)).count == manifest.files.count,
               manifest.files.allSatisfy({ Self.safePath($0.path) && $0.size >= 0 && $0.size < 50_000_000 }),
               manifest.files.reduce(Int64(0), { $0 + Int64($1.size) }) < 200_000_000 else {
             throw ShellError.message("Invalid build manifest.")
+        }
+        if let previous, previous.revision == manifest.commit, localFolder(previous) != nil { return previous }
+        var mirrored = build
+        // A QR code contains just a URL. Confirm its advertised PR against GitHub before sharing a store.
+        if build.pr == nil, build.address != Self.mainAddress, let number = manifest.pr,
+           let pull = try? await ShellGitHub.shared.pull(number: number), pull.headSHA == manifest.commit,
+           let preview = try? await ShellGitHub.shared.preview(pull), preview.address == build.address {
+            mirrored = preview
         }
         progress(.manifest(files: manifest.files.count, bytes: manifest.files.reduce(Int64(0), { $0 + Int64($1.size) })))
         let manager = FileManager.default
@@ -160,7 +195,6 @@ final class TestShell {
             try? manager.removeItem(at: folder)
             throw error
         }
-        var mirrored = build
         mirrored.folder = folder.lastPathComponent
         mirrored.revision = manifest.commit
         return mirrored
@@ -185,6 +219,7 @@ final class TestShell {
 struct ShellManifest: Decodable {
     struct File: Decodable { let path: String; let size: Int; let sha256: String }
     let commit: String
+    let pr: Int?
     let files: [File]
 }
 
