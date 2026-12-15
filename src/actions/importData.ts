@@ -2,7 +2,6 @@ import Block from '../@types/Block'
 import SimplePath from '../@types/SimplePath'
 import Thunk from '../@types/Thunk'
 import { IMPORT_RESUMABLE_THRESHOLD } from '../constants'
-import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import * as selection from '../device/selection'
 import testFlags from '../e2e/testFlags'
 import head from '../util/head'
@@ -30,9 +29,28 @@ const hasAttribute = (blocks: Block[]): boolean =>
 const removeComments = (node: Node): void =>
   [...node.childNodes].forEach(child => (child.nodeType === Node.COMMENT_NODE ? child.remove() : removeComments(child)))
 
-/** Returns true if a node is the comment that Chrome on Windows puts at the start or end of the content it copies. */
+/** Returns true if a node is the comment that a Windows clipboard puts at the start or end of the content it copies. */
 const isFragmentMarker = (node: Node, marker: 'StartFragment' | 'EndFragment'): boolean =>
   node.nodeType === Node.COMMENT_NODE && (node as Comment).data === marker
+
+/**
+ * Windows clipboard quirk: Removes everything outside the <!--StartFragment--> and <!--EndFragment--> markers, which
+ * mark where the copy starts and ends in the whole document that a Windows clipboard wraps it in. Parsed into a
+ * template, the document's tags are dropped but the line breaks between them are kept, as text before and after the
+ * markers. They are not part of the copy, and would otherwise be inserted inside the thought (#6289). The markers
+ * themselves are comments, and are removed with the others.
+ *
+ * @example
+ * <html>\r\n<body>\r\n<!--StartFragment-->copied<!--EndFragment-->\r\n</body>\r\n</html>
+ */
+const removeOutsideFragment = (content: DocumentFragment): void => {
+  const nodes = [...content.childNodes]
+  const start = nodes.findIndex(node => isFragmentMarker(node, 'StartFragment'))
+  const end = nodes.findIndex(node => isFragmentMarker(node, 'EndFragment'))
+  if (start !== -1 && end > start) {
+    nodes.forEach((node, i) => (i < start || i > end) && node.remove())
+  }
+}
 
 /** Returns the content of an HTML document or fragment without the document wrappers, metadata, and comments that browsers add to clipboard HTML, such as the <meta charset> that Chrome prepends on macOS and the <html><body><!--StartFragment--> that it wraps around a copy on Windows. The content is what is inserted inside a thought. */
 const htmlContent = (html: string): string => {
@@ -40,17 +58,7 @@ const htmlContent = (html: string): string => {
   const template = document.createElement('template')
   template.innerHTML = html
   template.content.querySelectorAll('meta, title, style').forEach(element => element.remove())
-
-  // Chrome on Windows marks the copied content with <!--StartFragment--> and <!--EndFragment-->. The newlines it puts
-  // around them, between the document's tags, are not part of the copy, and would otherwise be inserted inside the
-  // thought (#6289).
-  const nodes = [...template.content.childNodes]
-  const start = nodes.findIndex(node => isFragmentMarker(node, 'StartFragment'))
-  const end = nodes.findIndex(node => isFragmentMarker(node, 'EndFragment'))
-  if (start !== -1 && end > start) {
-    nodes.forEach((node, i) => (i < start || i > end) && node.remove())
-  }
-
+  removeOutsideFragment(template.content)
   removeComments(template.content)
   return template.innerHTML
 }
@@ -61,7 +69,7 @@ const htmlContent = (html: string): string => {
  * - Shorter content is parsed once. A single thought is inserted inside the destination thought at the caret by importText. A tree is committed atomically by importText, as a single undoable change that preserves the selection.
  * - A tree that contains a metaprogramming attribute is imported by importFiles whatever its size, since attributes are merged into an existing attribute of the same name, and only importFiles loads the destination's descendants to find it.
  *
- * When the clipboard has both HTML and plain text, the HTML is used, since it carries formatting, unless its text is the multiline plain text. Some sources, such as the iOS share sheet, wrap multiline plain text in HTML that adds no markup of its own (#3067).
+ * When the clipboard has HTML, it is used rather than the plain text, since it carries formatting. HTML that only wraps lines of text, such as the <span> that the iOS share sheet puts around multiline plain text (#3067), is parsed as text by textToBlocks.
  *
  * @param payload - Configuration object for importing data.
  * @param payload.path - The path where the data should be imported. Defaults to the root of the current root context.
@@ -86,15 +94,9 @@ export const importDataActionCreator = ({
     const plainText = text?.trim() ?? ''
     const threshold = testFlags.importResumableThreshold ?? IMPORT_RESUMABLE_THRESHOLD
 
-    // The HTML flavor is used when there is one, since it carries formatting, unless its text is the multiline plain
-    // text, i.e. it wraps the plain text without adding any markup of its own (#3067). The plain text is HTML-escaped,
-    // so it is compared as text too. HTML too large to parse is not compared, and is imported as is.
-    const usePlainText =
-      !html ||
-      (html.length < threshold &&
-        plainText.includes('\n') &&
-        getTextContentFromHTML(html).trim() === getTextContentFromHTML(plainText).trim())
-    const content = usePlainText ? plainText : html.replace(/\n\s*\n+/g, '\n')
+    // The HTML flavor is used when there is one, since it carries formatting. HTML that only wraps lines of text is
+    // parsed as text by textToBlocks (#3067).
+    const content = html ? html.replace(/\n\s*\n+/g, '\n') : plainText
     // Content too large to parse in one pass is imported resumably, unparsed.
     const blocks = content.length < threshold ? textToBlocks(content) : null
 
@@ -111,9 +113,9 @@ export const importDataActionCreator = ({
           // This is necessary because rawDestValue is stripped of HTML tags, so a plain text offset is needed.
           caretPosition: (selection.isText() ? selection.offsetThought() || 0 : state.cursorOffset) || 0,
           path,
-          text: usePlainText ? plainText : htmlContent(html!),
+          text: html ? htmlContent(html) : plainText,
           isEmText,
-          isHtml: !usePlainText,
+          isHtml: !!html,
           // pass the untrimmed old value to importText so that the whitespace is not loss when combining the existing value with the pasted value
           rawDestValue,
           // use selection start and end for importText to replace (if the imported thoughts are one line)
