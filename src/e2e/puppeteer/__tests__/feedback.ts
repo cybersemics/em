@@ -220,3 +220,24 @@ it('locks the page behind feedback while editing in iOS Capacitor', async () => 
   await waitForSelector('[role="dialog"]', { hidden: true })
   expect(await pageOverflow()).toEqual(originalOverflow)
 }, 15000)
+
+// https://github.com/cybersemics/em/pull/6073#pullrequestreview-6153200699
+it.skip('keeps the top of feedback in place when the Safari keyboard closes', async () => {
+  const fullHeight = await page.evaluate(() => window.innerHeight)
+  await setVisualViewportHeight(fullHeight - 300, { emulateSafari: true })
+  await gesture('rdldr')
+  const dialog = '[role="dialog"][aria-labelledby="feedback-title"]'
+  await waitForSelector(dialog)
+  const { top, bottom } = await page.$eval(dialog, element => element.getBoundingClientRect().toJSON())
+
+  await setVisualViewportHeight(fullHeight)
+  // Wait for the form to expand so the original position cannot pass before the resize takes effect.
+  await page.waitForFunction(
+    (selector, initialBottom) => document.querySelector(selector)!.getBoundingClientRect().bottom > initialBottom + 100,
+    {},
+    dialog,
+    bottom,
+  )
+  const expandedTop = await page.$eval(dialog, element => element.getBoundingClientRect().top)
+  expect(Math.abs(expandedTop - top)).toBeLessThanOrEqual(1)
+})
