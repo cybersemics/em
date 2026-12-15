@@ -59,3 +59,14 @@ it('returns a thought as visible text and keeps its link', () => {
     composeAlert`Added "${{ thought: 'Trip & dinner', simplePath }}" to favorites`,
   )
 })
+
+it('counts only the visible text of a thought when deciding whether the message fits on one line', () => {
+  // The message is 89 characters of visible text, but 125 with the markup, which would not fit on one line.
+  const thought =
+    '<span style="color: red">Book a larger table</span> at the seafood restaurant near the marina &amp; pier'
+  const parts = composeAlert`Added "${{ thought }}" to favorites`
+
+  expect(ellipsizeAlertThoughts(parts, wide)).toEqual(
+    composeAlert`Added "${{ thought: 'Book a larger table at the seafood restaurant near the marina & pier' }}" to favorites`,
+  )
+})
