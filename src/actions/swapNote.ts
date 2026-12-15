@@ -47,11 +47,11 @@ const swapNote = (state: State): State => {
   // cancel if parent is readonly or unextendable
   else if (findDescendant(state, head(parentOf(cursor)), '=readonly')) {
     return alert(state, {
-      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be converted to a note.`,
+      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) }}" is read-only so "${{ thought: headValue(state, cursor) }}" cannot be converted to a note.`,
     })
   } else if (findDescendant(state, head(parentOf(cursor)), '=uneditable')) {
     return alert(state, {
-      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be converted to a note.`,
+      value: composeAlert`"${{ thought: headValue(state, parentOf(cursor)) }}" is unextendable so "${{ thought: headValue(state, cursor) }}" cannot be converted to a note.`,
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {

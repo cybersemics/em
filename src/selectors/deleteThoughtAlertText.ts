@@ -36,7 +36,7 @@ const deleteThoughtAlertText = (
       : thought?.value
         ? composeAlert`${{ thought: thought.value }}`
         : 'empty thought'
-  const context = showContexts ? composeAlert` from ${{ thought: headValue(state, path) ?? 'MISSING_THOUGHT' }}` : ''
+  const context = showContexts ? composeAlert` from ${{ thought: headValue(state, path) }}` : ''
 
   return composeAlert`${verb} ${label}${context}`
 }

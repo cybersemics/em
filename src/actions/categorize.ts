@@ -60,11 +60,11 @@ const categorize = (state: State, { value = '' }: categorizePayload = {}): State
   // cancel if parent is readonly
   else if (findDescendant(state, head(simpleParent), '=readonly')) {
     return alert(state, {
-      value: composeAlert`"${{ thought: headValue(state, simpleParent) ?? 'MISSING_THOUGHT' }}" is read-only so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be categorized.`,
+      value: composeAlert`"${{ thought: headValue(state, simpleParent) }}" is read-only so "${{ thought: headValue(state, cursor) }}" cannot be categorized.`,
     })
   } else if (findDescendant(state, head(simpleParent), '=unextendable')) {
     return alert(state, {
-      value: composeAlert`"${{ thought: headValue(state, simpleParent) ?? 'MISSING_THOUGHT' }}" is unextendable so "${{ thought: headValue(state, cursor) ?? '' }}" cannot be categorized.`,
+      value: composeAlert`"${{ thought: headValue(state, simpleParent) }}" is unextendable so "${{ thought: headValue(state, cursor) }}" cannot be categorized.`,
     })
   }
   // Check if all selected thoughts belong to the same parent

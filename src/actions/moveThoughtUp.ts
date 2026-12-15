@@ -44,19 +44,19 @@ const moveThoughtUp = (state: State, { offset }: moveThoughtUpPayload = {}): Sta
   // metaprogramming functions that prevent moving
   if (findDescendant(state, thoughtId, '=readonly')) {
     return alert(state, {
-      value: composeAlert`"${{ thought: headValue(state, cursor) ?? 'MISSING_THOUGHT' }}" is read-only and cannot be moved.`,
+      value: composeAlert`"${{ thought: headValue(state, cursor) }}" is read-only and cannot be moved.`,
     })
   } else if (findDescendant(state, thoughtId, '=immovable')) {
     return alert(state, {
-      value: composeAlert`"${{ thought: headValue(state, cursor) ?? 'MISSING_THOUGHT' }}" is immovable.`,
+      value: composeAlert`"${{ thought: headValue(state, cursor) }}" is immovable.`,
     })
   } else if (findDescendant(state, parentId, '=readonly')) {
     return alert(state, {
-      value: composeAlert`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" are read-only and cannot be moved.`,
+      value: composeAlert`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) }}" are read-only and cannot be moved.`,
     })
   } else if (findDescendant(state, parentId, '=immovable')) {
     return alert(state, {
-      value: composeAlert`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) ?? 'MISSING_THOUGHT' }}" are immovable.`,
+      value: composeAlert`Subthoughts of "${{ thought: headValue(state, parentOf(cursor)) }}" are immovable.`,
     })
   }
 

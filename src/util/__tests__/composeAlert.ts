@@ -30,3 +30,10 @@ it('splices an interpolated array of pieces into the message', () => {
     { thought: 'b' },
   ])
 })
+
+it('shows a missing thought value as Unknown Thought', () => {
+  expect(composeAlert`${{ thought: undefined }} is immovable.`).toEqual([
+    { thought: 'Unknown Thought' },
+    ' is immovable.',
+  ])
+})
