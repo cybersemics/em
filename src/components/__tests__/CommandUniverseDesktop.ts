@@ -7,6 +7,7 @@ import store from '../../stores/app'
 import commandUniverseSearchSortStore from '../../stores/commandUniverseSearchSortStore'
 import storageModel from '../../stores/storageModel'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import durations from '../../util/durations'
 
 // Real Motion retains its lifecycle while page transitions complete immediately in these interaction tests.
 vi.mock('../CommandUniverse/commandUniverseMotion', () => ({ default: { duration: 0, ease: 'linear' } }))
@@ -41,6 +42,8 @@ it('opens with the desktop shortcut and navigates a disabled command to details,
   expect(search).toHaveFocus()
   await user.type(search, 'indent')
   await user.click(screen.getByRole('option', { name: 'Indent' }))
+  // The alert fades in from transparent.
+  await act(() => vi.advanceTimersByTimeAsync(durations.get('medium')))
   expect(screen.getByText("Indent isn't available right now")).toBeVisible()
   await user.click(search)
   await user.keyboard('{Tab}')
