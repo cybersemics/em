@@ -1,7 +1,6 @@
 import Thunk from '../@types/Thunk'
 import { importTextActionCreator as importText } from '../actions/importText'
 import { HOME_TOKEN } from '../constants'
-import textToBlocks from '../util/textToBlocks'
 import contextToPathOrThrow from './contextToPathOrThrow'
 
 function importToContext(text: string): Thunk
@@ -17,7 +16,6 @@ function importToContext(pathUnranked: string | string[], text?: string): Thunk 
       importText({
         path: contextToPathOrThrow(getState(), _pathUnranked, 'importToContext'),
         text: _text,
-        blocks: textToBlocks(_text),
       }),
     )
   }
