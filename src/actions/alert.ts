@@ -11,16 +11,21 @@ import clearMulticursors from './clearMulticursors'
 interface Options {
   alertType?: keyof typeof AlertType
   value: AlertValue
+  subtitle?: string
   // used to cancel imports
   importFileId?: string
   clearDelay?: number | null
+  userCanDismiss?: boolean
 }
 
 /** A special alert value that is masked by alertStore. This just needs to be a non-empty stable value to avoid Redux state changes. */
 const ALERT_WITH_MINITORE = '__ALERT_WITH_MINITORE__'
 
 /** Set an alert with an optional close link. */
-const alertReducer = (state: State, { alertType, value, importFileId, clearDelay }: Options) => {
+const alertReducer = (
+  state: State,
+  { alertType, value, subtitle, importFileId, clearDelay, userCanDismiss = true }: Options,
+) => {
   if (value === state.alert?.value) return state
   // Default clearDelay to 5000ms when undefined. Use null to prevent auto-dismiss.
   const resolvedClearDelay = clearDelay === undefined ? 5000 : clearDelay
@@ -36,11 +41,13 @@ const alertReducer = (state: State, { alertType, value, importFileId, clearDelay
       ? {
           alertType,
           value,
+          subtitle,
           importFileId,
           // Under Puppeteer/webdriver, disable auto-dismiss by mocking clearDelay to null so alerts never
           // time out. This keeps e2e tests deterministic without sleeping or per-alert flags: an alert is
           // assumed present until manually cleared.
           clearDelay: typeof navigator !== 'undefined' && navigator.webdriver ? null : resolvedClearDelay,
+          userCanDismiss,
         }
       : null,
   }
@@ -51,7 +58,8 @@ const alertReducer = (state: State, { alertType, value, importFileId, clearDelay
  *
  * @param value The string or React Component that will be rendered in the alert.
  * @param type An arbitrary alert type that can be added to the alert. This is useful if specific alerts needs to be detected later on, for example, to determine if the alert should be closed, or if it has been superceded by a different alert type.
- * @param clearDelay Timeout after which alert will be cleared. Default: 5000ms. Set to null to prevent auto-dismiss. When clearDelay is set, a close link is shown.
+ * @param clearDelay Timeout after which alert will be cleared. Default: 5000ms. Set to null to prevent auto-dismiss.
+ * @param userCanDismiss Whether the user can dismiss the alert, with its Close link on non-touch devices or by swiping it away on touch devices. Default: true. Set to false for an alert that the app clears itself.
  */
 export const alertActionCreator =
   (
@@ -59,7 +67,9 @@ export const alertActionCreator =
     {
       alertType,
       clearDelay,
+      userCanDismiss,
       importFileId,
+      subtitle,
     }: Omit<Alert, 'value'> & {
       clearDelay?: number | null
     } = {},
@@ -80,8 +90,10 @@ export const alertActionCreator =
       type: 'alert',
       alertType,
       value,
+      subtitle,
       importFileId,
       clearDelay,
+      userCanDismiss,
     })
   }
 
