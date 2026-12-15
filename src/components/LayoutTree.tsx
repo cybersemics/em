@@ -296,6 +296,7 @@ const LayoutTree = () => {
             <TreeNode
               {...thought}
               index={index}
+              measuredHidden={heights[thought.key]?.isVisible === false}
               // Pass unique key for the component
               key={thought.key}
               // Pass the thought key as a thoughtKey and not key property as it will conflict with React's key
