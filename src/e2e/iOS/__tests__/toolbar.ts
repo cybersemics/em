@@ -1,6 +1,7 @@
 /** Toolbar tests. */
 import $ from '../helpers/$'
 import clickThought from '../helpers/clickThought'
+import dismissAlert from '../helpers/dismissAlert'
 import holdAndSwipe from '../helpers/holdAndSwipe'
 import newThought from '../helpers/newThought'
 import paste from '../helpers/paste'
@@ -16,6 +17,7 @@ describe('Toolbar', () => {
   // https://github.com/cybersemics/em/issues/3461
   it('scrolls when swiped after a long press', async () => {
     await newThought('a')
+    await dismissAlert()
 
     const toolbar = await $('[data-testid="toolbar"]').getElement()
     await holdAndSwipe(toolbar, { dx: -200, holdMs: 1000 })
