@@ -6,7 +6,6 @@ import isContextViewActive from '../../selectors/isContextViewActive'
 import addMulticursor from '../../test-helpers/addMulticursorAtFirstMatch'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
-import composeAlert from '../../util/composeAlert'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import categorize from '../categorize'
@@ -370,9 +369,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toEqual(
-      composeAlert`"${{ thought: 'm' }}" is ${restriction} so "${{ thought: 'x' }}" cannot be categorized.`,
-    )
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'x' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
   })
@@ -397,9 +400,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toEqual(
-      composeAlert`"${{ thought: 'm' }}" is ${restriction} so "${{ thought: 'x' }}" cannot be categorized.`,
-    )
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'x' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     // Only the alert may change: preserve the tree, cursor, selection, and active Context Views.
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
@@ -425,9 +432,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toEqual(
-      composeAlert`"${{ thought: 'm' }}" is ${restriction} so "${{ thought: 'y' }}" cannot be categorized.`,
-    )
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'y' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
   })
@@ -455,9 +466,13 @@ describe.each([
 
     const stateNew = categorize(state)
 
-    expect(stateNew.alert?.value).toEqual(
-      composeAlert`"${{ thought: 'm' }}" is ${restriction} so "${{ thought: 'x' }}" cannot be categorized.`,
-    )
+    expect(stateNew.alert?.value).toEqual([
+      '"',
+      { thought: 'm' },
+      `" is ${restriction} so "`,
+      { thought: 'x' },
+      '" cannot be categorized.',
+    ])
     expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(exported)
     expect(stateNew).toEqual({ ...state, alert: stateNew.alert })
   })

@@ -10,7 +10,6 @@ import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
-import composeAlert from '../../util/composeAlert'
 import copyCursorCommand from '../copyCursor'
 
 vi.mock('../../device/copy')
@@ -96,7 +95,7 @@ describe('copyCursor', () => {
     executeCommandWithMulticursor(copyCursorCommand, { store })
     await vi.runAllTimersAsync()
 
-    expect(store.getState().alert?.value).toEqual(composeAlert`Copied empty thought to the clipboard`)
+    expect(store.getState().alert?.value).toEqual(['Copied empty thought to the clipboard'])
   })
 
   describe('multicursor', () => {

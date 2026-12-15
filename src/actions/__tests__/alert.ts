@@ -25,5 +25,5 @@ it('replaces the alert when the thought piece differs', () => {
   store.dispatch(alertActionCreator(composeAlert`Removed ${{ thought: 'a' }} from favorites`))
   store.dispatch(alertActionCreator(composeAlert`Removed ${{ thought: 'b' }} from favorites`))
 
-  expect(store.getState().alert?.value).toEqual(composeAlert`Removed ${{ thought: 'b' }} from favorites`)
+  expect(store.getState().alert?.value).toEqual(['Removed ', { thought: 'b' }, ' from favorites'])
 })

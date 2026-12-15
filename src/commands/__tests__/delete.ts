@@ -10,7 +10,6 @@ import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../..
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
-import composeAlert from '../../util/composeAlert'
 import deleteCommand from '../delete'
 
 beforeEach(initStore)
@@ -50,7 +49,7 @@ describe('delete', () => {
 
     executeCommand(deleteCommand, { store })
 
-    expect(store.getState().alert?.value).toEqual(composeAlert`Permanently deleted empty thought`)
+    expect(store.getState().alert?.value).toEqual(['Permanently deleted empty thought'])
   })
 
   describe('multicursor', () => {
