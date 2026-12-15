@@ -10,8 +10,8 @@ import thoughtToPath from '../../selectors/thoughtToPath'
 import hashPath from '../../util/hashPath'
 import hashThought from '../../util/hashThought'
 import head from '../../util/head'
-import isAttribute from '../../util/isAttribute'
 import isRoot from '../../util/isRoot'
+import isUnarchivedAttribute from '../../util/isUnarchivedAttribute'
 import keyValueBy from '../../util/keyValueBy'
 import never from '../../util/never'
 import nonNull from '../../util/nonNull'
@@ -62,9 +62,6 @@ const counter = (initialValue = 0) => {
     },
   }
 }
-
-/** Returns true if a Thought is a meta attribute but not =archive. */
-const isUnarchivedAttribute = (thought: Thought) => isAttribute(thought.value) && thought.value !== '=archive'
 
 /** Returns true if a Thought is a meta attribute or is a descendant of a meta attribute. Ignores =archive. */
 const isMetaDescendant = (state: State, thought: Thought) =>

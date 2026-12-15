@@ -25,7 +25,7 @@ import equalArrays from '../util/equalArrays'
 import hashPath from '../util/hashPath'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
-import isAttribute from '../util/isAttribute'
+import isUnarchivedAttribute from '../util/isUnarchivedAttribute'
 import keyValueBy from '../util/keyValueBy'
 
 /** Debounce visible thought checks to avoid checking on every action. */
@@ -171,7 +171,7 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
         const links = await db.getContextLinks(ids)
         links.forEach((link, i) => {
           // Leave unavailable records unresolved. A later pull can retry without an update loop.
-          if (link) next[ids[i]] = isAttribute(link.value) && link.value !== '=archive' ? null : link.parentId
+          if (link) next[ids[i]] = isUnarchivedAttribute(link) ? null : link.parentId
         })
       }
       if (!stale() && (prune || Object.keys(next).length > used.size)) {

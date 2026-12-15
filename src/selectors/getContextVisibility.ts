@@ -1,7 +1,7 @@
 import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import { EM_TOKEN, MAX_DEPTH, ROOT_CONTEXTS } from '../constants'
-import isAttribute from '../util/isAttribute'
+import isUnarchivedAttribute from '../util/isUnarchivedAttribute'
 import getThoughtById from './getThoughtById'
 
 /** Returns visibility with hidden thoughts off, or the first missing id needed to decide it. */
@@ -24,7 +24,7 @@ const getContextVisibility = (state: State, id: ThoughtId, used?: Set<ThoughtId>
       id = parent
       continue
     }
-    if (thought.value.startsWith('=') && isAttribute(thought.value) && thought.value !== '=archive') return false
+    if (isUnarchivedAttribute(thought)) return false
     id = thought.parentId
   }
   return true
