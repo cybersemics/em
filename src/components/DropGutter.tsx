@@ -76,7 +76,7 @@ const hoverMessage = (state: State, zone: DragThoughtZone | null): AlertValue =>
   if (length === 1) {
     const value = getThoughtById(state, head(state.draggingThoughts[0]))?.value
     if (value === undefined) return null
-    return composeAlert`Drop to ${action} ${value ? { thought: value } : 'empty thought'}${suffix}`
+    return composeAlert`Drop to ${action} ${{ thought: value }}${suffix}`
   }
 
   return `Drop to ${action} ${length} thoughts${suffix}`

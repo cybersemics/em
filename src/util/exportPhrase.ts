@@ -23,7 +23,7 @@ const exportPhrase = (
 
   const id = Array.isArray(idOrIds) ? idOrIds[0] : idOrIds
 
-  const label = value ? composeAlert`"${{ thought: value }}"` : 'empty thought'
+  const label = composeAlert`"${{ thought: value ?? '' }}"`
 
   return isRoot([id])
     ? [

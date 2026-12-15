@@ -33,9 +33,7 @@ const deleteThoughtAlertText = (
   const label =
     thought?.value === '=note'
       ? composeAlert`note ${{ thought: child?.value ?? '' }}`
-      : thought?.value
-        ? composeAlert`${{ thought: thought.value }}`
-        : 'empty thought'
+      : composeAlert`${{ thought: thought?.value ?? '' }}`
   const context = showContexts ? composeAlert` from ${{ thought: headValue(state, path) }}` : ''
 
   return composeAlert`${verb} ${label}${context}`

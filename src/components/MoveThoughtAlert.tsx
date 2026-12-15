@@ -29,12 +29,8 @@ const MoveThoughtAlert: FC<MoveThoughtAlertProps> = ({ contextPath, from, numTho
   const context = useSelector(state => (contextPath ? headValue(state, contextPath) : null))
   const alertFrom =
     numThoughts === 1 ? (from ? composeAlert`"${{ thought: from }}"` : 'Empty thought') : `${numThoughts} thoughts`
-  // The destination is a link to the thought, except home. An empty destination links as "empty thought", without quotes.
-  const alertTo = isRootPath
-    ? to
-    : to
-      ? composeAlert`"${{ thought: to, simplePath: toPath }}"`
-      : [{ thought: '', simplePath: toPath }]
+  // The destination is a link to the thought, except home.
+  const alertTo = isRootPath ? to : composeAlert`"${{ thought: to, simplePath: toPath }}"`
   const alertContext = contextPath ? composeAlert` in the context of ${{ thought: context || 'MISSING_CONTEXT' }}` : ''
 
   return <AlertMessage parts={composeAlert`${alertFrom} moved to${top ? ' top of' : ''} ${alertTo}${alertContext}.`} />

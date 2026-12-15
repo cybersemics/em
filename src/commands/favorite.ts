@@ -51,7 +51,7 @@ const favorite = {
     const thought = getThoughtById(state, id)
     if (!thought) return
     const isFavorite = findDescendant(state, id, '=favorite')
-    const label = thought.value ? composeAlert`"${{ thought: thought.value }}"` : 'empty thought'
+    const label = composeAlert`"${{ thought: thought.value }}"`
     dispatch([
       // TODO: Fix single value to not overwrite other thought
       toggleAttribute({ path: cursor, values: ['=favorite', 'true'] }),

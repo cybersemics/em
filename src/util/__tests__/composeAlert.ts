@@ -1,3 +1,4 @@
+import type SimplePath from '../../@types/SimplePath'
 import composeAlert from '../../util/composeAlert'
 
 it('splits the message into text pieces and thought pieces', () => {
@@ -36,4 +37,26 @@ it('shows a missing thought value as Unknown Thought', () => {
     { thought: 'Unknown Thought' },
     ' is immovable.',
   ])
+})
+
+it('shows an empty thought as empty thought, without the quotes around it', () => {
+  expect(composeAlert`Added "${{ thought: '' }}" to favorites`).toEqual(['Added empty thought to favorites'])
+})
+
+it('keeps a quote that is not paired on the other side of an empty thought', () => {
+  expect(composeAlert`Deleted ${{ thought: '' }}"`).toEqual(['Deleted empty thought"'])
+})
+
+it('keeps an empty thought with a simplePath as a link piece, without the quotes around it', () => {
+  const simplePath = ['a'] as unknown as SimplePath
+  expect(composeAlert`Moved to "${{ thought: '', simplePath }}".`).toEqual([
+    'Moved to ',
+    { thought: '', simplePath },
+    '.',
+  ])
+})
+
+it('names an empty thought inside a spliced composeAlert', () => {
+  const label = composeAlert`"${{ thought: '' }}"`
+  expect(composeAlert`Removed ${label} from favorites`).toEqual(['Removed empty thought from favorites'])
 })
