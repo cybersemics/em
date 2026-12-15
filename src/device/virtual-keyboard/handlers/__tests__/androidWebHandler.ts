@@ -1,6 +1,7 @@
 import { importTextActionCreator as importText } from '../../../../actions/importText'
 import { keyboardOpenActionCreator as keyboardOpen } from '../../../../actions/keyboardOpen'
 import store from '../../../../stores/app'
+import virtualKeyboardStore from '../../../../stores/virtualKeyboardStore'
 import initStore from '../../../../test-helpers/initStore'
 import selectRange from '../../../../test-helpers/selectRange'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../../../test-helpers/setCursorFirstMatch'
@@ -31,6 +32,36 @@ beforeAll(() => {
 })
 
 beforeEach(initStore)
+
+afterEach(() => {
+  geometryChangeListeners.length = 0
+  keyboardHeight = 0
+  document.documentElement.style.removeProperty('--safe-area-inset-bottom')
+})
+
+// https://github.com/cybersemics/em/issues/6385
+it.each([
+  { inset: '0px', initial: 280, resized: 336 },
+  { inset: '24px', initial: 256, resized: 312 },
+])('positions controls above the keyboard with a $inset bottom inset', ({ inset, initial, resized }) => {
+  document.documentElement.style.setProperty('--safe-area-inset-bottom', '24px')
+  androidWebHandler.init()
+
+  document.documentElement.style.setProperty('--safe-area-inset-bottom', inset)
+  keyboardHeight = 256
+  geometryChangeListeners.forEach(listener => listener())
+  expect(virtualKeyboardStore.getState()).toMatchObject({ open: true, height: initial })
+
+  // Gboard can report a second height without closing.
+  keyboardHeight = 312
+  geometryChangeListeners.forEach(listener => listener())
+  expect(virtualKeyboardStore.getState()).toMatchObject({ open: true, height: resized })
+
+  document.documentElement.style.setProperty('--safe-area-inset-bottom', '24px')
+  keyboardHeight = 0
+  geometryChangeListeners.forEach(listener => listener())
+  expect(virtualKeyboardStore.getState()).toMatchObject({ open: false, height: 0 })
+})
 
 it('exits edit mode when the virtual keyboard hides (e.g. Android Down Arrow)', async () => {
   // put the cursor on a thought with the keyboard open

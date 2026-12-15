@@ -1,10 +1,16 @@
 import VirtualKeyboardHandler from '../../../@types/VirtualKeyboardHandler'
 import { dismissKeyboardActionCreator as dismissKeyboard } from '../../../actions/dismissKeyboard'
 import store from '../../../stores/app'
+import virtualKeyboardStore from '../../../stores/virtualKeyboardStore'
 import * as selection from '../../selection'
+import getSafeAreaBottom from '../getSafeAreaBottom'
+
+let restingInset = 0
+let insetChange = 0
 
 /**
- * Collapses a selected range and exits edit mode when the virtual keyboard hides (its occluded height collapses to 0).
+ * Publishes the keyboard height for bottom-anchored controls. When the keyboard hides, collapse
+ * the selection and exit edit mode.
  *
  * The two steps are deliberately a paint apart. The `geometrychange` event is the only hide signal mobile web gets,
  * and unlike the Capacitor app's `keyboardWillHide` it does not arrive until the keyboard has finished animating
@@ -14,8 +20,17 @@ import * as selection from '../../selection'
  * apart.
  */
 const onGeometryChange = () => {
-  if (navigator.virtualKeyboard.boundingRect.height !== 0) return
+  const { height } = navigator.virtualKeyboard.boundingRect
+  if (height > 0) {
+    // Chrome on Android can drop safe-area-bottom while the keyboard is up.
+    // Therefore, stash the inset and add it back when Chrome drops it.
+    if (!virtualKeyboardStore.getState().open) insetChange = Math.max(0, restingInset - getSafeAreaBottom())
+    virtualKeyboardStore.update({ open: true, height: height + insetChange })
+    return
+  }
 
+  restingInset = getSafeAreaBottom()
+  virtualKeyboardStore.update({ open: false, height: 0 })
   selection.collapse()
   requestAnimationFrame(() => setTimeout(() => store.dispatch(dismissKeyboard())))
 }
@@ -27,7 +42,7 @@ const onGeometryChange = () => {
  * content instead of resizing the viewport — visualViewport never fires a resize event for the keyboard.
  * Additionally, dismissing the keyboard via the Down Arrow virtual button (or the back button) does not blur
  * the editable, so no blur event fires to dismiss the caret. We opt into the Chromium VirtualKeyboard API and
- * listen to its geometrychange event to exit edit mode and clear the browser selection when the keyboard hides.
+ * listen to geometrychange for both positioning and dismissal.
  *
  * Chromium also does not raise the keyboard when a thought enters edit mode by side effect, since the caret is
  * placed by setting the browser selection rather than by a tap, so the editable must be focused by script.
@@ -39,6 +54,7 @@ const androidWebHandler: VirtualKeyboardHandler = {
     if (!('virtualKeyboard' in navigator)) return
     // Opt in to the VirtualKeyboard API so the keyboard overlays content and geometrychange events fire.
     navigator.virtualKeyboard.overlaysContent = true
+    restingInset = getSafeAreaBottom()
     navigator.virtualKeyboard.addEventListener('geometrychange', onGeometryChange)
   },
   destroy: () => {
