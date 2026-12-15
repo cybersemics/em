@@ -1880,7 +1880,7 @@ it('strip <style type="text/css">...</style>', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6567
-it.skip('does not let a quote in a pasted color add an event handler to the thought', async () => {
+it('does not let a quote in a pasted color add an event handler to the thought', async () => {
   const exported = await importExport(
     `<ul><li><font color='x" onmouseover="alert(1)'>a</font></li><li>b</li></ul>`,
     'text/html',
