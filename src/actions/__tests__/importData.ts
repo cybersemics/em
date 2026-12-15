@@ -2681,19 +2681,16 @@ describe('Roam', () => {
 `)
   })
 
-  const created = 1_600_000_000_000
-  const lastUpdated = 1_600_000_500_000
-
-  /** Returns a Roam export of one page with the given number of blocks, each created and edited at fixed times. */
+  /** Returns a Roam export of one page with the given number of blocks. */
   const roamExport = (count: number) => [
     {
       title: 'Page',
       children: Array.from({ length: count }, (_, i) => ({
         uid: `uid${i}`,
         string: `b${i}`,
-        'create-time': created,
+        'create-time': 1_600_000_000_000,
         'create-email': 'a@example.com',
-        'edit-time': lastUpdated,
+        'edit-time': 1_600_000_500_000,
         children: [],
       })),
     },
@@ -2712,21 +2709,17 @@ describe('Roam', () => {
     ['a single-line export', JSON.stringify(roamExport(2)), 2],
     ['a single-line export too large for the router to parse', JSON.stringify(roamExport(20)), 20],
     ['a pretty-printed export', JSON.stringify(roamExport(2), null, 2), 2],
-  ])('imports %s with the times it was created and edited in Roam', async (_, text, count) => {
+  ])('imports %s as its outline', async (_, text, count) => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
     store.dispatch(importDataActionCreator({ path: HOME_PATH, text }))
     for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
 
-    const state = store.getState()
-    const exported = removeHome(exportContext(state, HOME_PATH, 'text/plain')).trim()
-    const pathB0 = contextToPath(state, ['Page', 'b0'])
-    const block = pathB0 && getThoughtById(state, head(pathB0))
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain')).trim()
 
     cleanup()
 
     expect(exported).toBe(roamOutline(count))
-    expect(block).toMatchObject({ created, lastUpdated })
   })
 })

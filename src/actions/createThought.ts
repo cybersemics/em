@@ -6,7 +6,6 @@ import State from '../@types/State'
 import Thought from '../@types/Thought'
 import ThoughtId from '../@types/ThoughtId'
 import Thunk from '../@types/Thunk'
-import Timestamp from '../@types/Timestamp'
 import updateThoughts from '../actions/updateThoughts'
 import { clientId } from '../data-providers/thoughtspaceSession'
 import getLexeme from '../selectors/getLexeme'
@@ -24,14 +23,10 @@ import keyValueBy from '../util/keyValueBy'
 import timestamp from '../util/timestamp'
 
 interface Payload {
-  /** When the thought was created. Defaults to now. An import passes the time recorded in its source. */
-  created?: Timestamp
   id?: ThoughtId
   /** Callback for when the updates have been synced with IDB. */
   idbSynced?: () => void
   path: Path
-  /** When the thought was last updated. Defaults to now. An import passes the time recorded in its source. */
-  lastUpdated?: Timestamp
   rank: number
   splitSource?: ThoughtId
   value: string
@@ -39,10 +34,7 @@ interface Payload {
 /**
  * Creates a new thought with a known context and rank. Does not update the cursor. Use the newThought reducer for a higher level function.
  */
-const createThought = (
-  state: State,
-  { path, value, rank, id, idbSynced, splitSource, created, lastUpdated }: Payload,
-) => {
+const createThought = (state: State, { path, value, rank, id, idbSynced, splitSource }: Payload) => {
   id = id || createId()
   const lexemeOld = getLexeme(state, value)
 
@@ -78,9 +70,9 @@ const createThought = (
     // A new thought has no children yet. A caller that needs children creates them with further createThought calls
     // once this thought exists, so the parent's childrenMap never references a thought that is not in the index.
     childrenMap: {},
-    created: created ?? timestamp(),
+    created: timestamp(),
     id,
-    lastUpdated: lastUpdated ?? timestamp(),
+    lastUpdated: timestamp(),
     parentId: parentId,
     rank,
     updatedBy: clientId,
@@ -90,12 +82,9 @@ const createThought = (
 
   // Adding a child moves the parent's lastUpdated to now, which is its sort key in a context sorted by Updated, so the
   // parent is re-ranked among its siblings to keep their ranks matching the sort condition (#4098). Empty and
-  // emoji-only thoughts are sorted to their point of creation, so they keep the rank they have. A thought imported
-  // with the time it was last updated in its source, such as a Roam export, is not an edit made now, so its parent
-  // keeps its own time and rank.
-  const touchesParent = lastUpdated === undefined
+  // emoji-only thoughts are sorted to their point of creation, so they keep the rank they have.
   const parentRank =
-    touchesParent && getSortPreference(state, parent.parentId).type === 'Updated' && !isEmptyOrEmojiOnly(parent.value)
+    getSortPreference(state, parent.parentId).type === 'Updated' && !isEmptyOrEmojiOnly(parent.value)
       ? getSortedRank(state, parent.parentId, parent.value, { staleId: parentId })
       : parent.rank
 
@@ -116,7 +105,7 @@ const createThought = (
       }),
       [childrenMapKey(parent.childrenMap, thoughtNew)]: id,
     },
-    lastUpdated: touchesParent ? timestamp() : parent.lastUpdated,
+    lastUpdated: timestamp(),
     rank: parentRank,
     updatedBy: clientId,
   }
