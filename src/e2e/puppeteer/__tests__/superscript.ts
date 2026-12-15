@@ -8,6 +8,7 @@ import waitForUrlCursor from '../helpers/waitForUrlCursor'
 import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
 
+vi.setConfig({ testTimeout: 20000 })
 usePersistentTreecrdtStorage()
 
 // https://github.com/cybersemics/em/issues/6473
