@@ -3,6 +3,8 @@ import Thunk from '../@types/Thunk'
 import { REGEX_NONFORMATTING_HTML } from '../constants'
 import * as selection from '../device/selection'
 import head from '../util/head'
+import htmlToJson from '../util/htmlToJson'
+import textToHtml from '../util/textToHtml'
 import timestamp from '../util/timestamp'
 import { importFilesActionCreator as importFiles } from './importFiles'
 import { importTextActionCreator as importText } from './importText'
@@ -70,9 +72,12 @@ export const importDataActionCreator = ({
 
     const processedText =
       singleLineHtml ?? (cleanedHtml ? cleanedHtml.replace(/\n\s*\n+/g, '\n') : (text?.trim() ?? ''))
-    const multiline =
-      !singleLineHtml &&
-      (cleanedHtml ? REGEX_NONFORMATTING_HTML.test(cleanedHtml) : !!processedText?.trim().includes('\n'))
+    // HTML without list items, such as paragraphs, is multiline when it parses into more than one thought (#6375). This
+    // includes HTML that matched the single-line regex, which matches any HTML without a newline.
+    const multiline = cleanedHtml
+      ? (!singleLineHtml && REGEX_NONFORMATTING_HTML.test(cleanedHtml)) ||
+        htmlToJson(textToHtml(processedText)).length > 1
+      : !!processedText?.trim().includes('\n')
 
     // Resumable imports (via importFiles) import thoughts one at a time and can be resumed if the page is refreshed or there is another interruption. They have a progress bar and they allow duplicates pending descendants to be loaded and merged.
     // Non-resumable imports (via importText), in contrast, are atomic, fast, and preserve the browser selection. Due to the lack of support for duplicates pending descendants, they are only used for single line imports.
