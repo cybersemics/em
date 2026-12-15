@@ -1,4 +1,3 @@
-import moize from 'moize'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
@@ -13,6 +12,7 @@ import attributeEquals from '../selectors/attributeEquals'
 import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, filterAllChildren } from '../selectors/getChildren'
+import getContextVisibility from '../selectors/getContextVisibility'
 import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
@@ -24,11 +24,9 @@ import fastClick from '../util/fastClick'
 import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isEmail from '../util/isEmail'
-import isVisibleContext from '../util/isVisibleContext'
 import lastURL from '../util/lastURL'
 import parentOf from '../util/parentOf'
 import publishMode from '../util/publishMode'
-import resolveArray from '../util/resolveArray'
 import stripTags from '../util/stripTags'
 import FauxCaret from './FauxCaret'
 import StaticSuperscript from './StaticSuperscript'
@@ -219,7 +217,7 @@ const ThoughtAnnotationContainer = React.memo(
   }) => {
     // delay calculation of contexts for performance
     // recalculate after the component has mounted
-    // filtering on isNotArchive is very slow: O(totalNumberOfContexts * depth)
+    // Walking the ancestry of each match costs O(number of contexts × depth).
     const [calculateContexts, setCalculateContexts] = useState(false)
 
     const value: string | undefined = useSelector(state => {
@@ -241,34 +239,27 @@ const ThoughtAnnotationContainer = React.memo(
 
     const isExpanded = useSelector(state => !!state.expanded[hashPath(simplePath)])
 
-    const numContexts = useSelector(
-      moize(
-        (state: State): number => {
-          if (!calculateContexts || hideSuperscriptsSetting) return 0
+    const eligible = !hideSuperscriptsSetting && !REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))
+    const numContexts = useSelector(state => {
+      if (!calculateContexts || !eligible || !value) return 0
 
-          // only show real time update if being edited while having meta validation error
-          // do not increase numContexts when in an invalid state since the thought has not been updated in state
-          const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
+      // Invalid edits have not yet reached the Lexeme. Count the draft as one extra occurrence.
+      const draft = invalidStateIfEditing ? liveValueIfEditing : null
+      const contexts = getContexts(state, draft ?? value)
+      let count = draft === null ? 0 : 1
+      if (state.showHiddenThoughts) return count + contexts.length
+      if (minContexts > 0 && contexts.length + count < 2) return 0
 
-          const contexts = getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)
-          return value === ''
-            ? 0
-            : contexts.filter(id => isVisibleContext(state, id)).length + (isRealTimeContextUpdate ? 1 : 0)
-        },
-        {
-          maxSize: 1000,
-          profileName: 'numContexts',
-          transformArgs: ([state]) => {
-            const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-            return [resolveArray(getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value))]
-          },
-        },
-      ),
-    )
+      // Wait for the entire count. An unresolved match could be either a note or a real context.
+      for (const id of contexts) {
+        const visible = getContextVisibility(state, id)
+        if (typeof visible !== 'boolean') return null
+        if (visible) count++
+      }
+      return count
+    })
 
-    const showSuperscript =
-      !hideSuperscriptsSetting &&
-      (REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, '')) ? false : minContexts === 0 || numContexts > 1)
+    const showSuperscript = eligible && numContexts !== null && (minContexts === 0 || numContexts > 1)
 
     const url = useSelector(state => {
       const childrenUrls = filterAllChildren(state, head(simplePath), child => containsURL(child.value))
@@ -304,7 +295,7 @@ const ThoughtAnnotationContainer = React.memo(
           isEditing,
           multiline,
           ellipsizedUrl: ellipsizedUrl,
-          numContexts,
+          numContexts: numContexts ?? 0,
           showSuperscript,
           className,
           style,

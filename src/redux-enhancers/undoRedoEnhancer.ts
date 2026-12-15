@@ -94,6 +94,7 @@ function getEditThoughtDirection(action: UnknownAction): EditThoughtDirection {
  * the user has long since moved on from. */
 const statePropertiesToOmit: (keyof State)[] = [
   'alert',
+  'contextParents',
   'cursorCleared',
   'editableNonce',
   'helpGenie',

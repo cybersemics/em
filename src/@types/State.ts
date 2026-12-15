@@ -31,6 +31,8 @@ interface State {
   commandUniverseNavigation: CommandUniverseNavigation
   /** Key: hashPath(path). */
   contextViews: Index<boolean>
+  /** Parent ids of unloaded contexts and ancestors needed for superscripts. Null marks a hidden attribute. */
+  contextParents: Index<ThoughtId | null>
   cursor: Path | null
   /**
    * Set to true when clearThought is activated.

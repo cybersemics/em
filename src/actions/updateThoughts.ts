@@ -136,6 +136,12 @@ const updateThoughts = (
   const thoughtIndex = mergeUpdates(thoughtIndexOld, thoughtIndexUpdatesFresh, { overwritePending })
   const lexemeIndex = mergeUpdates(lexemeIndexOld, lexemeIndexUpdates, { overwritePending })
 
+  // A pull, edit or remote materialization supersedes the lightweight link even after the thought is evicted.
+  const updatedIds = Object.keys(thoughtIndexUpdatesFresh)
+  const contextParents = updatedIds.some(id => id in state.contextParents)
+    ? _.omit(state.contextParents, updatedIds)
+    : state.contextParents
+
   const recentlyEditedNew = recentlyEdited || state.recentlyEdited
 
   // updates are queued, detected by the pushQueue middleware, and sync'd with the local and remote stores
@@ -178,6 +184,7 @@ const updateThoughts = (
       // or isLoading can be forced by passing it directly to updateThoughts
       isLoading: state.isLoading && isStillLoading(),
       recentlyEdited: recentlyEditedNew,
+      contextParents,
       pushQueue: [...state.pushQueue, batch],
       thoughts: {
         thoughtIndex,

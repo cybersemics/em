@@ -41,6 +41,7 @@ const fakeProvider = (thoughts: Index<Thought>): DataProvider => ({
   getLexemeById: async () => undefined,
   getLexemesByIds: async keys => keys.map(() => undefined),
   getThoughtById: async (id: ThoughtId) => thoughts[id],
+  getContextLinks: async ids => ids.map(id => thoughts[id]),
   getThoughtsByIds: async ids => ids.map(id => thoughts[id]),
   updateThoughts: async () => undefined,
   freeThought: async () => undefined,

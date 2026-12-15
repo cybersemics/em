@@ -8,12 +8,14 @@ import Thunk from '../@types/Thunk'
 import { AuthenticateAction } from '../actions/authenticate'
 import { pullActionCreator as pull } from '../actions/pull'
 import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAncestors'
-import { EM_TOKEN, HOME_TOKEN } from '../constants'
-import db from '../data-providers/thoughtspace'
+import { EM_TOKEN, HOME_TOKEN, REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
+import db, { thoughtspaceRuntime } from '../data-providers/thoughtspace'
 import { getChildren } from '../selectors/getChildren'
+import getContextVisibility from '../selectors/getContextVisibility'
 import getContexts from '../selectors/getContexts'
 import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
+import getUserSetting from '../selectors/getUserSetting'
 import isContextViewActive from '../selectors/isContextViewActive'
 import thoughtToPath from '../selectors/thoughtToPath'
 import ministore from '../stores/ministore'
@@ -21,6 +23,7 @@ import syncStatusStore from '../stores/syncStatusStore'
 import equalArrays from '../util/equalArrays'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
+import isAttribute from '../util/isAttribute'
 import keyValueBy from '../util/keyValueBy'
 
 /** Debounce visible thought checks to avoid checking on every action. */
@@ -87,6 +90,20 @@ const expandPullQueue = (state: State): Record<ThoughtId, true> => {
   })
 }
 
+/** Visit each repeated Lexeme once, restricted to the current view. */
+const visitSuperscriptContexts = (state: State, queue: Record<ThoughtId, true>, visit: (id: ThoughtId) => void) => {
+  if (state.showHiddenThoughts || getUserSetting(Settings.hideSuperscripts)(state)) return
+  const seen = new Set<ThoughtId[]>()
+  Object.keys(queue).forEach(key => {
+    const value = getThoughtById(state, key as ThoughtId)?.value
+    if (!value || REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))) return
+    const contexts = getContexts(state, value)
+    if (contexts.length < 2 || seen.has(contexts)) return
+    seen.add(contexts)
+    contexts.forEach(visit)
+  })
+}
+
 /** An action-creator that pulls the =favorite Lexeme and all contexts. */
 const pullFavorites = (): Thunk => async dispatch => {
   const lexeme = await db.getLexemeById(hashThought('=favorite'))
@@ -106,6 +123,61 @@ const isAuthenticateAction = (action: unknown): action is AuthenticateAction => 
  * - flushPullQueueThrottled.
  */
 const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => {
+  let readingParents = false
+
+  /** Resolve one missing level per pass. A new link schedules the next pass through the normal pull debounce. */
+  const updateContextParents = async (queue: Record<ThoughtId, true>) => {
+    if (readingParents) return
+    const state = getState()
+    const { contextParents } = state
+    const used = new Set<ThoughtId>()
+    const missing = new Set<ThoughtId>()
+    visitSuperscriptContexts(state, queue, id => {
+      const result = getContextVisibility(state, id, used)
+      if (typeof result === 'string') missing.add(result)
+    })
+
+    const prune = used.size !== Object.keys(contextParents).length
+    if (!missing.size && !prune) return
+
+    /** Discard results if a move, deletion, or view change overtook a read. */
+    const stale = () => {
+      const current = getState()
+      return (
+        current.thoughts !== state.thoughts ||
+        current.contextParents !== contextParents ||
+        current.expanded !== state.expanded ||
+        current.cursor !== state.cursor ||
+        current.showHiddenThoughts !== state.showHiddenThoughts
+      )
+    }
+    readingParents = true
+    try {
+      const next = _.pick(contextParents, Array.from(used))
+      // A large paste can evict thoughts before their writes reach TreeCRDT.
+      if (missing.size) await thoughtspaceRuntime.waitForIdle()
+      // Bound concurrent reads even for a common value with thousands of contexts.
+      for (const ids of _.chunk(Array.from(missing), 32)) {
+        if (stale()) return
+        const links = await db.getContextLinks(ids)
+        links.forEach((link, i) => {
+          // Leave unavailable records unresolved. A later pull can retry without an update loop.
+          if (link) next[ids[i]] = isAttribute(link.value) && link.value !== '=archive' ? null : link.parentId
+        })
+      }
+      if (!stale() && (prune || Object.keys(next).length > used.size)) {
+        dispatch({ type: 'setContextParents', contextParents: next })
+      }
+    } catch (error) {
+      if (!stale()) console.error('Could not read context parents', error)
+    } finally {
+      readingParents = false
+      // A debounced pass may have run while this read was in flight.
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      if (getState().cursorInitialized && stale()) updatePullQueueDebounced()
+    }
+  }
+
   // use isLoaded to ignore throttling on first load
   let isLoaded = false
 
@@ -194,6 +266,9 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
 
     // expand pull queue to include visible ancestors, descendants, and search contexts
     const expandedPullQueue = { ...pullQueue, ...expandPullQueue(state) }
+
+    // A newly loaded Lexeme or ancestor can change the count without changing the visible ids.
+    void updateContextParents(expandedPullQueue)
 
     // short circuit if no visible thoughts have changed
     if (!forceFlush && !force && equalArrays(Object.keys(expandedPullQueue), Object.keys(lastExpandedPullQueue))) return

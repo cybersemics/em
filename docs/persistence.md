@@ -183,6 +183,12 @@ When the cursor moves, the previous pull's `cancelRef.canceled` is set to `true`
 
 `syncStatusStore.isPulling` tracks pull state for the UI (does not include the favorites pull, which runs in the background).
 
+### Superscript counts
+
+A Lexeme lists every occurrence, including buffered thoughts and text inside meta attributes. With Show Hidden Thoughts off, a superscript waits until it can classify every occurrence. With it on, the count comes directly from the Lexeme.
+
+Before skipping a flush for unchanged visible ids, the pull queue checks repeated values in the view. For missing ancestors it reads just the value and parent from TreeCRDT, a level at a time in batches of up to 32. It keeps parent ids in `state.contextParents` and stops at hidden attributes (except `=archive`). A missing record stays unresolved until a later pass. These links never enter the editable thought cache, undo history or persistence queue. The queue prunes links as the view changes and `updateThoughts` invalidates them when the corresponding thoughts change.
+
 ### `fetchDescendants` (the actual pull engine)
 
 [`data-providers/data-helpers/fetchDescendants.ts`](../src/data-providers/data-helpers/fetchDescendants.ts) is an async iterable that does breadth-first traversal of thought IDs and yields `{ thoughtIndex, lexemeIndex }` chunks. The `pull` thunk dispatches each chunk into Redux via `updateThoughts` so the UI can paint partial results as the pull progresses.

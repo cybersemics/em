@@ -38,7 +38,7 @@ type TreecrdtClientIdentity = Readonly<{
 
 type TreecrdtClientDataProvider = Pick<
   DataProvider,
-  'getLexemeById' | 'getLexemesByIds' | 'getThoughtById' | 'getThoughtsByIds' | 'updateThoughts'
+  'getLexemeById' | 'getLexemesByIds' | 'getThoughtById' | 'getContextLinks' | 'getThoughtsByIds' | 'updateThoughts'
 >
 
 /** Creates the private provider-readiness state used by writes that race startup. */
@@ -326,6 +326,16 @@ const createClientDataProvider = ({ client, replicaId }: TreecrdtClientIdentity)
   getLexemeById: key => getLexemeByIdSql(client, key),
   getLexemesByIds: keys => getLexemesByIdsSql(client, keys),
   getThoughtById: id => getThoughtByIdFromClient(client, id),
+  getContextLinks: ids =>
+    Promise.all(
+      ids.map(async id => {
+        const node = client.tree.node(id)
+        const payload = await node.payload()
+        if (payload === null) return undefined
+        const parent = await node.parent()
+        return parent ? { parentId: parent.id as ThoughtId, value: decodeThoughtPayload(payload).value } : undefined
+      }),
+    ),
   getThoughtsByIds: async ids => {
     await waitForTestReplicationDelay()
     return Promise.all(ids.map(id => getThoughtByIdFromClient(client, id)))
@@ -368,6 +378,7 @@ const createTreecrdtDataProvider = () => {
     getLexemeById: key => getActiveDb().getLexemeById(key),
     getLexemesByIds: keys => getActiveDb().getLexemesByIds(keys),
     getThoughtById: id => getActiveDb().getThoughtById(id),
+    getContextLinks: ids => getActiveDb().getContextLinks(ids),
     getThoughtsByIds: ids => getActiveDb().getThoughtsByIds(ids),
     updateThoughts,
     // Freeing cache entries remains a no-op before initialization.
