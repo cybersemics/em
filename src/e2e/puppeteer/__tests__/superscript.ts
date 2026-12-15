@@ -79,7 +79,7 @@ it('counts a buffered match but excludes a nested meta match in another collapse
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('counts buffered matches under each expanded occurrence in Context View', async () => {
+it('counts buffered matches under each expanded occurrence in Context View', async () => {
   // Both topics and topic render as y. Each has its own children.
   await paste(`
     - x

@@ -20,7 +20,9 @@ import isContextViewActive from '../selectors/isContextViewActive'
 import thoughtToPath from '../selectors/thoughtToPath'
 import ministore from '../stores/ministore'
 import syncStatusStore from '../stores/syncStatusStore'
+import appendToPath from '../util/appendToPath'
 import equalArrays from '../util/equalArrays'
+import hashPath from '../util/hashPath'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
@@ -82,7 +84,14 @@ const expandPullQueue = (state: State): Record<ThoughtId, true> => {
             // We need to get the available ancestor ids every updatePullQueue in order to continue triggering pull.
             // Otherwise context ancestors may never be pulled.
             // See: https://github.com/cybersemics/em/issues/2797
-            getContexts(state, thought.value).flatMap(cxid => [...thoughtToPath(state, cxid), cxid]),
+            getContexts(state, thought.value).flatMap(cxid => {
+              // Context View displays the parent but expands the occurrence's children. Like linearizeTree,
+              // keep each occurrence id since normalized siblings (topic, topics) share a displayed path.
+              const context = getThoughtById(state, cxid)
+              const expanded = context && state.expanded[hashPath(appendToPath(path, context.parentId))]
+              const children = expanded ? getChildren(state, cxid).map(child => child.id) : []
+              return [...thoughtToPath(state, cxid), cxid, ...children]
+            }),
             cxid => ({ [cxid]: true }),
           )
         : null),
