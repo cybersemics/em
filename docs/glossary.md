@@ -94,6 +94,8 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **generating** — Flag on `Thought` set while content is being produced by AI. Distinct from `pending` (loading from storage). Generate Thought, Generate Emoji, Organize Thoughts, and Define Term use it as a display-only signal: empty thoughts show a command-specific placeholder ("Generating Thought", "Generating Emoji", or "Reorganizing Thought") and all generating thoughts and their notes shimmer in their own text color, preserving background highlights, without writing a pending value. The shimmer animates a gradient mask over the existing rendering so colors, backgrounds, native emoji and editable HTML stay intact. Emoji wrappers exist only in the displayed HTML and are not stored. **generatingPlaceholder** is the in-memory label for that empty-thought placeholder and is not persisted.
 
+**Global Quick Add** — The desktop app's capture box, opened over any app with <kbd>Control + Option + Space</kbd> on macOS, that adds a thought to the absolute context without bringing em to the front. See [`desktop/src/quick_add.rs`](../desktop/src/quick_add.rs) and [commands.md → Global Quick Add](commands.md#global-quick-add).
+
 **GLOBAL_ROOT_TOKEN** — The root node of the TreeCRDT tree, and the value `ROOT_PARENT_ID` aliases. `HOME_TOKEN`, `EM_TOKEN`, and `ABSOLUTE_TOKEN` are inserted as its children during initialization. See [`constants.ts`](../src/constants.ts).
 
 **gesture** — Swipe pattern for command activation on touch. Defined per command via the `gesture` field on [`Command`](../src/@types/Command.ts). See [commands.md → Gesture activation](commands.md#gesture-activation).
