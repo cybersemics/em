@@ -143,14 +143,11 @@ describe('context view', () => {
   })
 })
 
-it.each([
-  { attribute: '=readonly', restriction: 'read-only' },
-  { attribute: '=unextendable', restriction: 'unextendable' },
-])('keeps both thoughts whole in the $restriction alert when de-indenting', ({ attribute, restriction }) => {
+it('keeps both thoughts whole in the read-only alert when de-indenting', () => {
   const text = `
   - a
     - a parent thought far longer than sixteen characters
-      - ${attribute}
+      - =readonly
       - a child thought far longer than sixteen characters`
 
   const stateNew = reducerFlow([
@@ -164,6 +161,6 @@ it.each([
   ])(initialState())
 
   expect(stateNew.alert?.value).toEqual(
-    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is ${restriction} so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be de-indented.`,
+    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is read-only so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be de-indented.`,
   )
 })

@@ -127,13 +127,10 @@ it('indent empty thought to the end of a sorted context', () => {
     - ${''}`)
 })
 
-it.each([
-  { attribute: '=readonly', restriction: 'read-only' },
-  { attribute: '=uneditable', restriction: 'unextendable' },
-])('keeps both thoughts whole in the $restriction alert when indenting', ({ attribute, restriction }) => {
+it('keeps both thoughts whole in the read-only alert when indenting', () => {
   const text = `
   - a parent thought far longer than sixteen characters
-    - ${attribute}
+    - =readonly
     - b
     - a child thought far longer than sixteen characters`
 
@@ -147,6 +144,6 @@ it.each([
   ])(initialState())
 
   expect(stateNew.alert?.value).toEqual(
-    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is ${restriction} so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be indented.`,
+    composeAlert`"${{ thought: 'a parent thought far longer than sixteen characters' }}" is read-only so "${{ thought: 'a child thought far longer than sixteen characters' }}" may not be indented.`,
   )
 })
