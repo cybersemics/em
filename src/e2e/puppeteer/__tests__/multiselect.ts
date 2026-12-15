@@ -1,6 +1,7 @@
 import { KnownDevices } from 'puppeteer'
 import clearThoughtCommand from '../../../commands/clearThought'
 import { HOME_DISPLAY_VALUE } from '../../../constants'
+import { EM_CLIPBOARD_TYPE } from '../../../constants'
 import acknowledgeAiDisclosure from '../helpers/acknowledgeAiDisclosure'
 import click from '../helpers/click'
 import clickBullet from '../helpers/clickBullet'
@@ -186,7 +187,7 @@ describe('multiselect', () => {
   })
 
   // https://github.com/cybersemics/em/issues/3993 (Desktop Safari)
-  // The copy command must write text/html and the text/em marker to the clipboard itself, rather than
+  // The copy command must write text/html and the em marker to the clipboard itself, rather than
   // relying on the native copy event of the focused editable. Safari (like headless Chrome) does not fire
   // a copy event for a collapsed contenteditable selection, so without an explicit text/html the browser
   // synthesizes its own html on paste, which shadows the plain text and breaks structured paste.
@@ -217,7 +218,7 @@ describe('multiselect', () => {
     const copied = await page.evaluate(() => (window as typeof window & { __copied: Record<string, string> }).__copied)
 
     // the em marker must be present so importData treats the html as em-structured content
-    expect(copied['text/em']).toBeDefined()
+    expect(copied[EM_CLIPBOARD_TYPE]).toBeDefined()
     // the html must contain all selected thoughts so structured paste reconstructs the full selection
     expect(copied['text/html']).toContain('a')
     expect(copied['text/html']).toContain('b')

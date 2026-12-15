@@ -15,6 +15,7 @@ import { setDescendantActionCreator as setDescendant } from '../actions/setDesce
 import { setNoteFocusActionCreator as setNoteFocus } from '../actions/setNoteFocus'
 import { toggleNoteActionCreator as toggleNote } from '../actions/toggleNote'
 import { isTouch } from '../browser'
+import { EM_CLIPBOARD_TYPE } from '../constants'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
 import useFreshCallback from '../hooks/useFreshCallback'
@@ -308,7 +309,7 @@ const Note = React.memo(
 
       e.clipboardData.setData('text/html', html)
       e.clipboardData.setData('text/plain', text)
-      e.clipboardData.setData('text/em', 'true')
+      e.clipboardData.setData(EM_CLIPBOARD_TYPE, 'true')
       e.preventDefault()
     }, [])
 

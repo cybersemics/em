@@ -2,29 +2,30 @@ import { Clipboard } from '@capacitor/clipboard'
 import { Capacitor } from '@capacitor/core'
 import ClipboardJS from 'clipboard'
 import { isSafari, isTouch } from '../browser'
+import { EM_CLIPBOARD_TYPE } from '../constants'
 import { registerReset } from '../stores/ministore'
 import * as selection from './selection'
 
 interface CopyOptions {
-  /** Rich text/html representation written alongside the plain text. When provided, the clipboard is written deterministically (text/plain + text/html, plus the text/em marker where the write mechanism carries it) rather than relying on the browser's native copy event. */
+  /** Rich text/html representation written alongside the plain text. When provided, the clipboard is written deterministically (text/plain + text/html, plus the EM_CLIPBOARD_TYPE marker) rather than relying on the browser's native copy event. */
   html?: string
 }
 
-/** Copies text and html (plus the text/em source marker) to the clipboard using a focused, visually-hidden
+/** Copies text and html (plus the EM_CLIPBOARD_TYPE marker) to the clipboard using a focused, visually-hidden
  * contenteditable and a programmatic execCommand('copy'). The setData() calls write the exact text/plain,
- * text/html, and text/em marker. Used on every non-Safari browser: Chrome (and Chromium, including the
+ * text/html, and EM_CLIPBOARD_TYPE marker. Used on every non-Safari browser: Chrome (and Chromium, including the
  * Puppeteer automation that the e2e suite relies on) honors setData() during a programmatic copy.
  */
 const copyRichExecCommand = (text: string, html: string): void => {
   const selectionState = selection.save()
 
-  /** Writes the plain text, html, and text/em marker onto the copy event. */
+  /** Writes the plain text, html, and EM_CLIPBOARD_TYPE marker onto the copy event. */
   const onCopy = (e: ClipboardEvent) => {
     e.preventDefault()
     e.clipboardData?.setData('text/plain', text)
     e.clipboardData?.setData('text/html', html)
-    // Mark the source as 'em' so the paste handler preserves formatting and skips the browser's synthesized html.
-    e.clipboardData?.setData('text/em', 'true')
+    // Mark the source as em so the paste handler keeps its formatting and colors.
+    e.clipboardData?.setData(EM_CLIPBOARD_TYPE, 'true')
   }
 
   // Render the html into a focused, visually-hidden contenteditable so the browser copies genuine rich content.
@@ -65,7 +66,7 @@ const copyRichExecCommand = (text: string, html: string): void => {
  *
  * To handle the copy regardless of which element is focused, we register a capture-phase document listener
  * that intercepts the user-initiated copy event, preventDefault()s the empty serialization, and writes the
- * exact text/plain, text/html, and text/em marker — all honored by Safari because the event is user-initiated.
+ * exact text/plain, text/html, and EM_CLIPBOARD_TYPE marker — all honored by Safari because the event is user-initiated.
  *
  * Crucially, Safari dispatches the Cmd+C copy event on a later task than setTimeout(0), so the listener must
  * stay registered well beyond the current tick. It removes itself as soon as the copy event fires, and a
@@ -94,14 +95,14 @@ const copyRichSafari = (text: string, html: string): void => {
   // Cancel any pending listener/timeout from a previous invocation so only the latest copy is written.
   clearPendingSafariCopy()
 
-  /** Writes the plain text, html, and text/em marker onto the user-initiated copy event. */
+  /** Writes the plain text, html, and EM_CLIPBOARD_TYPE marker onto the user-initiated copy event. */
   const onCopy = (e: ClipboardEvent) => {
     clearPendingSafariCopy()
     e.preventDefault()
     e.clipboardData?.setData('text/plain', text)
     e.clipboardData?.setData('text/html', html)
-    // Mark the source as 'em' so the paste handler preserves formatting and skips the browser's synthesized html.
-    e.clipboardData?.setData('text/em', 'true')
+    // Mark the source as em so the paste handler keeps its formatting and colors.
+    e.clipboardData?.setData(EM_CLIPBOARD_TYPE, 'true')
   }
 
   // Capture phase so the listener runs even when the copy event targets <body> (multicursor has no focused editable).
@@ -128,35 +129,44 @@ const copyPlain = (text: string): void => {
   selection.restore(selectionState)
 }
 
+/** Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker, and again without it if that write is rejected. The values may be promises, for a write that is registered before its content is known. */
+const writeAsyncClipboard = (text: Blob | Promise<Blob>, html: Blob | Promise<Blob>): Promise<void> => {
+  /** Writes the text and html, with the marker if withMarker is set. */
+  const write = (withMarker: boolean) =>
+    navigator.clipboard.write([
+      new ClipboardItem({
+        'text/plain': text,
+        'text/html': html,
+        ...(withMarker ? { [EM_CLIPBOARD_TYPE]: new Blob(['true'], { type: 'text/em' }) } : null),
+      }),
+    ])
+  return write(true).catch(() => write(false))
+}
+
 /** Copies text and html to the clipboard on mobile WebKit — mobile Safari and the iOS Capacitor app.
  *
- * Neither rich path above is available here. The copy is triggered by a Command Center tap rather than Cmd+C,
- * so no user-initiated copy event fires for copyRichSafari to intercept, and copyRichExecCommand depends on
- * setData() during a programmatic execCommand('copy'), which Safari is documented above to ignore — inherited
- * from that comment rather than measured here. The async Clipboard API does work, measured on an iOS device:
- * the html round-trips with underline, strikethrough and colors intact, WebKit only prepending inline style
- * normalization to the outer element.
+ * Neither rich path above is used here. The copy is triggered by a Command Center tap rather than Cmd+C, so no
+ * user-initiated copy event fires for copyRichSafari to intercept. The programmatic copy in copyRichExecCommand would
+ * work in mobile Safari, which keeps setData() during execCommand('copy') on iOS 26 and 27 (measured, despite the
+ * comment on copyRichSafari), but it has to run during the tap, so a copy that waits for a pull could not use it. The
+ * async Clipboard API does work, measured on an iOS device: the html round-trips with underline, strikethrough and
+ * colors intact, WebKit only prepending inline style normalization to the outer element.
  *
  * The two shells enforce user activation differently, and only one of them is strict. The Capacitor WebView
  * refuses a write issued after an await, while mobile Safari accepts one; both were measured with the same
  * build. A caller that does not know what to copy until an await resolves must therefore use copyDeferred.
  *
- * No text/em marker: ClipboardItem's type allowlist excludes it. The useOnCopy handler writes it through
- * DataTransfer on a real copy event, which is a separate interface the allowlist does not govern, and is
- * untested here.
+ * The EM_CLIPBOARD_TYPE marker is written too. WebKit does not support it as a ClipboardItem type, but it keeps the
+ * type's name for a paste from the same origin, which is all a paste checks (measured on iOS 26 and 27). If a write
+ * with it is ever rejected, it is written again without it, so that the copy itself does not fail.
  */
 const copyRichAsyncClipboard = (text: string, html: string): void => {
-  navigator.clipboard
-    .write([
-      new ClipboardItem({
-        'text/plain': new Blob([text], { type: 'text/plain' }),
-        'text/html': new Blob([html], { type: 'text/html' }),
-      }),
-    ])
-    .catch(() => copyPlain(text))
+  writeAsyncClipboard(new Blob([text], { type: 'text/plain' }), new Blob([html], { type: 'text/html' })).catch(() =>
+    copyPlain(text),
+  )
 }
 
-/** Copies text and html (plus the text/em source marker where the write mechanism carries it) to the clipboard for a
+/** Copies text and html (plus the EM_CLIPBOARD_TYPE marker) to the clipboard for a
  * rich (structured) copy. Each branch exists because the mechanism below it is the only one that platform
  * honors; see the comment on each.
  */
@@ -190,14 +200,10 @@ const copy = (text: string, { html }: CopyOptions = {}): void => {
  */
 export const copyDeferred = (content: Promise<{ text: string; html: string }>): void => {
   if (isSafari() && isTouch) {
-    navigator.clipboard
-      .write([
-        new ClipboardItem({
-          'text/plain': content.then(({ text }) => new Blob([text], { type: 'text/plain' })),
-          'text/html': content.then(({ html }) => new Blob([html], { type: 'text/html' })),
-        }),
-      ])
-      .catch(async () => copyPlain((await content).text))
+    writeAsyncClipboard(
+      content.then(({ text }) => new Blob([text], { type: 'text/plain' })),
+      content.then(({ html }) => new Blob([html], { type: 'text/html' })),
+    ).catch(async () => copyPlain((await content).text))
   } else {
     content.then(({ text, html }) => copyRich(text, html))
   }

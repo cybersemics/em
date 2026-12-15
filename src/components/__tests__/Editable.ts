@@ -10,7 +10,7 @@ import defineTerm from '../../commands/defineTerm'
 import generateEmoji from '../../commands/generateEmoji'
 import generateThought from '../../commands/generateThought'
 import organizeThought from '../../commands/organizeThought'
-import { HOME_TOKEN } from '../../constants'
+import { EM_CLIPBOARD_TYPE, HOME_TOKEN } from '../../constants'
 import * as selection from '../../device/selection'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
@@ -118,6 +118,47 @@ it('"paste" from clipboard app into non-empty thought', async () => {
     - a
       - b
         - c`)
+})
+
+/** Pastes html into an editable through a paste event whose clipboard lists the given types. The em marker's value is empty, as it is in a copy written through the async Clipboard API on iOS. */
+const pasteHtml = (editable: HTMLElement, html: string, types: string[]) =>
+  fireEvent.paste(editable, {
+    clipboardData: {
+      types,
+      getData: (type: string) => (type === 'text/html' ? html : type === 'text/plain' ? 'red' : ''),
+    },
+  })
+
+// https://github.com/cybersemics/em/issues/2467
+it('keeps the colors of a paste whose clipboard lists the em marker, without reading its value', async () => {
+  act(() => {
+    windowEvent('keydown', { key: 'Enter' })
+  })
+  const editable = (await findThoughtByText(''))!
+
+  pasteHtml(editable, '<span style="color: rgb(255, 87, 61);">red</span>', [
+    'text/plain',
+    'text/html',
+    EM_CLIPBOARD_TYPE,
+  ])
+  await act(vi.runAllTimersAsync)
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('color: rgb(255, 87, 61)')
+})
+
+// https://github.com/cybersemics/em/issues/2467
+it('drops the colors of a paste whose clipboard does not list the em marker', async () => {
+  act(() => {
+    windowEvent('keydown', { key: 'Enter' })
+  })
+  const editable = (await findThoughtByText(''))!
+
+  pasteHtml(editable, '<span style="color: rgb(255, 87, 61);">red</span>', ['text/plain', 'text/html'])
+  await act(vi.runAllTimersAsync)
+
+  const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/html')
+  expect(exported).toContain('red')
+  expect(exported).not.toContain('color')
 })
 
 it('inserts emoji spacing immediately and allows Backspace at the emoji boundary', async () => {
