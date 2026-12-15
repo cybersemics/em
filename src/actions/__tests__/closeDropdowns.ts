@@ -18,7 +18,7 @@ describe('closeDropdowns', () => {
 
     const stateNew = reducerFlow(steps)(initialState())
 
-    expect(stateNew.showColorPicker).toBe(false)
+    expect(stateNew.activeDropdown).toBe(null)
     expect(stateNew.showCommandCenter).toBe(false)
     expect(stateNew.multicursors).toEqual({})
   })
@@ -34,7 +34,7 @@ describe('closeDropdowns', () => {
 
     const stateNew = reducerFlow(steps)(initialState())
 
-    expect(stateNew.showColorPicker).toBe(false)
+    expect(stateNew.activeDropdown).toBe(null)
     expect(stateNew.showCommandCenter).toBe(true)
     expect(Object.keys(stateNew.multicursors)).toHaveLength(1)
   })
@@ -49,7 +49,7 @@ describe('closeDropdowns', () => {
 
     const stateNew = reducerFlow(steps)(initialState())
 
-    expect(stateNew.showUndoSlider).toBe(true)
+    expect(stateNew.activeDropdown?.picker).toBe('undoSlider')
     expect(stateNew.showCommandCenter).toBe(false)
   })
 })
