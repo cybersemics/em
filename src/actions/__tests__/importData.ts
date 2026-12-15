@@ -1648,6 +1648,32 @@ describe('at the resumable threshold', () => {
 
   // https://github.com/cybersemics/em/issues/5173
   // Single-line markdown is spliced into the thought at the caret by importText, which writes no resume manifest.
+
+  // https://github.com/cybersemics/em/issues/3067
+  it.skip('import HTML that wraps lines of text as separate thoughts', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([
+      importText({ text: '- x' }),
+      importDataAtFirstMatch(['x'], {
+        html: `<span style="font-family: -apple-system;">- a\n- b</span>`,
+        text: '- a\n- b',
+      }),
+    ])
+
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- x
+  - a
+  - b
+`)
+  })
 })
 
 it('commit a multiline paste shorter than the resumable threshold atomically', async () => {
@@ -1736,6 +1762,29 @@ it('import multiline plain text as separate thoughts when its HTML has no struct
   expect(removeHome(exported)).toBe(`
 - x
   - a
+  - b
+`)
+})
+
+// The HTML is used whenever there is HTML, even when its text is the same as the plain text, so its formatting is kept.
+it.skip('keep the formatting of a pasted list with a line break between its items', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<ul>\n<li><b>a</b></li>\n<li>b</li>\n</ul>', text: 'a\nb' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - **a**
   - b
 `)
 })
