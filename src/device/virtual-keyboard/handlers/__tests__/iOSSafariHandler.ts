@@ -115,7 +115,7 @@ it('keeps the caret of a thought that has focus when the keyboard closes', async
 })
 
 // https://github.com/cybersemics/em/pull/6073#issuecomment-7348544841
-it.skip('keeps the caret when a native input takes focus from a thought', async () => {
+it('keeps the caret when a native input takes focus from a thought', async () => {
   store.dispatch([importText({ text: '- Cybersemics' }), setCursor(['Cybersemics']), keyboardOpen({ value: true })])
   const editable = document.createElement('div')
   editable.setAttribute('contenteditable', 'true')
