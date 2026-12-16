@@ -300,7 +300,7 @@ it('edit thought with buffered descendants', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('requests superscript links for displayed contexts but not their ancestors or hidden notes', async () => {
+it('requests superscript links for displayed contexts but not their ancestors or hidden notes', async () => {
   await dispatch([
     importText({
       text: `

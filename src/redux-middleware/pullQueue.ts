@@ -25,8 +25,10 @@ import equalArrays from '../util/equalArrays'
 import hashPath from '../util/hashPath'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
+import isRoot from '../util/isRoot'
 import isUnarchivedAttribute from '../util/isUnarchivedAttribute'
 import keyValueBy from '../util/keyValueBy'
+import parentOf from '../util/parentOf'
 
 /** Debounce visible thought checks to avoid checking on every action. */
 const updatePullQueueDelay = 10
@@ -43,68 +45,77 @@ const initialPullQueue = (): Record<ThoughtId, true> => ({
   [HOME_TOKEN]: true,
 })
 
-/** Appends all visible paths and their visible children to the pullQueue. */
-const expandPullQueue = (state: State): Record<ThoughtId, true> => {
-  const { cursor } = state
-  const path = cursor || getRootPath(state)
+/** Collect pull dependencies and the subset of rows that can display superscripts. */
+const expandPullQueue = (state: State) => {
+  const root = getRootPath(state)
+  const cursor = state.cursor || []
+  const queue: Record<ThoughtId, true> = {}
+  const rows = new Set<ThoughtId>()
 
-  // Generate a map of all visible paths, including the cursor, all its ancestors, and the expanded paths. Keyed by ThoughtId.
-  const expandedPaths = {
+  // Cursor ancestors may need pulling even before they are expanded.
+  const expandedPaths: Record<string, Path> = {
+    [hashPath(root)]: root,
     ...state.expanded,
-    // generate the cursor and all its ancestors
-    // i.e. ['a', b', 'c'], ['a', 'b'], ['a']
-    ...keyValueBy(path, (value, i) => {
-      const pathAncestor = path.slice(0, path.length - i) as Path
-      return pathAncestor.length > 0 ? { [head(pathAncestor)]: pathAncestor } : null
+    ...keyValueBy(cursor, (_, i) => {
+      const ancestor = cursor.slice(0, i + 1) as Path
+      return { [hashPath(ancestor)]: ancestor }
     }),
   }
 
-  return keyValueBy(expandedPaths, (key, path) => {
+  Object.entries(expandedPaths).forEach(([key, path]) => {
     const thoughtId = head(path)
     const thought = getThoughtById(state, thoughtId)
-    if (!thought) return null
+    if (!thought) return
 
+    const expanded = isRoot(path) || !!state.expanded[key]
     const showContexts = isContextViewActive(state, path)
+    // Context View replaces the ordinary children. An expanded context row also renders the
+    // occurrence's children, not the other children of its displayed parent.
+    const showChildren = expanded && !showContexts && !(path.length > 1 && isContextViewActive(state, parentOf(path)))
+    if (thought.pending) queue[thoughtId] = true
+    getChildren(state, thoughtId).forEach(child => {
+      queue[child.id] = true
+      if (showChildren) rows.add(child.id)
+    })
+    if (!showContexts) return
 
-    // get visible children
-    const children = getChildren(state, thoughtId)
+    // Pull even partial paths on each pass until the ancestors are loaded (#2797).
+    // Breadcrumbs and hidden contexts must not trigger superscript reads for their own values.
+    const contexts = getContexts(state, thought.value)
+    // Wait for confirmation before looking up a parent value that may turn out to be hidden.
+    const visible = new Set(contexts.filter(id => getContextVisibility(state, id) === true))
+    contexts.forEach(id => {
+      thoughtToPath(state, id).forEach(ancestor => {
+        queue[ancestor] = true
+      })
+      queue[id] = true
+      const context = getThoughtById(state, id)
+      if (!context) return
 
-    return {
-      // pending thought
-      ...(thought.pending ? { [thoughtId]: true } : null),
-      // children
-      ...keyValueBy(children, child =>
-        // pending child
-        child ? { [child.id]: true } : null,
-      ),
-      // context view contexts and their ancestors
-      ...(showContexts
-        ? keyValueBy(
-            // Warning: thoughtToPath will return partial Paths if ancestors are not loaded into memory.
-            // We need to get the available ancestor ids every updatePullQueue in order to continue triggering pull.
-            // Otherwise context ancestors may never be pulled.
-            // See: https://github.com/cybersemics/em/issues/2797
-            getContexts(state, thought.value).flatMap(cxid => {
-              // Context View displays the parent but expands the occurrence's children. Like linearizeTree,
-              // keep each occurrence id since normalized siblings (topic, topics) share a displayed path.
-              const context = getThoughtById(state, cxid)
-              const expanded = context && state.expanded[hashPath(appendToPath(path, context.parentId))]
-              const children = expanded ? getChildren(state, cxid).map(child => child.id) : []
-              return [...thoughtToPath(state, cxid), cxid, ...children]
-            }),
-            cxid => ({ [cxid]: true }),
-          )
-        : null),
-    }
+      // Like linearizeTree, show no rows for a single context. Expand each occurrence
+      // separately when normalized siblings (topic, topics) share a displayed path.
+      const showRow = expanded && visible.size > 1 && visible.has(id)
+      if (showRow) rows.add(context.parentId)
+      const contextPath = appendToPath(path, context.parentId)
+      if (!state.expanded[hashPath(contextPath)]) return
+
+      const showContextChildren = showRow && !isContextViewActive(state, contextPath)
+      getChildren(state, id).forEach(child => {
+        queue[child.id] = true
+        if (showContextChildren) rows.add(child.id)
+      })
+    })
   })
+
+  return { queue, rows }
 }
 
 /** Visit each repeated Lexeme once, restricted to the current view. */
-const visitSuperscriptContexts = (state: State, queue: Record<ThoughtId, true>, visit: (id: ThoughtId) => void) => {
+const visitSuperscriptContexts = (state: State, rows: Set<ThoughtId>, visit: (id: ThoughtId) => void) => {
   if (getUserSetting(Settings.hideSuperscripts)(state)) return
   const seen = new Set<ThoughtId[]>()
-  Object.keys(queue).forEach(key => {
-    const value = getThoughtById(state, key as ThoughtId)?.value
+  rows.forEach(id => {
+    const value = getThoughtById(state, id)?.value
     if (!value || REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))) return
     const contexts = getContexts(state, value)
     if (contexts.length < 2 || seen.has(contexts)) return
@@ -135,13 +146,13 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
   let readingParents = false
 
   /** Resolve one missing level per pass. A new link schedules the next pass through the normal pull debounce. */
-  const updateContextParents = async (queue: Record<ThoughtId, true>) => {
+  const updateContextParents = async (rows: Set<ThoughtId>) => {
     if (readingParents) return
     const state = getState()
     const { contextParents } = state
     const used = new Set<ThoughtId>()
     const missing = new Set<ThoughtId>()
-    visitSuperscriptContexts(state, queue, id => {
+    visitSuperscriptContexts(state, rows, id => {
       const result = getContextVisibility(state, id, used)
       if (typeof result === 'string') missing.add(result)
     })
@@ -156,6 +167,7 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
         current.thoughts !== state.thoughts ||
         current.contextParents !== contextParents ||
         current.expanded !== state.expanded ||
+        current.contextViews !== state.contextViews ||
         current.cursor !== state.cursor ||
         current.showHiddenThoughts !== state.showHiddenThoughts
       )
@@ -275,10 +287,11 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
     const state = getState()
 
     // expand pull queue to include visible ancestors, descendants, and search contexts
-    const expandedPullQueue = { ...pullQueue, ...expandPullQueue(state) }
+    const { queue, rows } = expandPullQueue(state)
+    const expandedPullQueue = { ...pullQueue, ...queue }
 
     // A newly loaded Lexeme or ancestor can change the count without changing the visible ids.
-    void updateContextParents(expandedPullQueue)
+    void updateContextParents(rows)
 
     // short circuit if no visible thoughts have changed
     if (!forceFlush && !force && equalArrays(Object.keys(expandedPullQueue), Object.keys(lastExpandedPullQueue))) return
