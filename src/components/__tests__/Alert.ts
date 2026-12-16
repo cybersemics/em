@@ -48,11 +48,10 @@ it('cuts long thoughts to the ellipsize default on a phone', async () => {
   )
 })
 
-it('cuts every long thought to the same longer length on a wide screen', async () => {
+it('cuts a long thought only to the width of the alert beside the toolbar on a wide screen', async () => {
   viewportStore.update({ innerWidth: 1280 })
-  await renderTwoThoughtAlert()
+  await dispatch(alert(composeAlert`"${{ thought: parent }}" is immovable.`))
+  render(createElement(Provider, { store, children: createElement(Alert) }))
 
-  expect(screen.getByTestId('alert-content').textContent).toBe(
-    '"Plan for the family reunion weekend at the la..." is read-only so "Book a larger table at the seafood restaurant..." may not be indented.',
-  )
+  expect(screen.getByTestId('alert-content').textContent).toBe('"Plan for the family reunion wee..." is immovable.')
 })

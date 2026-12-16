@@ -196,6 +196,9 @@ export const ELLIPSIZE_MAX_CHARS = 16
 /** Share of the screen width available for alert text before thoughts are shortened. */
 export const ALERT_MAX_WIDTH_RATIO = 0.97
 
+/** Width the alert text is capped at from the lg breakpoint, where the alert sits beside the toolbar, in rem. Alert sets the same width in its maxWidth. */
+export const ALERT_LG_MAX_WIDTH_REM = 28
+
 /**
  * Approximate width of one character of text, in em. This is 1ch in Helvetica, the app font: the "0" glyph is 556 of
  * the font's 1000 em units wide. Prose averages a little narrower, so a character budget built on it is a slight

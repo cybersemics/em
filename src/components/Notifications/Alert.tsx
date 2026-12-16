@@ -195,6 +195,7 @@ const Alert: FC = () => {
               alignItems: { base: 'center', lg: 'flex-start' },
               // On a phone the text uses the full screen width instead of stopping at 30em, so composeAlert thoughts are
               // only cut as much as the screen requires. Beside the toolbar it stays narrow so the toolbar can be used.
+              // The lg width is ALERT_LG_MAX_WIDTH_REM, which AlertMessage cuts thoughts to fit. Panda needs it literal.
               maxWidth: { base: 'none', lg: '28rem' },
             })}
             // Pause the auto-dismiss timer while the user is engaging with the alert. Touch has to be tracked

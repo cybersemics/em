@@ -18,31 +18,20 @@ beforeEach(() => {
 
 it('keeps both thoughts whole when they fit the budget, with the destination as a link', async () => {
   viewportStore.update({ innerWidth: 1920 })
+  // Both thoughts are longer than the ellipsize default, but the message fits the 28rem alert beside the toolbar.
   await dispatch(
     importText({
       text: `
-        - a destination far longer than sixteen characters
+        - the destination 1
       `,
     }),
   )
-  const toPath = contextToPathOrThrow(
-    store.getState(),
-    ['a destination far longer than sixteen characters'],
-    'MoveThoughtAlert test',
-  )
+  const toPath = contextToPathOrThrow(store.getState(), ['the destination 1'], 'MoveThoughtAlert test')
 
-  await dispatch(
-    alert(() =>
-      createElement(MoveThoughtAlert, { from: 'a moved thought far longer than sixteen characters', toPath }),
-    ),
-  )
+  await dispatch(alert(() => createElement(MoveThoughtAlert, { from: 'moved thought one', toPath })))
   render(createElement(Provider, { store, children: createElement(Alert) }))
 
   const content = screen.getByTestId('alert-content')
-  expect(content.textContent).toBe(
-    '"a moved thought far longer than sixteen characters" moved to "a destination far longer than sixteen characters".',
-  )
-  expect(content.querySelector('[data-thought-link]')?.textContent).toBe(
-    'a destination far longer than sixteen characters',
-  )
+  expect(content.textContent).toBe('"moved thought one" moved to "the destination 1".')
+  expect(content.querySelector('[data-thought-link]')?.textContent).toBe('the destination 1')
 })

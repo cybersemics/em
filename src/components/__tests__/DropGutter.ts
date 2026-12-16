@@ -30,7 +30,8 @@ beforeEach(() => {
 
 it('shows the whole dragged thought in the hover alert on a wide screen, with its markup stripped', async () => {
   viewportStore.update({ innerWidth: 1920 })
-  const value = '<b>A long thought</b> that does not fit in sixteen characters'
+  // Longer than the ellipsize default, but the message fits the 28rem alert beside the toolbar.
+  const value = '<b>Longer</b> than sixteen'
   await dispatch(importText({ text: `- ${value}` }))
   const simplePath = contextToPath(store.getState(), [value]) as SimplePath
   await dispatch(
@@ -48,7 +49,5 @@ it('shows the whole dragged thought in the hover alert on a wide screen, with it
     }),
   )
 
-  expect(screen.getByTestId('alert-content').textContent).toBe(
-    'Drop to remove A long thought that does not fit in sixteen characters from favorites',
-  )
+  expect(screen.getByTestId('alert-content').textContent).toBe('Drop to remove Longer than sixteen from favorites')
 })

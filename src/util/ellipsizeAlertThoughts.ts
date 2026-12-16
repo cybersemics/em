@@ -18,15 +18,20 @@ const ellipsizeAlertThoughts = (
   {
     innerWidth,
     fontSize,
+    maxWidth = Infinity,
   }: {
     /** Width of the screen in px, from viewportStore. */
     innerWidth: number
     /** Font size in px, from state.fontSize. */
     fontSize: number
+    /** Width the alert text is capped at in px, if it stops short of the screen. */
+    maxWidth?: number
   },
 ): AlertPart[] => {
   /** How many characters fit on one line of the alert. */
-  const maxLineChars = Math.floor((innerWidth * ALERT_MAX_WIDTH_RATIO) / (APPROXIMATE_CHAR_WIDTH_EM * fontSize))
+  const maxLineChars = Math.floor(
+    Math.min(innerWidth * ALERT_MAX_WIDTH_RATIO, maxWidth) / (APPROXIMATE_CHAR_WIDTH_EM * fontSize),
+  )
 
   /** Returns the message with every thought cut to at most charLimit characters, or in full if charLimit is omitted. */
   const ellipsizeThoughts = (charLimit?: number): AlertPart[] =>

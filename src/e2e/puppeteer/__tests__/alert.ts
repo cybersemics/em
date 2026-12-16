@@ -98,20 +98,19 @@ describe('alert', () => {
     expect(alertRight).toBeLessThanOrEqual(viewportWidth)
   })
 
-  it('fits a two-thought alert with long thoughts on one line on a wide screen', async () => {
+  it('fits a long thought on one line beside the toolbar on a wide screen', async () => {
     await page.setViewport({ width: 1280, height: 800 })
     await paste(`
-      - a parent thought that is far too long to show in full even on a wide screen next to another long thought
-        - =readonly
-        - a
-        - a child thought that is far too long to show in full even on a wide screen next to another long thought
+      - a thought that is far too long to show in full in the alert beside the toolbar on a wide screen
+        - =immovable
+      - b
     `)
 
     await clickThought(
-      'a child thought that is far too long to show in full even on a wide screen next to another long thought',
+      'a thought that is far too long to show in full in the alert beside the toolbar on a wide screen',
     )
-    await press('Tab')
-    await waitForAlert('may not be indented.')
+    await command('moveThoughtDown')
+    await waitForAlert('is immovable.')
 
     const { lineHeight, textHeight, thoughts } = await page.evaluate(() => {
       const content = document.querySelector('[data-testid="alert-content"]')!
@@ -127,18 +126,17 @@ describe('alert', () => {
       }
     })
 
-    // Both thoughts are cut, but to more than the ellipsize default, since the screen has room for them.
-    expect(thoughts).toHaveLength(2)
-    thoughts.forEach(thought => {
-      expect(thought.endsWith('...')).toBe(true)
-      expect(thought.length).toBeGreaterThan(16)
-    })
-    // The character estimate must hold in a real browser: the cut message renders on a single line.
+    // The thought is cut, but to more than the ellipsize default, since the alert has room for it.
+    expect(thoughts).toHaveLength(1)
+    expect(thoughts[0].endsWith('...')).toBe(true)
+    expect(thoughts[0].length).toBeGreaterThan(16)
+    // The character estimate must hold in a real browser: the alert's 28rem width fits the cut message on one line.
     expect(textHeight).toBeLessThan(lineHeight * 2)
   })
 
-  it('lets an alert with no thought use more than 30em on a wide screen', async () => {
-    await page.setViewport({ width: 1280, height: 800 })
+  // Below the lg breakpoint the alert spans the screen. From lg it sits beside the toolbar, capped at 28rem.
+  it('lets an alert with no thought use more than 30em on a wide phone', async () => {
+    await page.setViewport({ width: 590, height: 800 })
     await paste(`
       - a
         - b

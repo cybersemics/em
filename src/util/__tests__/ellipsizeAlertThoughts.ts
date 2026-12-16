@@ -70,3 +70,12 @@ it('counts only the visible text of a thought when deciding whether the message 
     composeAlert`Added "${{ thought: 'Book a larger table at the seafood restaurant near the marina & pier' }}" to favorites`,
   )
 })
+
+it('cuts thoughts to fit maxWidth when it is narrower than the screen', () => {
+  const parts = composeAlert`"${{ thought: parent }}" moved to "${{ thought: child }}".`
+
+  // A wide screen capped at the width of `wide` fits the same 100 characters.
+  expect(ellipsizeAlertThoughts(parts, { innerWidth: 2000, fontSize: 16, maxWidth: 918 * 0.97 })).toEqual(
+    ellipsizeAlertThoughts(parts, wide),
+  )
+})

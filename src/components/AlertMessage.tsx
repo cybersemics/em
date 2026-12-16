@@ -1,6 +1,8 @@
 import { FC, useMemo } from 'react'
 import { useSelector } from 'react-redux'
 import type { AlertPart } from '../@types/Alert'
+import { ALERT_LG_MAX_WIDTH_REM } from '../constants'
+import useBreakpoint from '../hooks/useBreakpoint'
 import viewportStore from '../stores/viewportStore'
 import ellipsizeAlertThoughts from '../util/ellipsizeAlertThoughts'
 import Link from './Link'
@@ -15,9 +17,17 @@ import Link from './Link'
 const AlertMessage: FC<{ parts: AlertPart[] }> = ({ parts }) => {
   const innerWidth = viewportStore.useSelector(state => state.innerWidth)
   const fontSize = useSelector(state => state.fontSize)
+  // Beside the toolbar the alert stops at a fixed width instead of the screen's, so thoughts are cut to fit that.
+  const isLargeDevice = useBreakpoint('lg')
   const visibleParts = useMemo(
-    () => ellipsizeAlertThoughts(parts, { innerWidth, fontSize }),
-    [parts, innerWidth, fontSize],
+    () =>
+      ellipsizeAlertThoughts(parts, {
+        innerWidth,
+        fontSize,
+        // rem is state.fontSize, since AppComponent sets it as the root font size.
+        maxWidth: isLargeDevice ? ALERT_LG_MAX_WIDTH_REM * fontSize : undefined,
+      }),
+    [parts, innerWidth, fontSize, isLargeDevice],
   )
 
   return (
