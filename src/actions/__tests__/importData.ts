@@ -1427,7 +1427,7 @@ it('import a dropped markdown file', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6576
-it.skip('import each paragraph of an imported RTF file that starts with formatting as a thought', async () => {
+it('import each paragraph of an imported RTF file that starts with formatting as a thought', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 

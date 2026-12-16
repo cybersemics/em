@@ -276,9 +276,11 @@ const textToHtml = (input: string) => {
     !isRtf && isMarkdown(input) && !marked.lexer(input.trim()).some(token => token.type === 'html')
   const normalizedInput = isRtf ? rtfToTaggedText(input) : isMarkdownDocument ? markdownToText(input) : input
 
-  // if the input text starts with a closed html tag
+  // If the input text starts with a closed html tag. RTF is converted to lines of text with formatting tags inside them,
+  // so it is never HTML, even when its first line starts with a formatting tag (#6576).
   const isHtml =
-    REGEX_NONFORMATTING_HTML.test(normalizedInput) || REGEX_STARTS_WITH_CLOSED_TAG.test(normalizedInput.trim())
+    !isRtf &&
+    (REGEX_NONFORMATTING_HTML.test(normalizedInput) || REGEX_STARTS_WITH_CLOSED_TAG.test(normalizedInput.trim()))
 
   // HTML is returned as it is. htmlToJson joins the lines of its text as the browser does, and reading its source line
   // by line as text would convert Markdown and strip bullets in the text of the HTML (#6571).
