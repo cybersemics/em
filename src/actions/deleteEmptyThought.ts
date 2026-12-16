@@ -7,7 +7,7 @@ import moveThought from '../actions/moveThought'
 import setCursor from '../actions/setCursor'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import findDescendant from '../selectors/findDescendant'
-import { findAnyChild, getChildren, getChildrenRanked, hasChildren } from '../selectors/getChildren'
+import { findAnyChild, getChildrenRanked, hasChildren, isVisible } from '../selectors/getChildren'
 import getNextRank from '../selectors/getNextRank'
 import getThoughtBefore from '../selectors/getThoughtBefore'
 import getThoughtById from '../selectors/getThoughtById'
@@ -43,7 +43,8 @@ const deleteEmptyThought = (state: State): State => {
   const showContexts = isContextViewActive(state, rootedParentOf(state, cursor))
   const simplePath = simplifyPath(state, cursor)
   const allChildren = getChildrenRanked(state, head(cursor))
-  const visibleChildren = getChildren(state, head(cursor))
+  // Hidden children are still hidden when Show Hidden Thoughts displays them, so that deleting an empty thought does not depend on that setting (#6519).
+  const hasOnlyHiddenChildren = allChildren.every(child => !isVisible(state, child))
   const isEmpty = headValue(state, cursor) === '' || state.cursorCleared
 
   // delete an empty thought with no children
@@ -56,7 +57,7 @@ const deleteEmptyThought = (state: State): State => {
     return deleteThoughtWithCursor(state)
   }
   // archive an empty thought with only hidden children
-  else if (isEmpty && visibleChildren.length === 0) {
+  else if (isEmpty && hasOnlyHiddenChildren) {
     const statePrev = state
 
     return reducerFlow([
