@@ -1972,7 +1972,7 @@ it('keep a minus sign that starts a line of the source of pasted HTML', async ()
 
 // https://github.com/cybersemics/em/issues/6572
 describe('Markdown emphasis in pasted plain text', () => {
-  it.skip('keep asterisks with a space on both sides as text', async () => {
+  it('keep asterisks with a space on both sides as text', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -1986,7 +1986,7 @@ describe('Markdown emphasis in pasted plain text', () => {
     expect(values).toEqual(['2 * 3 * 4', 'b'])
   })
 
-  it.skip('convert underscores around a word to italics', async () => {
+  it('convert underscores around a word to italics', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2000,7 +2000,7 @@ describe('Markdown emphasis in pasted plain text', () => {
     expect(values).toEqual(['<i>a</i>', 'b'])
   })
 
-  it.skip('keep escaped asterisks as asterisks', async () => {
+  it('keep escaped asterisks as asterisks', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -2015,7 +2015,7 @@ describe('Markdown emphasis in pasted plain text', () => {
   })
 
   // A Markdown document is converted once, by markdownToText, rather than again as plain text afterwards.
-  it.skip('keep asterisks with a space on both sides in a Markdown document as text', async () => {
+  it('keep asterisks with a space on both sides in a Markdown document as text', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
