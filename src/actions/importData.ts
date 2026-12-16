@@ -69,7 +69,7 @@ const htmlContent = (html: string): string => {
  * - Shorter content is parsed once. A single thought is inserted inside the destination thought at the caret by importText. A tree is committed atomically by importText, as a single undoable change that preserves the selection.
  * - A tree that contains a metaprogramming attribute is imported by importFiles whatever its size, since attributes are merged into an existing attribute of the same name, and only importFiles loads the destination's descendants to find it.
  *
- * When the clipboard has HTML, it is used rather than the plain text, since it carries formatting. HTML that only wraps lines of text, such as a <span> around multiline plain text (#3067), is parsed as text by textToBlocks.
+ * When the clipboard has HTML, it is used rather than the plain text, since it carries formatting. HTML that only wraps lines of text, such as a <span> around multiline plain text (#3067) or a single <pre>, is parsed as text by textToBlocks.
  *
  * @param payload - Configuration object for importing data.
  * @param payload.path - The path where the data should be imported. Defaults to the root of the current root context.

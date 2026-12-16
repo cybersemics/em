@@ -288,8 +288,8 @@ p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px 'Helvetica Neue'}
   expect(actual).toBe(expectedOutput)
 })
 
-// TODO: Needs to be rewritten to avoid converting from HTML -> JSON -> text -> HTML. See commit.
-it.skip('should paste text properly that is copied from WebStorm', async () => {
+// A code editor copies its text as a <pre>, which is parsed as text, so its indented lines become an outline.
+it('should paste text properly that is copied from WebStorm', async () => {
   const paste = `<html>
        <head>
           <meta http-equiv="content-type" content="text/html; charset=UTF-8">
@@ -1823,7 +1823,7 @@ it('keep the colors of an imported outline whose lines contain a colored span', 
 })
 
 // A <pre> that is all of the pasted HTML is parsed as text, as a wrapper is, so its lines become an outline.
-it.skip('import the lines of a pasted pre as thoughts', async () => {
+it('import the lines of a pasted pre as thoughts', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
