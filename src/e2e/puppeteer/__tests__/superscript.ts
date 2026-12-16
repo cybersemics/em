@@ -120,7 +120,7 @@ it('counts buffered matches under each expanded occurrence in Context View', asy
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('keeps both ordinary matches when deleting a branch with a buffered third match', async () => {
+it('keeps both ordinary matches when deleting a branch with a buffered third match', async () => {
   await paste(`
     - a
     - b
@@ -151,10 +151,17 @@ it.skip('keeps both ordinary matches when deleting a branch with a buffered thir
   await press('h', { alt: true, shift: true })
   await waitForEditable('=flag')
   await waitForSuperscripts(['2', '2'])
+
+  // Context View pulls full thoughts, including the path up to the deleted ancestor.
+  await press('ArrowUp')
+  await waitForCursor('a')
+  await press('s', { alt: true, shift: true })
+  await waitUntil(() => window.location.pathname.endsWith('~'))
+  await waitForSuperscripts(['2'])
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('keeps an ordinary buffered count visible throughout a hidden thoughts toggle', async () => {
+it('keeps an ordinary buffered count visible throughout a hidden thoughts toggle', async () => {
   await paste(`
     - a
       - =flag

@@ -265,7 +265,6 @@ const ThoughtAnnotationContainer = React.memo(
       const draft = invalidStateIfEditing ? liveValueIfEditing : null
       const contexts = getContexts(state, draft ?? value)
       const extra = draft === null ? 0 : 1
-      if (state.showHiddenThoughts) return contexts.length + extra
       if (minContexts > 0 && contexts.length + extra < 2) return 0
 
       const count = countVisibleContexts(state, contexts)

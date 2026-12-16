@@ -10,8 +10,8 @@ export interface DataProvider {
   getLexemeById: (key: string) => Promise<Lexeme | undefined>
   getLexemesByIds: (keys: string[]) => Promise<(Lexeme | undefined)[]>
   getThoughtById: (id: ThoughtId) => Promise<Thought | undefined>
-  /** Reads just the fields needed to classify unloaded contexts. */
-  getContextLinks: (ids: ThoughtId[]) => Promise<(Pick<Thought, 'parentId' | 'value'> | undefined)[]>
+  /** Reads unloaded context links. Null confirms deletion. Undefined means the record is still unavailable. */
+  getContextLinks: (ids: ThoughtId[]) => Promise<(Pick<Thought, 'parentId' | 'value'> | null | undefined)[]>
   getThoughtsByIds: (ids: ThoughtId[]) => Promise<(Thought | undefined)[]>
   /** Resolved value is provider-specific; the treecrdt provider returns `readonly Operation[]` for local tree mutations. */
   updateThoughts: (args: {

@@ -76,6 +76,20 @@ const waitForTestReplicationDelay = async (): Promise<void> => {
   }
 }
 
+/**
+ * The live tree hides both tombstones and edges to deleted parents. Only if a live read fails,
+ * check the materialized row by id. Preserve the original edge so undo or sync can restore the
+ * parent without also updating its buffered children. Only an explicit tombstone means deleted.
+ */
+const getStoredParent = async (client: TreecrdtClient, id: ThoughtId): Promise<ThoughtId | null | undefined> => {
+  const stored = await client.runner.getText(
+    "SELECT CASE WHEN tombstone THEN 'deleted' ELSE lower(hex(parent)) END FROM tree_nodes WHERE node = unhex(?1)",
+    [id],
+  )
+  if (stored === 'deleted') return null
+  return stored ? (stored as ThoughtId) : undefined
+}
+
 /** Fetches a thought by ID from the given TreeCRDT client. */
 const getThoughtByIdFromClient = async (client: TreecrdtClient, id: ThoughtId): Promise<Thought | undefined> => {
   const node = client.tree.node(id)
@@ -85,7 +99,12 @@ const getThoughtByIdFromClient = async (client: TreecrdtClient, id: ThoughtId): 
   const payload = decodeThoughtPayload(payloadBytes)
 
   const parent = await node.parent()
-  const parentId: ThoughtId = parent ? (parent.id as ThoughtId) : (ROOT_PARENT_ID as ThoughtId)
+  const parentId = parent
+    ? (parent.id as ThoughtId)
+    : id === GLOBAL_ROOT_TOKEN
+      ? ROOT_PARENT_ID
+      : await getStoredParent(client, id)
+  if (!parentId) return undefined
   const siblingIds = parent ? (await parent.children()).map(sibling => sibling.id) : []
   const rank = Math.max(0, siblingIds.indexOf(id))
 
@@ -331,9 +350,10 @@ const createClientDataProvider = ({ client, replicaId }: TreecrdtClientIdentity)
       ids.map(async id => {
         const node = client.tree.node(id)
         const payload = await node.payload()
-        if (payload === null) return undefined
-        const parent = await node.parent()
-        return parent ? { parentId: parent.id as ThoughtId, value: decodeThoughtPayload(payload).value } : undefined
+        const parent = payload && (await node.parent())
+        const parentId = parent ? (parent.id as ThoughtId) : await getStoredParent(client, id)
+        if (parentId === null) return null
+        return parentId && payload ? { parentId, value: decodeThoughtPayload(payload).value } : undefined
       }),
     ),
   getThoughtsByIds: async ids => {

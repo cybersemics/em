@@ -101,7 +101,7 @@ const expandPullQueue = (state: State): Record<ThoughtId, true> => {
 
 /** Visit each repeated Lexeme once, restricted to the current view. */
 const visitSuperscriptContexts = (state: State, queue: Record<ThoughtId, true>, visit: (id: ThoughtId) => void) => {
-  if (state.showHiddenThoughts || getUserSetting(Settings.hideSuperscripts)(state)) return
+  if (getUserSetting(Settings.hideSuperscripts)(state)) return
   const seen = new Set<ThoughtId[]>()
   Object.keys(queue).forEach(key => {
     const value = getThoughtById(state, key as ThoughtId)?.value
@@ -171,7 +171,8 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
         const links = await db.getContextLinks(ids)
         links.forEach((link, i) => {
           // Leave unavailable records unresolved. A later pull can retry without an update loop.
-          if (link) next[ids[i]] = isUnarchivedAttribute(link) ? null : link.parentId
+          if (link === undefined) return
+          next[ids[i]] = link && { parentId: link.parentId, hidden: isUnarchivedAttribute(link) }
         })
       }
       if (!stale() && (prune || Object.keys(next).length > used.size)) {

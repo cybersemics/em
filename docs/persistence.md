@@ -40,7 +40,7 @@ The client surface em uses:
 
 - `client.tree` — the materialized read model: `children`, `parent`, `exists`, `getPayload`.
 - `client.local` — local write ops minted for a replica id: `insert`, `move`, `delete`, `payload`. Each returns an `Operation`.
-- `client.runner` — raw SQLite access, used for em's own derived tables.
+- `client.runner` — raw SQLite access, used for em's derived tables and to distinguish a deleted parent from an unavailable one when a live tree read returns no link.
 - `client.onMaterialized` — subscription fired after ops are materialized into SQLite.
 - `client.drop()` — closes the client and deletes the OPFS database file.
 
@@ -185,9 +185,11 @@ When the cursor moves, the previous pull's `cancelRef.canceled` is set to `true`
 
 ### Superscript counts
 
-A Lexeme lists every occurrence, including buffered thoughts and text inside meta attributes. With Show Hidden Thoughts off, a superscript waits until it can classify every occurrence. Annotations for the same Lexeme share one count within a Redux snapshot. A new snapshot rechecks ancestry even if the occurrence ids stayed the same. With Show Hidden Thoughts on, the count comes directly from the Lexeme.
+A Lexeme can include buffered thoughts, text inside meta attributes and stale occurrences under deleted branches. A superscript waits until it can classify every occurrence. Show Hidden Thoughts includes meta attributes while still excluding deleted paths. Annotations for the same Lexeme share one count within a Redux snapshot. A new snapshot rechecks ancestry even if the occurrence ids stayed the same.
 
-Before skipping a flush for unchanged visible ids, the pull queue checks repeated values in the view. In Context View, expanding a parent includes the children of each matching occurrence, even when normalized siblings share the same displayed path. For missing ancestors the queue reads just the value and parent from TreeCRDT, a level at a time in batches of up to 32. It keeps parent ids in `state.contextParents` and stops at hidden attributes (except `=archive`). A missing record stays unresolved until a later pass. These links never enter the editable thought cache, undo history or persistence queue. The queue prunes links as the view changes and `updateThoughts` invalidates them when the corresponding thoughts change.
+Before skipping a flush for unchanged visible ids, the pull queue checks repeated values in the view. In Context View, expanding a parent includes the children of each matching occurrence, even when normalized siblings share the same displayed path. For missing ancestors the queue reads just the value and parent from TreeCRDT, a level at a time in batches of up to 32. It keeps each parent id and whether the thought hides its descendants in `state.contextParents`. With Show Hidden Thoughts off it stops at hidden attributes (except `=archive`). Toggling the setting reuses the links still needed by this view. These links never enter the editable thought cache, undo history or persistence queue. The queue prunes links as the view changes and `updateThoughts` invalidates them when the corresponding thoughts change.
+
+TreeCRDT's live parent lookup omits links to deleted parents. When a link is unavailable, the provider checks the materialized `tree_nodes` row by id. Both full thoughts and lightweight reads preserve the stored parent id so undo or sync can restore a branch. Only a confirmed tombstone is cached as `null` under the deleted id. An absent record stays unresolved until a later pull.
 
 ### `fetchDescendants` (the actual pull engine)
 

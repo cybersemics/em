@@ -4,7 +4,7 @@ import { EM_TOKEN, MAX_DEPTH, ROOT_CONTEXTS } from '../constants'
 import isUnarchivedAttribute from '../util/isUnarchivedAttribute'
 import getThoughtById from './getThoughtById'
 
-/** Returns visibility with hidden thoughts off, or the first missing id needed to decide it. */
+/** Returns visibility, or the first missing id needed to decide it. */
 const getContextVisibility = (state: State, id: ThoughtId, used?: Set<ThoughtId>): boolean | ThoughtId => {
   // Keep ordinary paths allocation-free. Start tracking cycles only on unusually long walks.
   let depth = 0
@@ -17,14 +17,14 @@ const getContextVisibility = (state: State, id: ThoughtId, used?: Set<ThoughtId>
     }
     const thought = getThoughtById(state, id)
     if (!thought) {
-      const parent = state.contextParents[id]
-      if (parent === undefined) return id
+      const link = state.contextParents[id]
+      if (link === undefined) return id
       used?.add(id)
-      if (parent === null) return false
-      id = parent
+      if (link === null || (link.hidden && !state.showHiddenThoughts)) return false
+      id = link.parentId
       continue
     }
-    if (isUnarchivedAttribute(thought)) return false
+    if (!state.showHiddenThoughts && isUnarchivedAttribute(thought)) return false
     id = thought.parentId
   }
   return true
