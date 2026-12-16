@@ -1,11 +1,14 @@
 import clickThought from '../helpers/clickThought'
+import keyboard from '../helpers/keyboard'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
+import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForSuperscripts from '../helpers/waitForSuperscripts'
 import waitForUrlCursor from '../helpers/waitForUrlCursor'
+import waitUntil from '../helpers/waitUntil'
 import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
 
@@ -114,4 +117,105 @@ it('counts buffered matches under each expanded occurrence in Context View', asy
   await waitForSuperscripts(['3', '2', '3'])
   await press('h', { alt: true, shift: true })
   await waitForSuperscripts(['3', '2', '2'])
+})
+
+// https://github.com/cybersemics/em/issues/6505
+it.skip('keeps both ordinary matches when deleting a branch with a buffered third match', async () => {
+  await paste(`
+    - a
+    - b
+      - one
+      - two
+        - c
+          - d
+            - e
+              - f
+                - g
+                  - a
+    - x
+      - =flag
+      - a
+  `)
+  await clickThought('a')
+  await waitForUrlCursor('a')
+  await refresh()
+  await waitForSuperscripts(['3'])
+
+  await clickThought('b')
+  await waitForEditable('two')
+  await press('Backspace', { meta: true, alt: true, shift: true })
+  await waitForUrlCursor('x')
+  await waitForSuperscripts(['2', '2'])
+  await refresh()
+  await waitForSuperscripts(['2', '2'])
+  await press('h', { alt: true, shift: true })
+  await waitForEditable('=flag')
+  await waitForSuperscripts(['2', '2'])
+})
+
+// https://github.com/cybersemics/em/issues/6505
+it.skip('keeps an ordinary buffered count visible throughout a hidden thoughts toggle', async () => {
+  await paste(`
+    - a
+      - =flag
+    - b
+      - c
+        - d
+          - e
+            - visible
+              - a
+  `)
+  await clickThought('a')
+  await waitForUrlCursor('a')
+  await refresh()
+  await waitForSuperscripts(['2'])
+  await press('h', { alt: true, shift: true })
+  await waitForEditable('=flag')
+  await waitForBrowserSettled()
+
+  const frames = await page.evaluateHandle(() => {
+    const counts = new Set<string>()
+    let frame: number
+    /** Sample what is painted, including frames where the badge is absent. */
+    const sample = () => {
+      counts.add(document.querySelector('[role=superscript]')?.textContent ?? 'missing')
+      frame = requestAnimationFrame(sample)
+    }
+    frame = requestAnimationFrame(sample)
+    return () => {
+      cancelAnimationFrame(frame)
+      return Array.from(counts)
+    }
+  })
+  await press('h', { alt: true, shift: true })
+  await waitUntil(
+    () => !Array.from(document.querySelectorAll('[data-editable]')).some(el => el.textContent === '=flag'),
+  )
+  await waitForSuperscripts(['2'])
+  expect(await frames.evaluate(stop => stop())).toEqual(['2'])
+})
+
+it('rechecks a buffered occurrence when its ancestor becomes a meta attribute', async () => {
+  await paste(`
+    - a
+    - folder
+      - one
+      - two
+        - c
+          - d
+            - e
+              - f
+                - a
+    - x
+      - a
+  `)
+  await clickThought('a')
+  await waitForUrlCursor('a')
+  await refresh()
+  await waitForSuperscripts(['3'])
+  await clickThought('folder')
+  await press('Home')
+  await keyboard.type('=')
+  await clickThought('a')
+  await waitForSuperscripts(['2'])
 })
