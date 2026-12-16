@@ -14,6 +14,7 @@ import useDragAndDropToolbarButton from '../hooks/useDragAndDropToolbarButton'
 import useLongPress from '../hooks/useLongPress'
 import store from '../stores/app'
 import commandStateStore from '../stores/commandStateStore'
+import editableSyncStore from '../stores/editableSyncStore'
 import dndRef from '../util/dndRef'
 import getCursorSortDirection from '../util/getCursorSortDirection'
 import haptics from '../util/haptics'
@@ -80,6 +81,9 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
   const dragCommandZone = useSelector(state => state.dragCommandZone)
   const isDraggingAny = useSelector(state => !!state.dragCommand)
   const buttonError = useSelector(state => (!customize && command.error ? command.error(state) : null))
+  // Unsaved input, such as whitespace typed at either end of a thought, can enable Undo without changing Redux (see
+  // util/canUndo). Rendering again when it comes or goes re-evaluates canExecute below.
+  editableSyncStore.useSelector(state => !!state.unsavedInput)
   const isButtonExecutable = useSelector(state => customize || !canExecute || canExecute(state))
 
   const { isDragging, dragSource, isHovering, dropTarget } = useDragAndDropToolbarButton({

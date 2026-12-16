@@ -6,6 +6,7 @@ import CommandId from '../@types/CommandId'
 import State from '../@types/State'
 import { commandById, executeCommandWithMulticursor, globalCommands } from '../commands'
 import store from '../stores/app'
+import editableSyncStore from '../stores/editableSyncStore'
 import { registerReset } from '../stores/ministore'
 import isTextField from '../util/isTextField'
 import systemMenuDefinition from '../util/systemMenuDefinition'
@@ -27,7 +28,7 @@ const menuItems = _.once(() => Object.values(systemMenuDefinition(globalCommands
 /** The pending registration of the menu event listener, kept so that the listener can be removed on destroy. */
 let listener: Promise<UnlistenFn> | null = null
 
-/** Unsubscribes the store subscription that keeps the menu items in step with the state. */
+/** Unsubscribes the store subscriptions that keep the menu items in step with the state. */
 let unsubscribe: (() => void) | null = null
 
 /** The item states last sent to the menu, by command id, so that only the items that changed are sent again. */
@@ -135,7 +136,14 @@ const systemMenu = {
     if (listener) return
     listener = listen<CommandId>('system-menu', onMenuItem)
     update()
-    unsubscribe = store.subscribe(update)
+    const unsubscribeStore = store.subscribe(update)
+    // Whitespace typed at either end of a thought or note is never saved, so it changes nothing in Redux, yet it can be
+    // all that Undo has to do (see util/canUndo).
+    const unsubscribeUnsavedInput = editableSyncStore.subscribeSelector(state => state.unsavedInput, update)
+    unsubscribe = () => {
+      unsubscribeStore()
+      unsubscribeUnsavedInput()
+    }
     // Whether a text field has the focus decides what the items that take the place of a native Edit item do, and its
     // edits whether they are enabled.
     window.addEventListener('focusin', update)
