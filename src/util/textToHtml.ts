@@ -285,27 +285,23 @@ const textToHtml = (input: string) => {
   const isHtml =
     REGEX_NONFORMATTING_HTML.test(normalizedInput) || REGEX_STARTS_WITH_CLOSED_TAG.test(normalizedInput.trim())
 
-  // if text is HTML page, return the innerHTML of the body tag
-  // otherwise use text-block-parser to convert indented plaintext into nested HTML lists
-  const html = isHtml ? normalizedInput : blocksToHtml(parse(normalizedInput, Infinity))
+  // HTML is returned as it is. htmlToJson joins the lines of its text as the browser does, and reading its source line
+  // by line as text would convert Markdown and strip bullets in the text of the HTML (#6571).
+  if (isHtml) return normalizedInput
 
-  return (
-    html
-      .split('\n')
-      .map(
-        line =>
-          `${line
-            .replace(REGEX_PLAINTEXT_BULLET, '')
-            .replace(REGEX_MARKDOWN_BOLD, '<b>$1</b>')
-            .replace(REGEX_MARKDOWN_ITALICS, '<i>$1</i>')
-            .trim()}`,
-      )
-      /* Join lines with space, otherwise words can become crunched together.
-       * e.g. The following is rendered with a space between "hello" and "world" in the browser, even though there is no space character present. The newline and tabs are collapsed into a single space and the words are rendered inline since they are part of the same text node
-       * \t\t<p>hello\n\t\tworld</p>
-       */
-      .join(' ')
-  )
+  // Use text-block-parser to convert indented plaintext into nested HTML lists. Each <li> of the list is on its own
+  // line, so each value is converted line by line, then the lines are joined.
+  return blocksToHtml(parse(normalizedInput, Infinity))
+    .split('\n')
+    .map(
+      line =>
+        `${line
+          .replace(REGEX_PLAINTEXT_BULLET, '')
+          .replace(REGEX_MARKDOWN_BOLD, '<b>$1</b>')
+          .replace(REGEX_MARKDOWN_ITALICS, '<i>$1</i>')
+          .trim()}`,
+    )
+    .join(' ')
 }
 
 export default textToHtml

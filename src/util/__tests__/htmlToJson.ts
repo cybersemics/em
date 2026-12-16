@@ -156,3 +156,18 @@ describe('attributes of external HTML', () => {
     )
   })
 })
+
+// https://github.com/cybersemics/em/issues/6571
+// The parser joins the lines of the text of HTML as the browser does, since its source is not read line by line.
+describe('line breaks in the text of HTML', () => {
+  it('join the text of a block that wraps across lines of the source', () => {
+    expect(parseOutline('<p>hello\n\t\tworld</p>')).toBe(`- hello world
+`)
+  })
+
+  it('join the lines of a pre that is one of several blocks', () => {
+    expect(parseOutline('<ul><li>a</li><li><pre>b\nc</pre></li></ul>')).toBe(`- a
+- b c
+`)
+  })
+})

@@ -1932,7 +1932,7 @@ it('strip <style type="text/css">...</style>', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6571
-it.skip('keep the asterisks in the text of pasted HTML as text', async () => {
+it('keep the asterisks in the text of pasted HTML as text', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
@@ -1950,7 +1950,7 @@ it.skip('keep the asterisks in the text of pasted HTML as text', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6571
-it.skip('keep a minus sign that starts a line of the source of pasted HTML', async () => {
+it('keep a minus sign that starts a line of the source of pasted HTML', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 

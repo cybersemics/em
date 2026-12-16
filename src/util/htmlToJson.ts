@@ -98,13 +98,13 @@ const dropExternalAttributes = (nodes: HimalayaNode[]): HimalayaNode[] =>
 const textContent = (node: HimalayaNode): string =>
   node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
 
-/** Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a line break becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content. Whitespace-only text is collapsed to one space, as the browser displays it. Whitespace inside inline content separates words, so none of it is removed. */
+/** Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a <br> becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content. Whitespace-only text is collapsed to one space, and so is a line break in text with the whitespace around it, as the browser displays them, since a thought is a single line. Other whitespace inside inline content, such as the spaces typed in a thought that em copies, is kept. */
 const cleanInline = (nodes: HimalayaNode[]): HimalayaNode[] =>
   nodes.flatMap((node): HimalayaNode[] =>
     isIgnored(node)
       ? []
       : node.type === 'text'
-        ? [isEmpty(node) ? { ...node, content: ' ' } : node]
+        ? [isEmpty(node) ? { ...node, content: ' ' } : { ...node, content: node.content.replace(/\s*\n\s*/g, ' ') }]
         : node.type !== 'element'
           ? []
           : node.tagName === 'br'
