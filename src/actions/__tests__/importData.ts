@@ -1786,7 +1786,7 @@ it('insert a single pasted metaprogramming attribute inside the thought', async 
 
 // https://github.com/cybersemics/em/issues/3067
 it('import multiline plain text as separate thoughts when its HTML has no structure', async () => {
-  // HTML that wraps the plain text without giving it structure, as the iOS share sheet does
+  // HTML that wraps the plain text without giving it structure, as described in #3067
   const html = `<span style="font-family: -apple-system;">- a\n- b</span>`
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
@@ -1854,6 +1854,16 @@ it('keep escaped markup as text in HTML that wraps lines of text', async () => {
   cleanup()
 
   expect(values).toEqual(['a &lt;b&gt;', 'c'])
+})
+
+// Only HTML whose text is all inside the wrappers is parsed as text. An outline whose lines contain a colored <span> has
+// its bullets and line breaks outside the <span>, so it keeps its colors.
+it('keep the colors of an imported outline whose lines contain a colored span', () => {
+  store.dispatch(importText({ text: '- x\n  - <span style="color: blue">a</span>\n  - b' }))
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  expect(values).toEqual(['<span style="color: blue;">a</span>', 'b'])
 })
 
 it('splice pasted single-line markdown into the thought', async () => {

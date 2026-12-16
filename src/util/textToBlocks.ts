@@ -9,11 +9,12 @@ import validateRoam from './validateRoam'
 const WRAPPER_TAGS = ['span', 'font']
 
 /**
- * Returns the text of HTML that only wraps lines of text, such as the <span> that the iOS share sheet puts around
- * multiline plain text (#3067), or null if the HTML has markup of its own. A browser shows a line break in text as a
- * space, so the lines of such HTML come from its text rather than its markup, and they would be joined if it were parsed
- * as HTML. HTML with any element other than a wrapper, such as a paragraph, a list item, a line break or a formatting
- * tag, is left as HTML. The text is escaped, since the text path reads the value of each line as HTML.
+ * Returns the text of HTML that only wraps lines of text, such as a <span> around multiline plain text (#3067), or null
+ * if the HTML has markup of its own. A browser shows a line break in text as a space, so the lines of such HTML come
+ * from its text rather than its markup, and they would be joined if it were parsed as HTML. HTML with any element other
+ * than a wrapper, such as a paragraph, a list item, a line break or a formatting tag, is left as HTML, and so is text
+ * outside the wrappers, such as an outline whose lines contain a colored <span>. The text is escaped, since the text
+ * path reads the value of each line as HTML.
  */
 const wrappedText = (text: string): string | null => {
   const template = document.createElement('template')
@@ -21,11 +22,12 @@ const wrappedText = (text: string): string | null => {
   template.content.querySelectorAll('meta, title, style, script').forEach(element => element.remove())
   const elements = [...template.content.querySelectorAll('*')]
   const content = template.content.textContent ?? ''
-  return elements.length > 0 &&
+  const isWrapped =
+    elements.length > 0 &&
     elements.every(element => WRAPPER_TAGS.includes(element.localName)) &&
-    content.trim().includes('\n')
-    ? escapeHtml(content)
-    : null
+    // all of the text is inside the wrappers
+    [...template.content.childNodes].every(node => node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim())
+  return isWrapped && content.trim().includes('\n') ? escapeHtml(content) : null
 }
 
 /** Parses plain text, markdown, HTML, or a Roam JSON export into Blocks through the shared parse funnel. HTML that only wraps lines of text is parsed as text (see wrappedText). The router (importData) parses with it and hands the Blocks to the executor, so that content is routed by the same tree it is imported as. The resumable import (importFiles) parses with it when it is not given Blocks: content too large for the router to parse, a resumed import, or a dropped file. The other executor (importText) parses with it only when it is called without Blocks. */
