@@ -39,7 +39,7 @@ it('excludes matching note text after reload and counts it only while hidden tho
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('counts a buffered match but excludes a nested meta match in another collapsed branch', async () => {
+it('counts a buffered match but excludes a nested meta match in another collapsed branch', async () => {
   await paste(`
     - a
     - b

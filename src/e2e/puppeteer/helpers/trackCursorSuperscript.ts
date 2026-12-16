@@ -12,7 +12,9 @@ const trackCursorSuperscript = () =>
       frame = requestAnimationFrame(sample)
     }
     sample()
-    return () => {
+    return async () => {
+      // The final DOM wait can resolve before the browser paints that count.
+      await new Promise(requestAnimationFrame)
       cancelAnimationFrame(frame)
       return counts
     }

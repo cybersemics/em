@@ -190,18 +190,21 @@ const ThoughtAnnotation = React.memo(
 )
 
 /**
- * Share one ancestry walk per Lexeme within a Redux snapshot. Weak keys retain neither the snapshot nor
+ * Share the calculated count per Lexeme within a Redux snapshot. Weak keys retain neither the snapshot nor
  * the context list. A new snapshot always rechecks visibility, even when an edit leaves the ids unchanged.
  */
-const countVisibleContexts = weakMapMemoize((state: State, contexts: ThoughtId[]) => {
-  let count = 0
+const countVisibleContexts = weakMapMemoize(function count(state: State, contexts: ThoughtId[]): number | null {
+  let total = 0
   for (const id of contexts) {
     const visible = getContextVisibility(state, id)
-    // An unresolved match could be either a note or a real context.
-    if (typeof visible !== 'boolean') return null
-    if (visible) count++
+    if (typeof visible !== 'boolean') {
+      // Showing hidden thoughts can require more links above a known attribute to rule out deletion.
+      // Keep the ordinary count only if every path can still be classified with attributes hidden.
+      return state.showHiddenThoughts ? count({ ...state, showHiddenThoughts: false }, contexts) : null
+    }
+    if (visible) total++
   }
-  return count
+  return total
 })
 
 /** Container for ThoughtAnnotation. */
