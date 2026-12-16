@@ -1426,6 +1426,33 @@ it('import a dropped markdown file', async () => {
 `)
 })
 
+// https://github.com/cybersemics/em/issues/6576
+it.skip('import each paragraph of an imported RTF file that starts with formatting as a thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  const rtf = '{\\rtf1\\ansi \\b bold\\b0  plain\\par next line}'
+
+  store.dispatch([
+    importText({ text: '- a' }),
+    (dispatch, getState) =>
+      dispatch(
+        importFiles({
+          path: contextToPath(getState(), ['a'])!,
+          files: [{ lastModified: Date.now(), name: 'notes.rtf', size: rtf.length, text: async () => rtf }],
+        }),
+      ),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['a']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['<b>bold</b> plain', 'next line'])
+})
+
 // https://github.com/cybersemics/em/issues/5172
 // Pasted markdown is imported with importText and a dropped markdown file is imported with importFiles. Both must give
 // the same outline, so the same markdown is imported into two identical destinations, once through each.
