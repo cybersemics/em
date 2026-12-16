@@ -1931,6 +1931,45 @@ it('strip <style type="text/css">...</style>', async () => {
 `)
 })
 
+// https://github.com/cybersemics/em/issues/6571
+it.skip('keep the asterisks in the text of pasted HTML as text', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<ul><li>**a**</li><li>b</li></ul>', text: '**a**\nb' }),
+  ])
+  for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['**a**', 'b'])
+})
+
+// https://github.com/cybersemics/em/issues/6571
+it.skip('keep a minus sign that starts a line of the source of pasted HTML', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], {
+      html: '<ul><li>Temperature:\n-5 degrees</li><li>b</li></ul>',
+      text: 'Temperature: -5 degrees\nb',
+    }),
+  ])
+  for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['Temperature: -5 degrees', 'b'])
+})
+
 it('empty parent', async () => {
   const text = `- ${''}
   - x`
