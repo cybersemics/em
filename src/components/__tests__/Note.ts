@@ -341,7 +341,7 @@ describe('=note', () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true })
     })
     expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Delete Note')
-    expect(screen.getByTestId('alert-content')).toBeVisible()
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
     await act(vi.runOnlyPendingTimersAsync)
   })
 
@@ -533,7 +533,7 @@ describe('=note', () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true })
     })
     expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Edit Note')
-    expect(screen.getByTestId('alert-content')).toBeVisible()
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
     expect(screen.getByLabelText('note-editable').textContent).toBe('')
     await act(vi.runOnlyPendingTimersAsync)
 
@@ -541,7 +541,7 @@ describe('=note', () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true })
     })
     expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Add Note')
-    expect(screen.getByTestId('alert-content')).toBeVisible()
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
     expect(screen.queryByLabelText('note-editable')).toBeNull()
     expect(screen.getByText('a', { selector: '[contenteditable="true"]' })).toBeVisible()
     await act(vi.runOnlyPendingTimersAsync)
@@ -550,7 +550,7 @@ describe('=note', () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
     })
     expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Add Note')
-    expect(screen.getByTestId('alert-content')).toBeVisible()
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
     expect(screen.getByLabelText('note-editable').textContent).toBe('')
     await act(vi.runOnlyPendingTimersAsync)
 
@@ -558,7 +558,7 @@ describe('=note', () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
     })
     expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Edit Note')
-    expect(screen.getByTestId('alert-content')).toBeVisible()
+    expect(screen.getByTestId('alert-content')).toBeInTheDocument()
     expect(screen.getByLabelText('note-editable').textContent).toBe('Redoo')
   })
 

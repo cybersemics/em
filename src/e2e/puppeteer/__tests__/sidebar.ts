@@ -3,6 +3,7 @@ import configureSnapshots from '../configureSnapshots'
 import click from '../helpers/click'
 import clickThought from '../helpers/clickThought'
 import clickToolbar from '../helpers/clickToolbar'
+import dismissAlert from '../helpers/dismissAlert'
 import hideVisibility from '../helpers/hideVisibility'
 import keyboard from '../helpers/keyboard'
 import newThought from '../helpers/newThought'
@@ -67,6 +68,7 @@ describe('sidebar', () => {
   it('empty favorite shows the empty-thought placeholder', async () => {
     await newThought()
     await clickToolbar('Add to Favorites')
+    await dismissAlert()
     await openSidebar()
 
     const favoriteText = await page.$eval('[data-testid="favorites"] [data-thought-link]', el => el.textContent)
@@ -84,9 +86,11 @@ describe('sidebar', () => {
   it('empty ancestor in a favorite breadcrumb shows the empty-thought placeholder', async () => {
     await newThought()
     await clickToolbar('Add to Favorites')
+    await dismissAlert()
     await press('Enter', { meta: true })
     await waitForEditable('')
     await clickToolbar('Add to Favorites')
+    await dismissAlert()
     await openSidebar()
 
     const breadcrumbs = await page.$$eval(
@@ -102,6 +106,7 @@ describe('sidebar', () => {
     await paste('classroom')
     await clickThought('classroom')
     await clickToolbar('Add to Favorites')
+    await dismissAlert()
     await openSidebar()
 
     // Headless Chrome hides native scrollbars, so the native one is checked by whether it is turned off. WebKit draws it
