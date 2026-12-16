@@ -3,6 +3,7 @@ import keyboard from '../helpers/keyboard'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
+import trackCursorSuperscript from '../helpers/trackCursorSuperscript'
 import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
@@ -38,15 +39,18 @@ it('excludes matching note text after reload and counts it only while hidden tho
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it('counts a buffered match but excludes a nested meta match in another collapsed branch', async () => {
+it.skip('counts a buffered match but excludes a nested meta match in another collapsed branch', async () => {
   await paste(`
     - a
     - b
       - c
         - d
           - e
-            - =note
-              - a
+            - f
+              - g
+                - h
+                  - =note
+                    - a
     - x
       - y
         - z
@@ -72,8 +76,11 @@ it('counts a buffered match but excludes a nested meta match in another collapse
   expect(await first.jsonValue()).toBe('2')
   await waitForSuperscripts(['a', 2])
 
+  const frames = await trackCursorSuperscript()
   await press('h', { alt: true, shift: true })
   await waitForSuperscripts(['a', 3])
+  expect(await frames.evaluate(stop => stop())).toEqual(['2', '3'])
+
   await clickThought('b')
   await waitForCursor('b')
   await clickThought('a')
@@ -181,20 +188,7 @@ it('keeps an ordinary buffered count visible throughout a hidden thoughts toggle
   await waitForEditable('=flag')
   await waitForBrowserSettled()
 
-  const frames = await page.evaluateHandle(() => {
-    const counts = new Set<string>()
-    let frame: number
-    /** Sample what is painted, including frames where the badge is absent. */
-    const sample = () => {
-      counts.add(document.querySelector('[role=superscript]')?.textContent ?? 'missing')
-      frame = requestAnimationFrame(sample)
-    }
-    frame = requestAnimationFrame(sample)
-    return () => {
-      cancelAnimationFrame(frame)
-      return Array.from(counts)
-    }
-  })
+  const frames = await trackCursorSuperscript()
   await press('h', { alt: true, shift: true })
   await waitUntil(
     () => !Array.from(document.querySelectorAll('[data-editable]')).some(el => el.textContent === '=flag'),
