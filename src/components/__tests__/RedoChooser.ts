@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MotionGlobalConfig, processFrame, time } from 'motion/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
@@ -13,7 +14,35 @@ import dispatch from '../../test-helpers/dispatch'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
 beforeEach(createTestApp)
+beforeEach(() => {
+  // Motion's frameloop runs on the requestAnimationFrame it captured at import, which fake timers do not drive, so the
+  // sheet would otherwise stay where its animation began. Step its frames on a timeline the test controls instead.
+  MotionGlobalConfig.useManualTiming = true
+})
 afterEach(cleanupTestApp)
+afterEach(() => {
+  MotionGlobalConfig.useManualTiming = false
+})
+
+/**
+ * Runs the sheet's open or close animation to its end. Its first frame measures the sheet and starts the animation, and
+ * its second runs the animation to its end. Pending timers are run before each frame, since the sheet does not move
+ * until they have run.
+ */
+const finishSheetAnimation = async () => {
+  for (let frame = 0; frame < 2; frame++) {
+    await act(vi.runOnlyPendingTimersAsync)
+    await act(async () => processFrame(time.now() + 1000))
+  }
+}
+
+/** Presses Redo's keyboard shortcut, and runs the chooser's sheet open if Redo opens it. */
+const pressRedo = async () => {
+  act(() => {
+    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
+  })
+  await finishSheetAnimation()
+}
 
 it('Redo at a fork lists the branches newest first, and Enter redoes the highlighted one', async () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -29,15 +58,14 @@ it('Redo at a fork lists the branches newest first, and Enter redoes the highlig
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
 
   const options = await screen.findAllByRole('option')
   expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['c', 'b'])
 
   await user.keyboard('{ArrowDown}{Enter}')
   await act(vi.runOnlyPendingTimersAsync)
+  await finishSheetAnimation()
 
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
@@ -59,13 +87,12 @@ it('Escape closes the chooser without redoing anything', async () => {
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
   await screen.findByRole('listbox')
 
   await user.keyboard('{Escape}')
   await act(vi.runOnlyPendingTimersAsync)
+  await finishSheetAnimation()
 
   expect(screen.queryByRole('listbox')).toBeNull()
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
@@ -97,13 +124,12 @@ it.each([
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
   await screen.findByRole('listbox')
 
   swipeRight(target())
   await act(vi.runOnlyPendingTimersAsync)
+  await finishSheetAnimation()
 
   expect(store.getState().showRedoChooser).toBe(false)
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
@@ -123,9 +149,7 @@ it('shows each branch with its formatting, as in the editor', async () => {
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: '<i>c</i>', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
 
   const [italic, bold] = await screen.findAllByRole('option')
   expect(italic.querySelector('i')?.textContent).toBe('c')
@@ -149,9 +173,7 @@ it('names the action of each option whose text looks the same as another, so bra
   await dispatch({ type: 'formatSelection', command: 'foreColor', color: 'orange', undoLabel: 'textColor' })
   await dispatch(undo())
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
 
   const [color, bold] = await screen.findAllByRole('option')
   expect(color.textContent).toContain('Text Color')
@@ -175,9 +197,7 @@ it('names no action when the text of every option tells it apart', async () => {
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
 
   const options = await screen.findAllByRole('option')
   expect(options.map(option => option.textContent)).toEqual(['c', 'b'])
@@ -196,9 +216,7 @@ it('shows a branch that leaves an empty thought as the editor shows one, not as 
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
 
   const [, empty] = await screen.findAllByRole('option')
   expect(empty.textContent).toBe(EMPTY_THOUGHT_PLACEHOLDER)
@@ -221,9 +239,7 @@ it('reads a branch that leaves an empty thought with a descendant as the row sho
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
 
-  act(() => {
-    fireEvent.keyDown(window, { key: 'z', shiftKey: true, [isMac ? 'metaKey' : 'ctrlKey']: true })
-  })
+  await pressRedo()
 
   const [, empty] = await screen.findAllByRole('option')
   expect(empty.getAttribute('aria-label')).toBe(`1 minute ago: ${EMPTY_THOUGHT_PLACEHOLDER} and one descendant`)
