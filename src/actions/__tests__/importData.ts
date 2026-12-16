@@ -1970,6 +1970,66 @@ it('keep a minus sign that starts a line of the source of pasted HTML', async ()
   expect(values).toEqual(['Temperature: -5 degrees', 'b'])
 })
 
+// https://github.com/cybersemics/em/issues/6572
+describe('Markdown emphasis in pasted plain text', () => {
+  it.skip('keep asterisks with a space on both sides as text', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: '2 * 3 * 4\nb' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['2 * 3 * 4', 'b'])
+  })
+
+  it.skip('convert underscores around a word to italics', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: '_a_\nb' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['<i>a</i>', 'b'])
+  })
+
+  it.skip('keep escaped asterisks as asterisks', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: 'a \\*b\\*\nc' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['a *b*', 'c'])
+  })
+
+  // A Markdown document is converted once, by markdownToText, rather than again as plain text afterwards.
+  it.skip('keep asterisks with a space on both sides in a Markdown document as text', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: '# Heading\n\n- 2 * 3 * 4' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x', 'Heading']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['2 * 3 * 4'])
+  })
+})
+
 it('empty parent', async () => {
   const text = `- ${''}
   - x`
