@@ -4,6 +4,7 @@ import Thought from '../../@types/Thought'
 import { clearActionCreator as clear } from '../../actions/clear'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { HOME_TOKEN } from '../../constants'
 import type { DataProvider } from '../../data-providers/DataProvider'
 import getContext from '../../data-providers/data-helpers/getContext'
@@ -296,4 +297,52 @@ it('edit thought with buffered descendants', async () => {
   await matchContextsChildren(db, ['k!', 'b', 'c'], [{ value: 'd' }])
   await matchContextsChildren(db, ['k!', 'b', 'c', 'd'], [{ value: 'e' }])
   await matchContextsChildren(db, ['k!', 'b', 'c', 'd', 'e'], [])
+})
+
+// https://github.com/cybersemics/em/issues/6505
+it.skip('requests superscript links for displayed contexts but not their ancestors or hidden notes', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - x
+          - topic
+        - work
+          - north
+            - office
+              - topic
+        - memo
+          - =note
+            - topic
+        - other
+          - south
+            - second
+              - third
+                - fourth
+                  - office
+                  - north
+                  - =note
+                    - milk
+      `,
+    }),
+    setCursor(['x', 'topic']),
+  ])
+  await act(() => vi.runAllTimersAsync())
+  const state = store.getState()
+  const branch = ['other', 'south', 'second', 'third', 'fourth']
+  const office = contextToThought(state, [...branch, 'office'])!
+  const north = contextToThought(state, [...branch, 'north'])!
+  const note = contextToThought(state, [...branch, '=note'])!
+
+  await refreshTestApp()
+  await dispatch(setCursor(['x', 'topic']))
+  await act(() => vi.runAllTimersAsync())
+  const getContextLinks = vi.spyOn(db, 'getContextLinks')
+  onTestFinished(() => getContextLinks.mockRestore())
+  await dispatch(toggleContextView())
+  await act(() => vi.runAllTimersAsync())
+
+  const requested = getContextLinks.mock.calls.flatMap(([ids]) => ids)
+  expect(requested).toContain(office.id)
+  expect.soft(requested).not.toContain(north.id)
+  expect.soft(requested).not.toContain(note.id)
 })
