@@ -22,14 +22,10 @@ import isTutorial from '../../selectors/isTutorial'
 import backgroundGlowStore from '../../stores/backgroundGlowStore'
 import durations from '../../util/durations'
 import fastClick from '../../util/fastClick'
+import sheetEasing from '../../util/sheetEasing'
 import backgroundGlowImageClassName from '../backgroundGlowImageClassName'
 import PanelCommand from './PanelCommand'
 import PanelCommandGroup from './PanelCommandGroup'
-
-/** Close to MUI easeOut, but with a 20% head start to catch up with the finger. Otherwise it feels sluggish. The animation can't start until touchend, so we can't afford to smoothly animate from 0. */
-const easeOpen = [0.1, 0.2, 0.2, 1] as const
-/** MUI sharp — matches the close curve used by SwipeableDrawer. Slow first frame avoids a large initial gap. */
-const easeClose = [0.4, 0, 0.6, 1] as const
 
 /**
  * A custom hook that returns the last non-zero number of multicursors.
@@ -168,7 +164,7 @@ const CommandCenter = () => {
           unstyled
           tweenConfig={{
             duration: durations.get('commandCenter') / 1000,
-            ease: isOpen ? easeOpen : easeClose,
+            ease: isOpen ? sheetEasing.open : sheetEasing.close,
           }}
           style={{
             /** Override default Sheet zIndex. */

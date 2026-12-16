@@ -2,6 +2,7 @@ import moize from 'moize'
 import Patch from '../@types/Patch'
 import State from '../@types/State'
 import Thought from '../@types/Thought'
+import ThoughtId from '../@types/ThoughtId'
 import Timestamp from '../@types/Timestamp'
 import getLatestActionLabel from '../util/getLatestActionLabel'
 import isAttribute from '../util/isAttribute'
@@ -25,9 +26,9 @@ export interface RedoOption {
 /** A thought as the branch leaves it. Only its value is known for a thought that existed before the branch. */
 type ThoughtChange = Pick<Thought, 'value'> & Partial<Pick<Thought, 'parentId'>>
 
-const thoughtPathRegex = /^\/thoughts\/thoughtIndex\/([^/]+)(\/value)?$/
+const thoughtPathRegex = /^\/thoughts\/thoughtIndex\/([^/]+)(?:\/(value|parentId))?$/
 
-/** Replays the ops of the redo patches, in the order that Redo applies them, and returns the thoughts that are created or edited, keyed by id, in the order they were first changed. Thoughts that the branch removes again are left out. */
+/** Replays the ops of the redo patches, in the order that Redo applies them, and returns the thoughts that are created or edited, keyed by id, in the order they were first changed, with the parent the branch leaves them under, e.g. a thought created and then indented. Thoughts that the branch removes again are left out, and a thought that it only moves is not counted as changed. */
 const changedThoughts = (patches: Patch[]): Map<string, ThoughtChange> =>
   // the last redo patch is the first to be redone
   [...patches]
@@ -36,13 +37,16 @@ const changedThoughts = (patches: Patch[]): Map<string, ThoughtChange> =>
     .reduce((changes, op) => {
       const match = op.path.match(thoughtPathRegex)
       if (!match) return changes
-      const [, id, isValue] = match
+      const [, id, field] = match
       // mutated in place rather than copied per op, since a branch such as an undone import can hold thousands of ops
-      if (op.op === 'remove' && !isValue) {
+      if (op.op === 'remove' && !field) {
         changes.delete(id)
-      } else if ((op.op === 'add' || op.op === 'replace') && isValue) {
+      } else if ((op.op === 'add' || op.op === 'replace') && field === 'value') {
         changes.set(id, { ...changes.get(id), value: op.value as string })
-      } else if (op.op === 'add' || op.op === 'replace') {
+      } else if ((op.op === 'add' || op.op === 'replace') && field === 'parentId') {
+        const change = changes.get(id)
+        if (change) changes.set(id, { ...change, parentId: op.value as ThoughtId })
+      } else if ((op.op === 'add' || op.op === 'replace') && !field) {
         const thought = op.value as Thought
         changes.set(id, { value: thought.value, parentId: thought.parentId })
       }

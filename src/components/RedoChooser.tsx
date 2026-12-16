@@ -1,27 +1,21 @@
 import pluralize from 'pluralize'
-import { ComponentProps, FC, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { FC, ReactNode, TouchEvent as ReactTouchEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { Sheet } from 'react-modal-sheet'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import { token } from '../../styled-system/tokens'
 import { redoActionCreator as redo } from '../actions/redo'
 import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../actions/toggleRedoChooser'
 import { isTouch } from '../browser'
-import useBreakpoint from '../hooks/useBreakpoint'
+import { EMPTY_THOUGHT_PLACEHOLDER } from '../constants'
 import redoOptions, { RedoOption } from '../selectors/redoOptions'
 import durations from '../util/durations'
-import ellipsize from '../util/ellipsize'
 import fastClick from '../util/fastClick'
+import sheetEasing from '../util/sheetEasing'
+import toVisibleText from '../util/toVisibleText'
 import GestureDiagram from './GestureDiagram'
 import Kbd from './Kbd'
 import RedoIcon from './RedoIcon'
-import ScaleFadeTransition from './ScaleFadeTransition'
-import CircleButton from './dialog/CircleButton'
-import CommandUniverseGlassBackdrop from './dialog/CommandUniverseGlassBackdrop'
-import Dialog from './dialog/Dialog'
-import DialogFooter from './dialog/DialogFooter'
-import DialogGlass from './dialog/DialogGlass'
-import DialogHeader from './dialog/DialogHeader'
-import XIcon from './icons/XIcon'
 
 const numberWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
@@ -42,40 +36,78 @@ const timeAgo = (time: number): string => {
   return relativeTimeFormat.format(-Math.floor(seconds / length), unit)
 }
 
-/** Describes a branch of the redo history in the chooser. When every branch at the fork creates or edits a single thought, e.g. different edits to the same thought, the thought's text alone tells them apart. Otherwise a branch is described by how long ago it was made and an abbreviated summary of what it changes, e.g. 5 minutes ago: "Philosophy" and five descendants. */
+/** How a branch of the redo history is described in the chooser: how long ago it was made, the value of its top-most thought, and the rest of the summary after it. */
+interface Description {
+  /** How long ago the branch was made, or null when the thoughts' text alone tells the branches apart. */
+  time: string | null
+  /** The top-most thought's value as HTML, so that its formatting shows as it does in the editor, or null when the branch creates or edits no thought. */
+  value: string | null
+  /** The rest of the summary: how many other thoughts the branch changes, or the label of a branch that changes no thought's text. */
+  rest: string
+  /** The label of the branch's first action, e.g. Bold, when its text looks the same as another option's, so that branches that only format a thought differently can be told apart. Otherwise null. */
+  note: string | null
+}
+
+/** Describes a branch of the redo history in the chooser. When every branch at the fork creates or edits a single thought, e.g. different edits to the same thought, the thought alone tells them apart. Otherwise a branch is described by how long ago it was made and a summary of what it changes, e.g. 5 minutes ago: "Philosophy" and five descendants. */
 const describe = (
   option: RedoOption,
+  { singleThought, isAmbiguous }: { singleThought: boolean; isAmbiguous: boolean },
+): Description => {
+  const note = isAmbiguous ? option.label : null
+  if (singleThought) return { time: null, value: option.value, rest: '', note }
+  const rest =
+    option.value === null
+      ? option.label
+      : option.others
+        ? ` and ${numberWords[option.others] ?? option.others} ${pluralize(option.descendants ? 'descendant' : 'other thought', option.others)}`
+        : ''
+  return { time: timeAgo(option.createdAt), value: option.value, rest, note }
+}
+
+/** The plain text of a description, for screen readers. */
+const describeText = (
+  { time, value, rest, note }: Description,
   { singleThought }: { singleThought: boolean },
-): { time: string | null; summary: string } => {
-  if (singleThought) return { time: null, summary: ellipsize(option.value!, 40) }
-  const others = option.others
-    ? ` and ${numberWords[option.others] ?? option.others} ${pluralize(option.descendants ? 'descendant' : 'other thought', option.others)}`
-    : ''
-  const summary = option.value === null ? option.label : `"${ellipsize(option.value, 40)}"${others}`
-  return { time: timeAgo(option.createdAt), summary }
+): string => {
+  const text = value !== null ? toVisibleText(value) : ''
+  // a branch that leaves its thought empty reads as the editor's placeholder, unquoted, as the row shows it
+  const summary =
+    value === null
+      ? rest
+      : !text.trim()
+        ? `${EMPTY_THOUGHT_PLACEHOLDER}${rest}`
+        : singleThought
+          ? text
+          : `"${text}"${rest}`
+  const described = note ? `${summary}, ${note}` : summary
+  return time ? `${time}: ${described}` : described
 }
 
 /** The distance in px that a touch must travel to the right, more than it travels up or down, to be a swipe right. */
 const SWIPE_DISTANCE = 40
 
-/** A row of the footer: what a key or gesture does. */
-const FooterHint: FC<{ label: string; children: ReactNode }> = ({ label, children }) => (
+/** A hint below the options: what a key or gesture does. */
+const FooterHint: FC<{ label: string; children?: ReactNode }> = ({ label, children }) => (
   <div className={css({ display: 'flex', alignItems: 'center', gap: '4px' })}>
     {children}
-    <span className={css({ marginLeft: '6px', fontSize: '0.9em' })}>{label}</span>
+    <span className={css({ marginLeft: children ? '6px' : 0 })}>{label}</span>
   </div>
 )
 
-/** One branch in the chooser, laid out like a row of the Command Universe: an icon, the summary as the title, and the time as the description. The highlighted row shows a Redo pill and the Command Universe's selection light, on every platform. */
+/** One branch in the chooser: the summary, with the top-most thought's formatting as in the editor, and how long ago the branch was made. The highlighted row, which Enter chooses, is lit with a translucent foreground, which shows against the sheet in either theme. */
 const OptionRow: FC<{
   option: RedoOption
   singleThought: boolean
+  isAmbiguous: boolean
   isHighlighted: boolean
   onHighlight: () => void
   onChoose: () => void
-}> = ({ option, singleThought, isHighlighted, onHighlight, onChoose }) => {
+}> = ({ option, singleThought, isAmbiguous, isHighlighted, onHighlight, onChoose }) => {
   const fontSize = useSelector(state => state.fontSize)
-  const { time, summary } = describe(option, { singleThought })
+  const description = describe(option, { singleThought, isAmbiguous })
+  const { time, value, rest, note } = description
+  // the small line under the summary: how long ago the branch was made, and the action that tells it apart from an option that looks the same
+  const details = [time, note].filter(Boolean).join(' · ')
   return (
     <div
       // before role, since fastClick gives the element the role of a button
@@ -85,137 +117,107 @@ const OptionRow: FC<{
         onChoose()
       })}
       role='option'
-      aria-label={time ? `${time}: ${summary}` : summary}
+      aria-label={describeText(description, { singleThought })}
       aria-selected={isHighlighted}
       onMouseEnter={onHighlight}
       className={css({
-        position: 'relative',
         display: 'flex',
         alignItems: 'center',
-        gap: '0.85rem',
-        paddingBlock: '0.7rem',
-        paddingInline: '1rem',
+        gap: '0.75rem',
+        paddingBlock: '0.65rem',
+        paddingInline: '0.85rem',
+        borderRadius: '12px',
         cursor: 'pointer',
         outline: 'none',
-        // Clips the selection light to the row. Sized for the Command Universe's long list, it would otherwise light up the header and the other rows of a chooser that has only a few.
-        borderRadius: '1rem',
-        overflow: 'hidden',
+        transition: 'background {durations.fast} ease-out',
+        background: isHighlighted ? 'fgOverlay10' : 'transparent',
       })}
     >
-      {/* The selection light of the Command Universe, with the placement tuned there: its brightest part lines up with the row's left edge. Every row has one, faded in only while the row is highlighted, so that the light crossfades from row to row as the highlight moves rather than jumping. On touch devices it marks the newest branch, which Redo would otherwise restore. */}
-      <img
-        src='/img/dialog/dialog-selection.avif'
-        alt=''
-        aria-hidden
-        draggable={false}
-        className={css({
-          position: 'absolute',
-          top: '50%',
-          left: '-3.3rem',
-          height: '13.8rem',
-          width: 'auto',
-          maxWidth: 'none',
-          translate: '0 calc(-50% - 0.2rem)',
-          pointerEvents: 'none',
-          userSelect: 'none',
-          mixBlendMode: 'screen',
-          maskImage: 'linear-gradient(to right, transparent 0%, black 8%)',
-          transition: 'opacity {durations.fast} ease-out',
-          // at less than full strength: the chooser is a quick choice, not a place to browse, so it is lit more softly than the Command Universe
-          opacity: isHighlighted ? 0.55 : 0,
-        })}
-      />
-      <div
-        className={css({
-          position: 'relative',
-          zIndex: 1,
-          flex: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: '1rem',
-          height: '1rem',
-        })}
-      >
-        <RedoIcon size={fontSize} fill={token('colors.fg')} />
-      </div>
-      <div
-        className={css({
-          position: 'relative',
-          zIndex: 1,
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.2rem',
-        })}
-      >
+      <span className={css({ flex: 'none', display: 'inline-flex' })}>
+        <RedoIcon size={fontSize * 0.9} fill={token('colors.fg')} />
+      </span>
+      <div className={css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.15rem' })}>
         <span
           className={css({
+            color: 'fg',
             lineHeight: 1.3,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
-            transition: 'color {durations.fast} ease-out, font-weight {durations.fast} ease-out',
-            color: isHighlighted ? 'white' : 'commandUniverseTitleMuted',
-            fontSize: '0.85rem',
-            fontWeight: isHighlighted ? 600 : 400,
           })}
         >
-          {summary}
+          {value === null ? (
+            rest
+          ) : !toVisibleText(value).trim() ? (
+            <>
+              {/* an empty thought, which would otherwise be a blank row, reads as the editor's placeholder */}
+              <span className={css({ fontStyle: 'italic', color: 'fgOverlay50' })}>{EMPTY_THOUGHT_PLACEHOLDER}</span>
+              {rest}
+            </>
+          ) : (
+            <>
+              {!singleThought && '"'}
+              {/* A thought's value is HTML, rendered as ContentEditable renders it in the editor, so that two branches that only format the same thought differently can be told apart. Long values are cut by the row's ellipsis rather than by truncating the HTML. */}
+              <span dangerouslySetInnerHTML={{ __html: value }} />
+              {!singleThought && '"'}
+              {rest}
+            </>
+          )}
         </span>
-        {time && (
-          <span
-            className={css({
-              lineHeight: 1.3,
-              transition: 'color {durations.fast} ease-out',
-              color: isHighlighted ? 'white' : 'whiteOverlay40',
-              fontSize: '0.75rem',
-            })}
-          >
-            {time}
-          </span>
+        {details && (
+          <span className={css({ color: 'fgOverlay50', fontSize: '0.8em', lineHeight: 1.3 })}>{details}</span>
         )}
       </div>
-      <span
-        aria-hidden
-        className={css({
-          position: 'relative',
-          zIndex: 1,
-          flex: 'none',
-          paddingInline: '0.6rem',
-          paddingBlock: '0.15rem',
-          borderRadius: '999px',
-          background: 'whiteOverlay6',
-          color: 'white',
-          fontSize: '0.75rem',
-          transition: 'opacity {durations.fast} ease-out',
-          opacity: isHighlighted ? 1 : 0,
-        })}
-      >
-        Redo
-      </span>
     </div>
   )
 }
 
-/** The chooser for one opening, inside the shared fade and scale of ScaleFadeTransition. */
-const RedoChooserDialog: FC<{ animation: ComponentProps<typeof Dialog>['animation'] }> = ({ animation }) => {
+/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; Cancel, a tap above the sheet, dragging it down or a swipe right cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
+const RedoChooser: FC = () => {
   const dispatch = useDispatch()
-  const options = useSelector(redoOptions)
-  const fontSize = useSelector(state => state.fontSize)
+  const isOpen = useSelector(state => state.showRedoChooser)
+  const currentOptions = useSelector(redoOptions)
   const [highlighted, setHighlighted] = useState(0)
-  const isDesktop = useBreakpoint('lg')
-  const nodeRef = useRef<HTMLDivElement>(null)
-  const [positioner, setPositioner] = useState<HTMLDivElement | null>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
 
-  // keep the highlight on a row if a branch disappears while the chooser is open
+  // Keep the options the chooser opened with while it slides away, rather than showing the next point of the history, which choosing has just moved to.
+  const optionsRef = useRef(currentOptions)
+  if (isOpen) optionsRef.current = currentOptions
+  const options = optionsRef.current
+
+  // start each opening on the newest branch, and keep the highlight on a row if a branch disappears while the chooser is open
   useEffect(() => {
-    setHighlighted(i => Math.min(i, Math.max(options.length - 1, 0)))
-  }, [options.length])
+    if (isOpen) setHighlighted(i => Math.min(i, Math.max(options.length - 1, 0)))
+    else setHighlighted(0)
+  }, [isOpen, options.length])
 
   const close = useCallback(() => dispatch(toggleRedoChooser({ value: false })), [dispatch])
+
+  /** A swipe right cancels, like the gesture of Cursor Back, which is the gesture counterpart of Escape. Given to the sheet and to the backdrop above it, so the swipe can be drawn anywhere on the screen. */
+  const swipeRightToCancel = {
+    onTouchStart: (e: ReactTouchEvent) => {
+      swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    },
+    onTouchEnd: (e: ReactTouchEvent) => {
+      const start = swipeStart.current
+      swipeStart.current = null
+      if (!start) return
+      const dx = e.changedTouches[0].clientX - start.x
+      const dy = Math.abs(e.changedTouches[0].clientY - start.y)
+      if (dx > SWIPE_DISTANCE && dx > dy) close()
+    },
+  }
+
+  // A long press on the sheet reaches for an option, so it must not select text. On iOS, a long press on text that cannot be selected selects the page around it instead, and the sheet is rendered in a portal on the body, outside the app whose gestures otherwise stop it. So the body itself cannot be selected while the chooser is open. Editable thoughts are unaffected, since they set their own userSelect.
+  useEffect(() => {
+    if (!isOpen) return
+    const { style } = document.body
+    const previous = style.webkitUserSelect
+    style.webkitUserSelect = 'none'
+    return () => {
+      style.webkitUserSelect = previous
+    }
+  }, [isOpen])
 
   const choose = useCallback(
     (option: RedoOption) => dispatch([toggleRedoChooser({ value: false }), redo({ branch: option.branch })]),
@@ -224,6 +226,8 @@ const RedoChooserDialog: FC<{ animation: ComponentProps<typeof Dialog>['animatio
 
   // Listen in the capture phase, so that the chooser receives the keys before the app's keyDown handler, which would otherwise execute their commands, e.g. Escape would clear the cursor. Keys that would type into the thought are prevented as well.
   useEffect(() => {
+    if (!isOpen) return
+
     /** Operates the chooser by keyboard and keeps every key from the rest of the app while it is open. */
     const onKeyDown = (e: KeyboardEvent) => {
       e.stopPropagation()
@@ -243,139 +247,167 @@ const RedoChooserDialog: FC<{ animation: ComponentProps<typeof Dialog>['animatio
 
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [options, highlighted, close, choose])
+  }, [isOpen, options, highlighted, close, choose])
 
   const singleThought = options.every(option => option.value !== null && option.others === 0)
 
-  // The key caps' size in px, as in the footer of the Command Universe: 21px at the default font size, growing with the user's font size.
-  const keySize = (21 * fontSize) / 16
+  // The visible text of each option that names a thought, without its formatting. Options whose text is the same, such as two ways of formatting one thought, are told apart by the action that made them. An option that names no thought already shows its action as its text.
+  const visibleTexts = options.map(option =>
+    option.value === null ? null : `${toVisibleText(option.value).trim()}|${option.others}|${option.descendants}`,
+  )
 
   return (
-    <Dialog
-      centered
-      animation={animation}
+    <Sheet
+      isOpen={isOpen}
       onClose={close}
-      nodeRef={nodeRef}
-      backdrop={isDesktop ? <CommandUniverseGlassBackdrop positioner={positioner} animation={animation} /> : null}
+      detent='content'
+      unstyled
+      tweenConfig={{
+        duration: durations.get('commandCenter') / 1000,
+        ease: isOpen ? sheetEasing.open : sheetEasing.close,
+      }}
+      style={{ zIndex: token('zIndex.commandCenter') }}
+      // as in the Command Center: fixes the sheet shifting up on iOS when it opens
+      disableScrollLocking
     >
-      <div
-        ref={setPositioner}
-        // A swipe right over the glass cancels, like the gesture of Cursor Back, which is the gesture counterpart of Escape. A touch outside the glass already closes the dialog.
-        onTouchStart={e => {
-          swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-        }}
-        onTouchEnd={e => {
-          const start = swipeStart.current
-          swipeStart.current = null
-          if (!start) return
-          const dx = e.changedTouches[0].clientX - start.x
-          const dy = Math.abs(e.changedTouches[0].clientY - start.y)
-          if (dx > SWIPE_DISTANCE && dx > dy) close()
-        }}
+      <Sheet.Backdrop
+        // a swipe right is drawn over the thoughts as much as over the sheet, and the backdrop covers the thoughts
+        {...swipeRightToCancel}
+        // Transparent, so the thoughts stay in view above the sheet as they do above the Command Center. A tap on it cancels.
+        onClick={close}
+        // it is rendered as a button, so the browser's button styles are cleared
+        className={css({ all: 'unset', position: 'fixed', inset: 0 })}
+      />
+      <Sheet.Container
         className={css({
-          position: 'relative',
-          width: '100%',
-          containerType: 'inline-size',
-          // Stacks the glass in one cell, as in the Command Universe. The Command Universe's room and top lights are left out, so that the chooser is lit more softly.
-          display: 'grid',
-          '& > *': { gridArea: '1 / 1' },
+          backgroundColor: 'transparent',
+          overflow: 'visible',
+          boxShadow: 'none',
+          // a long press reaches for an option, so it must not select the text or open the callout
+          userSelect: 'none',
+          WebkitTouchCallout: 'none',
         })}
+        // react-modal-sheet's own zIndex keeps the container above the backdrop, so only the area above the sheet cancels
+        style={{ maxHeight: '70%' }}
       >
-        <DialogGlass opacity={isDesktop ? animation.opacity : undefined}>
-          <DialogHeader>
-            <h2
-              id='redo-chooser-title'
-              className={css({
-                flex: 1,
-                fontWeight: '400',
-                color: 'fg',
-                borderBottom: 'none',
-                fontSize: '1.25rem',
-                margin: 0,
-                paddingInline: '0.5rem',
-              })}
-            >
-              Redo
-            </h2>
-            <CircleButton ariaLabel='Close' onClick={close}>
-              <XIcon size={24} fill={token('colors.dialogHeaderButtonIcon')} />
-            </CircleButton>
-          </DialogHeader>
+        <div
+          // Falloff, as in the Command Center: softly cuts off the content behind the sheet by fading to the background color.
+          className={css({
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+
+            background: 'linear-gradient(180deg, {colors.bgTransparent} 0%, {colors.bg} 2.5rem)',
+          })}
+        />
+        <Sheet.Content className={css({ overflow: 'visible' })}>
           <div
-            role='listbox'
-            aria-labelledby='redo-chooser-title'
+            {...swipeRightToCancel}
             className={css({
+              position: 'relative',
               display: 'flex',
               flexDirection: 'column',
-              paddingInline: '0.5rem',
-              paddingBottom: '0.75rem',
+              gap: '0.889rem',
+              // as wide as the Command Center's content on a phone, and kept to a readable width on a wide window
+              width: 'calc(100% - 2.666rem)',
+              maxWidth: '36rem',
+              marginInline: 'auto',
+              marginBottom: 'calc(1.333rem + env(safe-area-inset-bottom))',
+              paddingTop: '1.333rem',
             })}
           >
-            {options.map((option, i) => (
-              <OptionRow
-                key={option.branch ?? 'current'}
-                option={option}
-                singleThought={singleThought}
-                isHighlighted={i === highlighted}
-                onHighlight={() => setHighlighted(i)}
-                onChoose={() => choose(option)}
-              />
-            ))}
+            <div className={css({ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' })}>
+              <span
+                id='redo-chooser-title'
+                className={css({
+                  color: 'fg',
+                  fontWeight: 700,
+                  letterSpacing: '-0.011em',
+                  opacity: 0.6,
+                  fontSize: '1.3em',
+                })}
+              >
+                Redo
+              </span>
+              <button
+                {...fastClick(close)}
+                className={css({
+                  all: 'unset',
+                  fontSize: '0.85em',
+                  fontWeight: 500,
+                  letterSpacing: '-0.011em',
+                  color: 'fg',
+                  opacity: 0.5,
+                  borderRadius: 46,
+                  cursor: 'pointer',
+                  padding: '8px 16px',
+                  background: 'commandCenterDoneButton',
+                })}
+              >
+                Cancel
+              </button>
+            </div>
+            <div
+              role='listbox'
+              aria-labelledby='redo-chooser-title'
+              className={css({ display: 'flex', flexDirection: 'column', gap: '0.25rem' })}
+            >
+              {options.map((option, i) => (
+                <OptionRow
+                  key={option.branch ?? 'current'}
+                  option={option}
+                  singleThought={singleThought}
+                  isAmbiguous={
+                    visibleTexts[i] !== null &&
+                    visibleTexts.indexOf(visibleTexts[i]) !== visibleTexts.lastIndexOf(visibleTexts[i])
+                  }
+                  isHighlighted={i === highlighted}
+                  onHighlight={() => setHighlighted(i)}
+                  onChoose={() => choose(option)}
+                />
+              ))}
+            </div>
+            <div
+              className={css({
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+                color: 'fgOverlay50',
+                fontSize: '0.8em',
+                paddingInline: '0.85rem',
+              })}
+            >
+              {isTouch ? (
+                <>
+                  <FooterHint label='Tap to redo' />
+                  <FooterHint label='Cancel'>
+                    <GestureDiagram path='r' size={24} color={token('colors.fgOverlay50')} />
+                  </FooterHint>
+                </>
+              ) : (
+                <>
+                  <FooterHint label='Navigate'>
+                    <Kbd size={21}>↑</Kbd>
+                    <Kbd size={21}>↓</Kbd>
+                  </FooterHint>
+                  <div className={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
+                    <FooterHint label='Redo'>
+                      <Kbd size={21}>↵</Kbd>
+                    </FooterHint>
+                    <FooterHint label='Cancel'>
+                      <Kbd size={21} isText>
+                        Esc
+                      </Kbd>
+                    </FooterHint>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        </DialogGlass>
-      </div>
-      <DialogFooter opacity={animation.opacity}>
-        <div
-          className={css({
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            color: 'fgOverlay50',
-            paddingTop: '0.75rem',
-            paddingInline: '1.9rem',
-            fontSize: '0.85rem',
-            fontFamily: 'radioCanada',
-          })}
-        >
-          {isTouch ? (
-            <>
-              <FooterHint label='Tap to redo'>{null}</FooterHint>
-              <FooterHint label='Cancel'>
-                <GestureDiagram path='r' size={keySize * 1.4} color={token('colors.fgOverlay50')} />
-              </FooterHint>
-            </>
-          ) : (
-            <>
-              <FooterHint label='Navigate'>
-                <Kbd size={keySize}>↑</Kbd>
-                <Kbd size={keySize}>↓</Kbd>
-              </FooterHint>
-              <div className={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
-                <FooterHint label='Redo'>
-                  <Kbd size={keySize}>↵</Kbd>
-                </FooterHint>
-                <FooterHint label='Cancel'>
-                  <Kbd size={keySize} isText>
-                    Esc
-                  </Kbd>
-                </FooterHint>
-              </div>
-            </>
-          )}
-        </div>
-      </DialogFooter>
-    </Dialog>
-  )
-}
-
-/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). Built from the parts of the Command Universe, so it looks like it on every platform, each in the Command Universe's own presentation for that size. Operated by keyboard on desktop (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch on mobile (a tap chooses, and a swipe right or a tap outside cancels), always without redoing anything on cancel. */
-const RedoChooser: FC = () => {
-  const isOpen = useSelector(state => state.showRedoChooser)
-  const isDesktop = useBreakpoint('lg')
-  return (
-    <ScaleFadeTransition in={isOpen} duration={durations.get(isDesktop ? 'fast' : 'medium') / 1000}>
-      {({ opacity, scale }) => <RedoChooserDialog animation={{ opacity, scale }} />}
-    </ScaleFadeTransition>
+        </Sheet.Content>
+      </Sheet.Container>
+    </Sheet>
   )
 }
 

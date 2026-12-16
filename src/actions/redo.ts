@@ -1,9 +1,11 @@
 /* eslint-disable import/prefer-default-export */
 import Thunk from '../@types/Thunk'
+import { isTouch } from '../browser'
 import { AlertType } from '../constants'
 import redoOptions from '../selectors/redoOptions'
 import getLatestActionLabel from '../util/getLatestActionLabel'
 import { alertActionCreator as alert } from './alert'
+import { dismissKeyboardActionCreator as dismissKeyboard } from './dismissKeyboard'
 import { toggleRedoChooserActionCreator as toggleRedoChooser } from './toggleRedoChooser'
 
 /** Action-creator for redo. At a fork of the redo history, i.e. when more than one branch can be redone (see selectors/redoOptions), opens the Redo chooser instead of redoing, unless a branch is given.
@@ -19,7 +21,8 @@ export const redoActionCreator =
     const options = count == null ? redoOptions(state) : []
 
     if (branch === undefined && options.length > 1) {
-      dispatch(toggleRedoChooser({ value: true }))
+      // Close the virtual keyboard, as Open Command Center does, so that it does not stay up beside the sheet. keyboardOpen is not undoable, so this leaves the fork in place.
+      dispatch([isTouch ? dismissKeyboard() : null, toggleRedoChooser({ value: true })])
       return
     }
 

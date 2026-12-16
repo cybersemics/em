@@ -41,6 +41,8 @@ const reported = new Map<CommandId, ItemState>()
  */
 const canExecuteFromMenu = (state: State, command: Command): boolean =>
   !state.showCommandUniverse &&
+  // The Redo chooser keeps every key from the app while it is open, so on macOS Command + Z would otherwise reach Undo here and change the history beneath the options it lists.
+  !state.showRedoChooser &&
   (!state.showModal || !!command.allowExecuteFromModal) &&
   (!command.canExecute || command.canExecute(state))
 

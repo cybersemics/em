@@ -1,4 +1,5 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { indentActionCreator as indent } from '../../actions/indent'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { redoActionCreator as redo } from '../../actions/redo'
 import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../../actions/toggleRedoChooser'
@@ -226,6 +227,25 @@ it('Redo without a fork redoes as before, with no chooser', () => {
     - b`)
 })
 
+it('the Redo description names the action it would redo, and names none at a fork, where Redo asks which branch to restore', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+
+  expect(redoCommand.description(store.getState())).toBe('Redo New Thought')
+
+  vi.advanceTimersByTime(60_000)
+  store.dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
+
+  expect(redoCommand.description(store.getState())).toBe('Redo')
+})
+
 it('a branch is summarized by its top-most thought and the number of its descendants', () => {
   store.dispatch([
     importText({
@@ -253,6 +273,29 @@ it('a branch is summarized by its top-most thought and the number of its descend
     redoOptions(store.getState()).map(({ value, others, descendants }) => ({ value, others, descendants })),
   ).toEqual([
     { value: 'Philosophy', others: 3, descendants: true },
+    { value: 'b', others: 0, descendants: true },
+  ])
+})
+
+it('a thought that the branch moves under its top-most thought counts as a descendant', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  vi.advanceTimersByTime(60_000)
+  // p and q are created as siblings, then q is indented under p, as when the user types them and taps Indent
+  // two undos reach the fork, since undoing the indent also undoes the newThought before it
+  store.dispatch([newThought({ value: 'p' }), newThought({ value: 'q' }), indent(), undo(), undo()])
+
+  expect(
+    redoOptions(store.getState()).map(({ value, others, descendants }) => ({ value, others, descendants })),
+  ).toEqual([
+    { value: 'p', others: 1, descendants: true },
     { value: 'b', others: 0, descendants: true },
   ])
 })
