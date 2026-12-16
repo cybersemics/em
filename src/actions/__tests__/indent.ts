@@ -97,7 +97,13 @@ it('names formatted thoughts as visible text in the read-only alert', () => {
 
   const stateNew = reducerFlow(steps)(initialState())
 
-  expect(stateNew.alert?.value).toBe('"parent" is read-only so "<b>" may not be indented.')
+  expect(stateNew.alert?.value).toEqual([
+    '"',
+    { thought: '<b>parent</b>' },
+    '" is read-only so "',
+    { thought: '<i>&lt;b&gt;</i>' },
+    '" may not be indented.',
+  ])
 })
 
 it('indent empty thought to the end of a sorted context', () => {

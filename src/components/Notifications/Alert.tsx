@@ -12,6 +12,7 @@ import useTimeout from '../../hooks/useTimeout'
 import alertStore from '../../stores/alertStore'
 import syncStatusStore from '../../stores/syncStatusStore'
 import fastClick from '../../util/fastClick'
+import AlertMessage from '../AlertMessage'
 import RedoIcon from '../RedoIcon'
 import TextBackdrop from '../TextBackdrop'
 import UndoIcon from '../UndoIcon'
@@ -100,7 +101,14 @@ const Alert: FC = () => {
   const alertStoreValue = alertStore.useState()
   const alertValue = alertStoreValue ?? alert?.value ?? null
   const AlertValue = typeof alertValue === 'function' ? alertValue : null
-  const value: ReactNode = typeof alertValue === 'string' ? alertValue : AlertValue ? <AlertValue /> : null
+  const value: ReactNode =
+    typeof alertValue === 'string' ? (
+      alertValue
+    ) : Array.isArray(alertValue) ? (
+      <AlertMessage parts={alertValue} />
+    ) : AlertValue ? (
+      <AlertValue />
+    ) : null
   const iconSize = useSelector(state => 0.78 * state.fontSize)
   // A drag passes through the alert, both so the thoughts beneath it can be dropped on and because the touch backend
   // finds the drop target under the finger with elementFromPoint, which would otherwise find the alert.
@@ -185,7 +193,10 @@ const Alert: FC = () => {
               display: 'flex',
               flexDirection: 'column',
               alignItems: { base: 'center', lg: 'flex-start' },
-              maxWidth: { base: '30em', lg: '28rem' },
+              // On a phone the text uses the full screen width instead of stopping at 30em, so composeAlert thoughts are
+              // only cut as much as the screen requires. Beside the toolbar it stays narrow so the toolbar can be used.
+              // The lg width is ALERT_LG_MAX_WIDTH_REM, which AlertMessage cuts thoughts to fit. Panda needs it literal.
+              maxWidth: { base: 'none', lg: '28rem' },
             })}
             // Pause the auto-dismiss timer while the user is engaging with the alert. Touch has to be tracked
             // separately: a touch browser synthesizes mouseover from a tap but no mouseout until the user taps

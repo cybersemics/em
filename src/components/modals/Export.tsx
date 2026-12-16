@@ -1,5 +1,6 @@
 import { Keyboard } from '@capacitor/keyboard'
 import ClipboardJS from 'clipboard'
+import _ from 'lodash'
 import React, {
   FC,
   PropsWithChildren,
@@ -37,6 +38,7 @@ import getRootPath from '../../selectors/getRootPath'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import simplifyPath from '../../selectors/simplifyPath'
 import theme from '../../selectors/theme'
+import composeAlert from '../../util/composeAlert'
 import ellipsize from '../../util/ellipsize'
 import equalPath from '../../util/equalPath'
 import exportPhrase from '../../util/exportPhrase'
@@ -248,7 +250,10 @@ const ExportThoughtsPhrase = ({
 
   const phrase =
     numDescendantsFinal || numDescendants || ids.length > 1
-      ? exportPhrase(ids, n, { value: title })
+      ? // The modal has no room to grow, so it still cuts the thought to 16 characters.
+        exportPhrase(ids, n, { value: title })
+          .map(part => (typeof part === 'string' ? part : ellipsize(part.thought)))
+          .join('')
       : n === 0 || n === 1
         ? '1 thought'
         : 'thoughts'
@@ -335,12 +340,15 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
           ? exportContent.split('\n').length - simplePaths.length
           : (numDescendantsInState ?? 0)
 
-  const exportThoughtsPhraseFinal = useSelector(() =>
-    exportPhrase(
-      simplePaths.map(simplePath => head(simplePath)),
-      numDescendantsFinal,
-      { value: title },
-    ),
+  const exportThoughtsPhraseFinal = useSelector(
+    () =>
+      exportPhrase(
+        simplePaths.map(simplePath => head(simplePath)),
+        numDescendantsFinal,
+        { value: title },
+      ),
+    // exportPhrase returns a new array on every call
+    _.isEqual,
   )
 
   /** Sets the exported context from the cursor using the selected type and making the appropriate substitutions. */
@@ -418,7 +426,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
     // Note: clipboard leaves unwanted text selection after copy operation. so removing it to prevent issue with gesture handler
     selection.clear()
 
-    dispatch([closeModal(), alert(`Copied ${exportThoughtsPhraseFinal} to the clipboard`)])
+    dispatch([closeModal(), alert(composeAlert`Copied ${exportThoughtsPhraseFinal} to the clipboard`)])
 
     clearTimeout(errorTimer.current)
   }, [dispatch, exportThoughtsPhraseFinal])
