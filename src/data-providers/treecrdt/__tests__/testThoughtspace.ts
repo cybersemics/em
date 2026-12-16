@@ -284,3 +284,25 @@ it('resumes from its cursor after an interrupted index update', async () => {
     await client.drop()
   }
 })
+
+it('preserves the child link across parent deletion and restoration, distinguishing tombstones from missing ids', async () => {
+  await initTestThoughtspace()
+  const parent = thought(PARENT_ID, EM_TOKEN, 'parent', 0)
+  await persistThoughts([parent, thought(THOUGHT_A_ID, PARENT_ID, 'a', 0)])
+  const ids = [THOUGHT_A_ID, PARENT_ID, OTHER_PARENT_ID]
+  const childLink = { parentId: PARENT_ID, value: 'a' }
+  const parentLink = { parentId: EM_TOKEN, value: 'parent' }
+  await expect(treecrdtThoughtspace.getContextLinks(ids)).resolves.toStrictEqual([childLink, parentLink, undefined])
+
+  await treecrdtThoughtspace.updateThoughts({
+    thoughtIndexUpdates: { [PARENT_ID]: null },
+    lexemeIndexUpdates: {},
+  })
+  await expect(treecrdtThoughtspace.getContextLinks(ids)).resolves.toStrictEqual([childLink, null, undefined])
+  await expect(treecrdtThoughtspace.getThoughtById(THOUGHT_A_ID)).resolves.toMatchObject(childLink)
+  await expect(treecrdtThoughtspace.getThoughtById(PARENT_ID)).resolves.toBeUndefined()
+
+  await persistThoughts([parent])
+  await expect(treecrdtThoughtspace.getContextLinks(ids)).resolves.toStrictEqual([childLink, parentLink, undefined])
+  await expect(treecrdtThoughtspace.getThoughtById(PARENT_ID)).resolves.toMatchObject(parentLink)
+})

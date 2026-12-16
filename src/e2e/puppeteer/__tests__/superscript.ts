@@ -6,6 +6,7 @@ import refresh from '../helpers/refresh'
 import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForSelector from '../helpers/waitForSelector'
 import waitForSuperscripts from '../helpers/waitForSuperscripts'
 import waitForUrlCursor from '../helpers/waitForUrlCursor'
 import waitUntil from '../helpers/waitUntil'
@@ -31,9 +32,9 @@ it('excludes matching note text after reload and counts it only while hidden tho
   expect(await badge!.evaluate(el => el.textContent)).toBe('2')
 
   await press('h', { alt: true, shift: true })
-  await waitForSuperscripts(['3', '3'])
+  await waitForSuperscripts(['a', 3], ['a', 3])
   await press('h', { alt: true, shift: true })
-  await waitForSuperscripts(['2'])
+  await waitForSuperscripts(['a', 2])
 })
 
 // https://github.com/cybersemics/em/issues/6505
@@ -69,16 +70,16 @@ it('counts a buffered match but excludes a nested meta match in another collapse
     () => (performance.getEntriesByName('first-superscript')[0] as PerformanceMark)?.detail,
   )
   expect(await first.jsonValue()).toBe('2')
-  await waitForSuperscripts(['2'])
+  await waitForSuperscripts(['a', 2])
 
   await press('h', { alt: true, shift: true })
-  await waitForSuperscripts(['3'])
+  await waitForSuperscripts(['a', 3])
   await clickThought('b')
   await waitForCursor('b')
   await clickThought('a')
   await waitForCursor('a')
   await press('h', { alt: true, shift: true })
-  await waitForSuperscripts(['2'])
+  await waitForSuperscripts(['a', 2])
 })
 
 // https://github.com/cybersemics/em/issues/6505
@@ -111,12 +112,12 @@ it('counts buffered matches under each expanded occurrence in Context View', asy
   await clickThought('y')
   await waitForEditable('pear')
   await waitForEditable('apple')
-  await waitForSuperscripts(['3', '2', '2'])
+  await waitForSuperscripts(['topic', 3], ['pear', 2], ['apple', 2])
 
   await press('h', { alt: true, shift: true })
-  await waitForSuperscripts(['3', '2', '3'])
+  await waitForSuperscripts(['topic', 3], ['pear', 2], ['apple', 3])
   await press('h', { alt: true, shift: true })
-  await waitForSuperscripts(['3', '2', '2'])
+  await waitForSuperscripts(['topic', 3], ['pear', 2], ['apple', 2])
 })
 
 // https://github.com/cybersemics/em/issues/6505
@@ -139,25 +140,25 @@ it('keeps both ordinary matches when deleting a branch with a buffered third mat
   await clickThought('a')
   await waitForUrlCursor('a')
   await refresh()
-  await waitForSuperscripts(['3'])
+  await waitForSuperscripts(['a', 3])
 
   await clickThought('b')
   await waitForEditable('two')
   await press('Backspace', { meta: true, alt: true, shift: true })
   await waitForUrlCursor('x')
-  await waitForSuperscripts(['2', '2'])
+  await waitForSuperscripts(['a', 2], ['a', 2])
   await refresh()
-  await waitForSuperscripts(['2', '2'])
+  await waitForSuperscripts(['a', 2], ['a', 2])
   await press('h', { alt: true, shift: true })
   await waitForEditable('=flag')
-  await waitForSuperscripts(['2', '2'])
+  await waitForSuperscripts(['a', 2], ['a', 2])
 
   // Context View pulls full thoughts, including the path up to the deleted ancestor.
   await press('ArrowUp')
   await waitForCursor('a')
   await press('s', { alt: true, shift: true })
-  await waitUntil(() => window.location.pathname.endsWith('~'))
-  await waitForSuperscripts(['2'])
+  await waitForSelector('[aria-label=child] [aria-label=context-breadcrumbs]', { visible: true, timeout: 4000 })
+  await waitForSuperscripts(['a', 2])
 })
 
 // https://github.com/cybersemics/em/issues/6505
@@ -175,7 +176,7 @@ it('keeps an ordinary buffered count visible throughout a hidden thoughts toggle
   await clickThought('a')
   await waitForUrlCursor('a')
   await refresh()
-  await waitForSuperscripts(['2'])
+  await waitForSuperscripts(['a', 2])
   await press('h', { alt: true, shift: true })
   await waitForEditable('=flag')
   await waitForBrowserSettled()
@@ -198,7 +199,7 @@ it('keeps an ordinary buffered count visible throughout a hidden thoughts toggle
   await waitUntil(
     () => !Array.from(document.querySelectorAll('[data-editable]')).some(el => el.textContent === '=flag'),
   )
-  await waitForSuperscripts(['2'])
+  await waitForSuperscripts(['a', 2])
   expect(await frames.evaluate(stop => stop())).toEqual(['2'])
 })
 
@@ -219,10 +220,10 @@ it('rechecks a buffered occurrence when its ancestor becomes a meta attribute', 
   await clickThought('a')
   await waitForUrlCursor('a')
   await refresh()
-  await waitForSuperscripts(['3'])
+  await waitForSuperscripts(['a', 3])
   await clickThought('folder')
   await press('Home')
   await keyboard.type('=')
   await clickThought('a')
-  await waitForSuperscripts(['2'])
+  await waitForSuperscripts(['a', 2])
 })
