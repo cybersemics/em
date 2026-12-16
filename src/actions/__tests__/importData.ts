@@ -2,6 +2,7 @@ import { act } from 'react'
 import MimeType from '../../@types/MimeType'
 import ResumeImport from '../../@types/ResumeImport'
 import { EMPTY_SPACE, EM_TOKEN, HOME_PATH, HOME_TOKEN } from '../../constants'
+import testFlags from '../../e2e/testFlags'
 import { initialize } from '../../initialize'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
@@ -24,6 +25,7 @@ import { importTextActionCreator as importText } from '../importText'
 import { newThoughtActionCreator as newThought } from '../newThought'
 import { pullActionCreator as pull } from '../pull'
 import { setCursorActionCreator } from '../setCursor'
+import { undoActionCreator as undo } from '../undo'
 
 /** Helper function that initializes the store, imports html into the root, and exports it as plaintext to make easily readable assertions. This is async because importFiles is async. */
 const importExport = async (html: string, outputFormat: MimeType = 'text/plain') => {
@@ -286,8 +288,8 @@ p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px 'Helvetica Neue'}
   expect(actual).toBe(expectedOutput)
 })
 
-// TODO: Needs to be rewritten to avoid converting from HTML -> JSON -> text -> HTML. See commit.
-it.skip('should paste text properly that is copied from WebStorm', async () => {
+// A code editor copies its text as a <pre>, which is parsed as text, so its indented lines become an outline.
+it('should paste text properly that is copied from WebStorm', async () => {
   const paste = `<html>
        <head>
           <meta http-equiv="content-type" content="text/html; charset=UTF-8">
@@ -1087,6 +1089,43 @@ describe('merge metaprogramming attributes', () => {
   - c
 `)
   })
+
+  // The descendants of an attribute are loaded with it (see fetchDescendants), so a tree pasted inside an attribute is
+  // committed atomically and still finds the duplicate.
+  it('merges a tree pasted inside an attribute into a duplicate child of the attribute', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =sort
+              - Alphabetical
+        `,
+      }),
+      (dispatch, getState) =>
+        dispatch(
+          importDataActionCreator({
+            path: contextToPath(getState(), ['a', '=sort'])!,
+            text: '- Alphabetical\n  - Desc',
+          }),
+        ),
+    ])
+
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- a
+  - =sort
+    - Alphabetical
+      - Desc
+`)
+  })
 })
 
 it('two root thoughts', async () => {
@@ -1560,15 +1599,25 @@ it('import a dropped markdown file with HTML in its code', async () => {
 // https://github.com/cybersemics/em/issues/5173
 // Multiline markdown is routed like any other multiline content, so it is imported resumably by importFiles, which
 // writes a resume manifest that importText never writes.
-it('import pasted multiline markdown resumably', async () => {
-  vi.useFakeTimers()
-  const { cleanup } = await initialize({ storage: 'memory' })
-  const setItem = vi.spyOn(localStorage, 'setItem')
+describe('at the resumable threshold', () => {
+  // Content shorter than the threshold is committed atomically. Lower it so that a short paste is imported resumably.
+  beforeEach(() => {
+    testFlags.importResumableThreshold = 0
+  })
 
-  store.dispatch([
-    importText({ text: '- a' }),
-    importDataAtFirstMatch(['a'], {
-      text: `# Fruits
+  afterEach(() => {
+    testFlags.importResumableThreshold = null
+  })
+
+  it('import pasted multiline markdown resumably', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+    const setItem = vi.spyOn(localStorage, 'setItem')
+
+    store.dispatch([
+      importText({ text: '- a' }),
+      importDataAtFirstMatch(['a'], {
+        text: `# Fruits
 
 - Apple
 - Banana
@@ -1576,8 +1625,63 @@ it('import pasted multiline markdown resumably', async () => {
 # Vegetables
 
 - Carrot`,
-    }),
-  ])
+      }),
+    ])
+
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+    const resumeManifestWritten = setItem.mock.calls.some(([key]) => key === 'resume-imports')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- a
+  - Fruits
+    - Apple
+    - Banana
+  - Vegetables
+    - Carrot
+`)
+    expect(resumeManifestWritten).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/5173
+  // Single-line markdown is spliced into the thought at the caret by importText, which writes no resume manifest.
+
+  // https://github.com/cybersemics/em/issues/3067
+  it('import HTML that wraps lines of text as separate thoughts', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([
+      importText({ text: '- x' }),
+      importDataAtFirstMatch(['x'], {
+        html: `<span style="font-family: -apple-system;">- a\n- b</span>`,
+        text: '- a\n- b',
+      }),
+    ])
+
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- x
+  - a
+  - b
+`)
+  })
+})
+
+it('commit a multiline paste shorter than the resumable threshold atomically', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
+
+  store.dispatch([importText({ text: '- a' }), importDataAtFirstMatch(['a'], { text: '- b\n- c' })])
 
   await vi.runOnlyPendingTimersAsync()
 
@@ -1588,17 +1692,182 @@ it('import pasted multiline markdown resumably', async () => {
 
   expect(removeHome(exported)).toBe(`
 - a
-  - Fruits
-    - Apple
-    - Banana
-  - Vegetables
-    - Carrot
+  - b
+  - c
 `)
-  expect(resumeManifestWritten).toBe(true)
+  expect(resumeManifestWritten).toBe(false)
 })
 
-// https://github.com/cybersemics/em/issues/5173
-// Single-line markdown is spliced into the thought at the caret by importText, which writes no resume manifest.
+it('undo a multiline paste shorter than the resumable threshold in one step', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch(importText({ text: '- a' }))
+  store.dispatch(importDataAtFirstMatch(['a'], { text: '- b\n- c' }))
+  await vi.runOnlyPendingTimersAsync()
+
+  store.dispatch(undo())
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+`)
+})
+
+it('insert a single pasted metaprogramming attribute inside the thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- a' }),
+    // the caret at the end of a
+    (dispatch, getState) => dispatch(setCursorActionCreator({ path: contextToPath(getState(), ['a']), offset: 1 })),
+    importDataAtFirstMatch(['a'], { text: '=pin' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a=pin
+`)
+})
+
+// https://github.com/cybersemics/em/issues/3067
+it('import multiline plain text as separate thoughts when its HTML has no structure', async () => {
+  // HTML that wraps the plain text without giving it structure, as described in #3067
+  const html = `<span style="font-family: -apple-system;">- a\n- b</span>`
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: 'x' }),
+    (dispatch, getState) =>
+      dispatch(importDataActionCreator({ path: contextToPath(getState(), ['x'])!, html, text: '- a\n- b' })),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - a
+  - b
+`)
+})
+
+// The HTML is used whenever there is HTML, even when its text is the same as the plain text, so its formatting is kept.
+it('keep the formatting of a pasted list with a line break between its items', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<ul>\n<li><b>a</b></li>\n<li>b</li>\n</ul>', text: 'a\nb' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - **a**
+  - b
+`)
+})
+
+// https://github.com/cybersemics/em/issues/3067
+// The lines of HTML that only wraps text are parsed as text, so markup that the HTML escaped stays text.
+it('keep escaped markup as text in HTML that wraps lines of text', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], {
+      html: `<span style="font-family: -apple-system;">a &lt;b&gt;\nc</span>`,
+      text: 'a &lt;b&gt;\nc',
+    }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['a &lt;b&gt;', 'c'])
+})
+
+// Only HTML whose text is all inside the wrappers is parsed as text. An outline whose lines contain a colored <span> has
+// its bullets and line breaks outside the <span>, so it keeps its colors.
+it('keep the colors of an imported outline whose lines contain a colored span', () => {
+  store.dispatch(importText({ text: '- x\n  - <span style="color: blue">a</span>\n  - b' }))
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  expect(values).toEqual(['<span style="color: blue;">a</span>', 'b'])
+})
+
+// A <pre> that is all of the pasted HTML is parsed as text, as a wrapper is, so its lines become an outline.
+it('import the lines of a pasted pre as thoughts', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<pre>- a\n  - b</pre>', text: '- a\n  - b' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - a
+    - b
+`)
+})
+
+// A <pre> that is one of several blocks is parsed as HTML, so its lines are joined, since a thought is a single line.
+it('join the lines of a pasted pre that is one of several blocks', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<ul><li>a</li><li><pre>b\nc</pre></li></ul>', text: 'a\nb\nc' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - a
+  - b c
+`)
+})
+
 it('splice pasted single-line markdown into the thought', async () => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
@@ -2107,6 +2376,41 @@ it('insert single-line HTML copied from Windows desktop Chrome at end of thought
   - afoo`)
 })
 
+// https://github.com/cybersemics/em/issues/6289
+it('does not insert the clipboard fragment markers of Chrome on Windows into a thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  const value = 'aaaa bbbb cccc'
+  store.dispatch([
+    newThought({ value }),
+    // the caret between "bbbb " and "cccc"
+    (dispatch, getState) => dispatch(setCursorActionCreator({ path: contextToPath(getState(), [value])!, offset: 10 })),
+    (dispatch, getState) =>
+      dispatch(
+        importDataActionCreator({
+          path: contextToPath(getState(), [value])!,
+          html: `<html>
+<body>
+<!--StartFragment-->eee <!--EndFragment-->
+</body>
+</html>`,
+          text: 'eee ',
+          isEmText: true,
+        }),
+      ),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+
+  cleanup()
+
+  expect(exported).toContain('aaaa bbbb eee cccc')
+  expect(exported).not.toContain('Fragment')
+})
+
 it('insert single-line HTML copied from Mac desktop Chrome at end of thought', async () => {
   const html = `<meta charset='utf-8'>foo`
   vi.useFakeTimers()
@@ -2151,15 +2455,17 @@ it('strip formatting from single-line HTML copied from a web page', async () => 
 
 // https://github.com/cybersemics/em/issues/4161
 it('separate the text of adjacent block elements when stripping formatting from single-line HTML', async () => {
-  // the text/html that Chrome writes to the clipboard when a heading and paragraph on a web page are copied
-  const html = `<h2 style="color: rgb(31, 35, 40); font-family: sans-serif;">Heading here</h2><p style="color: rgb(31, 35, 40); font-family: sans-serif;">Some<span> </span><b>para</b><span> </span>text</p>`
+  // Block elements are only inserted inside a thought when they parse to a single block. htmlToJson runs adjacent block
+  // elements together when they have no attributes, and splits them into separate thoughts when they do, so only
+  // HTML without attributes reaches the space added between them (#6451).
+  const html = `<table><tr><td>Name</td><td><b>Value</b> here</td></tr></table>`
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
   store.dispatch(newThought({ value: 'a' }))
   // capture the path before the import, since the pasted text changes the value of the thought
   const path = contextToPath(store.getState(), ['a'])!
-  store.dispatch(importDataActionCreator({ path, html, text: 'Heading here\nSome para text' }))
+  store.dispatch(importDataActionCreator({ path, html, text: 'Name\tValue here' }))
 
   await vi.runOnlyPendingTimersAsync()
 
@@ -2168,7 +2474,39 @@ it('separate the text of adjacent block elements when stripping formatting from 
 
   cleanup()
 
-  expect(value).toBe('aHeading here Some <b>para</b> text')
+  expect(value).toBe('aName <b>Value</b> here')
+})
+
+it('import a heading and paragraph copied from a web page as separate thoughts', async () => {
+  // The text/html that Chrome writes to the clipboard when a heading and paragraph on a web page are copied. Chrome
+  // writes the spaces around <b> as <span> </span>, which the parser drops (#6450), so they are plain spaces here.
+  const html = `<h2 style="color: rgb(31, 35, 40); font-family: sans-serif;">Heading here</h2><p style="color: rgb(31, 35, 40); font-family: sans-serif;">Some <b>para</b> text</p>`
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: 'a' }),
+    (dispatch, getState) =>
+      dispatch(
+        importDataActionCreator({
+          path: contextToPath(getState(), ['a'])!,
+          html,
+          text: 'Heading here\nSome para text',
+        }),
+      ),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+  - Heading here
+  - Some **para** text
+`)
 })
 
 // https://github.com/cybersemics/em/issues/4161
@@ -2261,7 +2599,7 @@ it('keep the spacing of the text when stripping formatting from single-line HTML
   expect(value).toBe('a東京\u3000大阪 a  b 10\u202f%')
 })
 
-it('do not insert html with newlines as a single-line', async () => {
+it('insert a single HTML paragraph whose markup wraps across lines inside the thought', async () => {
   const html = `<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
 <html>
 <head>
@@ -2294,9 +2632,10 @@ bar</i></p>
 
   cleanup()
 
+  // The newline is whitespace within the paragraph, so the paragraph is a single thought. The italics are unwrapped
+  // because they cover all of the inserted text.
   expect(exported).toBe(`- ${HOME_TOKEN}
-  - a
-    - *foo bar*`)
+  - afoo bar`)
 })
 
 it('do not insert html with list items as a single-line', async () => {
@@ -2456,5 +2795,142 @@ describe('paste over a selection', () => {
     const state = store.getState()
     expect(getThoughtById(state, head(state.cursor!))!.value).toBe('&nbsp;BarBaz')
     expect(state.cursorOffset).toBe('\u00a0Bar'.length)
+  })
+})
+
+describe('Roam', () => {
+  afterEach(() => {
+    testFlags.importResumableThreshold = null
+  })
+
+  it('imports a Roam export of several pages with the emails of their authors', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    /** Returns a Roam block created and edited by the given authors. */
+    const roamBlock = (string: string, uid: string, createEmail: string, editEmail: string, time: number) => ({
+      string,
+      'create-email': createEmail,
+      'edit-email': editEmail,
+      'create-time': time,
+      'edit-time': time - 1,
+      uid,
+    })
+    const text = JSON.stringify([
+      {
+        title: 'Fruits',
+        children: [
+          roamBlock('Apple', 'UK11200', 'test_create@gmail.com', 'test_edit@gmail.com', 1600111381583),
+          roamBlock('Orange', 'UK11233', 'test_create@yahoo.com', 'test_edit@yahoo.com', 1600111383054),
+        ],
+      },
+      {
+        title: 'Veggies',
+        children: [roamBlock('Broccoli', 'BK11200', 'test_create@gmail.com', 'test_edit@gmail.com', 1600111381600)],
+      },
+    ])
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, text }))
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain'))
+
+    cleanup()
+
+    expect(exported).toBe(`
+- Fruits
+  - Apple
+    - =create-email
+      - test_create@gmail.com
+    - =edit-email
+      - test_edit@gmail.com
+  - Orange
+    - =create-email
+      - test_create@yahoo.com
+    - =edit-email
+      - test_edit@yahoo.com
+- Veggies
+  - Broccoli
+    - =create-email
+      - test_create@gmail.com
+    - =edit-email
+      - test_edit@gmail.com
+`)
+  })
+
+  // A Roam export of one page with no blocks parses to a single thought, but it is a page to import rather than text
+  // to insert inside the thought at the caret.
+  it('imports a Roam export of one empty page as a thought rather than inserting it in the thought at the caret', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    const text = JSON.stringify([{ title: 'Page', children: [] }])
+    store.dispatch([
+      newThought({ value: 'x' }),
+      (dispatch, getState) => dispatch(importDataActionCreator({ path: contextToPath(getState(), ['x'])!, text })),
+    ])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain'))
+
+    cleanup()
+
+    expect(exported).toBe(`
+- x
+  - Page
+`)
+  })
+
+  const roamExport = [
+    {
+      title: 'Page',
+      children: [
+        {
+          uid: 'uid0',
+          string: 'b0',
+          'create-time': 1_600_000_000_000,
+          'create-email': 'a@example.com',
+          'edit-time': 1_600_000_500_000,
+          children: [],
+        },
+        {
+          uid: 'uid1',
+          string: 'b1',
+          'create-time': 1_600_000_000_000,
+          'create-email': 'a@example.com',
+          'edit-time': 1_600_000_500_000,
+          children: [],
+        },
+      ],
+    },
+  ]
+
+  // Every Roam block has a =create-email attribute, so a Roam export is imported by importFiles whatever its size. The
+  // threshold is lowered to 0 for an export too large for the router to parse, which importFiles parses itself. A
+  // pretty-printed export spans several lines.
+  it.each([
+    ['a single-line export', JSON.stringify(roamExport), null],
+    ['a single-line export too large for the router to parse', JSON.stringify(roamExport), 0],
+    ['a pretty-printed export', JSON.stringify(roamExport, null, 2), null],
+  ])('imports %s as its outline', async (_, text, threshold) => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+    testFlags.importResumableThreshold = threshold
+
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, text }))
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const exported = removeHome(exportContext(store.getState(), HOME_PATH, 'text/plain'))
+
+    cleanup()
+
+    expect(exported).toBe(`
+- Page
+  - b0
+    - =create-email
+      - a@example.com
+  - b1
+    - =create-email
+      - a@example.com
+`)
   })
 })

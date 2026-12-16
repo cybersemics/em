@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import Block from '../@types/Block'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
@@ -20,19 +21,17 @@ import addEmojiSpace from '../util/addEmojiSpace'
 import appendToPath from '../util/appendToPath'
 import createId from '../util/createId'
 import head from '../util/head'
-import htmlToJson from '../util/htmlToJson'
 import importJson from '../util/importJson'
 import insertHtmlAtTextOffset from '../util/insertHtmlAtTextOffset'
 import isRoot from '../util/isRoot'
 import mergeAdjacentTags from '../util/mergeAdjacentTags'
 import parentOf from '../util/parentOf'
 import reducerFlow from '../util/reducerFlow'
-import roamJsonToBlocks, { RoamPage } from '../util/roamJsonToBlocks'
 import splitHtmlAtTextOffset from '../util/splitHtmlAtTextOffset'
+import textToBlocks from '../util/textToBlocks'
 import textToHtml from '../util/textToHtml'
 import trimHtml from '../util/trimHtml'
 import unroot from '../util/unroot'
-import validateRoam from '../util/validateRoam'
 import editableRender from './editableRender'
 import newThought from './newThought'
 import uncategorize from './uncategorize'
@@ -103,6 +102,9 @@ const sanitizeExternalHtml = (html: string): string => {
 }
 
 export interface ImportTextPayload {
+  /** The text, already parsed into a tree by the router (importData). It is imported as a tree, without being parsed again. */
+  blocks?: Block[]
+
   caretPosition?: number
 
   /** Callback for when the updates have been synced with IDB. */
@@ -144,6 +146,7 @@ export interface ImportTextPayload {
 const importText = (
   state: State,
   {
+    blocks,
     path,
     text,
     idbSynced,
@@ -159,11 +162,9 @@ const importText = (
     caretPosition = 0,
   }: ImportTextPayload,
 ): State => {
-  const isRoam = validateRoam(text)
-
   path = path || getRootPath(state)
   const simplePath = simplifyPath(state, path)
-  const convertedText = isRoam ? text : textToHtml(text)
+  const convertedText = blocks ? text : textToHtml(text)
   const numLines = (convertedText.match(REGEX_LIST_ITEM) || []).length
   const thoughtId = head(path)
   const destThought = getThoughtById(state, thoughtId)
@@ -175,7 +176,7 @@ const importText = (
   const destValue = rawDestValue || destThought.value
 
   // if we are only importing a single line of html, then simply modify the current thought
-  if (numLines <= 1 && !isRoam && !isRoot(path)) {
+  if (!blocks && numLines <= 1 && !isRoot(path)) {
     // insert the text into the destValue in the correct place
     // if cursorCleared is true i.e. clearThought is enabled we don't have to use existing thought to be appended
 
@@ -233,7 +234,7 @@ const importText = (
         : null,
     ])(state)
   } else {
-    const json = isRoam ? roamJsonToBlocks(JSON.parse(convertedText) as RoamPage[]) : htmlToJson(convertedText)
+    const json = blocks ?? textToBlocks(text)
 
     const destIsLeaf = !anyChild(state, head(simplePath))
 
