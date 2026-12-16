@@ -288,8 +288,8 @@ p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px 'Helvetica Neue'}
   expect(actual).toBe(expectedOutput)
 })
 
-// TODO: Needs to be rewritten to avoid converting from HTML -> JSON -> text -> HTML. See commit.
-it.skip('should paste text properly that is copied from WebStorm', async () => {
+// A code editor copies its text as a <pre>, which is parsed as text, so its indented lines become an outline.
+it('should paste text properly that is copied from WebStorm', async () => {
   const paste = `<html>
        <head>
           <meta http-equiv="content-type" content="text/html; charset=UTF-8">
@@ -1864,6 +1864,52 @@ it('keep the colors of an imported outline whose lines contain a colored span', 
   const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
 
   expect(values).toEqual(['<span style="color: blue;">a</span>', 'b'])
+})
+
+// A <pre> that is all of the pasted HTML is parsed as text, as a wrapper is, so its lines become an outline.
+it('import the lines of a pasted pre as thoughts', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<pre>- a\n  - b</pre>', text: '- a\n  - b' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - a
+    - b
+`)
+})
+
+// A <pre> that is one of several blocks is parsed as HTML, so its lines are joined, since a thought is a single line.
+it('join the lines of a pasted pre that is one of several blocks', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<ul><li>a</li><li><pre>b\nc</pre></li></ul>', text: 'a\nb\nc' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- x
+  - a
+  - b c
+`)
 })
 
 it('splice pasted single-line markdown into the thought', async () => {
