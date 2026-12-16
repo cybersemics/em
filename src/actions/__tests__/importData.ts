@@ -2867,6 +2867,28 @@ describe('Roam', () => {
     testFlags.importResumableThreshold = null
   })
 
+  // An empty array is valid JSON but not a Roam export, which has at least one page, so it is pasted as text.
+  it.skip('pastes [] as text rather than as a Roam export with no pages', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([
+      importText({ text: '- x' }),
+      // the caret at the end of x
+      (dispatch, getState) => dispatch(setCursorActionCreator({ path: contextToPath(getState(), ['x']), offset: 1 })),
+      importDataAtFirstMatch(['x'], { text: '[]' }),
+    ])
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+    cleanup()
+
+    expect(removeHome(exported)).toBe(`
+- x[]
+`)
+  })
+
   it('imports a Roam export of several pages with the emails of their authors', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
