@@ -2868,7 +2868,7 @@ describe('Roam', () => {
   })
 
   // An empty array is valid JSON but not a Roam export, which has at least one page, so it is pasted as text.
-  it.skip('pastes [] as text rather than as a Roam export with no pages', async () => {
+  it('pastes [] as text rather than as a Roam export with no pages', async () => {
     vi.useFakeTimers()
     const { cleanup } = await initialize({ storage: 'memory' })
 
