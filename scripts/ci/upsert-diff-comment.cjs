@@ -4,7 +4,7 @@
  *
  * Loaded by the `Upsert PR comment` step of .github/workflows/puppeteer-diff-comment.yml through
  * actions/github-script. Reads the manifest written by the publish step, plus PR, AUTHOR, RUN_ID,
- * RUN_URL, and COLLECTED from the environment.
+ * RUN_ATTEMPT, RUN_URL, and COLLECTED from the environment.
  */
 const fs = require('node:fs')
 
@@ -90,6 +90,7 @@ const upsertDiffComment = async ({ github, context }) => {
   const { owner, repo } = context.repo
   const prNumber = Number(process.env.PR)
   const runId = process.env.RUN_ID
+  const runAttempt = process.env.RUN_ATTEMPT
   const runUrl = process.env.RUN_URL
   const author = process.env.AUTHOR
   const collected = Number(process.env.COLLECTED || '0')
@@ -101,7 +102,7 @@ const upsertDiffComment = async ({ github, context }) => {
       .split('\n')
       .map(l => l.trim())
       .filter(Boolean)
-    const base = `https://raw.githubusercontent.com/${owner}/${repo}/snapshot-diffs/pr-${prNumber}/${runId}`
+    const base = `https://raw.githubusercontent.com/${owner}/${repo}/snapshot-diffs/pr-${prNumber}/${runId}-${runAttempt}`
     body = diffBody({ rels, base, author, runUrl })
   } else {
     body = resolvedBody({ runId, runUrl })
