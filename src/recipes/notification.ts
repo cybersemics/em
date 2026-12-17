@@ -60,10 +60,10 @@ const notificationRecipe = defineSlotRecipe({
       position: 'relative',
       isolation: 'isolate',
       display: 'flex',
-      gap: '.5rem',
+      gap: '8px',
       flexDirection: 'column',
-      padding: '1rem 1.5rem',
-      paddingTop: '4.5rem',
+      // Leave room for the message to wrap without moving Clear away from the bottom edge.
+      padding: '72px 24px 16px',
       touchAction: 'none',
     },
   },
@@ -83,7 +83,7 @@ const notificationRecipe = defineSlotRecipe({
           marginLeft: 0,
           alignItems: 'flex-start',
           textAlign: 'left',
-          paddingBottom: 'max(1.5rem, calc(0.5rem + env(safe-area-inset-bottom)))',
+          paddingBottom: 'max(24px, calc(8px + env(safe-area-inset-bottom)))',
         },
       },
       'bottom-right': {
@@ -113,7 +113,7 @@ const notificationRecipe = defineSlotRecipe({
           marginLeft: 'auto',
           alignItems: 'flex-end',
           textAlign: 'right',
-          paddingBottom: '1.5rem',
+          paddingBottom: '24px',
         },
       },
       // The alert's anchor on a phone: a full-width band at the top of the screen, over the toolbar. It is not
