@@ -39,7 +39,7 @@ const selectThoughtText = (value: string) =>
 
 describe('Copy Cursor', () => {
   // https://github.com/cybersemics/em/issues/6584
-  it.skip('copies the cursor when run from the Command Universe', async () => {
+  it('copies the cursor when run from the Command Universe', async () => {
     await paste(`
       - a
       - b

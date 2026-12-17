@@ -5,6 +5,7 @@ import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import { alertActionCreator as alert } from '../actions/alert'
 import { pullActionCreator as pull } from '../actions/pull'
+import { isSafari } from '../browser'
 import SettingsIcon from '../components/icons/SettingsIcon'
 import { copyDeferred } from '../device/copy'
 import * as selection from '../device/selection'
@@ -86,7 +87,10 @@ const copyCursorCommand = {
   },
   // TODO: Create unique icon
   svg: SettingsIcon,
-  permitDefault: true,
+  // In Safari the clipboard is written through the async Clipboard API (copyDeferred), so the browser's own copy after
+  // Cmd+C is prevented: it could land after that write and replace it, with an empty document when a multicursor
+  // leaves no thought focused (#3993). Elsewhere it is left to run, and useOnCopy writes into it.
+  permitDefault: !isSafari(),
   canExecute: state => {
     // do not copy cursor if there is a browser selection
     return selection.isCollapsed() && (!!state.cursor || hasMulticursor(state)) && isDocumentEditable()
