@@ -144,7 +144,7 @@ const copyPlain = (text: string): void => {
 export const writeAsyncClipboard = (
   text: Blob | Promise<Blob>,
   html: Blob | Promise<Blob>,
-  writeItem: (data: Record<string, Blob | Promise<Blob>>) => Promise<void> = data =>
+  writeItem: (data: Record<string, string | Blob | Promise<Blob>>) => Promise<void> = data =>
     navigator.clipboard.write([new ClipboardItem(data)]),
 ): Promise<void> => {
   /** Writes the text and html, with the marker if withMarker is set. */
@@ -152,7 +152,7 @@ export const writeAsyncClipboard = (
     writeItem({
       'text/plain': text,
       'text/html': html,
-      ...(withMarker ? { [EM_CLIPBOARD_TYPE]: new Blob(['true'], { type: 'text/em' }) } : null),
+      ...(withMarker ? { [EM_CLIPBOARD_TYPE]: 'true' } : null),
     })
   return write(true)
     .catch(() => write(false))
