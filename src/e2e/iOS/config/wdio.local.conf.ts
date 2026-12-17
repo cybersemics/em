@@ -70,6 +70,8 @@ export const config: WebdriverIO.Config = {
       'appium:deviceName': process.env.IOS_DEVICE_NAME || 'iPhone 15 Plus',
       'appium:platformVersion': process.env.IOS_PLATFORM_VERSION || '18.3',
       'appium:newCommandTimeout': 240,
+      // The desktop Safari specs run only on BrowserStack's Mac.
+      'wdio:exclude': [path.resolve(process.cwd(), 'src/e2e/iOS/__tests__/**/*.macos.ts')],
     },
   ],
 }
