@@ -74,7 +74,14 @@ const capabilities = [
   deviceCapability({ deviceName: 'iPhone 15 Pro Max', osVersion: '26', specs: [specsForOs('26')] }),
   // Not a Pro Max, since an iPhone 15 Pro Max on iOS 27 delivered only one touch of doubleTap.ios27.ts's double tap,
   // so it never reproduced the bug (#5660).
-  deviceCapability({ deviceName: 'iPhone 15', osVersion: '27', specs: [specsForOs('27')] }),
+  // copy.ts runs here as well as on the default device, since it is the only test of a copy written through the
+  // async Clipboard API, whose em marker WebKit keeps without supporting it. It moves to the newest device when one is
+  // added, so that a WebKit that stops accepting the marker is noticed.
+  deviceCapability({
+    deviceName: 'iPhone 15',
+    osVersion: '27',
+    specs: [specsForOs('27'), path.resolve(process.cwd(), 'src/e2e/iOS/__tests__/copy.ts')],
+  }),
 ]
 
 /**

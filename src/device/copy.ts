@@ -130,14 +130,17 @@ const copyPlain = (text: string): void => {
 }
 
 /**
- * Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker, and again without it if that
- * write is rejected. The values may be promises, for a write that is registered before its content is known.
+ * Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker. If that write is rejected,
+ * writes them again without it, and if that is rejected too, calls fallback. The values may be promises, for a write
+ * that is registered before its content is known.
  *
+ * @param fallback Copies the plain text by other means.
  * @param writeItem Writes the data of one ClipboardItem. A test passes its own, since jsdom has no Clipboard API.
  */
 export const writeAsyncClipboard = (
   text: Blob | Promise<Blob>,
   html: Blob | Promise<Blob>,
+  fallback: () => void | Promise<void>,
   writeItem: (data: Record<string, Blob | Promise<Blob>>) => Promise<void> = data =>
     navigator.clipboard.write([new ClipboardItem(data)]),
 ): Promise<void> => {
@@ -148,7 +151,9 @@ export const writeAsyncClipboard = (
       'text/html': html,
       ...(withMarker ? { [EM_CLIPBOARD_TYPE]: new Blob(['true'], { type: 'text/em' }) } : null),
     })
-  return write(true).catch(() => write(false))
+  return write(true)
+    .catch(() => write(false))
+    .catch(fallback)
 }
 
 /** Copies text and html to the clipboard on mobile WebKit — mobile Safari and the iOS Capacitor app.
@@ -166,10 +171,12 @@ export const writeAsyncClipboard = (
  *
  * The EM_CLIPBOARD_TYPE marker is written too. WebKit does not support it as a ClipboardItem type, but it keeps the
  * type's name for a paste from the same origin, which is all a paste checks (measured on iOS 26 and 27). If a write
- * with it is ever rejected, it is written again without it, so that the copy itself does not fail.
+ * with it is ever rejected, it is written again without it, before falling back to plain text. The copy without it
+ * keeps its formatting, but a paste reads it as HTML from outside em and drops its colors, so the iOS copy test runs
+ * on the newest iOS in CI as well as on the suite's default device.
  */
 const copyRichAsyncClipboard = (text: string, html: string): void => {
-  writeAsyncClipboard(new Blob([text], { type: 'text/plain' }), new Blob([html], { type: 'text/html' })).catch(() =>
+  writeAsyncClipboard(new Blob([text], { type: 'text/plain' }), new Blob([html], { type: 'text/html' }), () =>
     copyPlain(text),
   )
 }
@@ -211,7 +218,8 @@ export const copyDeferred = (content: Promise<{ text: string; html: string }>): 
     writeAsyncClipboard(
       content.then(({ text }) => new Blob([text], { type: 'text/plain' })),
       content.then(({ html }) => new Blob([html], { type: 'text/html' })),
-    ).catch(async () => copyPlain((await content).text))
+      async () => copyPlain((await content).text),
+    )
   } else {
     content.then(({ text, html }) => copyRich(text, html))
   }
