@@ -162,6 +162,8 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **rank** — `number` on `Thought` that determines sort order among siblings. Unique per parent; absolute value irrelevant. Fractional and negative values let inserts avoid renumbering. Rank is the only order the render path reads: a parent's `=sort` takes effect by renumbering its children's ranks, not by re-sorting at render time. See [data-model.md → rank](data-model.md#rank).
 
+**redo branch** — A redo history that an edit set aside instead of discarding, kept on `state.redoBranches` at the point of the undo history where the edit forked from it. Redo at a fork opens the Redo chooser. See [commands.md → Redo branches](commands.md#redo-branches).
+
 **reducerFlow** — [`util/reducerFlow.ts`](../src/util/reducerFlow.ts) — composes a list of reducers into a single reducer. Standard pattern in `actions/`.
 
 **replicaId** — The 32-byte id TreeCRDT mints local operations under, derived from *clientId* by `clientIdToReplicaId`. A low-level CRDT identity, not an auth identity.
