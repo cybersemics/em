@@ -23,9 +23,10 @@ import trimBullet from '../util/trimBullet'
 
 /** Pulls any pending descendants for the given thought IDs, exports them to plain text, copies to clipboard, and returns data for constructing the alert message. */
 const copyThoughts = async (ids: ThoughtId[], dispatch: Dispatch, getState: () => State): Promise<string> => {
-  // Registered before the pull below, because the iOS Capacitor WebView refuses a clipboard write issued after
-  // an await, and the export is not known until the pull resolves (#3960). Mobile Safari accepts it, and the
-  // iOS e2e suite runs Safari, so inlining this back into a plain copy() call would keep CI green without a Capacitor-specific test.
+  // Registered before the pull below, because the export is not known until the pull resolves, and a clipboard write
+  // issued after it can be refused: by the iOS Capacitor WebView after an await (#3960), and by mobile Safari after a
+  // pull as short as an IndexedDB read on iOS 17 (see copyDeferred). The iOS copy test copies thoughts that are
+  // already loaded, so inlining this back into a plain copy() call would keep CI green.
   let provideContent: (content: { text: string; html: string }) => void
   copyDeferred(
     new Promise<{ text: string; html: string }>(resolve => {
