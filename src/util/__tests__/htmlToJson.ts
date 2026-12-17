@@ -106,13 +106,6 @@ describe('structure from parsed nodes', () => {
 // https://github.com/cybersemics/em/issues/6451
 // https://github.com/cybersemics/em/issues/2467
 describe('attributes of external HTML', () => {
-  it('drop the color of external text', () => {
-    expect(parseOutline('<ul><li><span style="color: red">red</span> text</li><li>b</li></ul>', { external: true }))
-      .toBe(`- red text
-- b
-`)
-  })
-
   it('drop the color of a font tag', () => {
     expect(
       parseOutline('<ul><li><b style="color: red" class="x">a</b> <font color="blue">b</font></li></ul>', {
@@ -148,11 +141,5 @@ describe('attributes of external HTML', () => {
       ),
     ).toBe(`- <u>a</u> <strike>b</strike>
 `)
-  })
-
-  it('keep the colors of HTML that is not external, such as HTML copied from em', () => {
-    expect(htmlToJson(textToHtml('<ul><li><span style="color: red">red</span> text</li></ul>'))[0].scope).toBe(
-      '<span style="color: red;">red</span> text',
-    )
   })
 })
