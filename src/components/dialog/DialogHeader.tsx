@@ -8,9 +8,9 @@ const DialogHeader = ({ children }: PropsWithChildren) => (
       position: 'relative',
       display: 'flex',
       alignItems: 'center',
-      paddingInline: '1rem',
-      paddingTop: '1rem',
-      paddingBottom: '0.5rem',
+      paddingInline: '16px',
+      paddingTop: '16px',
+      paddingBottom: '8px',
       lg: { gap: '0.5rem' },
     })}
   >
