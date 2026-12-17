@@ -129,17 +129,25 @@ const copyPlain = (text: string): void => {
   selection.restore(selectionState)
 }
 
-/** Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker, and again without it if that write is rejected. The values may be promises, for a write that is registered before its content is known. */
-const writeAsyncClipboard = (text: Blob | Promise<Blob>, html: Blob | Promise<Blob>): Promise<void> => {
+/**
+ * Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker, and again without it if that
+ * write is rejected. The values may be promises, for a write that is registered before its content is known.
+ *
+ * @param writeItem Writes the data of one ClipboardItem. A test passes its own, since jsdom has no Clipboard API.
+ */
+export const writeAsyncClipboard = (
+  text: Blob | Promise<Blob>,
+  html: Blob | Promise<Blob>,
+  writeItem: (data: Record<string, Blob | Promise<Blob>>) => Promise<void> = data =>
+    navigator.clipboard.write([new ClipboardItem(data)]),
+): Promise<void> => {
   /** Writes the text and html, with the marker if withMarker is set. */
   const write = (withMarker: boolean) =>
-    navigator.clipboard.write([
-      new ClipboardItem({
-        'text/plain': text,
-        'text/html': html,
-        ...(withMarker ? { [EM_CLIPBOARD_TYPE]: new Blob(['true'], { type: 'text/em' }) } : null),
-      }),
-    ])
+    writeItem({
+      'text/plain': text,
+      'text/html': html,
+      ...(withMarker ? { [EM_CLIPBOARD_TYPE]: new Blob(['true'], { type: 'text/em' }) } : null),
+    })
   return write(true).catch(() => write(false))
 }
 
