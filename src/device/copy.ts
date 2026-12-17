@@ -130,17 +130,20 @@ const copyPlain = (text: string): void => {
 }
 
 /**
- * Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker. If that write is rejected,
- * writes them again without it, and if that is rejected too, calls fallback. The values may be promises, for a write
- * that is registered before its content is known.
+ * Writes text and html through the async Clipboard API with the EM_CLIPBOARD_TYPE marker, and again without it if that
+ * write is rejected. The values may be promises, for a write that is registered before its content is known.
  *
- * @param fallback Copies the plain text by other means.
+ * If the write without the marker is rejected too, the app copies the plain text through the Capacitor Clipboard
+ * plugin, which writes natively rather than through WebKit, so whatever refused the write does not apply to it. Mobile
+ * Safari has no such fallback. Measured on iOS 17, 26 and 27, a plain-text write through the async API, or through
+ * execCommand('copy'), was refused in every case where the write without the marker was, since what decided was when
+ * the write was made rather than what it held.
+ *
  * @param writeItem Writes the data of one ClipboardItem. A test passes its own, since jsdom has no Clipboard API.
  */
 export const writeAsyncClipboard = (
   text: Blob | Promise<Blob>,
   html: Blob | Promise<Blob>,
-  fallback: () => void | Promise<void>,
   writeItem: (data: Record<string, Blob | Promise<Blob>>) => Promise<void> = data =>
     navigator.clipboard.write([new ClipboardItem(data)]),
 ): Promise<void> => {
@@ -153,32 +156,35 @@ export const writeAsyncClipboard = (
     })
   return write(true)
     .catch(() => write(false))
-    .catch(fallback)
+    .catch(async () => {
+      if (Capacitor.isNativePlatform()) await Clipboard.write({ string: await (await text).text() })
+    })
 }
 
 /** Copies text and html to the clipboard on mobile WebKit — mobile Safari and the iOS Capacitor app.
  *
  * Neither rich path above is used here. The copy is triggered by a Command Center tap rather than Cmd+C, so no
- * user-initiated copy event fires for copyRichSafari to intercept. The programmatic copy in copyRichExecCommand would
- * work in mobile Safari, which keeps setData() during execCommand('copy') on iOS 26 and 27 (measured, despite the
- * comment on copyRichSafari), but it has to run during the tap, so a copy that waits for a pull could not use it. The
- * async Clipboard API does work, measured on an iOS device: the html round-trips with underline, strikethrough and
- * colors intact, WebKit only prepending inline style normalization to the outer element.
+ * user-initiated copy event fires for copyRichSafari to intercept. The programmatic copy in copyRichExecCommand works
+ * in mobile Safari during the tap, where Safari on iOS 26 and 27 keeps setData() during execCommand('copy') (measured,
+ * despite the comment on copyRichSafari). But execCommand('copy') returned false 1s after the tap on iOS 17 and 26, so
+ * a copy that waits for a pull could not rely on it. The async Clipboard API does work, measured on an iOS device: the
+ * html round-trips with underline, strikethrough and colors intact, WebKit only prepending inline style normalization
+ * to the outer element.
  *
- * The two shells enforce user activation differently, and only one of them is strict. The Capacitor WebView
- * refuses a write issued after an await, while mobile Safari accepts one; both were measured with the same
- * build. A caller that does not know what to copy until an await resolves must therefore use copyDeferred.
+ * Both shells refuse a write made too long after the tap. The Capacitor WebView refused one issued after an await
+ * (#3960). Mobile Safari, measured on iOS 17, 26 and 27, accepts one after awaits on resolved promises or a 0ms timer.
+ * On iOS 17 it refuses one after an IndexedDB read or a fetch (25 to 90ms), on iOS 26 it accepts those but refuses one
+ * 1s after the tap, and on iOS 27 it accepts one for about 5s. A caller that does not know what to copy until something
+ * has loaded must therefore use copyDeferred.
  *
  * The EM_CLIPBOARD_TYPE marker is written too. WebKit does not support it as a ClipboardItem type, but it keeps the
  * type's name for a paste from the same origin, which is all a paste checks (measured on iOS 26 and 27). If a write
- * with it is ever rejected, it is written again without it, before falling back to plain text. The copy without it
- * keeps its formatting, but a paste reads it as HTML from outside em and drops its colors, so the iOS copy test runs
- * on the newest iOS in CI as well as on the suite's default device.
+ * with it is ever rejected, it is written again without it. The copy without it keeps its formatting, but a paste
+ * reads it as HTML from outside em and drops its colors, so the iOS copy test runs on the newest iOS in CI as well as
+ * on the suite's default device.
  */
 const copyRichAsyncClipboard = (text: string, html: string): void => {
-  writeAsyncClipboard(new Blob([text], { type: 'text/plain' }), new Blob([html], { type: 'text/html' }), () =>
-    copyPlain(text),
-  )
+  writeAsyncClipboard(new Blob([text], { type: 'text/plain' }), new Blob([html], { type: 'text/html' }))
 }
 
 /** Copies text and html (plus the EM_CLIPBOARD_TYPE marker) to the clipboard for a
@@ -205,20 +211,22 @@ const copy = (text: string, { html }: CopyOptions = {}): void => {
   }
 }
 
-/** Copies content that is not known yet, for a caller that must await before it can export what the user asked
- * for. The iOS Capacitor WebView refuses a clipboard write issued after that await, so the write is registered
- * now, in the same task as the gesture, and satisfied from `content` once it resolves (#3960). Every other
- * platform waits for the content and takes its usual path, none of them being gesture-bound.
+/** Copies content that is not known yet, for a caller that must wait for something to load before it can export
+ * what the user asked for. A clipboard write issued after that wait can be refused: the iOS Capacitor WebView refused
+ * one issued after an await, and mobile Safari on iOS 17 refuses one issued after a wait as short as an IndexedDB read
+ * (see copyRichAsyncClipboard). So the write is registered now, in the same task as the gesture, and satisfied from
+ * `content` once it resolves (#3960). Mobile Safari accepted such a write with its content arriving 1s later, on iOS
+ * 17, 26 and 27. Every other platform waits for the content and takes its usual path, none of them being
+ * gesture-bound.
  *
- * Mobile Safari accepts the undeferred write, and the iOS e2e suite runs Safari, so no test there covers this.
- * Removing the deferral leaves CI green and breaks copy formatting in the app.
+ * The iOS copy test copies thoughts that are already loaded, so removing the deferral would leave CI green while
+ * breaking copy formatting in the app, and in mobile Safari for a copy that has to pull.
  */
 export const copyDeferred = (content: Promise<{ text: string; html: string }>): void => {
   if (isSafari() && isTouch) {
     writeAsyncClipboard(
       content.then(({ text }) => new Blob([text], { type: 'text/plain' })),
       content.then(({ html }) => new Blob([html], { type: 'text/html' })),
-      async () => copyPlain((await content).text),
     )
   } else {
     content.then(({ text, html }) => copyRich(text, html))
