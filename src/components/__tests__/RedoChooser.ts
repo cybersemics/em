@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MotionGlobalConfig, processFrame, time } from 'motion/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { indentActionCreator as indent } from '../../actions/indent'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { isMac } from '../../browser'
@@ -134,6 +135,124 @@ it.each([
   expect(store.getState().showRedoChooser).toBe(false)
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a`)
+})
+
+it.each([
+  ['Backspace', { key: 'Backspace' }],
+  ['Delete', { key: 'Delete' }],
+  ['paste', { key: 'v', [isMac ? 'metaKey' : 'ctrlKey']: true }],
+  ['cut', { key: 'x', [isMac ? 'metaKey' : 'ctrlKey']: true }],
+  ['bold', { key: 'b', [isMac ? 'metaKey' : 'ctrlKey']: true }],
+  // the browser's own undo reaches em's undo through the historyUndo beforeinput
+  ['undo', { key: 'z', [isMac ? 'metaKey' : 'ctrlKey']: true }],
+])('%s does not reach the thought behind the chooser', async (_, key) => {
+  await dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => vi.advanceTimersByTime(60_000))
+  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
+  await pressRedo()
+  await screen.findByRole('listbox')
+
+  // fireEvent returns false when the event's default was prevented
+  expect(fireEvent.keyDown(document.body, key)).toBe(false)
+})
+
+it('a second click on an option while the chooser slides away redoes nothing more', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => vi.advanceTimersByTime(60_000))
+  // the newest branch, which is the redo history itself, takes two Redos: c and d, then the indent of d under c
+  await dispatch([
+    newThought({ value: 'c', insertNewSubthought: true }),
+    newThought({ value: 'd' }),
+    indent(),
+    undo(),
+    undo(),
+  ])
+  await pressRedo()
+
+  const [newest] = await screen.findAllByRole('option')
+  // a double click: the rows stay on screen, and clickable, until the sheet has slid away
+  fireEvent.click(newest)
+  fireEvent.click(newest)
+  await act(vi.runOnlyPendingTimersAsync)
+  await finishSheetAnimation()
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - c
+    - d`)
+})
+
+// On iOS, a drag down from the top of the list scrolled the thoughts behind the sheet instead of closing it, since Safari ignores the pan-down touch-action that hands the drag to the sheet. A move the list cannot scroll is kept from the page.
+it('a drag down from the top of the list does not scroll the page behind the sheet', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => vi.advanceTimersByTime(60_000))
+  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
+  await pressRedo()
+
+  const [option] = screen.getAllByRole('option')
+  fireEvent.touchStart(option, { touches: [{ clientX: 50, clientY: 300 }] })
+  // fireEvent returns false when the event's default was prevented
+  const scrolled = fireEvent.touchMove(option, { touches: [{ clientX: 50, clientY: 340 }] })
+  fireEvent.touchEnd(option, { changedTouches: [{ clientX: 50, clientY: 340 }] })
+
+  expect(scrolled).toBe(false)
+})
+
+it('a drag in a list that can scroll is left to the list', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => vi.advanceTimersByTime(60_000))
+  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
+  await pressRedo()
+
+  // jsdom has no layout, so give the list the size of one scrolled part way down a long list
+  const list = document.querySelector('.react-modal-sheet-content-scroller')!
+  Object.defineProperties(list, {
+    scrollTop: { configurable: true, value: 100 },
+    clientHeight: { configurable: true, value: 300 },
+    scrollHeight: { configurable: true, value: 1000 },
+  })
+
+  const [option] = screen.getAllByRole('option')
+  fireEvent.touchStart(option, { touches: [{ clientX: 50, clientY: 300 }] })
+  // fireEvent returns false when the event's default was prevented
+  const up = fireEvent.touchMove(option, { touches: [{ clientX: 50, clientY: 260 }] })
+  const down = fireEvent.touchMove(option, { touches: [{ clientX: 50, clientY: 340 }] })
+  fireEvent.touchEnd(option, { changedTouches: [{ clientX: 50, clientY: 340 }] })
+
+  expect(up).toBe(true)
+  expect(down).toBe(true)
 })
 
 it('shows each branch with its formatting, as in the editor', async () => {

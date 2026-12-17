@@ -1,10 +1,9 @@
 import _ from 'lodash'
-import { motion, useMotionTemplate, useTransform } from 'motion/react'
 import pluralize from 'pluralize'
-import { FC, useCallback, useEffect, useRef, useState } from 'react'
+import { FC, useCallback, useEffect, useRef } from 'react'
 import { Sheet, SheetRef } from 'react-modal-sheet'
 import { useDispatch, useSelector } from 'react-redux'
-import { css, cx } from '../../../styled-system/css'
+import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../../actions/clearMulticursors'
 import { toggleDropdownActionCreator as toggleDropdown } from '../../actions/toggleDropdown'
@@ -18,12 +17,13 @@ import note from '../../commands/note'
 import outdent from '../../commands/outdent'
 import swapParent from '../../commands/swapParent'
 import uncategorize from '../../commands/uncategorize'
+import useSheetTransforms from '../../hooks/useSheetTransforms'
 import isTutorial from '../../selectors/isTutorial'
-import backgroundGlowStore from '../../stores/backgroundGlowStore'
 import durations from '../../util/durations'
 import fastClick from '../../util/fastClick'
 import sheetEasing from '../../util/sheetEasing'
-import backgroundGlowImageClassName from '../backgroundGlowImageClassName'
+import SheetBlur from '../SheetBlur'
+import SheetFalloff from '../SheetFalloff'
 import PanelCommand from './PanelCommand'
 import PanelCommandGroup from './PanelCommandGroup'
 
@@ -64,42 +64,6 @@ const MultiselectMessage: FC = () => {
 }
 
 /**
- * Custom hook that returns reactive transforms for a draggable sheet.
- */
-const useSheetTransforms = (ref: React.RefObject<SheetRef | null>) => {
-  /*
-   * Force a re-render once the Sheet ref is attached so that the motion transforms below re-run
-   * their compute functions while ref.current is set, allowing them to subscribe to the sheet's
-   * motion values (e.g. yInverted). On the first render after the Command Center (re)mounts,
-   * ref.current is still null, so the compute functions read no motion values and the overlay
-   * opacity stays stuck at 0 (transparent). This is most visible when the Command Center remounts
-   * after a modal (Export/Share, Devices, Settings) is closed while it is still open.
-   */
-  const [, setSheetReady] = useState(false)
-  useEffect(() => {
-    if (ref.current) setSheetReady(true)
-  }, [ref])
-
-  const height = useTransform(() => {
-    return ref.current?.yInverted.get() ?? 0
-  })
-
-  const sheetProgress = useTransform(() => {
-    const y = ref.current?.yInverted.get() ?? 0
-    const height = ref.current?.height ?? 0
-    if (height === 0) return 0
-    return Math.min(Math.max(y / height, 0), 1)
-  })
-
-  const blurHeight = useTransform(height, height => {
-    // Start at 0, then smoothly grow with progress
-    return height + 110 * sheetProgress.get()
-  })
-
-  return { height, opacity: sheetProgress, blurHeight }
-}
-
-/**
  * A panel that displays the Command Center.
  */
 const CommandCenter = () => {
@@ -109,10 +73,6 @@ const CommandCenter = () => {
   const isTutorialOn = useSelector(isTutorial)
   const sheetRef = useRef<SheetRef>(null)
   const { height, opacity, blurHeight } = useSheetTransforms(sheetRef)
-  const backgroundGlow = backgroundGlowStore.useState()
-
-  // Reveals the glow-mode falloff only within the sheet area, with the same soft 2.5rem top edge as the plain falloff gradient. Anchored to the bottom of the viewport since the sheet is bottom-anchored.
-  const backgroundGlowMask = useMotionTemplate`linear-gradient(to top, black calc(${height}px - 2.5rem), transparent ${height}px)`
 
   /** Prevent native page scroll when dragging the sheet. The page body is scrollable, and without this the browser scrolls the body on touchmove, stealing touch from the sheet's drag handler. React touch handlers are passive so we need a non-passive listener via addEventListener. */
   const preventTouchMoveRef = useCallback((el: HTMLDivElement | null) => {
@@ -135,26 +95,7 @@ const CommandCenter = () => {
   if (isTouch && !isTutorialOn) {
     return (
       <>
-        {isOpen && (
-          <motion.div
-            /*
-             * Progressive blur effect. Must be placed outside the Sheet to avoid separation
-             * from the background content due to the fixed position of the parent.
-             */
-            className={css({
-              position: 'fixed',
-              pointerEvents: 'none',
-              backdropFilter: 'blur(2px)',
-              mask: 'linear-gradient(180deg, {colors.bgTransparent} 0%, black 110px, black 100%)',
-              bottom: 0,
-              width: '100%',
-              zIndex: 'commandCenterBlur',
-            })}
-            style={{
-              height: blurHeight,
-            }}
-          />
-        )}
+        {isOpen && <SheetBlur height={blurHeight} />}
         <Sheet
           data-testid='command-center-panel'
           ref={sheetRef}
@@ -175,63 +116,7 @@ const CommandCenter = () => {
           /** Lifts the sheet above the keyboard only while it is open. On Chromium the lift tracks the live keyboard inset, so a keyboard that rises while the sheet is closing (e.g. after Note) would grow the sheet back up into view mid-tween. */
           avoidKeyboard={isOpen}
         >
-          {backgroundGlow.image ? (
-            <motion.div
-              /** Falloff when a BackgroundGlow image is active. An exact copy of the app background (glow image at its opacity over the opaque background color), masked to the sheet area with a soft top edge. Because the layer is identical to the background behind the content, the masked blend is a pure crossfade: the thoughts fade out over the mask ramp while the glow brightness stays constant, with no dark seam. The fixed position and identical background sizing keep the image pixel-aligned with the BackgroundGlow layer behind the content. */
-              className={css({
-                position: 'fixed',
-                inset: 0,
-                pointerEvents: 'none',
-                backgroundColor: 'bg',
-              })}
-              style={{
-                maskImage: backgroundGlowMask,
-                WebkitMaskImage: backgroundGlowMask,
-              }}
-            >
-              <div
-                className={cx(
-                  backgroundGlowImageClassName[backgroundGlow.image],
-                  css({
-                    position: 'absolute',
-                    inset: 0,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'bottom center',
-                    backgroundRepeat: 'no-repeat',
-                  }),
-                )}
-                style={{ opacity: backgroundGlow.opacity }}
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              /** Falloff. Softly cuts off the content behind the sheet by fading to the opaque background color. */
-              className={css({
-                pointerEvents: 'none',
-                position: 'absolute',
-                // eslint-disable-next-line @pandacss/prefer-token -- every color in the gradient is a token reference
-                background: 'linear-gradient(180deg, {colors.bgTransparent} 0%, {colors.bg} 2.5rem)',
-                paddingTop: '0.711rem',
-                bottom: 0,
-                width: '100%',
-                height: '100%',
-              })}
-              style={{ height }}
-            />
-          )}
-          <motion.div
-            className={css({
-              position: 'fixed',
-              pointerEvents: 'none',
-              backgroundImage: 'url(/img/command-center/overlay.webp)',
-              backgroundSize: 'cover',
-              backgroundPosition: 'center bottom',
-              height: '100vh',
-              width: '100%',
-              bottom: 0,
-            })}
-            style={{ opacity }}
-          />
+          <SheetFalloff height={height} opacity={opacity} />
           <Sheet.Container
             ref={preventTouchMoveRef}
             data-testid='command-menu-panel'

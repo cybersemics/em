@@ -1,13 +1,14 @@
 import pluralize from 'pluralize'
 import { FC, ReactNode, TouchEvent as ReactTouchEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { Sheet } from 'react-modal-sheet'
+import { Sheet, SheetRef } from 'react-modal-sheet'
 import { useDispatch, useSelector } from 'react-redux'
-import { css } from '../../styled-system/css'
+import { css, cx } from '../../styled-system/css'
 import { token } from '../../styled-system/tokens'
 import { redoActionCreator as redo } from '../actions/redo'
 import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../actions/toggleRedoChooser'
 import { isTouch } from '../browser'
 import { EMPTY_THOUGHT_PLACEHOLDER } from '../constants'
+import useSheetTransforms from '../hooks/useSheetTransforms'
 import redoOptions, { RedoOption } from '../selectors/redoOptions'
 import durations from '../util/durations'
 import fastClick from '../util/fastClick'
@@ -16,6 +17,8 @@ import toVisibleText from '../util/toVisibleText'
 import GestureDiagram from './GestureDiagram'
 import Kbd from './Kbd'
 import RedoIcon from './RedoIcon'
+import SheetBlur from './SheetBlur'
+import SheetFalloff from './SheetFalloff'
 
 const numberWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
@@ -86,6 +89,9 @@ const describeText = (
 /** The distance in px that a touch must travel to the right, more than it travels up or down, to be a swipe right. */
 const SWIPE_DISTANCE = 40
 
+/** The column of the chooser's title, options and hints: as wide as the Command Center's content on a phone, and kept to a readable width on a wide window. */
+const column = css({ width: 'calc(100% - 2.666rem)', maxWidth: '36rem', marginInline: 'auto' })
+
 /** A hint below the options: what a key or gesture does. */
 const FooterHint: FC<{ label: string; children?: ReactNode }> = ({ label, children }) => (
   <div className={css({ display: 'flex', alignItems: 'center', gap: '4px' })}>
@@ -104,7 +110,13 @@ const OptionRow: FC<{
   onChoose: () => void
 }> = ({ option, singleThought, isAmbiguous, isHighlighted, onHighlight, onChoose }) => {
   const fontSize = useSelector(state => state.fontSize)
+  const ref = useRef<HTMLDivElement>(null)
   const description = describe(option, { singleThought, isAmbiguous })
+
+  // keep the highlighted row in view as the arrow keys move it through a list too long for the sheet
+  useEffect(() => {
+    if (isHighlighted) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [isHighlighted])
   const { time, value, rest, note } = description
   // the small line under the summary: how long ago the branch was made, and the action that tells it apart from an option that looks the same
   const details = [time, note].filter(Boolean).join(' · ')
@@ -116,6 +128,7 @@ const OptionRow: FC<{
         e.preventDefault()
         onChoose()
       })}
+      ref={ref}
       role='option'
       aria-label={describeText(description, { singleThought })}
       aria-selected={isHighlighted}
@@ -179,6 +192,8 @@ const RedoChooser: FC = () => {
   const currentOptions = useSelector(redoOptions)
   const [highlighted, setHighlighted] = useState(0)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
+  const sheetRef = useRef<SheetRef>(null)
+  const { height, opacity, blurHeight } = useSheetTransforms(sheetRef)
 
   // Keep the options the chooser opened with while it slides away, rather than showing the next point of the history, which choosing has just moved to.
   const optionsRef = useRef(currentOptions)
@@ -192,6 +207,34 @@ const RedoChooser: FC = () => {
   }, [isOpen, options.length])
 
   const close = useCallback(() => dispatch(toggleRedoChooser({ value: false })), [dispatch])
+
+  /**
+   * Keeps a touch on the sheet from scrolling the page behind it, while still letting it scroll a list too long for the
+   * sheet. A move is left to the browser only when the list can scroll in its direction; otherwise it is prevented, and
+   * the sheet's own drag handles it, as in the Command Center, which prevents every move. Safari on iOS does not honor the
+   * pan-down touch-action that react-modal-sheet sets on the list at its top, so without this a slow drag down from the
+   * top of the list scrolls the thoughts behind the sheet instead of closing it. React touch handlers are passive, so
+   * the listener is added directly.
+   */
+  const preventPageScrollRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    let lastY = 0
+    el.addEventListener('touchstart', e => (lastY = e.touches[0].clientY), { passive: true })
+    el.addEventListener(
+      'touchmove',
+      e => {
+        const y = e.touches[0].clientY
+        // a finger moving up scrolls the list down, and a finger moving down scrolls it up
+        const scrollsDown = y < lastY
+        lastY = y
+        const list = e.target instanceof Element ? e.target.closest('.react-modal-sheet-content-scroller') : null
+        const canScroll =
+          !!list && (scrollsDown ? list.scrollTop + list.clientHeight < list.scrollHeight - 1 : list.scrollTop > 0)
+        if (!canScroll) e.preventDefault()
+      },
+      { passive: false },
+    )
+  }, [])
 
   /** A swipe right cancels, like the gesture of Cursor Back, which is the gesture counterpart of Escape. Given to the sheet and to the backdrop above it, so the swipe can be drawn anywhere on the screen. */
   const swipeRightToCancel = {
@@ -220,19 +263,24 @@ const RedoChooser: FC = () => {
   }, [isOpen])
 
   const choose = useCallback(
-    (option: RedoOption) => dispatch([toggleRedoChooser({ value: false }), redo({ branch: option.branch })]),
+    (option: RedoOption) =>
+      dispatch((dispatch, getState) => {
+        // The rows stay on screen, and clickable, while the sheet slides away, so the second click of a double click arrives after the first has closed the chooser and redone the branch. It redoes nothing more.
+        if (!getState().showRedoChooser) return
+        dispatch([toggleRedoChooser({ value: false }), redo({ branch: option.branch })])
+      }),
     [dispatch],
   )
 
-  // Listen in the capture phase, so that the chooser receives the keys before the app's keyDown handler, which would otherwise execute their commands, e.g. Escape would clear the cursor. Keys that would type into the thought are prevented as well.
+  // Listen in the capture phase, so that the chooser receives the keys before the app's keyDown handler, which would otherwise execute their commands, e.g. Escape would clear the cursor.
   useEffect(() => {
     if (!isOpen) return
 
-    /** Operates the chooser by keyboard and keeps every key from the rest of the app while it is open. */
+    /** Operates the chooser by keyboard and keeps every key from the rest of the app, and from the thought behind it, while it is open. */
     const onKeyDown = (e: KeyboardEvent) => {
       e.stopPropagation()
-      const isPrintable = e.key.length === 1 && !e.metaKey && !e.ctrlKey
-      if (isPrintable || ['Escape', 'ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) e.preventDefault()
+      // On desktop the thought behind the sheet keeps the focus, so a key's default would act on it: Backspace or a paste would edit it, and Command + Z would undo it natively, which nativeHistory routes to em's undo beneath the options the chooser lists.
+      e.preventDefault()
 
       if (e.key === 'Escape') {
         close()
@@ -257,66 +305,57 @@ const RedoChooser: FC = () => {
   )
 
   return (
-    <Sheet
-      isOpen={isOpen}
-      onClose={close}
-      detent='content'
-      unstyled
-      tweenConfig={{
-        duration: durations.get('commandCenter') / 1000,
-        ease: isOpen ? sheetEasing.open : sheetEasing.close,
-      }}
-      style={{ zIndex: token('zIndex.commandCenter') }}
-      // as in the Command Center: fixes the sheet shifting up on iOS when it opens
-      disableScrollLocking
-    >
-      <Sheet.Backdrop
-        // a swipe right is drawn over the thoughts as much as over the sheet, and the backdrop covers the thoughts
-        {...swipeRightToCancel}
-        // Transparent, so the thoughts stay in view above the sheet as they do above the Command Center. A tap on it cancels.
-        onClick={close}
-        // it is rendered as a button, so the browser's button styles are cleared
-        className={css({ all: 'unset', position: 'fixed', inset: 0 })}
-      />
-      <Sheet.Container
-        className={css({
-          backgroundColor: 'transparent',
-          overflow: 'visible',
-          boxShadow: 'none',
-          // a long press reaches for an option, so it must not select the text or open the callout
-          userSelect: 'none',
-          WebkitTouchCallout: 'none',
-        })}
-        // react-modal-sheet's own zIndex keeps the container above the backdrop, so only the area above the sheet cancels
-        style={{ maxHeight: '70%' }}
+    <>
+      {isOpen && <SheetBlur height={blurHeight} />}
+      <Sheet
+        ref={sheetRef}
+        isOpen={isOpen}
+        onClose={close}
+        detent='content'
+        unstyled
+        tweenConfig={{
+          duration: durations.get('commandCenter') / 1000,
+          ease: isOpen ? sheetEasing.open : sheetEasing.close,
+        }}
+        style={{ zIndex: token('zIndex.commandCenter') }}
+        // as in the Command Center: fixes the sheet shifting up on iOS when it opens
+        disableScrollLocking
       >
-        <div
-          // Falloff, as in the Command Center: softly cuts off the content behind the sheet by fading to the background color.
-          className={css({
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-
-            background: 'linear-gradient(180deg, {colors.bgTransparent} 0%, {colors.bg} 2.5rem)',
-          })}
+        <Sheet.Backdrop
+          // a swipe right is drawn over the thoughts as much as over the sheet, and the backdrop covers the thoughts
+          {...swipeRightToCancel}
+          // Transparent, so the thoughts stay in view above the sheet as they do above the Command Center. A tap on it cancels.
+          onClick={close}
+          // it is rendered as a button, so the browser's button styles are cleared
+          className={css({ all: 'unset', position: 'fixed', inset: 0 })}
         />
-        <Sheet.Content className={css({ overflow: 'visible' })}>
-          <div
-            {...swipeRightToCancel}
-            className={css({
-              position: 'relative',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.889rem',
-              // as wide as the Command Center's content on a phone, and kept to a readable width on a wide window
-              width: 'calc(100% - 2.666rem)',
-              maxWidth: '36rem',
-              marginInline: 'auto',
-              marginBottom: 'calc(1.333rem + env(safe-area-inset-bottom))',
-              paddingTop: '1.333rem',
-            })}
-          >
-            <div className={css({ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' })}>
+        <SheetFalloff height={height} opacity={opacity} />
+        <Sheet.Container
+          ref={preventPageScrollRef}
+          className={css({
+            backgroundColor: 'transparent',
+            overflow: 'visible',
+            boxShadow: 'none',
+            // a long press reaches for an option, so it must not select the text or open the callout
+            userSelect: 'none',
+            WebkitTouchCallout: 'none',
+            // Keeps the thoughts in view above a long list, and room above the sheet to tap to cancel. react-modal-sheet sets its own maxHeight inline with detent='content', after any given in style, so only an important rule overrides it. react-modal-sheet's own zIndex keeps the container above the backdrop, so only the area above the sheet cancels.
+            maxHeight: '70%!',
+          })}
+        >
+          <Sheet.Header {...swipeRightToCancel}>
+            <div
+              className={cx(
+                column,
+                css({
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'space-between',
+                  paddingTop: '1.333rem',
+                  paddingBottom: '0.889rem',
+                }),
+              )}
+            >
               <span
                 id='redo-chooser-title'
                 className={css({
@@ -347,10 +386,14 @@ const RedoChooser: FC = () => {
                 Cancel
               </button>
             </div>
+          </Sheet.Header>
+          {/* Only the list scrolls, so the title, Cancel and the hints stay in view above and below a list too long for the sheet. */}
+          <Sheet.Content className={css({ overflow: 'visible' })}>
             <div
               role='listbox'
               aria-labelledby='redo-chooser-title'
-              className={css({ display: 'flex', flexDirection: 'column', gap: '0.25rem' })}
+              {...swipeRightToCancel}
+              className={cx(column, css({ display: 'flex', flexDirection: 'column', gap: '0.25rem' }))}
             >
               {options.map((option, i) => (
                 <OptionRow
@@ -367,8 +410,12 @@ const RedoChooser: FC = () => {
                 />
               ))}
             </div>
-            <div
-              className={css({
+          </Sheet.Content>
+          <div
+            {...swipeRightToCancel}
+            className={cx(
+              column,
+              css({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -376,38 +423,40 @@ const RedoChooser: FC = () => {
                 color: 'fgOverlay50',
                 fontSize: '0.8em',
                 paddingInline: '0.85rem',
-              })}
-            >
-              {isTouch ? (
-                <>
-                  <FooterHint label='Tap to redo' />
+                paddingTop: '0.889rem',
+                marginBottom: 'calc(1.333rem + env(safe-area-inset-bottom))',
+              }),
+            )}
+          >
+            {isTouch ? (
+              <>
+                <FooterHint label='Tap to redo' />
+                <FooterHint label='Cancel'>
+                  <GestureDiagram path='r' size={24} color={token('colors.fgOverlay50')} />
+                </FooterHint>
+              </>
+            ) : (
+              <>
+                <FooterHint label='Navigate'>
+                  <Kbd size={21}>↑</Kbd>
+                  <Kbd size={21}>↓</Kbd>
+                </FooterHint>
+                <div className={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
+                  <FooterHint label='Redo'>
+                    <Kbd size={21}>↵</Kbd>
+                  </FooterHint>
                   <FooterHint label='Cancel'>
-                    <GestureDiagram path='r' size={24} color={token('colors.fgOverlay50')} />
+                    <Kbd size={21} isText>
+                      Esc
+                    </Kbd>
                   </FooterHint>
-                </>
-              ) : (
-                <>
-                  <FooterHint label='Navigate'>
-                    <Kbd size={21}>↑</Kbd>
-                    <Kbd size={21}>↓</Kbd>
-                  </FooterHint>
-                  <div className={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
-                    <FooterHint label='Redo'>
-                      <Kbd size={21}>↵</Kbd>
-                    </FooterHint>
-                    <FooterHint label='Cancel'>
-                      <Kbd size={21} isText>
-                        Esc
-                      </Kbd>
-                    </FooterHint>
-                  </div>
-                </>
-              )}
-            </div>
+                </div>
+              </>
+            )}
           </div>
-        </Sheet.Content>
-      </Sheet.Container>
-    </Sheet>
+        </Sheet.Container>
+      </Sheet>
+    </>
   )
 }
 

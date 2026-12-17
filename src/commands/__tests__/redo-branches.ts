@@ -2,6 +2,7 @@ import { importTextActionCreator as importText } from '../../actions/importText'
 import { indentActionCreator as indent } from '../../actions/indent'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { redoActionCreator as redo } from '../../actions/redo'
+import { setCursorActionCreator as setCursorAt } from '../../actions/setCursor'
 import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../../actions/toggleRedoChooser'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommandWithMulticursor } from '../../commands'
@@ -11,6 +12,7 @@ import exportContext from '../../selectors/exportContext'
 import isRedoEnabled from '../../selectors/isRedoEnabled'
 import redoOptions from '../../selectors/redoOptions'
 import store from '../../stores/app'
+import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
@@ -298,4 +300,32 @@ it('a thought that the branch moves under its top-most thought counts as a desce
     { value: 'p', others: 1, descendants: true },
     { value: 'b', others: 0, descendants: true },
   ])
+})
+
+it('a cursor move does not drop the undo step that a branch was set aside on, so the branch is never redone onto another history', () => {
+  store.dispatch([
+    importText({
+      text: `
+        - a
+        - c`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'x' }),
+    setCursor(['c']),
+    newThought({ value: 'y', insertNewSubthought: true }),
+    undo(),
+    // A cursor move sets y aside at the fork after setCursor(['c']), and moving back drops the move, so y is offered again.
+    setCursor(['a']),
+    setCursor(['c']),
+  ])
+  expect(redoOptionValues()).toEqual(['y'])
+
+  // Clicking back to the end of x would otherwise merge into setCursor(['c']), the step that y was set aside on, and drop it, since the two net to nothing. The next edit would then bring the history back to y's fork, and Redo would offer y on top of it.
+  store.dispatch([
+    (dispatch, getState) =>
+      dispatch(setCursorAt({ path: contextToPathOrThrow(getState(), ['x'], 'redo-branches test'), offset: 1 })),
+    newThought({ value: 'w' }),
+  ])
+
+  expect(isRedoEnabled(store.getState())).toBe(false)
 })

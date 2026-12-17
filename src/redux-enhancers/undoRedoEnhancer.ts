@@ -574,7 +574,11 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
           state.isMulticursorExecuting ||
           (lastAction as UnknownAction)?.mergeNext
 
-      if (shouldMerge) {
+      // The redo history, and any branch set aside at this point, were recorded on top of the last undo patch. Merging into it would change that patch beneath them, or drop it when the two net to nothing, as a cursor move back to where the patch began does. The next edit would then bring the undo history back to the branch's fork on top of a different history, and Redo would offer the branch there. So the action starts a patch of its own instead.
+      const isRedoRecordedOnLastPatch =
+        state.redoPatches.length > 0 || state.redoBranches.some(branch => branch.depth === state.undoPatches.length)
+
+      if (shouldMerge && !isRedoRecordedOnLastPatch) {
         lastAction = action
         let lastState = state
         if (lastUndoPatch && lastUndoPatch.ops.length > 0) {
