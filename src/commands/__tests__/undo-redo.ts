@@ -3,11 +3,13 @@ import { categorizeActionCreator as categorize } from '../../actions/categorize'
 import { clearActionCreator as clear } from '../../actions/clear'
 import { cursorBackActionCreator as cursorBack } from '../../actions/cursorBack'
 import { cursorDownActionCreator as cursorDown } from '../../actions/cursorDown'
+import { deleteThoughtWithCursorActionCreator as deleteThoughtWithCursor } from '../../actions/deleteThoughtWithCursor'
 import { editThoughtActionCreator as editThoughtRaw } from '../../actions/editThought'
 import { formatLetterCaseActionCreator as formatLetterCase } from '../../actions/formatLetterCase'
 import { formatSelectionActionCreator as formatSelection } from '../../actions/formatSelection'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { indentActionCreator as indent } from '../../actions/indent'
+import { keyboardOpenActionCreator as keyboardOpen } from '../../actions/keyboardOpen'
 import { moveThoughtDownActionCreator as moveThoughtDown } from '../../actions/moveThoughtDown'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { redoActionCreator as redo } from '../../actions/redo'
@@ -34,6 +36,7 @@ import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helper
 import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 import archiveCommand from '../archive'
 import deleteCommand from '../delete'
+import homeCommand from '../home'
 import indentCommand from '../indent'
 import moveCursorForward from '../moveCursorForward'
 import noteCommand from '../note'
@@ -1110,6 +1113,91 @@ describe('grouping', () => {
     store.dispatch(undo())
 
     expect(store.getState().isKeyboardOpen).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/6589
+  it('redo of a new thought should open the keyboard that undo closed', () => {
+    store.dispatch(newThought({ value: 'a' }))
+    expect(store.getState().isKeyboardOpen).toBe(true)
+
+    store.dispatch(undo())
+    expect(store.getState().cursor).toBe(null)
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
+    store.dispatch(keyboardOpen({ value: false }))
+    store.dispatch(redo())
+
+    expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a']))
+    expect(store.getState().isKeyboardOpen).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/6589
+  it('undo of a delete that was redone should open the keyboard that the delete closed', () => {
+    store.dispatch([importText({ text: '- a' }), setCursor(['a']), keyboardOpen({ value: true })])
+
+    executeCommandWithMulticursor(deleteCommand, { store })
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
+    store.dispatch(keyboardOpen({ value: false }))
+
+    store.dispatch([undo(), redo()])
+    expect(store.getState().cursor).toBe(null)
+    // Redo deletes the thought again, so close the keyboard as above.
+    store.dispatch(keyboardOpen({ value: false }))
+    store.dispatch(undo())
+
+    expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a']))
+    expect(store.getState().isKeyboardOpen).toBe(true)
+  })
+
+  it('undo should open the keyboard that a command closed before its last action', () => {
+    store.dispatch([importText({ text: '- a' }), setCursor(['a']), keyboardOpen({ value: true })])
+
+    // Both actions are merged into one undo step.
+    executeCommandWithMulticursor(
+      {
+        ...deleteCommand,
+        exec: dispatch => {
+          dispatch(deleteThoughtWithCursor())
+          dispatch(newThought({ value: 'b', preventSetCursor: true }))
+        },
+      },
+      { store },
+    )
+    expect(store.getState().cursor).toBe(null)
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
+    store.dispatch(keyboardOpen({ value: false }))
+    store.dispatch(undo())
+
+    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+    expect(exported).toBe(`- ${HOME_TOKEN}
+  - a`)
+    expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a']))
+    expect(store.getState().isKeyboardOpen).toBe(true)
+  })
+
+  it('undo of a delete should leave the keyboard closed if it was closed before the delete', () => {
+    store.dispatch([importText({ text: '- a' }), setCursor(['a']), keyboardOpen({ value: false })])
+
+    executeCommandWithMulticursor(deleteCommand, { store })
+    expect(store.getState().cursor).toBe(null)
+    store.dispatch(undo())
+
+    expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a']))
+    expect(store.getState().isKeyboardOpen).toBe(false)
+  })
+
+  it('undo should leave the keyboard closed if the user closed it by leaving the thought', () => {
+    store.dispatch([importText({ text: '- a' }), setCursor(['a']), keyboardOpen({ value: true })])
+    store.dispatch(editThought(['a'], 'ab'))
+
+    executeCommandWithMulticursor(homeCommand, { store })
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
+    store.dispatch(keyboardOpen({ value: false }))
+    expect(store.getState().cursor).toBe(null)
+
+    store.dispatch(undo())
+
+    expect(store.getState().cursor).toEqual(contextToPath(store.getState(), ['a']))
+    expect(store.getState().isKeyboardOpen).toBe(false)
   })
 
   it('undo of a force formatting edit should increment editableNonce so the ContentEditable re-renders', () => {
