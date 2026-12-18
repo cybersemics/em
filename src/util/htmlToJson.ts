@@ -1,7 +1,7 @@
 import { Element, HimalayaNode, Text, parse, parseDefaults } from 'himalaya'
 import _ from 'lodash'
 import Block from '../@types/Block'
-import { ALLOWED_TAGS, REGEX_PLAINTEXT_BULLET } from '../constants'
+import { BLOCK_TAGS, REGEX_PLAINTEXT_BULLET } from '../constants'
 import formattingNodeToHtml from './formattingNodeToHtml'
 import isFormattingTag from './isFormattingTag'
 
@@ -22,49 +22,98 @@ const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 const isIgnored = (node: HimalayaNode): boolean =>
   node.type === 'comment' || (node.type === 'element' && IGNORED_TAGS.includes(node.tagName))
 
-/** Returns true if the node is inline content: text, or a formatting tag. The same test groups the content that handleFormattingTags merges into one thought. */
-const isInline = (node: HimalayaNode): boolean => node.type === 'text' || isFormattingTag(node)
+/** Returns true if the node is a WorkFlowy note. */
+const isWorkflowyNote = (node: HimalayaNode) => node.type === 'element' && getAttribute('aria-label', node) === 'note'
+
+/** Returns true if the node is a paragraph of a ChatGPT list, whose class (p1, p2, …) gives its depth. */
+const isChatGptParagraph = (node: HimalayaNode) =>
+  node.type === 'element' && node.tagName === 'p' && /^p\d+$/.test(getAttribute('class', node) ?? '')
+
+/** Returns true if the node is a list, list item or line break, which himalayaToBlock reads as structure. */
+const isList = (node: HimalayaNode) => node.type === 'element' && ['ul', 'ol', 'li', 'br'].includes(node.tagName)
+
+/** Returns true if the node is read as structure: a list, a ChatGPT paragraph, or a WorkFlowy note. */
+const isStructure = (node: HimalayaNode) => isList(node) || isChatGptParagraph(node) || isWorkflowyNote(node)
+
+/** Returns true if the node is a block element that only contains other content, such as a <p>, <div> or table cell. */
+const isBlockContainer = (node: HimalayaNode) =>
+  node.type === 'element' && BLOCK_TAGS.includes(node.tagName) && !isStructure(node)
+
+/** Returns true if the node is a <b> or <strong> that sets a normal font weight, such as the one Google Docs wraps around every copy. It is not bold, so it is not formatting. */
+const isPlainWrapper = (node: HimalayaNode) =>
+  node.type === 'element' &&
+  ['b', 'strong'].includes(node.tagName) &&
+  /font-weight:\s*(normal|[1-4]00)\b/i.test(getAttribute('style', node) ?? '')
+
+/** Returns true if the node is a formatting tag that formats its text. */
+const isFormatting = (node: HimalayaNode) => isFormattingTag(node) && !isPlainWrapper(node)
+
+/** Returns true if the node holds blocks, so its content is more than one thought. */
+const hasBlocks = (node: HimalayaNode): boolean =>
+  node.type === 'element' &&
+  node.children.some(child => isBlockContainer(child) || isStructure(child) || hasBlocks(child))
+
+/** Returns true if the node is inline content, which joins the text around it in one thought: text, or an element that is neither a block nor structure, nor holds any. A browser shows unknown elements inline too. */
+const isInline = (node: HimalayaNode): boolean =>
+  node.type === 'text' ||
+  (node.type === 'element' && !isIgnored(node) && !isBlockContainer(node) && !isStructure(node) && !hasBlocks(node))
 
 /** Returns the text of a node and its descendants. */
 const textContent = (node: HimalayaNode): string =>
   node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
 
 /**
- * Removes comments and ignored tags from inline content, and joins the text nodes that they separated. Whitespace-only
- * text is collapsed to one space as the browser displays it, or removed where the text before it is empty or already
- * ends in whitespace. Other whitespace inside inline content is kept as it is.
+ * Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a line break
+ * becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content.
+ * Whitespace-only text is collapsed to one space as the browser displays it, or removed where the text before it is
+ * empty or already ends in whitespace. Other whitespace inside inline content is kept as it is.
  *
- * @param textBefore The text that comes before the nodes in the same run, when they are the children of a formatting tag.
+ * @param textBefore The text that comes before the nodes in the same run, when they are the children of an element.
  */
 const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
   nodes
     .filter(node => !isIgnored(node))
     .reduce<HimalayaNode[]>((accum, node) => {
-      const last = _.last(accum)
       const previous = _.findLast(accum, node => !!textContent(node))
       const before = previous ? textContent(previous) : textBefore
 
-      if (node.type === 'text') {
-        const content = !isEmpty(node) ? node.content : /(^|\s)$/.test(before) ? '' : ' '
-        return !content
-          ? accum
-          : last?.type === 'text'
-            ? [...accum.slice(0, -1), { ...last, content: last.content + content }]
-            : [...accum, { ...node, content }]
+      if (node.type === 'text' ? isEmpty(node) : node.type === 'element' && node.tagName === 'br') {
+        return /(^|\s)$/.test(before) ? accum : [...accum, { type: 'text', content: ' ' } as Text]
       }
 
-      if (node.type !== 'element') return [...accum, node]
+      if (node.type !== 'element') return node.type === 'text' ? [...accum, node] : accum
 
       const children = cleanInline(node.children, before)
-      // A formatting tag that held only redundant whitespace is removed with it.
-      return node.children.length > 0 && children.length === 0 ? accum : [...accum, { ...node, children }]
+      return !isFormatting(node)
+        ? [...accum, ...children]
+        : // A formatting tag that held only redundant whitespace is removed with it.
+          node.children.length > 0 && children.length === 0
+          ? accum
+          : [...accum, { ...node, children }]
     }, [])
 
+/** Applies a formatting tag that wraps blocks, such as the <i> that Notes puts around several paragraphs, to the text of each block inside it, so that each block keeps the formatting as a thought of its own. */
+const distributeFormatting = (formatting: Element, node: HimalayaNode): HimalayaNode =>
+  node.type === 'element' && (isBlockContainer(node) || isStructure(node) || hasBlocks(node))
+    ? { ...node, children: node.children.map(child => distributeFormatting(formatting, child)) }
+    : node.type === 'comment' || isIgnored(node) || (node.type === 'element' && node.tagName === 'br')
+      ? node
+      : { ...formatting, children: [node] }
+
 /**
- * Removes empty nodes and comments from himalaya's JSON output. Consecutive inline nodes form a run of text, which
- * becomes a thought. Whitespace inside a run separates words, as in <b>a</b> <i>b</i> or the <span> </span> that
- * Chrome copies between words, so it is kept (#6450). A run that is only whitespace, such as the indentation between
- * <li>s, is markup formatting and is removed.
+ * Removes empty nodes and comments from himalaya's JSON output, and builds the structure that himalayaToBlock reads
+ * from the parsed nodes alone, so that an element parses the same way with or without attributes (#6451).
+ *
+ * Each run of consecutive inline nodes is merged into one text node, with formatting tags written as HTML. A run is
+ * the text of one thought. Whitespace inside a run separates words, as in <b>a</b> <i>b</i> or the <span> </span>
+ * that Chrome copies between words, so it is kept (#6450). A run that is only whitespace, such as the indentation
+ * between <li>s, is markup formatting and is removed.
+ *
+ * A block element, such as a <p>, heading or table cell, is replaced by its content. Its runs become text nodes of
+ * their own, so each block becomes its own thought (#6375).
+ *
+ * Lists, ChatGPT paragraphs and WorkFlowy notes are kept as elements for himalayaToBlock. An <ol> is read as a list,
+ * like a <ul>.
  */
 const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
   const runs = nodes
@@ -76,13 +125,30 @@ const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
       return accum
     }, [])
 
-  return runs.flatMap(run => {
-    if (!isInline(run[0])) {
-      const node = run[0] as Element
-      return [node.children.length > 0 ? { ...node, children: removeEmptyNodesAndComments(node.children) } : node]
+  return runs.flatMap((run): HimalayaNode[] => {
+    const [node] = run
+    if (!isInline(node)) {
+      if (node.type !== 'element') return []
+      if (isStructure(node)) {
+        return [
+          {
+            ...node,
+            tagName: node.tagName === 'ol' ? 'ul' : node.tagName,
+            children: removeEmptyNodesAndComments(node.children),
+          },
+        ]
+      }
+      if (isFormatting(node)) {
+        return removeEmptyNodesAndComments(node.children.map(child => distributeFormatting(node, child)))
+      }
+      return removeEmptyNodesAndComments(node.children)
     }
     const inline = cleanInline(run)
-    return inline.map(textContent).join('').trim() ? inline : []
+    if (!inline.map(textContent).join('').trim()) return []
+    const content = inline
+      .map(node => (node.type === 'text' ? node.content : node.type === 'element' ? formattingNodeToHtml(node) : ''))
+      .join('')
+    return [{ type: 'text', content } as Text]
   })
 }
 
@@ -94,9 +160,6 @@ const textNodeToBlock = (node: Text): Block => ({
 
 /** Returns true if the node is a <br> tag. */
 const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
-
-/** Returns true if the node is a WorkFlowy note. */
-const isWorkflowyNote = (node: HimalayaNode) => node.type === 'element' && getAttribute('aria-label', node) === 'note'
 
 /** Convert Workflowy tag to Block. */
 const workflowyNoteToBlock = (node: Element): Block => {
@@ -110,30 +173,6 @@ const workflowyNoteToBlock = (node: Element): Block => {
       },
     ],
   }
-}
-
-/** Merge formatting tags content together if it's necessary. */
-const handleFormattingTags = (nodes: HimalayaNode[]): HimalayaNode[] => {
-  if (nodes.length === 0) return []
-
-  const beforeFormattingTags = _.takeWhile(nodes, node => !(isFormattingTag(node) || node.type === 'text'))
-  if (beforeFormattingTags.length !== 0)
-    return [...beforeFormattingTags, ...handleFormattingTags(nodes.slice(beforeFormattingTags.length))]
-
-  const tagsToMerge = _.takeWhile(nodes, node => isFormattingTag(node) || node.type === 'text')
-  const mergedContent = tagsToMerge.reduce((accum: string, current: HimalayaNode) => {
-    const appendContent =
-      current.type === 'text' ? current.content : current.type === 'comment' ? '' : formattingNodeToHtml(current)
-    return accum + appendContent
-  }, '')
-
-  const mergedBlock = {
-    type: 'text',
-    content: mergedContent,
-  } as Text
-
-  const afterFormattingTags = nodes.slice(tagsToMerge.length)
-  return afterFormattingTags.length === 0 ? [mergedBlock] : [mergedBlock, ...handleFormattingTags(afterFormattingTags)]
 }
 
 /** Create new <ul> Element instead of <br> element and put all nodes after <br> as children of <ul>. */
@@ -218,12 +257,6 @@ const ulToBlock = (node: Element, prevNode: Element) => {
 
 /** Converts array of HimalayaNodes to Block or array of Blocks. */
 const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
-  // check if nodes have formatting tag nodes. in this case merge formatting tags together.
-  if (nodes.some(isFormattingTag)) {
-    const merged = handleFormattingTags(nodes)
-    return merged.length === 1 ? textNodeToBlock(_.head(merged) as Text) : himalayaToBlock(merged)
-  }
-
   // handle <br> tag (which may be a WorkFlowy note or a normal line break)
   const brIndex = nodes.findIndex(isBr)
 
@@ -234,7 +267,7 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
   // ChatGPT renders nested lists as sibling <p> elements with class p1, p2, p3, etc.
   // Therefore, we need to build up the hierarchy based on the class rather than the indentation level.
-  if (nodes[0]?.type === 'element' && nodes[0].tagName === 'p' && getAttribute('class', nodes[0]) === 'p1') {
+  if (nodes[0] && isChatGptParagraph(nodes[0]) && getAttribute('class', nodes[0] as Element) === 'p1') {
     let currentIndent = 0
 
     // the start block is a dummy block that will be removed at the end
@@ -247,8 +280,12 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
     nodes.forEach((node, i) => {
       const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
-      const text = textContent(node)
+      // The paragraph's inline content is merged into one text node, with its formatting tags written as HTML.
+      const text = (node as Element).children
+        .map(child => (child.type === 'text' ? child.content : ''))
+        .join(' ')
         .replace(/\s+/g, ' ')
+        .trim()
         // TODO: There must be a better place to remove bullet chars
         .replace(REGEX_PLAINTEXT_BULLET, '')
         .trim()
@@ -334,21 +371,6 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
   return result
 }
 
-/** Gets all unique tag lists that is included in the text that we import. */
-const findUniqueTags = (nodes: Element[]): string[] => {
-  const tagLists = nodes.reduce((accum, current) => {
-    return current?.children?.length
-      ? [...accum, current.tagName, ...findUniqueTags(current.children as Element[])]
-      : current.tagName
-        ? [...accum, current.tagName]
-        : [...accum]
-  }, [] as string[])
-  return _.uniq(tagLists)
-}
-
-/** Generates dynamic regex expression. */
-const generateRegexToMatchTags = (tags: string[]): RegExp => new RegExp(`</?(?:${tags.join('|')})>`, 'gim')
-
 /** Returns true if an <li> has a closing tag in the HTML it was parsed from. HTML allows the closing tag to be omitted, and himalaya parses the <li> the same way with or without it, so only the source tells them apart. */
 const isClosedLi = (node: Element, html: string): boolean =>
   html.slice(node.position!.start.index, node.position!.end.index).toLowerCase().endsWith('</li>')
@@ -386,20 +408,8 @@ const removeStrayFirstLi = (nodes: HimalayaNode[], html: string): HimalayaNode[]
 
 /** Parses input HTML and saves in JSON array using Himalaya. */
 const htmlToJson = (html: string) => {
-  const nodes = parse(html) as Element[]
-
-  const tags = findUniqueTags(nodes)
-  const tagsToBeStripped = tags.filter(
-    (tag: string) =>
-      !ALLOWED_TAGS.includes(tag) &&
-      // Do not remove <style> tags without removing their content.
-      // They will be removed later in removeEmptyNodesAndComments.
-      tag !== 'style',
-  )
-  const regex = generateRegexToMatchTags(tagsToBeStripped)
-  const strippedHtml = html.replace(regex, '')
-  const strippedNodes = removeEmptyNodesAndComments(parse(strippedHtml, { ...parseDefaults, includePositions: true }))
-  const blocks = himalayaToBlock(removeStrayFirstLi(strippedNodes, strippedHtml))
+  const nodes = removeEmptyNodesAndComments(parse(html, { ...parseDefaults, includePositions: true }))
+  const blocks = himalayaToBlock(removeStrayFirstLi(nodes, html))
   return Array.isArray(blocks) ? blocks : [blocks]
 }
 
