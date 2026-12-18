@@ -124,7 +124,7 @@ final class ShellGitHub {
 
     /** Only a Vercel preview can take over a PR's persistent store. */
     TestShell.ShellBuild preview(Pull pull) throws Exception {
-        String address = TestShell.validate(previewAddress(pull.headSHA));
+        String address = TestShell.validate(previewAddress(pull.headSHA), null);
         if (!new URL(address).getHost().endsWith("-cybersemics.vercel.app")) {
             throw new TestShell.ShellError("Unexpected preview address.");
         }

@@ -1,4 +1,5 @@
 #if TEST_SHELL
+import Capacitor
 import UIKit
 import WebKit
 import CryptoKit
@@ -26,7 +27,13 @@ struct ShellBuild: Codable {
 @MainActor
 final class TestShell {
     static let shared = TestShell()
-    static let mainAddress = "https://main.emthought.space"
+    nonisolated static let mainAddress: String = {
+        guard let config = InstanceDescriptor().pluginConfigurations["TestShell"] as? [String: Any],
+              let address = config["mainUrl"] as? String else {
+            fatalError("Missing TestShell.mainUrl. Run yarn exec cap copy ios before building.")
+        }
+        return address
+    }()
     var builds: [ShellBuild]
     var selected: ShellBuild { builds.first { $0.address == selectedAddress } ?? builds[0] }
     private var selectedAddress: String
@@ -93,9 +100,6 @@ final class TestShell {
             throw ShellError.message("Enter a root http(s) address, without credentials or query parameters.")
         }
         let preview = host.hasPrefix("em-") && host.hasSuffix("-cybersemics.vercel.app")
-        guard isLocal(host) || (scheme == "https" && (host == "main.emthought.space" || preview)) else {
-            throw ShellError.message("Only main.emthought.space, em previews under cybersemics.vercel.app, and local network addresses are allowed.")
-        }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         components.scheme = scheme
         components.host = host
@@ -103,7 +107,11 @@ final class TestShell {
         if (components.scheme == "https" && components.port == 443) || (components.scheme == "http" && components.port == 80) {
             components.port = nil
         }
-        return components.url!
+        let origin = components.url!
+        guard origin.absoluteString == mainAddress || isLocal(host) || (scheme == "https" && preview) else {
+            throw ShellError.message("Only \(mainAddress), em previews under cybersemics.vercel.app, and local network addresses are allowed.")
+        }
+        return origin
     }
 
     /// Derives a stable persistent store from a PR number or normalized server origin.

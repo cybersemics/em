@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Process;
 import android.webkit.WebView;
+import com.getcapacitor.CapConfig;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -41,7 +42,7 @@ import org.json.JSONObject;
  */
 final class TestShell {
 
-    static final String MAIN_ADDRESS = "https://main.emthought.space";
+    final String mainAddress;
     /** Network work for the switcher and the loading page, kept off the main thread. */
     static final ExecutorService background = Executors.newCachedThreadPool();
 
@@ -136,6 +137,8 @@ final class TestShell {
      * launch; if it has not rendered em by the launch after that, the shell rolls back to the previous build.
      */
     private TestShell(Context context) {
+        mainAddress = CapConfig.loadDefault(context).getPluginConfiguration("TestShell").getString("mainUrl");
+        if (mainAddress == null) throw new IllegalStateException("Missing TestShell.mainUrl. Run yarn exec cap copy android before building.");
         github = ShellGitHub.get(context);
         preferences = context.getSharedPreferences("shell", Context.MODE_PRIVATE);
         downloads = new File(context.getFilesDir(), "TestShell");
@@ -145,8 +148,8 @@ final class TestShell {
         } catch (JSONException ignored) {
             builds.clear();
         }
-        if (builds.stream().noneMatch(build -> build.address.equals(MAIN_ADDRESS))) builds.add(0, new ShellBuild(MAIN_ADDRESS));
-        selectedAddress = preferences.getString("shell.selectedServer", MAIN_ADDRESS);
+        if (builds.stream().noneMatch(build -> build.address.equals(mainAddress))) builds.add(0, new ShellBuild(mainAddress));
+        selectedAddress = preferences.getString("shell.selectedServer", mainAddress);
         String fallback = preferences.getString("shell.unconfirmedServer", null);
         if (fallback == null) return;
         skipUpdate = true;
@@ -252,7 +255,7 @@ final class TestShell {
     }
 
     /** Accepts explicit em hosts and private development servers, refusing credentials and deep paths. */
-    static String validate(String address) throws ShellError {
+    static String validate(String address, String mainAddress) throws ShellError {
         URI uri;
         try {
             uri = new URI(address.trim());
@@ -273,14 +276,13 @@ final class TestShell {
             throw new ShellError("Enter a root http(s) address, without credentials or query parameters.");
         }
         boolean preview = host.startsWith("em-") && host.endsWith("-cybersemics.vercel.app");
-        if (!isLocal(host) && !(scheme.equals("https") && (host.equals("main.emthought.space") || preview))) {
-            throw new ShellError(
-                "Only main.emthought.space, em previews under cybersemics.vercel.app, and local network addresses are allowed."
-            );
-        }
         int port = uri.getPort();
         boolean defaultPort = (scheme.equals("https") && port == 443) || (scheme.equals("http") && port == 80);
-        return scheme + "://" + host + (port == -1 || defaultPort ? "" : ":" + port);
+        String origin = scheme + "://" + host + (port == -1 || defaultPort ? "" : ":" + port);
+        if (!origin.equals(mainAddress) && !isLocal(host) && !(scheme.equals("https") && preview)) {
+            throw new ShellError("Only the configured main server, em previews under cybersemics.vercel.app, and local network addresses are allowed.");
+        }
+        return origin;
     }
 
     /** Derives a stable storage identity from a PR number or normalized server origin, as the iOS shell does. */
@@ -295,7 +297,7 @@ final class TestShell {
 
     /** Normalizes a server before attaching any PR metadata. */
     ShellBuild live(String address) throws ShellError {
-        return new ShellBuild(validate(address));
+        return new ShellBuild(validate(address, mainAddress));
     }
 
     /** Resolves the selected channel before opening the bridge. Only the launcher can commit the result. */
@@ -305,7 +307,7 @@ final class TestShell {
             ShellGitHub.Pull pull = github.pull(current.pr);
             if (pull.headSHA.equals(current.commit) && (current.folder == null || localFolder(current) != null)) return null;
             candidate = github.preview(pull);
-        } else if (!MAIN_ADDRESS.equals(current.address)) return null;
+        } else if (!mainAddress.equals(current.address)) return null;
         ShellBuild update = mirror(candidate, current, null);
         if (update == current || (update.folder == null && localFolder(current) != null)) return null;
         return update;
@@ -313,7 +315,7 @@ final class TestShell {
 
     /** Downloads to an inactive directory, verifying every file before returning a selectable build. */
     ShellBuild mirror(ShellBuild build, ShellBuild previous, MirrorListener progress) throws Exception {
-        URI base = URI.create(validate(build.address));
+        URI base = URI.create(validate(build.address, mainAddress));
         if (isLocal(base.getHost())) {
             if (progress != null) progress.live("Dev servers always load live.");
             return build;
@@ -361,7 +363,7 @@ final class TestShell {
         if (previous != null && revision.equals(previous.revision) && localFolder(previous) != null) return previous;
         ShellBuild mirrored = build.copy();
         // A QR code contains just a URL. Confirm its advertised PR against GitHub before sharing a store.
-        if (build.pr == null && !MAIN_ADDRESS.equals(build.address) && manifest.optInt("pr") > 0) {
+        if (build.pr == null && !mainAddress.equals(build.address) && manifest.optInt("pr") > 0) {
             try {
                 ShellGitHub.Pull pull = github.pull(manifest.getInt("pr"));
                 if (revision.equals(pull.headSHA)) {

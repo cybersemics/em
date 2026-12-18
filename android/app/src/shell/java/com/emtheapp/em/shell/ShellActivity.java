@@ -52,7 +52,7 @@ public class ShellActivity extends MainActivity {
             super.onCreate(state);
             TestShell shell = TestShell.get(this);
             TestShell.ShellBuild current = shell.selected();
-            if (shell.skipUpdate || (current.pr == null && !TestShell.MAIN_ADDRESS.equals(current.address))) {
+            if (shell.skipUpdate || (current.pr == null && !shell.mainAddress.equals(current.address))) {
                 open(null);
                 return;
             }

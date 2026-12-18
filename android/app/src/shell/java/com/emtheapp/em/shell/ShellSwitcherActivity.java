@@ -107,7 +107,7 @@ public class ShellSwitcherActivity extends AppCompatActivity {
         String selected = shell.selected().address;
 
         // Main always leads; the selected build is checked wherever else it is listed.
-        TestShell.ShellBuild main = shell.builds.stream().filter(build -> build.address.equals(TestShell.MAIN_ADDRESS)).findFirst().get();
+        TestShell.ShellBuild main = shell.builds.stream().filter(build -> build.address.equals(shell.mainAddress)).findFirst().get();
         LinearLayout mainSection = ShellUI.section(this);
         ShellUI.add(mainSection, buildRow(main));
         LinearLayout.LayoutParams mainParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -138,7 +138,7 @@ public class ShellSwitcherActivity extends AppCompatActivity {
             boolean local = TestShell.isLocal(URI.create(build.address).getHost());
             boolean nearby = discovered.containsValue(build.address);
             if (
-                !build.address.equals(TestShell.MAIN_ADDRESS) &&
+                !build.address.equals(shell.mainAddress) &&
                 (!local || (build.address.equals(selected) && !nearby)) &&
                 (build.pr == null || seen.add(build.pr))
             ) {
@@ -197,7 +197,7 @@ public class ShellSwitcherActivity extends AppCompatActivity {
     /** Describes a saved build and opens it when tapped. */
     private View buildRow(TestShell.ShellBuild build) {
         TestShell shell = TestShell.get(this);
-        boolean main = build.address.equals(TestShell.MAIN_ADDRESS);
+        boolean main = build.address.equals(shell.mainAddress);
         String host = URI.create(build.address).getHost();
         boolean local = TestShell.isLocal(host);
         boolean selected = build.address.equals(shell.selected().address);

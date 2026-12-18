@@ -2,6 +2,7 @@
 # Builds a local iOS simulator shell. No signing, upload, or deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+node_modules/.bin/cap copy ios
 configuration="${SHELL_CONFIGURATION:-Debug}-Shell"
 xcodebuild -workspace ios/App/App.xcworkspace -scheme 'Test Shell' \
   -configuration "$configuration" -sdk iphonesimulator \

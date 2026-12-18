@@ -11,6 +11,10 @@ On a fresh checkout, run `yarn install` with Node 24 or later. Run `yarn exec ca
 
 After the first launch, return to the Home Screen, touch and hold **em** and choose **Change Build**. Switching between web builds needs no native rebuild. Only local development needs a running dev server.
 
+## Main server
+
+`CAPACITOR_MAIN_URL` in the root `.env` sets the published main server for both shells. Use an HTTPS origin such as `https://main.example.org`. Override it in `.env.development.local` or set it in the environment when running `yarn exec cap copy ios` or `yarn exec cap copy android`. Explicit environment values take precedence. Rebuild after copying. Both build scripts run the copy step automatically. Both shells read `plugins.TestShell.mainUrl` from the generated Capacitor configuration. The development server setting `CAPACITOR_SERVER_URL` is independent.
+
 ## iOS
 
 The shared **Test Shell** scheme uses the App target with `Debug-Shell` for Run and `Release-Shell` for Archive. Both define `TEST_SHELL`, require iOS 17 and copy a [minimal connection page](../ios/App/TestShell/index.html) into the bundle's `public/` directory. Capacitor requires that page even when loading remotely. The shell chooses the server in Swift and leaves the regular app's generated web files untouched. The **App** scheme uses Debug and Release, which omit the shell code and connection page. Both schemes use the name **em** and identifier `com.thinkwithem.em`, so installing one replaces the other.
