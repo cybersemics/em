@@ -38,6 +38,10 @@ yarn test:android:local         # local Appium and a USB-connected Android devic
 > [!IMPORTANT]
 > See [WebdriverIO tests](#5-webdriverio-tests) for the full BrowserStack and local Appium prerequisites.
 
+### Local Capacitor test shell
+
+The test shell, a native app that switches between em builds for testing on devices, is documented in [Capacitor Test Shell](capacitor.md).
+
 ### Run a specific test
 
 A full unit run is 263 files and takes several minutes, so run it once to survey, fix the environment from that single output, then iterate file-scoped and save the next full run for the end.
