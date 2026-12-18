@@ -26,8 +26,7 @@ struct ShellBuild: Codable {
 @MainActor
 final class TestShell {
     static let shared = TestShell()
-    nonisolated static let mainHost = (Bundle.main.object(forInfoDictionaryKey: "EMMainHost") as! String).lowercased()
-    static let mainAddress = "https://\(mainHost)"
+    static let mainAddress = "https://main.emthought.space"
     var builds: [ShellBuild]
     var selected: ShellBuild { builds.first { $0.address == selectedAddress } ?? builds[0] }
     private var selectedAddress: String
@@ -94,8 +93,8 @@ final class TestShell {
             throw ShellError.message("Enter a root http(s) address, without credentials or query parameters.")
         }
         let preview = host.hasPrefix("em-") && host.hasSuffix("-cybersemics.vercel.app")
-        guard isLocal(host) || (scheme == "https" && (host == mainHost || preview)) else {
-            throw ShellError.message("Only \(mainHost), em previews under cybersemics.vercel.app, and local network addresses are allowed.")
+        guard isLocal(host) || (scheme == "https" && (host == "main.emthought.space" || preview)) else {
+            throw ShellError.message("Only main.emthought.space, em previews under cybersemics.vercel.app, and local network addresses are allowed.")
         }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         components.scheme = scheme

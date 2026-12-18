@@ -7,7 +7,6 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Process;
 import android.webkit.WebView;
-import com.emtheapp.em.BuildConfig;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -42,7 +41,7 @@ import org.json.JSONObject;
  */
 final class TestShell {
 
-    static final String MAIN_ADDRESS = "https://" + BuildConfig.EM_MAIN_HOST;
+    static final String MAIN_ADDRESS = "https://main.emthought.space";
     /** Network work for the switcher and the loading page, kept off the main thread. */
     static final ExecutorService background = Executors.newCachedThreadPool();
 
@@ -274,9 +273,9 @@ final class TestShell {
             throw new ShellError("Enter a root http(s) address, without credentials or query parameters.");
         }
         boolean preview = host.startsWith("em-") && host.endsWith("-cybersemics.vercel.app");
-        if (!isLocal(host) && !(scheme.equals("https") && (host.equals(BuildConfig.EM_MAIN_HOST) || preview))) {
+        if (!isLocal(host) && !(scheme.equals("https") && (host.equals("main.emthought.space") || preview))) {
             throw new ShellError(
-                "Only " + BuildConfig.EM_MAIN_HOST + ", em previews under cybersemics.vercel.app, and local network addresses are allowed."
+                "Only main.emthought.space, em previews under cybersemics.vercel.app, and local network addresses are allowed."
             );
         }
         int port = uri.getPort();
