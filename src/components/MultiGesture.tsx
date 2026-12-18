@@ -88,6 +88,12 @@ const dirToRad = {
 
 type BiasType = keyof typeof dirToRad
 
+/** The longest first stroke that can be read as a curl into the second stroke rather than as a stroke of its own (in pixels). A finger often rises or dips for 20 to 30px before it levels off into the direction it means (#6590). A stroke drawn on purpose is longer. */
+const CURL_LENGTH = 32
+
+/** Returns true if a swipe direction is on the vertical axis. */
+const isVertical = (dir: string) => dir === 'u' || dir === 'd'
+
 /** Width of the strips along the left and right edges of the screen where a touch can start Mobile Safari's swipe-back and swipe-forward gestures (in pixels). */
 const SWIPE_NAVIGATION_EDGE = 20
 
@@ -626,16 +632,29 @@ class MultiGesture extends React.Component<MultiGestureProps> {
 
     if (g) {
       this.disableScroll = true
+      const strokeStart = this.currentStart!
       this.currentStart = point
 
       if (g !== this.sequence[this.sequence.length - 1]) {
         // append the gesture to the sequence and call the onGesture handler
-        this.sequence += g
+        this.sequence = this.isCurl(g, strokeStart, point) ? g : this.sequence + g
         debugLog.log('swipe', { dir: g, sequence: this.sequence })
         this.props.onGesture?.({ gesture: g, sequence: this.sequence, clientStart: this.clientStart!, e })
         updateGesture(this.sequence)
       }
     }
+  }
+
+  /** Returns true if the first swipe of the sequence was only the finger curling into the second swipe, g, which begins at strokeStart and has reached point, rather than a stroke of its own. A curl is short, turns at a right angle into g, and leaves the path from where the finger landed still reading as g, with the bias of g's axis. A stroke drawn on purpose, such as the ↑ of Generate Emoji (↑→↓), is longer, or rises too steeply for the path to read as g. */
+  isCurl(g: Direction, strokeStart: Point, point: Point): boolean {
+    if (this.sequence.length !== 1 || !this.clientStart) return false
+    if (isVertical(g) === isVertical(this.sequence)) return false
+    const curlLengthSquared =
+      Math.pow(strokeStart.x - this.clientStart.x, 2) + Math.pow(strokeStart.y - this.clientStart.y, 2)
+    return (
+      curlLengthSquared < CURL_LENGTH * CURL_LENGTH &&
+      gesture(this.clientStart, point, 0, isVertical(g) ? 'VerticalBias' : 'HorizontalBias') === g
+    )
   }
 
   /** Ends the gesture, executing it unless it was abandoned. */
