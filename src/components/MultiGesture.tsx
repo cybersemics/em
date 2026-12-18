@@ -91,6 +91,17 @@ type BiasType = keyof typeof dirToRad
 /** The longest first stroke that can be read as a curl into the second stroke rather than as a stroke of its own (in pixels). A finger often rises or dips for 20 to 30px before it levels off into the direction it means (#6590). A stroke drawn on purpose is longer. */
 const CURL_LENGTH = 32
 
+/** The least a curl leans toward the swipe it curls into, measured from its own axis (in degrees). A curl is the finger already turning, so it drifts toward where it is going, by 23° to 42° in the traces of #6590. A stroke drawn on purpose, such as the 12px ← at the start of a quick Archive (←↓←), runs along its axis. */
+const CURL_LEAN = 15
+
+/** Unit vectors of the swipe directions, in viewport coordinates. */
+const dirVector: Record<Direction, Point> = {
+  u: { x: 0, y: -1 },
+  d: { x: 0, y: 1 },
+  l: { x: -1, y: 0 },
+  r: { x: 1, y: 0 },
+}
+
 /** Returns true if a swipe direction is on the vertical axis. */
 const isVertical = (dir: string) => dir === 'u' || dir === 'd'
 
@@ -645,14 +656,18 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     }
   }
 
-  /** Returns true if the first swipe of the sequence was only the finger curling into the second swipe, g, which begins at strokeStart and has reached point, rather than a stroke of its own. A curl is short, turns at a right angle into g, and leaves the path from where the finger landed still reading as g, with the bias of g's axis. A stroke drawn on purpose, such as the ↑ of Generate Emoji (↑→↓), is longer, or rises too steeply for the path to read as g. */
+  /** Returns true if the first swipe of the sequence was only the finger curling into the second swipe, g, which begins at strokeStart and has reached point, rather than a stroke of its own. A curl is short, leans toward g, turns at a right angle into g, and leaves the path from where the finger landed still reading as g, with the bias of g's axis. A stroke drawn on purpose, such as the ↑ of Generate Emoji (↑→↓), is longer, runs along its own axis, or rises too steeply for the path to read as g. */
   isCurl(g: Direction, strokeStart: Point, point: Point): boolean {
     if (this.sequence.length !== 1 || !this.clientStart) return false
     if (isVertical(g) === isVertical(this.sequence)) return false
-    const curlLengthSquared =
-      Math.pow(strokeStart.x - this.clientStart.x, 2) + Math.pow(strokeStart.y - this.clientStart.y, 2)
+    const dx = strokeStart.x - this.clientStart.x
+    const dy = strokeStart.y - this.clientStart.y
+    const curlLength = Math.sqrt(dx * dx + dy * dy)
+    // how far the first swipe moved in the direction of g
+    const lean = dx * dirVector[g].x + dy * dirVector[g].y
     return (
-      curlLengthSquared < CURL_LENGTH * CURL_LENGTH &&
+      curlLength < CURL_LENGTH &&
+      lean >= curlLength * Math.sin((CURL_LEAN * Math.PI) / 180) &&
       gesture(this.clientStart, point, 0, isVertical(g) ? 'VerticalBias' : 'HorizontalBias') === g
     )
   }

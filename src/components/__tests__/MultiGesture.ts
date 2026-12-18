@@ -107,6 +107,17 @@ describe('MultiGesture', () => {
       ).toBe('urd')
     })
 
+    it('reads an Archive with a short first ← as ←↓←', () => {
+      // A first swipe of 12px, just over the 10px a swipe needs, is short enough to be a curl, but runs straight along
+      // its axis instead of leaning toward the ↓, so it is a stroke of its own.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:300,400 0:294,400 0:288,400 0:288,410 0:288,420 0:288,430 0:288,440 0:278,440 0:268,440 0:258,440',
+        ),
+      ).toBe('ldl')
+    })
+
     it('reads an Archive whose ↓ stroke drifts sideways as ←↓←', () => {
       // The ↓ stroke drifts 40° to the right of vertical. A zigzag already favoured the stroke in progress, and this keeps a
       // change to the bias from splitting the drift into an extra →.
