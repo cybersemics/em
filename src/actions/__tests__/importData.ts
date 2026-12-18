@@ -1426,6 +1426,33 @@ it('import a dropped markdown file', async () => {
 `)
 })
 
+// https://github.com/cybersemics/em/issues/6576
+it('import each paragraph of an imported RTF file that starts with formatting as a thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  const rtf = '{\\rtf1\\ansi \\b bold\\b0  plain\\par next line}'
+
+  store.dispatch([
+    importText({ text: '- a' }),
+    (dispatch, getState) =>
+      dispatch(
+        importFiles({
+          path: contextToPath(getState(), ['a'])!,
+          files: [{ lastModified: Date.now(), name: 'notes.rtf', size: rtf.length, text: async () => rtf }],
+        }),
+      ),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['a']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['<b>bold</b> plain', 'next line'])
+})
+
 // https://github.com/cybersemics/em/issues/5172
 // Pasted markdown is imported with importText and a dropped markdown file is imported with importFiles. Both must give
 // the same outline, so the same markdown is imported into two identical destinations, once through each.
@@ -1929,6 +1956,105 @@ it('strip <style type="text/css">...</style>', async () => {
   expect(actual).toBe(`
 - test
 `)
+})
+
+// https://github.com/cybersemics/em/issues/6571
+it('keep the asterisks in the text of pasted HTML as text', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], { html: '<ul><li>**a**</li><li>b</li></ul>', text: '**a**\nb' }),
+  ])
+  for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['**a**', 'b'])
+})
+
+// https://github.com/cybersemics/em/issues/6571
+it('keep a minus sign that starts a line of the source of pasted HTML', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    importText({ text: '- x' }),
+    importDataAtFirstMatch(['x'], {
+      html: '<ul><li>Temperature:\n-5 degrees</li><li>b</li></ul>',
+      text: 'Temperature: -5 degrees\nb',
+    }),
+  ])
+  for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+  const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+  cleanup()
+
+  expect(values).toEqual(['Temperature: -5 degrees', 'b'])
+})
+
+// https://github.com/cybersemics/em/issues/6572
+describe('Markdown emphasis in pasted plain text', () => {
+  it('keep asterisks with a space on both sides as text', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: '2 * 3 * 4\nb' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['2 * 3 * 4', 'b'])
+  })
+
+  it('convert underscores around a word to italics', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: '_a_\nb' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['<i>a</i>', 'b'])
+  })
+
+  it('keep escaped asterisks as asterisks', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: 'a \\*b\\*\nc' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['a *b*', 'c'])
+  })
+
+  // A Markdown document is converted once, by markdownToText, rather than again as plain text afterwards.
+  it('keep asterisks with a space on both sides in a Markdown document as text', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch([importText({ text: '- x' }), importDataAtFirstMatch(['x'], { text: '# Heading\n\n- 2 * 3 * 4' })])
+    for (let i = 0; i < 20; i++) await vi.runOnlyPendingTimersAsync()
+
+    const values = getChildrenRankedByContext(store.getState(), ['x', 'Heading']).map(child => child.value)
+
+    cleanup()
+
+    expect(values).toEqual(['2 * 3 * 4'])
+  })
 })
 
 it('empty parent', async () => {

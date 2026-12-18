@@ -102,7 +102,9 @@ const textContent = (node: HimalayaNode): string =>
  * Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a line break
  * becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content.
  * Whitespace-only text is collapsed to one space as the browser displays it, or removed where the text before it is
- * empty or already ends in whitespace. Other whitespace inside inline content is kept as it is.
+ * empty or already ends in whitespace. A line break in text, with the whitespace around it, is also collapsed to one
+ * space, since a thought is a single line. Other whitespace inside inline content, such as the spaces typed in a
+ * thought that em copies, is kept.
  *
  * @param textBefore The text that comes before the nodes in the same run, when they are the children of an element.
  */
@@ -117,7 +119,8 @@ const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
         return /(^|\s)$/.test(before) ? accum : [...accum, { type: 'text', content: ' ' } as Text]
       }
 
-      if (node.type !== 'element') return node.type === 'text' ? [...accum, node] : accum
+      if (node.type === 'text') return [...accum, { ...node, content: node.content.replace(/\s*\n\s*/g, ' ') }]
+      if (node.type !== 'element') return accum
 
       const children = cleanInline(node.children, before)
       return !isFormatting(node)
