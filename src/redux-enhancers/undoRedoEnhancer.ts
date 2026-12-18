@@ -15,6 +15,7 @@ import editableRender from '../actions/editableRender'
 import updateThoughts from '../actions/updateThoughts'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
+import noteValue from '../selectors/noteValue'
 import { isNavigation, isUndoable } from '../util/actionMetadata.registry'
 import debugLog from '../util/debugLog'
 import equalArrays from '../util/equalArrays'
@@ -323,6 +324,14 @@ const cursorOffsetAtEnd = (state: State): State => ({
   cursorOffset: state.cursor ? stripTags(headValue(state, state.cursor) ?? '').length : null,
 })
 
+/** Returns a reducer that places the caret at the end of the note when undo/redo moves the caret into a note without restoring its offset. A patch can restore noteFocus without noteOffset, because the Note clears its one-shot noteOffset as soon as it has placed the caret, and that clear is not recorded. Undoing the removal of a note, or redoing Add Note, would then turn note focus on with no caret in the note (#6574). */
+const restoreNoteCaret =
+  (prevState: State) =>
+  (state: State): State =>
+    state.noteFocus && !prevState.noteFocus && state.noteOffset === null && state.cursor
+      ? { ...state, noteOffset: stripTags(noteValue(state, state.cursor) ?? '').length }
+      : state
+
 /**
  * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows a newThought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
  */
@@ -373,6 +382,7 @@ const undoReducer = (
       ),
     undoCount === 1 && lastPatchIsFormatting ? (s: State) => ({ ...s, cursorOffset: priorCursorOffset }) : null,
     cursorAtEnd ? cursorOffsetAtEnd : null,
+    restoreNoteCaret(state),
     editableRender,
   ])(state)
 }
@@ -401,6 +411,7 @@ const redoReducer = (
         poppedRedoPatches.flatMap(patch => patch.ops),
       ),
     cursorAtEnd ? cursorOffsetAtEnd : null,
+    restoreNoteCaret(state),
     editableRender,
   ])(state)
 }

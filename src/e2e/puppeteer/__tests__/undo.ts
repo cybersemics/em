@@ -186,7 +186,7 @@ it('redoes a note edit that was undone after the cursor left the note', async ()
 })
 
 // https://github.com/cybersemics/em/issues/6574
-it.skip('returns the caret to the note when Add Note is redone', async () => {
+it('returns the caret to the note when Add Note is redone', async () => {
   await paste(`- a`)
   await clickThought('a')
   await press('n', { meta: true, alt: true })
@@ -207,7 +207,7 @@ it.skip('returns the caret to the note when Add Note is redone', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6574
-it.skip('puts the caret in the note when Add Note is repeated after it was undone', async () => {
+it('puts the caret in the note when Add Note is repeated after it was undone', async () => {
   await paste(`- a`)
   await clickThought('a')
   await press('n', { meta: true, alt: true })
