@@ -11,13 +11,17 @@ On a fresh checkout, run `yarn install` with Node 24 or later. Run `yarn exec ca
 
 After the first launch, return to the Home Screen, touch and hold **em** and choose **Change Build**. Switching between web builds needs no native rebuild. Only local development needs a running dev server.
 
+## Main server
+
+Both shells default to `https://main.emthought.space`. To change the main server and its allowed host, set `EM_MAIN_HOST` to a hostname without a scheme, port, or path. The shell uses HTTPS. For example, prefix either build script with `EM_MAIN_HOST=main.example.org`. For IDE builds, set the Xcode user-defined build setting or the Gradle property of the same name. Rebuild the shell after changing it.
+
 ## iOS
 
 The shared **Test Shell** scheme uses the App target with `Debug-Shell` for Run and `Release-Shell` for Archive. Both define `TEST_SHELL`, require iOS 17 and copy a [minimal connection page](../ios/App/TestShell/index.html) into the bundle's `public/` directory. Capacitor requires that page even when loading remotely. The shell chooses the server in Swift and leaves the regular app's generated web files untouched. The **App** scheme uses Debug and Release, which omit the shell code and connection page. Both schemes use the name **em** and identifier `com.thinkwithem.em`, so installing one replaces the other.
 
 [`scripts/build-test-shell.sh`](../scripts/build-test-shell.sh) builds the same scheme for the arm64 iOS Simulator without signing, uploading or deploying. The output is `.local/test-shell/DerivedData/Build/Products/Debug-Shell-iphonesimulator/App.app`. Set `SHELL_CONFIGURATION=Release` to build into `Release-Shell-iphonesimulator` instead.
 
-The shell initially loads published main at `https://main.emthought.space`. The app shows no build controls of its own: touching and holding its home-screen icon offers a **Change Build** quick action, which opens a native switcher independently of the web content and closes the keyboard if a thought was being edited. The switcher always lists main first, then nearby dev servers when any are found, recently opened builds, and the open pull requests GitHub most recently updated. The current build is checked wherever it appears. **Scan QR**, **Enter PR**, and **Enter URL** open any other build. There are no bundled em builds, sandbox choices, or user-supplied storage keys.
+The shell initially loads published main. The app shows no build controls of its own: touching and holding its home-screen icon offers a **Change Build** quick action, which opens a native switcher independently of the web content and closes the keyboard if a thought was being edited. The switcher always lists main first, then nearby dev servers when any are found, recently opened builds, and the open pull requests GitHub most recently updated. The current build is checked wherever it appears. **Scan QR**, **Enter PR**, and **Enter URL** open any other build. There are no bundled em builds, sandbox choices, or user-supplied storage keys.
 
 Choosing a build opens a loading page in the switcher that lists each step — finding a pull request's preview or checking the address, reading the build manifest, downloading and verifying files, and opening the build — with a progress bar and each verified file as it arrives. A failed step shows its error, with **Try Again**.
 

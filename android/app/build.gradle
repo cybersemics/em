@@ -26,6 +26,10 @@ android {
         // Only this build type compiles src/shell. See docs/capacitor.md.
         shell {
             initWith debug
+            def mainHost = providers.gradleProperty('EM_MAIN_HOST')
+                .orElse(providers.environmentVariable('EM_MAIN_HOST'))
+                .getOrElse('main.emthought.space')
+            buildConfigField 'String', 'EM_MAIN_HOST', groovy.json.JsonOutput.toJson(mainHost.toLowerCase(Locale.ROOT))
             matchingFallbacks = ['debug']
         }
     }
