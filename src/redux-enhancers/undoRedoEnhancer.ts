@@ -273,6 +273,34 @@ const multicursorActionTypes: Set<ActionType> = new Set(['addMulticursor', 'clea
 const nthLast = <T>(arr: T[], n: number) => arr[arr.length - n]
 
 /**
+ * Returns the redo history that is kept when an action is recorded in the undo history. An action that changes thoughts discards it, as in any editor. A navigation action keeps it, so that moving the caret or the cursor after an undo leaves Redo available (#6575). The next patch to redo was recorded against the state before the navigation, so it is rebased onto the state after it: redoing still restores the undone state, cursor included. The patches deeper in the redo history start from that restored state, so they stay valid as they are.
+ */
+const redoPatchesAfterAction = (state: State, newState: State, actionType: ActionType): Patch[] => {
+  const { redoPatches } = state
+  if (!redoPatches.length || !isNavigation(actionType)) return []
+
+  const nextRedoPatch = nthLast(redoPatches, 1)
+  let redoneState: State
+  try {
+    redoneState = produce(state, (state: State) => applyPatch(state, nextRedoPatch.ops).newDocument)
+  } catch (e) {
+    if (!(e instanceof Error)) throw e
+    // A redo patch that no longer applies could not be redone either, so the redo history is discarded as it would be after an edit.
+    console.error(e.message, { state, nextRedoPatch })
+    debugLog.log('redoPatchError', () => ({
+      actionType,
+      message: e.message,
+      patchActionTypes: nextRedoPatch.metadata.actionTypes,
+      opPaths: nextRedoPatch.ops.map(op => `${op.op} ${op.path}`),
+    }))
+    return []
+  }
+
+  const ops = diffState(newState as Index, redoneState as Index)
+  return [...redoPatches.slice(0, -1), ...(ops.length ? [{ ...nextRedoPatch, ops }] : [])]
+}
+
+/**
  * Undoes a single action. Applies the last inverse-patch to get the next state and adds a corresponding reverse-patch for the same.
  */
 const undoOneReducer = (state: State): State => {
@@ -562,6 +590,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         return {
           ...newState,
           lastUndoableActionType: actionType,
+          redoPatches: redoPatchesAfterAction(state, newState, actionType),
           // Drop a merged patch when its actions net to no change, mirroring the non-merge branch's
           // `undoPatch.length` guard below. Patch metadata survives empty replay diffs, but a new no-op transaction
           // should not add history.
@@ -601,7 +630,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         ? {
             ...newState,
             lastUndoableActionType: actionType,
-            redoPatches: [],
+            redoPatches: redoPatchesAfterAction(state, newState, actionType),
             undoPatches: [
               ...newState.undoPatches,
               createPatch(
