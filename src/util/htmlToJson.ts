@@ -98,21 +98,38 @@ const dropExternalAttributes = (nodes: HimalayaNode[]): HimalayaNode[] =>
 const textContent = (node: HimalayaNode): string =>
   node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
 
-/** Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a <br> becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content. Whitespace-only text is collapsed to one space, and so is a line break in text with the whitespace around it, as the browser displays them, since a thought is a single line. Other whitespace inside inline content, such as the spaces typed in a thought that em copies, is kept. */
-const cleanInline = (nodes: HimalayaNode[]): HimalayaNode[] =>
-  nodes.flatMap((node): HimalayaNode[] =>
-    isIgnored(node)
-      ? []
-      : node.type === 'text'
-        ? [isEmpty(node) ? { ...node, content: ' ' } : { ...node, content: node.content.replace(/\s*\n\s*/g, ' ') }]
-        : node.type !== 'element'
-          ? []
-          : node.tagName === 'br'
-            ? [{ type: 'text', content: ' ' } as Text]
-            : isFormatting(node)
-              ? [{ ...node, children: cleanInline(node.children) }]
-              : cleanInline(node.children),
-  )
+/**
+ * Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a line break
+ * becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content.
+ * Whitespace-only text is collapsed to one space as the browser displays it, or removed where the text before it is
+ * empty or already ends in whitespace. A line break in text, with the whitespace around it, is also collapsed to one
+ * space, since a thought is a single line. Other whitespace inside inline content, such as the spaces typed in a
+ * thought that em copies, is kept.
+ *
+ * @param textBefore The text that comes before the nodes in the same run, when they are the children of an element.
+ */
+const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
+  nodes
+    .filter(node => !isIgnored(node))
+    .reduce<HimalayaNode[]>((accum, node) => {
+      const previous = _.findLast(accum, node => !!textContent(node))
+      const before = previous ? textContent(previous) : textBefore
+
+      if (node.type === 'text' ? isEmpty(node) : node.type === 'element' && node.tagName === 'br') {
+        return /(^|\s)$/.test(before) ? accum : [...accum, { type: 'text', content: ' ' } as Text]
+      }
+
+      if (node.type === 'text') return [...accum, { ...node, content: node.content.replace(/\s*\n\s*/g, ' ') }]
+      if (node.type !== 'element') return accum
+
+      const children = cleanInline(node.children, before)
+      return !isFormatting(node)
+        ? [...accum, ...children]
+        : // A formatting tag that held only redundant whitespace is removed with it.
+          node.children.length > 0 && children.length === 0
+          ? accum
+          : [...accum, { ...node, children }]
+    }, [])
 
 /** Applies a formatting tag that wraps blocks, such as the <i> that Notes puts around several paragraphs, to the text of each block inside it, so that each block keeps the formatting as a thought of its own. */
 const distributeFormatting = (formatting: Element, node: HimalayaNode): HimalayaNode =>
