@@ -94,6 +94,10 @@ describe('Copy', () => {
 
     // Each format should survive the round trip. Import normalizes a <font color> into an equivalent span,
     // so the pasted copies of Three and Four carry the style form rather than the attribute form.
+    // The colors also depend on the paste being recognized as em's own. On iOS, the Command Center copies through the
+    // async Clipboard API, where the EM_CLIPBOARD_TYPE marker reaches the paste only as a listed type, with no value.
+    // A paste that does not list it is read as HTML from outside em, which loses its colors. So if only the colors
+    // are missing here, check whether iOS still lists the marker.
     await waitForEditableCount('<u>One</u>', 2)
     await waitForEditableCount('<strike>Two</strike>', 2)
     await waitForEditableCount('<span style="color: #aa80ff;">Three</span>', 1)

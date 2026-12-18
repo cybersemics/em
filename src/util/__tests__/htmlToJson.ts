@@ -3,11 +3,11 @@ import htmlToJson from '../htmlToJson'
 import textToHtml from '../textToHtml'
 
 /** Parses HTML as every import does, and returns the scopes of the blocks as an outline. */
-const parseOutline = (html: string) => {
+const parseOutline = (html: string, { external }: { external?: boolean } = {}) => {
   /** Writes the blocks as an outline, indented by depth. */
   const outline = (blocks: Block[], depth = 0): string =>
     blocks.map(block => `${'  '.repeat(depth)}- ${block.scope}\n${outline(block.children, depth + 1)}`).join('')
-  return outline(htmlToJson(textToHtml(html)))
+  return outline(htmlToJson(textToHtml(html), { external }))
 }
 
 // https://github.com/cybersemics/em/issues/6451
@@ -100,5 +100,46 @@ describe('structure from parsed nodes', () => {
 
   it('import nothing from blank lines', () => {
     expect(parseOutline('<p><b><br></b></p><p><b><br></b></p><p><b><br></b></p>')).toBe('')
+  })
+})
+
+// https://github.com/cybersemics/em/issues/6451
+// https://github.com/cybersemics/em/issues/2467
+describe('attributes of external HTML', () => {
+  it('drop the color of a font tag', () => {
+    expect(
+      parseOutline('<ul><li><b style="color: red" class="x">a</b> <font color="blue">b</font></li></ul>', {
+        external: true,
+      }),
+    ).toBe(`- <b>a</b> b
+`)
+  })
+
+  it('keep bold set by a style, as a bold tag', () => {
+    expect(
+      parseOutline('<ul><li><span style="font-weight: 700; color: rgb(10, 20, 30)">bold</span> text</li></ul>', {
+        external: true,
+      }),
+    ).toBe(`- <b>bold</b> text
+`)
+  })
+
+  it('keep italic set by a style, without its background color', () => {
+    expect(
+      parseOutline('<ul><li><span style="font-style: italic; background-color: yellow">a</span></li></ul>', {
+        external: true,
+      }),
+    ).toBe(`- <i>a</i>
+`)
+  })
+
+  it('keep underline and strikethrough set by a style, as tags', () => {
+    expect(
+      parseOutline(
+        '<ul><li><span style="text-decoration: underline">a</span> <span style="text-decoration: line-through">b</span></li></ul>',
+        { external: true },
+      ),
+    ).toBe(`- <u>a</u> <strike>b</strike>
+`)
   })
 })
