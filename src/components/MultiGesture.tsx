@@ -88,6 +88,23 @@ const dirToRad = {
 
 type BiasType = keyof typeof dirToRad
 
+/** The longest first stroke that can be read as a curl into the second stroke rather than as a stroke of its own (in pixels). A finger often rises or dips for 20 to 30px before it levels off into the direction it means (#6590). A stroke drawn on purpose is longer. */
+const CURL_LENGTH = 32
+
+/** The least a curl leans toward the swipe it curls into, measured from its own axis (in degrees). A curl is the finger already turning, so it drifts toward where it is going, by 23° to 42° in the traces of #6590. A stroke drawn on purpose, such as the 12px ← at the start of a quick Archive (←↓←), runs along its axis. */
+const CURL_LEAN = 15
+
+/** Unit vectors of the swipe directions, in viewport coordinates. */
+const dirVector: Record<Direction, Point> = {
+  u: { x: 0, y: -1 },
+  d: { x: 0, y: 1 },
+  l: { x: -1, y: 0 },
+  r: { x: 1, y: 0 },
+}
+
+/** Returns true if a swipe direction is on the vertical axis. */
+const isVertical = (dir: string) => dir === 'u' || dir === 'd'
+
 /** Width of the strips along the left and right edges of the screen where a touch can start Mobile Safari's swipe-back and swipe-forward gestures (in pixels). */
 const SWIPE_NAVIGATION_EDGE = 20
 
@@ -161,6 +178,9 @@ class MultiGesture extends React.Component<MultiGestureProps> {
   touchMoves = 0
   // the DOM identifier of the first finger down, whose moves are buffered in pendingPoints
   firstFinger: number | null = null
+  // Whether the recognizer received a move too short to be a swipe before the first swipe was recognized, so that the
+  // first swipe's path is known rather than a single jump from where the finger landed. See isCurl.
+  firstSwipeTraced = false
   // The viewport points the first finger moved through before onPanResponderMove first ran. The responder is granted a
   // few touchmoves into the touch, and iOS can deliver the first touchmove late, so these can hold the whole first
   // swipe. They are fed to the recognizer before the move that starts it.
@@ -624,18 +644,42 @@ class MultiGesture extends React.Component<MultiGestureProps> {
         : 'NoBias',
     )
 
+    if (!g && !this.sequence) {
+      this.firstSwipeTraced = true
+    }
+
     if (g) {
       this.disableScroll = true
+      const strokeStart = this.currentStart!
       this.currentStart = point
 
       if (g !== this.sequence[this.sequence.length - 1]) {
         // append the gesture to the sequence and call the onGesture handler
-        this.sequence += g
+        this.sequence = this.isCurl(g, strokeStart, point) ? g : this.sequence + g
         debugLog.log('swipe', { dir: g, sequence: this.sequence })
         this.props.onGesture?.({ gesture: g, sequence: this.sequence, clientStart: this.clientStart!, e })
         updateGesture(this.sequence)
       }
     }
+  }
+
+  /** Returns true if the first swipe of the sequence was only the finger curling into the second swipe, g, which begins at strokeStart and has reached point, rather than a stroke of its own. A curl is short, leans toward g, turns at a right angle into g, and leaves the path from where the finger landed still reading as g, with the bias of g's axis. A stroke drawn on purpose, such as the ↑ of Generate Emoji (↑→↓), is longer, runs along its own axis, or rises too steeply for the path to read as g. */
+  isCurl(g: Direction, strokeStart: Point, point: Point): boolean {
+    // A first swipe recognized from the first move is a single jump from where the finger landed, so its path is unknown.
+    // Chrome withholds the moves within its touch slop of about 15px, so a quick 12px ← that turns ↓ reaches the
+    // recognizer as one diagonal move that leans toward the ↓ like a curl.
+    if (this.sequence.length !== 1 || !this.clientStart || !this.firstSwipeTraced) return false
+    if (isVertical(g) === isVertical(this.sequence)) return false
+    const dx = strokeStart.x - this.clientStart.x
+    const dy = strokeStart.y - this.clientStart.y
+    const curlLength = Math.sqrt(dx * dx + dy * dy)
+    // how far the first swipe moved in the direction of g
+    const lean = dx * dirVector[g].x + dy * dirVector[g].y
+    return (
+      curlLength < CURL_LENGTH &&
+      lean >= curlLength * Math.sin((CURL_LEAN * Math.PI) / 180) &&
+      gesture(this.clientStart, point, 0, isVertical(g) ? 'VerticalBias' : 'HorizontalBias') === g
+    )
   }
 
   /** Ends the gesture, executing it unless it was abandoned. */
@@ -680,6 +724,7 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     this.touchIdentifier = null
     this.firstFinger = null
     this.pendingPoints = []
+    this.firstSwipeTraced = false
     clearGesture()
   }
 
