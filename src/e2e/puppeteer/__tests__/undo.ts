@@ -185,6 +185,48 @@ it('redoes a note edit that was undone after the cursor left the note', async ()
 - Two`)
 })
 
+// https://github.com/cybersemics/em/issues/6574
+it.skip('returns the caret to the note when Add Note is redone', async () => {
+  await paste(`- a`)
+  await clickThought('a')
+  await press('n', { meta: true, alt: true })
+  await waitForNoteFocus()
+
+  await press('z', { meta: true })
+  await waitForNoteText(null)
+
+  await press('z', { meta: true, shift: true })
+  await waitForNoteText('')
+  await keyboard.type('b')
+
+  const exported = (await exportThoughts()).trimEnd()
+  expect(exported).toBe(`
+- a
+  - =note
+    - b`)
+})
+
+// https://github.com/cybersemics/em/issues/6574
+it.skip('puts the caret in the note when Add Note is repeated after it was undone', async () => {
+  await paste(`- a`)
+  await clickThought('a')
+  await press('n', { meta: true, alt: true })
+  await waitForNoteFocus()
+
+  await press('z', { meta: true })
+  await waitForNoteText(null)
+
+  await press('n', { meta: true, alt: true })
+  await waitForNoteText('')
+  await keyboard.type('b')
+
+  const exported = (await exportThoughts()).trimEnd()
+  expect(exported).toBe(`
+- a
+  - =note
+    - b`)
+})
+
 // https://github.com/cybersemics/em/pull/4524#issuecomment-4936720071
 it('keeps a double-clicked word selected within a note', async () => {
   await paste(`
