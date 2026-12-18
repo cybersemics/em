@@ -291,6 +291,24 @@ it('Native undo places the caret at the end of the restored thought', async () =
   expect(await getCaretOffset()).toBe('correct'.length)
 })
 
+/** Waits for the thought that Undo or Redo restored to have focus. */
+const waitForRestoredThoughtFocus = async () => {
+  try {
+    await page.waitForFunction(
+      () => {
+        const editable = document.querySelector('[data-editing=true] [data-editable]')
+        return !!editable && document.activeElement === editable
+      },
+      { timeout: 6000 },
+    )
+  } catch {
+    const focused = await page.evaluate(
+      () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
+    )
+    throw new Error(`Expected the restored thought to have focus, but ${focused} had it.`)
+  }
+}
+
 describe('mobile only', () => {
   deviceEmulation.useForSuite(KnownDevices['iPhone 15 Pro'])
 
@@ -352,21 +370,28 @@ describe('mobile only', () => {
     await clickToolbar('Redo')
     await waitForEditable('Test')
 
-    try {
-      await page.waitForFunction(
-        () => {
-          const editable = document.querySelector('[data-editing=true] [data-editable]')
-          return !!editable && document.activeElement === editable
-        },
-        { timeout: 6000 },
-      )
-    } catch {
-      const focused = await page.evaluate(
-        () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
-      )
-      throw new Error(`Expected the restored thought to have focus after Redo, but ${focused} had it.`)
-    }
+    await waitForRestoredThoughtFocus()
 
     expect(await getCaretOffset()).toBe('Test'.length)
+  })
+
+  // https://github.com/cybersemics/em/issues/6589
+  it('Undo of a command that deleted the only thought returns the caret to it', async () => {
+    await paste('- Test')
+    await clickThought('Test')
+    await waitForSelector('[data-editing=true] [data-editable]:focus')
+    const caretOffset = await getCaretOffset()
+
+    // Deleting the only thought closes the keyboard.
+    await command('delete')
+    await waitForSelector('[aria-label="empty-thoughtspace"]')
+    // The alert covers the toolbar.
+    await dismissAlert()
+
+    await clickToolbar('Undo')
+    await waitForEditable('Test')
+
+    await waitForRestoredThoughtFocus()
+    expect(await getCaretOffset()).toBe(caretOffset)
   })
 })

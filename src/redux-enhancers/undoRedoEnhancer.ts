@@ -88,8 +88,8 @@ function getEditThoughtDirection(action: UnknownAction): EditThoughtDirection {
  * their patch, so undoing them silently closes edit mode. That desyncs the flag from the real keyboard mid-reducer and
  * drives the dismissal machinery (clearSelection -> selection.clear -> Keyboard.hide), which then fights the next
  * thought's attempt to raise the keyboard (#4692). Undo/redo must never move the keyboard; only the blur and
- * dismissKeyboard paths may. The one exception is a redo that restores a cursor an undo took away while the keyboard
- * was open, which opens it again (see reopenKeyboardOnRedo).
+ * dismissKeyboard paths may. The one exception is an undo or redo that restores a cursor that was taken away while the
+ * keyboard was open, which opens it again (see reopenKeyboard).
  * The selectionOffsets snapshot is likewise device state: it records where the browser selection was before a UI took
  * the focus, so restoring the one that happened to be current when an action was undone would resurrect a selection
  * the user has long since moved on from. */
@@ -324,30 +324,32 @@ const cursorOffsetAtEnd = (state: State): State => ({
   cursorOffset: state.cursor ? stripTags(headValue(state, state.cursor) ?? '').length : null,
 })
 
+/** Returns true if the cursor was removed while the keyboard was open. With no cursor the editable blurs, which closes the keyboard. */
+const isCursorRemovedWhileEditing = (prevState: State, state: State): boolean =>
+  !!prevState.isKeyboardOpen && !!prevState.cursor && !state.cursor
+
 /**
- * Marks the redo patch that an undo created when the undo removed the cursor while the keyboard was open. Undo leaves isKeyboardOpen alone (see statePropertiesToOmit), but with no cursor the editable blurs and the keyboard closes. The marked patch is the one that redo restores last, which returns to the state before the undo. See reopenKeyboardOnRedo.
+ * Marks the patch that an undo or redo created for the opposite direction when it removed the cursor while the keyboard was open. Undo and redo leave isKeyboardOpen alone (see statePropertiesToOmit), but the keyboard closes with the cursor gone. The marked patch is the one that is replayed last in the opposite direction, which returns to the state before this undo or redo. See reopenKeyboard.
  */
-const markRedoReopensKeyboard = (prevState: State, state: State): State => {
-  const firstNewRedoPatch = state.redoPatches[prevState.redoPatches.length]
-  if (!prevState.isKeyboardOpen || !prevState.cursor || state.cursor || !firstNewRedoPatch) return state
-  return {
-    ...state,
-    redoPatches: state.redoPatches.map(patch =>
-      patch === firstNewRedoPatch ? { ...patch, reopensKeyboard: true } : patch,
-    ),
-  }
+const markReopensKeyboard = (prevState: State, state: State, created: 'redoPatches' | 'undoPatches'): State => {
+  const firstNewPatch = state[created][prevState[created].length]
+  return firstNewPatch && isCursorRemovedWhileEditing(prevState, state)
+    ? {
+        ...state,
+        [created]: state[created].map(patch => (patch === firstNewPatch ? { ...patch, reopensKeyboard: true } : patch)),
+      }
+    : state
 }
 
 /**
- * Opens the keyboard when a redo restores a patch marked by markRedoReopensKeyboard with a cursor, so the caret returns to the thought as it was before the undo closed the keyboard (#6589). Undo and redo otherwise never move the keyboard (#4692).
+ * Opens the keyboard when an undo or redo replays a patch marked reopensKeyboard and leaves a cursor, so the caret returns to the thought as it was before the keyboard closed (#6589). Undo and redo otherwise never move the keyboard (#4692).
  */
-const reopenKeyboardOnRedo = (prevState: State, state: State): State => {
-  const redoneCount = prevState.redoPatches.length - state.redoPatches.length
-  const redonePatches = redoneCount > 0 ? prevState.redoPatches.slice(-redoneCount) : []
-  return state.cursor && !state.isKeyboardOpen && redonePatches.some(patch => patch.reopensKeyboard)
+const reopenKeyboard = (prevState: State, state: State, replayed: 'redoPatches' | 'undoPatches'): State =>
+  state.cursor &&
+  !state.isKeyboardOpen &&
+  prevState[replayed].slice(state[replayed].length).some(patch => patch.reopensKeyboard)
     ? { ...state, isKeyboardOpen: true }
     : state
-}
 
 /**
  * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows a newThought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
@@ -495,7 +497,9 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
 
         const newState = { ...undoOrRedoState!, ...omitted }
 
-        return actionType === 'undo' ? markRedoReopensKeyboard(state, newState) : reopenKeyboardOnRedo(state, newState)
+        return actionType === 'undo'
+          ? markReopensKeyboard(state, reopenKeyboard(state, newState, 'undoPatches'), 'redoPatches')
+          : markReopensKeyboard(state, reopenKeyboard(state, newState, 'redoPatches'), 'undoPatches')
       }
 
       // otherwise run the normal reducer for the action
@@ -522,6 +526,10 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       ) {
         return newState
       }
+
+      // Undoing an action that removed the cursor while the keyboard was open, such as deleting the only thought, opens
+      // the keyboard again. Not a navigation action, such as Home, since then the user chose to leave the thought.
+      const reopensKeyboard = !isNavigation(actionType) && isCursorRemovedWhileEditing(state, newState)
 
       // Determine if an edit is an addition or a deletion.
       // Formatting edits (bold, italic, color) and case changes preserve text length and return None, so they never merge with content edits.
@@ -609,6 +617,10 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
                         ? lastUndoPatch.metadata.isNavigation && isNavigation(actionType)
                         : isNavigation(actionType),
                     },
+                    // Keep the mark of the patch being extended, unless this action gave the step a cursor to end on.
+                    ...(reopensKeyboard || (lastUndoPatch?.reopensKeyboard && !newState.cursor)
+                      ? { reopensKeyboard: true }
+                      : null),
                   },
                 ]
               : []),
@@ -632,11 +644,14 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
             redoPatches: [],
             undoPatches: [
               ...newState.undoPatches,
-              createPatch(
-                undoPatch,
-                { ...(commandMetadata ?? { source: 'action' as const }), ...actionLabel },
-                actionType,
-              ),
+              {
+                ...createPatch(
+                  undoPatch,
+                  { ...(commandMetadata ?? { source: 'action' as const }), ...actionLabel },
+                  actionType,
+                ),
+                ...(reopensKeyboard ? { reopensKeyboard } : null),
+              },
             ],
           }
         : newState
