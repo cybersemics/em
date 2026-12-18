@@ -1122,7 +1122,7 @@ describe('grouping', () => {
 
     store.dispatch(undo())
     expect(store.getState().cursor).toBe(null)
-    // Undoing the only thought removes the cursor, which blurs the editable and closes the keyboard.
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
     store.dispatch(keyboardOpen({ value: false }))
     store.dispatch(redo())
 
@@ -1135,11 +1135,12 @@ describe('grouping', () => {
     store.dispatch([importText({ text: '- a' }), setCursor(['a']), keyboardOpen({ value: true })])
 
     executeCommandWithMulticursor(deleteCommand, { store })
-    // Deleting the only thought removes the cursor, which blurs the editable and closes the keyboard.
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
     store.dispatch(keyboardOpen({ value: false }))
 
     store.dispatch([undo(), redo()])
     expect(store.getState().cursor).toBe(null)
+    // Redo deletes the thought again, so close the keyboard as above.
     store.dispatch(keyboardOpen({ value: false }))
     store.dispatch(undo())
 
@@ -1162,6 +1163,7 @@ describe('grouping', () => {
       { store },
     )
     expect(store.getState().cursor).toBe(null)
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
     store.dispatch(keyboardOpen({ value: false }))
     store.dispatch(undo())
 
@@ -1188,7 +1190,7 @@ describe('grouping', () => {
     store.dispatch(editThought(['a'], 'ab'))
 
     executeCommandWithMulticursor(homeCommand, { store })
-    // Going home removes the cursor, which blurs the editable and closes the keyboard.
+    // In the app, the editable blurs and closes the keyboard. Nothing is rendered in a store test, so close it directly.
     store.dispatch(keyboardOpen({ value: false }))
     expect(store.getState().cursor).toBe(null)
 
