@@ -5,6 +5,7 @@
 import gestures from '../../../test-helpers/gestures'
 import clickThought from '../helpers/clickThought'
 import disableTransitions from '../helpers/disableTransitions'
+import dismissAlert from '../helpers/dismissAlert'
 import editThought from '../helpers/editThought'
 import gesture from '../helpers/gesture'
 import getEditable from '../helpers/getEditable'
@@ -515,6 +516,8 @@ describe('Caret', () => {
           - Arkady Martíne (2019)
         - C`
     await newThought()
+    // The alert can cover the thoughts at the top of the screen, and would take the tap.
+    await dismissAlert()
     await paste([''], importText)
     await clickThought('A')
 
