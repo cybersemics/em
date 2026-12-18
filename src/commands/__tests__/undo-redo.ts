@@ -1251,7 +1251,7 @@ describe('grouping', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6574
-  it.skip('redoing Add Note after the caret left the note returns the caret to the note', () => {
+  it('redoing Add Note after the caret left the note returns the caret to the note', () => {
     store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
 
     store.dispatch(toggleNote())

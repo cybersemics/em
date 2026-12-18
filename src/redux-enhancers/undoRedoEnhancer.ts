@@ -528,11 +528,15 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         commandMetadata &&
         lastUndoPatch?.metadata.source === 'command' &&
         lastUndoPatch.metadata.invocationId === commandMetadata.invocationId
+      // Consecutive navigation actions share a patch only while it is a navigation patch. A navigation action that
+      // ends an undoable step, such as the setNoteFocus that focuses a note that Add Note created, is part of that
+      // step, so the navigation that follows it starts a new patch. Merging it would fold a later caret move into the
+      // step and cancel out the step's own navigation, so redo would no longer restore it (#6574).
+      const continuesNavigation =
+        isNavigation(actionType) && isNavigation(lastAction?.type) && !!lastUndoPatch?.metadata.isNavigation
       const shouldMerge = commandMetadata
-        ? continuesCommand ||
-          state.isMulticursorExecuting ||
-          (isNavigation(actionType) && isNavigation(lastAction?.type))
-        : (isNavigation(actionType) && isNavigation(lastAction?.type)) ||
+        ? continuesCommand || state.isMulticursorExecuting || continuesNavigation
+        : continuesNavigation ||
           shouldMergeWithLastEditThought ||
           actionType === 'closeAlert' ||
           state.isMulticursorExecuting ||

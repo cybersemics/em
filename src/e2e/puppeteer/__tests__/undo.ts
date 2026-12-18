@@ -207,7 +207,7 @@ it('returns the caret to the note when Add Note is redone', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6574
-it.skip('returns the caret to the note when Add Note is redone after the caret moved to the thought', async () => {
+it('returns the caret to the note when Add Note is redone after the caret moved to the thought', async () => {
   await paste(`- a`)
   await clickThought('a')
   await press('n', { meta: true, alt: true })
