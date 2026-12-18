@@ -2,11 +2,16 @@
  * IOS Safari undo tests.
  * Uses WDIO test runner with Mocha framework.
  */
+import dismissAlert from '../helpers/dismissAlert'
+import isKeyboardShown from '../helpers/isKeyboardShown'
+import keyboard from '../helpers/keyboard'
 import nativeUndo from '../helpers/nativeUndo'
 import newThought from '../helpers/newThought'
 import setSelection from '../helpers/setSelection'
+import tapToolbar from '../helpers/tapToolbar'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForElement from '../helpers/waitForElement'
+import waitUntil from '../helpers/waitUntil'
 
 describe('Undo', () => {
   // https://github.com/cybersemics/em/issues/4984
@@ -76,5 +81,29 @@ describe('Undo', () => {
         `The third native undo of the second pass did not delete the thought. Thoughts: ${JSON.stringify(values)}`,
       )
     }
+  })
+
+  // https://github.com/cybersemics/em/issues/6589
+  it('Redo of a thought that Undo removed opens the keyboard on it', async () => {
+    await newThought('Test')
+    await waitUntil(isKeyboardShown)
+    // The alert covers the toolbar.
+    await dismissAlert()
+
+    // Undo removes the only thought, which closes the keyboard.
+    await tapToolbar('Undo')
+    await waitForElement('[aria-label="empty-thoughtspace"]')
+    await waitUntil(async () => !(await isKeyboardShown()))
+    await dismissAlert()
+
+    await tapToolbar('Redo')
+    await waitForEditable('Test')
+    await browser.waitUntil(isKeyboardShown, {
+      timeoutMsg: 'The keyboard did not open after Redo restored the thought.',
+    })
+
+    // The keyboard types into the restored thought, at the end where the caret was.
+    await keyboard.type('1')
+    await waitForEditable('Test1')
   })
 })
