@@ -44,12 +44,11 @@ export const toggleNoteActionCreator = (): Thunk => (dispatch, getState) => {
           // The new note is focused with setNoteFocus rather than toggleNote. toggleNote is not undoable, so that moving
           // the caret in and out of a note does not split contiguous note edits into separate undo steps. But the focus
           // that comes with a new note belongs to the Add Note step: otherwise undo removes the note and leaves
-          // noteFocus on, and redo restores the note without a caret in it (#6574). mergeNext folds the focus into the
-          // Add Note step when no command invocation groups them.
+          // noteFocus on, and redo restores the note without a caret in it (#6574). The Note command groups the two
+          // into one step, as it does all of its actions.
           setDescendant({
             ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
             undoLabel: 'Add Note',
-            mergeNext: true,
           }),
           { type: 'setNoteFocus', value: true, offset: 0 },
         ]
