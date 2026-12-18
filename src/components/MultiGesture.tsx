@@ -178,6 +178,9 @@ class MultiGesture extends React.Component<MultiGestureProps> {
   touchMoves = 0
   // the DOM identifier of the first finger down, whose moves are buffered in pendingPoints
   firstFinger: number | null = null
+  // Whether the recognizer received a move too short to be a swipe before the first swipe was recognized, so that the
+  // first swipe's path is known rather than a single jump from where the finger landed. See isCurl.
+  firstSwipeTraced = false
   // The viewport points the first finger moved through before onPanResponderMove first ran. The responder is granted a
   // few touchmoves into the touch, and iOS can deliver the first touchmove late, so these can hold the whole first
   // swipe. They are fed to the recognizer before the move that starts it.
@@ -641,6 +644,10 @@ class MultiGesture extends React.Component<MultiGestureProps> {
         : 'NoBias',
     )
 
+    if (!g && !this.sequence) {
+      this.firstSwipeTraced = true
+    }
+
     if (g) {
       this.disableScroll = true
       const strokeStart = this.currentStart!
@@ -658,7 +665,10 @@ class MultiGesture extends React.Component<MultiGestureProps> {
 
   /** Returns true if the first swipe of the sequence was only the finger curling into the second swipe, g, which begins at strokeStart and has reached point, rather than a stroke of its own. A curl is short, leans toward g, turns at a right angle into g, and leaves the path from where the finger landed still reading as g, with the bias of g's axis. A stroke drawn on purpose, such as the ↑ of Generate Emoji (↑→↓), is longer, runs along its own axis, or rises too steeply for the path to read as g. */
   isCurl(g: Direction, strokeStart: Point, point: Point): boolean {
-    if (this.sequence.length !== 1 || !this.clientStart) return false
+    // A first swipe recognized from the first move is a single jump from where the finger landed, so its path is unknown.
+    // Chrome withholds the moves within its touch slop of about 15px, so a quick 12px ← that turns ↓ reaches the
+    // recognizer as one diagonal move that leans toward the ↓ like a curl.
+    if (this.sequence.length !== 1 || !this.clientStart || !this.firstSwipeTraced) return false
     if (isVertical(g) === isVertical(this.sequence)) return false
     const dx = strokeStart.x - this.clientStart.x
     const dy = strokeStart.y - this.clientStart.y
@@ -714,6 +724,7 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     this.touchIdentifier = null
     this.firstFinger = null
     this.pendingPoints = []
+    this.firstSwipeTraced = false
     clearGesture()
   }
 

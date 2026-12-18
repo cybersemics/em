@@ -118,6 +118,17 @@ describe('MultiGesture', () => {
       ).toBe('ldl')
     })
 
+    it('reads an Archive whose short first ← reaches the recognizer as one diagonal move as ←↓←', () => {
+      // Chrome withholds the moves within its touch slop, so a 12px ← that turns ↓ arrives as a single move that leans
+      // toward the ↓, as a curl does.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:150,350 0:138,360 0:138,370 0:138,380 0:138,390 0:138,400 0:128,400 0:118,400 0:108,400 0:98,400',
+        ),
+      ).toBe('ldl')
+    })
+
     it('reads an Archive whose ↓ stroke drifts sideways as ←↓←', () => {
       // The ↓ stroke drifts 40° to the right of vertical. A zigzag already favoured the stroke in progress, and this keeps a
       // change to the bias from splitting the drift into an extra →.
