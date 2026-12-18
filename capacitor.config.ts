@@ -4,7 +4,6 @@ import * as path from 'path'
 
 const nodeEnv = process.env.NODE_ENV || 'development'
 const buildMode = process.env.BUILD_MODE || 'server'
-const testShell = process.env.CAPACITOR_TEST_SHELL === '1'
 console.info(`Configuring ${nodeEnv} build in ${buildMode} mode`)
 
 // A CAPACITOR_SERVER_URL passed in the environment (e.g. scripts/build-em-browserstack-ipa.sh
@@ -16,9 +15,8 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') })
 dotenv.config({ path: path.resolve(process.cwd(), `.env.${nodeEnv}`), override: true })
 dotenv.config({ path: path.resolve(process.cwd(), `.env.${nodeEnv}.local`), override: true })
 
-const serverConfig = testShell
-  ? { webDir: '.local/test-shell/web', server: { url: 'https://main.emthought.space' } }
-  : nodeEnv === 'development' && buildMode === 'server'
+const serverConfig =
+  nodeEnv === 'development' && buildMode === 'server'
     ? {
         server: {
           url: serverUrlFromEnv ?? process.env.CAPACITOR_SERVER_URL,

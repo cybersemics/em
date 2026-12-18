@@ -2,18 +2,10 @@
 # Builds a local iOS simulator shell. No signing, upload, or deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Capacitor requires an index.html to create its bridge, even when loading a remote server.
-# Package only a connection screen; em itself always comes from the selected server.
-mkdir -p .local/test-shell/web
-cat > .local/test-shell/web/index.html <<'HTML'
-<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="background:#000;color:#fff;font-family:system-ui;padding:2rem">Choose a server with Change Build.</body></html>
-HTML
-CAPACITOR_TEST_SHELL=1 NODE_ENV=production yarn exec cap copy ios
-xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
-  -configuration "${SHELL_CONFIGURATION:-Debug}" -sdk iphonesimulator \
+configuration="${SHELL_CONFIGURATION:-Debug}-Shell"
+xcodebuild -workspace ios/App/App.xcworkspace -scheme 'Test Shell' \
+  -configuration "$configuration" -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$PWD/.local/test-shell/DerivedData" \
-  CODE_SIGNING_ALLOWED=NO ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=17.0 \
-  SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) TEST_SHELL' build
-printf '\nLocal app: %s\n' "$PWD/.local/test-shell/DerivedData/Build/Products/${SHELL_CONFIGURATION:-Debug}-iphonesimulator/App.app"
+  CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+printf '\nLocal app: %s\n' "$PWD/.local/test-shell/DerivedData/Build/Products/$configuration-iphonesimulator/App.app"
