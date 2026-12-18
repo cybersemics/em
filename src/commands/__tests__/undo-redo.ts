@@ -1258,9 +1258,11 @@ describe('grouping', () => {
     // the keyboard is closed, which blurs the note
     store.dispatch(setNoteFocus({ value: false }))
     store.dispatch(undo())
+    const undone = store.getState().noteFocus
     store.dispatch(redo())
+    const redone = store.getState().noteFocus
 
-    expect(store.getState().noteFocus).toBe(true)
+    expect({ undone, redone }).toEqual({ undone: false, redone: true })
   })
 
   it('deleting an empty note should undo without reverting the previous edit', () => {
