@@ -207,6 +207,30 @@ it('returns the caret to the note when Add Note is redone', async () => {
 })
 
 // https://github.com/cybersemics/em/issues/6574
+it.skip('returns the caret to the note when Add Note is redone after the caret moved to the thought', async () => {
+  await paste(`- a`)
+  await clickThought('a')
+  await press('n', { meta: true, alt: true })
+  await waitForNoteFocus()
+
+  await clickThought('a')
+  await waitForCursor('a')
+
+  await press('z', { meta: true })
+  await waitForNoteText(null)
+
+  await press('z', { meta: true, shift: true })
+  await waitForNoteText('')
+  await keyboard.type('b')
+
+  const exported = (await exportThoughts()).trimEnd()
+  expect(exported).toBe(`
+- a
+  - =note
+    - b`)
+})
+
+// https://github.com/cybersemics/em/issues/6574
 it('puts the caret in the note when Add Note is repeated after it was undone', async () => {
   await paste(`- a`)
   await clickThought('a')

@@ -1250,6 +1250,19 @@ describe('grouping', () => {
   - One`)
   })
 
+  // https://github.com/cybersemics/em/issues/6574
+  it.skip('redoing Add Note after the caret left the note returns the caret to the note', () => {
+    store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
+
+    store.dispatch(toggleNote())
+    // the keyboard is closed, which blurs the note
+    store.dispatch(setNoteFocus({ value: false }))
+    store.dispatch(undo())
+    store.dispatch(redo())
+
+    expect(store.getState().noteFocus).toBe(true)
+  })
+
   it('deleting an empty note should undo without reverting the previous edit', () => {
     store.dispatch([
       importText({
