@@ -40,6 +40,8 @@ export type PatchMetadata = PatchMetadataInput & {
 interface Patch {
   ops: Operation[]
   metadata: PatchMetadata
+  /** Set on a redo patch when the undo that created it removed the cursor while the keyboard was open, which closes the keyboard. Redoing the patch opens the keyboard on the restored cursor again (#6589). */
+  reopensKeyboard?: boolean
 }
 
 export default Patch

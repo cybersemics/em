@@ -1,8 +1,10 @@
 import { KnownDevices } from 'puppeteer'
 import newThoughtCommand from '../../../commands/newThought'
 import clickThought from '../helpers/clickThought'
+import clickToolbar from '../helpers/clickToolbar'
 import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
+import dismissAlert from '../helpers/dismissAlert'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
 import getCaretOffset from '../helpers/getCaretOffset'
@@ -13,6 +15,7 @@ import paste from '../helpers/paste'
 import press from '../helpers/press'
 import setSelection from '../helpers/setSelection'
 import waitForCursor from '../helpers/waitForCursor'
+import waitForEditable from '../helpers/waitForEditable'
 import waitForNoteFocus from '../helpers/waitForNoteFocus'
 import waitForSelector from '../helpers/waitForSelector'
 import { page } from '../session'
@@ -332,5 +335,38 @@ describe('mobile only', () => {
     const highlightedCount = await page.evaluate(() => document.querySelectorAll('[data-highlighted=true]').length)
 
     expect(highlightedCount).toBe(0)
+  })
+
+  it('Redo of a thought that Undo removed returns the caret to it', async () => {
+    await gesture(newThoughtCommand)
+    await keyboard.type('Test')
+    await waitForEditable('Test')
+    // The New Thought alert covers the toolbar.
+    await dismissAlert()
+
+    // Undo removes the only thought, which closes the keyboard.
+    await clickToolbar('Undo')
+    await waitForSelector('[aria-label="empty-thoughtspace"]')
+    await dismissAlert()
+
+    await clickToolbar('Redo')
+    await waitForEditable('Test')
+
+    try {
+      await page.waitForFunction(
+        () => {
+          const editable = document.querySelector('[data-editing=true] [data-editable]')
+          return !!editable && document.activeElement === editable
+        },
+        { timeout: 6000 },
+      )
+    } catch {
+      const focused = await page.evaluate(
+        () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
+      )
+      throw new Error(`Expected the restored thought to have focus after Redo, but ${focused} had it.`)
+    }
+
+    expect(await getCaretOffset()).toBe('Test'.length)
   })
 })
