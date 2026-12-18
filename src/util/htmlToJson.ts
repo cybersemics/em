@@ -29,19 +29,36 @@ const isInline = (node: HimalayaNode): boolean => node.type === 'text' || isForm
 const textContent = (node: HimalayaNode): string =>
   node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
 
-/** Removes comments and ignored tags from inline content, and collapses whitespace-only text to one space as the browser displays it. Whitespace inside inline content separates words, so none of it is removed. */
-const cleanInline = (nodes: HimalayaNode[]): HimalayaNode[] =>
+/**
+ * Removes comments and ignored tags from inline content, and joins the text nodes that they separated. Whitespace-only
+ * text is collapsed to one space as the browser displays it, or removed where the text before it is empty or already
+ * ends in whitespace. Other whitespace inside inline content is kept as it is.
+ *
+ * @param textBefore The text that comes before the nodes in the same run, when they are the children of a formatting tag.
+ */
+const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
   nodes
     .filter(node => !isIgnored(node))
-    .map(node =>
-      node.type === 'text'
-        ? isEmpty(node)
-          ? { ...node, content: ' ' }
-          : node
-        : node.type === 'element'
-          ? { ...node, children: cleanInline(node.children) }
-          : node,
-    )
+    .reduce<HimalayaNode[]>((accum, node) => {
+      const last = _.last(accum)
+      const previous = _.findLast(accum, node => !!textContent(node))
+      const before = previous ? textContent(previous) : textBefore
+
+      if (node.type === 'text') {
+        const content = !isEmpty(node) ? node.content : /(^|\s)$/.test(before) ? '' : ' '
+        return !content
+          ? accum
+          : last?.type === 'text'
+            ? [...accum.slice(0, -1), { ...last, content: last.content + content }]
+            : [...accum, { ...node, content }]
+      }
+
+      if (node.type !== 'element') return [...accum, node]
+
+      const children = cleanInline(node.children, before)
+      // A formatting tag that held only redundant whitespace is removed with it.
+      return node.children.length > 0 && children.length === 0 ? accum : [...accum, { ...node, children }]
+    }, [])
 
 /**
  * Removes empty nodes and comments from himalaya's JSON output. Consecutive inline nodes form a run of text, which
@@ -230,11 +247,8 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
     nodes.forEach((node, i) => {
       const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
-      // The text of each child is joined with spaces below, so the whitespace kept between them is not needed.
-      const parentNodes = (node as Element).children.filter((child): child is Element => child.type === 'element')
-      const text = parentNodes
-        .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
-        .join(' ')
+      const text = textContent(node)
+        .replace(/\s+/g, ' ')
         // TODO: There must be a better place to remove bullet chars
         .replace(REGEX_PLAINTEXT_BULLET, '')
         .trim()

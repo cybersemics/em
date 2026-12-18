@@ -989,7 +989,7 @@ it('do not import the indentation between list items as part of a thought', () =
 })
 
 // https://github.com/cybersemics/em/issues/6450
-it.skip('keep one space where a whitespace-only span has a space on both sides', () => {
+it('keep one space where a whitespace-only span has a space on both sides', () => {
   expect(importExport('<ul><li><b>a</b> <span> </span> <i>b</i></li><li>c</li></ul>')).toBe(`
 - a b
 - c
@@ -997,7 +997,7 @@ it.skip('keep one space where a whitespace-only span has a space on both sides',
 })
 
 // https://github.com/cybersemics/em/pull/6555#discussion_r4971465117
-it.skip('do not import the indentation before a comment as a thought', () => {
+it('do not import the indentation before a comment as a thought', () => {
   expect(
     importExport(`<ul>
   <li>
@@ -1013,7 +1013,7 @@ it.skip('do not import the indentation before a comment as a thought', () => {
 })
 
 // https://github.com/cybersemics/em/pull/6555#discussion_r4971479027
-it.skip('keep the plain text around a formatted word in a ChatGPT paragraph', () => {
+it('keep the plain text around a formatted word in a ChatGPT paragraph', () => {
   expect(
     importExport(`<p class="p1">a <b>b</b> c</p>
 <p class="p2"><span>d</span> <span>e</span></p>`),
