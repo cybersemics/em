@@ -940,6 +940,89 @@ it('preserve formatting tags', () => {
   expect(importExport('<b>one</b> and <i>two</i>', 'text/html')).toBe(expectedText)
 })
 
+// https://github.com/cybersemics/em/issues/6450
+it('keep the space between formatting tags in a list item', () => {
+  expect(
+    importExport(`<ul>
+  <li><b>a</b> <i>b</i></li>
+  <li>c</li>
+</ul>`),
+  ).toBe(`
+- a b
+- c
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it('keep the whitespace-only span that Chrome copies between words', () => {
+  expect(importExport('<ul><li><span>a</span><span> </span><span>b</span></li><li>c</li></ul>')).toBe(`
+- a b
+- c
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it('do not import a whitespace-only span between list items as a thought', () => {
+  expect(importExport('<ul><li>a</li><span> </span><li>b</li></ul>')).toBe(`
+- a
+- b
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it('do not import the indentation between list items as part of a thought', () => {
+  expect(
+    importExport(`<ul>
+  <li>
+    <b>a</b>
+    <ul>
+      <li><i>b</i></li>
+    </ul>
+  </li>
+  <li>c</li>
+</ul>`),
+  ).toBe(`
+- a
+  - b
+- c
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6450
+it('keep one space where a whitespace-only span has a space on both sides', () => {
+  expect(importExport('<ul><li><b>a</b> <span> </span> <i>b</i></li><li>c</li></ul>')).toBe(`
+- a b
+- c
+`)
+})
+
+// https://github.com/cybersemics/em/pull/6555#discussion_r4971465117
+it('do not import the indentation before a comment as a thought', () => {
+  expect(
+    importExport(`<ul>
+  <li>
+    <!-- x -->
+    a
+  </li>
+  <li>b</li>
+</ul>`),
+  ).toBe(`
+- a
+- b
+`)
+})
+
+// https://github.com/cybersemics/em/pull/6555#discussion_r4971479027
+it('keep the plain text around a formatted word in a ChatGPT paragraph', () => {
+  expect(
+    importExport(`<p class="p1">a <b>b</b> c</p>
+<p class="p2"><span>d</span> <span>e</span></p>`),
+  ).toBe(`
+- a b c
+  - d e
+`)
+})
+
 // TODO
 it.skip('WorkFlowy import with notes', () => {
   expect(
