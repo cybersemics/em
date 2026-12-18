@@ -1886,10 +1886,14 @@ it('does not let a quote in a pasted color add an event handler to the thought',
     'text/html',
   )
 
-  const template = document.createElement('template')
-  template.innerHTML = exported
-
-  expect(template.content.querySelector('[onmouseover]')).toBeNull()
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li>a</li>
+      <li>b</li>
+    </ul>
+  </li>
+</ul>`)
 })
 
 it('empty parent', async () => {
