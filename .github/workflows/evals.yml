@@ -8,7 +8,8 @@ run-name: Evals
 # model returns; without this, a prompt change can degrade its output with nothing to show it.
 #
 # Each prompt is evaluated on its own. A change to a prompt or to its eval runs that eval; a change
-# to what every prompt shares (completeChat, the model and reasoning-effort enums) runs them all.
+# to what every prompt shares (completeChat, the model and reasoning-effort enums) or every eval
+# shares (evals/helpers) runs them all.
 # An emoji prompt change is therefore never failed by a Generate Thought flake. The evaluations are
 # nondeterministic — no seed, and a fuzzy match against a hand-written corpus — so a run will
 # sometimes fail a prompt that did not regress. That is accepted: the alternative, reporting without
@@ -87,8 +88,8 @@ jobs:
 
           changed=$(gh api "repos/${{ github.repository }}/pulls/$PR/files" --paginate --jq '.[].filename')
 
-          # Anything every prompt goes through runs every evaluation.
-          if grep -qE '^packages/ai/src/(completeChat\.ts|@types/)|^\.github/workflows/evals\.yml$' <<< "$changed"; then
+          # Anything every prompt or every evaluation goes through runs every evaluation.
+          if grep -qE '^packages/ai/src/(completeChat\.ts|@types/|evals/helpers/)|^\.github/workflows/evals\.yml$' <<< "$changed"; then
             echo 'files=packages/ai/src/evals' >> "$GITHUB_OUTPUT"
             echo 'Shared input changed: every evaluation'
             exit 0
