@@ -32,7 +32,7 @@ const textContent = (node: HimalayaNode): string =>
 /**
  * Removes comments and ignored tags from inline content, and joins the text nodes that they separated. Whitespace-only
  * text is collapsed to one space as the browser displays it, or removed where the text before it is empty or already
- * ends in whitespace. Other whitespace inside inline content is kept as it is.
+ * ends in whitespace. Remove leading whitespace from the next text node if a separator is already present.
  *
  * @param textBefore The text that comes before the nodes in the same run, when they are the children of a formatting tag.
  */
@@ -45,7 +45,8 @@ const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
       const before = previous ? textContent(previous) : textBefore
 
       if (node.type === 'text') {
-        const content = !isEmpty(node) ? node.content : /(^|\s)$/.test(before) ? '' : ' '
+        const text = isEmpty(node) ? (before ? ' ' : '') : node.content
+        const content = /\s$/.test(before) ? text.trimStart() : text
         return !content
           ? accum
           : last?.type === 'text'
