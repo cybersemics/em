@@ -68,6 +68,8 @@ export default defineConfig({
           name: 'eval',
           globals: true,
           include: ['packages/ai/src/evals/**/*.ts'],
+          // Shared eval helpers, such as openCase, hold no cases of their own.
+          exclude: ['packages/ai/src/evals/helpers/**'],
           environment: 'node',
           retry: 2,
           testTimeout: 60_000,
