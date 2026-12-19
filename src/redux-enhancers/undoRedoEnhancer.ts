@@ -509,7 +509,11 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       // - All actions within an explicit command transaction are merged under that command's metadata.
       // - Direct action batches guarded by isMulticursorExecuting are merged into one action patch.
       // - An action flagged mergeNext is merged with the action that follows it, e.g. the two edits of a text drag between thoughts.
+      // - An action with mergePrevious: n is merged with the last n patches, e.g. renameLexeme folds the edits of the editing session that it completes into one undo step.
       const lastUndoPatch = nthLast(state.undoPatches, 1)
+      const mergePrevious = (action as UnknownAction).mergePrevious
+      const mergePreviousCount =
+        typeof mergePrevious === 'number' && mergePrevious > 0 ? Math.min(mergePrevious, state.undoPatches.length) : 0
       // A resumed invocation may extend its latest patch, but never reach back across another edit or undo/redo.
       // Its identity survives await; only contiguous history is eligible for merging.
       const continuesCommand =
@@ -525,39 +529,46 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
           shouldMergeWithLastEditThought ||
           actionType === 'closeAlert' ||
           state.isMulticursorExecuting ||
-          (lastAction as UnknownAction)?.mergeNext
+          (lastAction as UnknownAction)?.mergeNext ||
+          mergePreviousCount > 0
 
       if (shouldMerge) {
         lastAction = action
+        // An action merged with the patches before it closes them off, so the edit that follows starts a new undo step.
+        if (mergePreviousCount > 0) lastEditThoughtDirection = EditThoughtDirection.None
+        // the patches that are replaced by the merged patch, oldest first
+        const mergedPatches = state.undoPatches.slice(state.undoPatches.length - Math.max(mergePreviousCount, 1))
         let lastState = state
-        if (lastUndoPatch && lastUndoPatch.ops.length > 0) {
+        if (mergedPatches.some(patch => patch.ops.length > 0)) {
           // Add a try-catch to provide better error messaging if a patch fails.
           // The patch should always be valid, i.e. the necessary structure is in the state to apply the patch.
           // However, because non-undoable actions are skipped, it is possible that the state has shifted and the patch is no longer valid.
           // If a patch is invalid, all prior undo states will be inaccessible, so we should try to identify and fix this whenever it occurs.
           try {
-            lastState = produce(state, (state: State) => applyPatch(state, lastUndoPatch.ops).newDocument)
+            // undo patches are applied newest first to reach the state before the oldest of them
+            lastState = produce(state, (state: State) =>
+              mergedPatches.reduceRight<State>((acc, patch) => applyPatch(acc, patch.ops).newDocument, state),
+            )
           } catch (e) {
             if (!(e instanceof Error)) throw e
-            console.error(e.message, { state, lastUndoPatch })
+            console.error(e.message, { state, mergedPatches })
             // The throw unwinds the dispatch before loggerMiddleware records the action, so the Debug Log would
             // otherwise show the error with no trace of what triggered it.
             debugLog.log('undoPatchError', () => ({
               actionType,
               message: e.message,
-              patchActionTypes: lastUndoPatch.metadata.actionTypes,
-              opPaths: lastUndoPatch.ops.map(op => `${op.op} ${op.path}`),
+              patchActionTypes: mergedPatches.flatMap(patch => patch.metadata.actionTypes),
+              opPaths: mergedPatches.flatMap(patch => patch.ops.map(op => `${op.op} ${op.path}`)),
             }))
             throw new Error('Error applying patch')
           }
         }
         const combinedUndoPatch = diffState(newState as Index, lastState)
 
-        const actionTypes: [ActionType, ...ActionType[]] = lastUndoPatch
-          ? lastUndoPatch.metadata.actionTypes.includes(actionType)
-            ? lastUndoPatch.metadata.actionTypes
-            : [...lastUndoPatch.metadata.actionTypes, actionType]
-          : [actionType]
+        const mergedActionTypes = _.uniq(mergedPatches.flatMap(patch => patch.metadata.actionTypes))
+        const actionTypes = (
+          mergedActionTypes.includes(actionType) ? mergedActionTypes : [...mergedActionTypes, actionType]
+        ) as [ActionType, ...ActionType[]]
 
         return {
           ...newState,
@@ -566,7 +577,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
           // `undoPatch.length` guard below. Patch metadata survives empty replay diffs, but a new no-op transaction
           // should not add history.
           undoPatches: [
-            ...newState.undoPatches.slice(0, -1),
+            ...newState.undoPatches.slice(0, newState.undoPatches.length - mergedPatches.length),
             ...(combinedUndoPatch.length
               ? [
                   {
