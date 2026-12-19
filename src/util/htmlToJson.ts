@@ -25,9 +25,15 @@ const isIgnored = (node: HimalayaNode): boolean =>
 /** Returns true if the node is inline content: text, or a formatting tag. The same test groups the content that handleFormattingTags merges into one thought. */
 const isInline = (node: HimalayaNode): boolean => node.type === 'text' || isFormattingTag(node)
 
-/** Returns the text of a node and its descendants. */
-const textContent = (node: HimalayaNode): string =>
-  node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
+/** Returns true if the node is a <br> tag. */
+const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
+
+/** Returns the text of a node and its descendants, treating line breaks as spaces. */
+const textContent = (node: HimalayaNode): string => {
+  if (node.type === 'text') return node.content
+  if (isBr(node)) return ' '
+  return node.type === 'element' ? node.children.map(textContent).join('') : ''
+}
 
 /**
  * Removes comments and ignored tags from inline content, and joins the text nodes that they separated. Whitespace-only
@@ -92,9 +98,6 @@ const textNodeToBlock = (node: Text): Block => ({
   scope: node.content.trim(),
   children: [],
 })
-
-/** Returns true if the node is a <br> tag. */
-const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
 
 /** Returns true if the node is a WorkFlowy note. */
 const isWorkflowyNote = (node: HimalayaNode) => node.type === 'element' && getAttribute('aria-label', node) === 'note'
