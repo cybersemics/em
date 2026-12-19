@@ -1030,6 +1030,16 @@ it('keep the plain text around a formatted word in a ChatGPT paragraph', () => {
 `)
 })
 
+it('keep words separated across a line break in a paragraph', () => {
+  expect(
+    importExport(`<p class="p1"><span>Buy fresh<br>fruit</span></p>
+<p class="p2"><span>Red apples</span></p>`),
+  ).toBe(`
+- Buy fresh fruit
+  - Red apples
+`)
+})
+
 // TODO
 it.skip('WorkFlowy import with notes', () => {
   expect(
