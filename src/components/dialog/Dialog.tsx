@@ -91,6 +91,9 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
                 // Keep the header light at its usual position and size for an 80dvh sheet as the form resizes.
                 '--dialog-light-top': '-10dvh',
                 '--dialog-light-height': '32dvh',
+                lgDown: {
+                  '--dialog-max-height': 'calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem)',
+                },
                 alignItems: 'flex-start',
                 paddingTop: 'calc(env(safe-area-inset-top) + 1rem)',
                 paddingBottom: '1rem',

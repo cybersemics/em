@@ -468,7 +468,7 @@ const Feedback = () => {
   })
 
   return (
-    <Dialog nodeRef={nodeRef} onClose={close} availableHeight={dialogHeight} alignTop={iosKeyboard}>
+    <Dialog nodeRef={nodeRef} onClose={close} availableHeight={dialogHeight} alignTop={isTouch}>
       <DialogGlass>
         <form
           ref={formRef}
