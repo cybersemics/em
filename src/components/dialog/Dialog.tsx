@@ -104,7 +104,8 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
           ...(availableHeight !== undefined
             ? ({
                 ...positionFixed,
-                height: availableHeight,
+                // Safari shows the page behind its keyboard controls beyond the visual viewport.
+                height: positionFixed.position === 'absolute' ? '100dvh' : availableHeight,
                 bottom: 'auto',
                 '--dialog-max-height': `calc(${availableHeight}px - env(safe-area-inset-top) - 2rem)`,
               } as CSSProperties)
