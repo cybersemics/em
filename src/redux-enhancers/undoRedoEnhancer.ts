@@ -378,7 +378,7 @@ const undoReducer = (
 }
 
 /**
- * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action or a newThought. With count, restores exactly that many patches instead (see undoReducer).
+ * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action, or a newThought followed by a patch that is not navigation alone. With count, restores exactly that many patches instead (see undoReducer).
  */
 const redoReducer = (
   state: State,
