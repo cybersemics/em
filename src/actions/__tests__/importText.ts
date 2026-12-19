@@ -996,6 +996,13 @@ it('keep one space where a whitespace-only span has a space on both sides', () =
 `)
 })
 
+it('keep one space when text after a whitespace-only span starts with a space', () => {
+  expect(importExport('<ul><li><b>Red</b><span> </span> apples</li><li><b>Red</b> pears</li></ul>')).toBe(`
+- Red apples
+- Red pears
+`)
+})
+
 // https://github.com/cybersemics/em/pull/6555#discussion_r4971465117
 it('do not import the indentation before a comment as a thought', () => {
   expect(
