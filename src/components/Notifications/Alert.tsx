@@ -5,6 +5,7 @@ import { token } from '../../../styled-system/tokens'
 import { alertActionCreator } from '../../actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../../actions/clearMulticursors'
 import { deleteResumableFile } from '../../actions/importFiles'
+import { undoActionCreator } from '../../actions/undo'
 import { isTouch } from '../../browser'
 import { AlertType, LongPressState } from '../../constants'
 import useBreakpoint from '../../hooks/useBreakpoint'
@@ -18,7 +19,7 @@ import UndoIcon from '../UndoIcon'
 import NotificationClearButton from './NotificationClearButton'
 import NotificationSurface from './NotificationSurface'
 
-/** A link under the alert's text that dismisses it, or cancels the import or multiselect it reports. */
+/** A link under the alert's text that dismisses it, cancels the import or multiselect it reports, or undoes what it reports. */
 interface AlertAction {
   label: string
   onClick: () => void
@@ -124,12 +125,17 @@ const Alert: FC = () => {
     if (alert) startTimer()
   }, [alert, startTimer])
 
+  // The Undo link is only offered until another undoable action is taken; after that it would undo something else.
+  const undoLinkActive = useSelector(
+    state => state.alert?.undoPatchCount != null && state.alert.undoPatchCount === state.undoPatches.length,
+  )
   const alertType = alert?.alertType
   const importFileId = alert?.importFileId
   const multicursor = alertType === AlertType.MulticursorActive
   const Icon = alertType === AlertType.Undo ? UndoIcon : alertType === AlertType.Redo ? RedoIcon : null
 
-  // At most one action is offered: cancelling an import or a multiselect takes priority over clearing the alert.
+  // At most one action is offered: cancelling an import or a multiselect takes priority over undoing what the alert
+  // reports, which takes priority over clearing the alert.
   const action: AlertAction | null = importFileId
     ? {
         label: 'Cancel',
@@ -147,10 +153,16 @@ const Alert: FC = () => {
             onClose()
           },
         }
-      : // Touch devices swipe the alert away instead.
-        !isTouch && alert?.userCanDismiss
-        ? { label: isLargeDevice ? 'Clear' : 'Close', onClick: onClose }
-        : null
+      : undoLinkActive
+        ? {
+            label: 'Undo',
+            // The undo replaces this alert with its own.
+            onClick: () => dispatch(undoActionCreator()),
+          }
+        : // Touch devices swipe the alert away instead.
+          !isTouch && alert?.userCanDismiss
+          ? { label: isLargeDevice ? 'Clear' : 'Close', onClick: onClose }
+          : null
 
   return (
     // The surface is fixed to the viewport, so this wrapper takes no part in layout. It gives tests one element to find

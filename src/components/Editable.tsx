@@ -15,6 +15,7 @@ import importData from '../actions/importData'
 import { importSpeechToTextActionCreator as importSpeechToText } from '../actions/importSpeechToText'
 import { setInvalidStateActionCreator as setInvalidState } from '../actions/invalidState'
 import { keyboardOpenActionCreator } from '../actions/keyboardOpen'
+import { renameLexemeActionCreator as renameLexeme } from '../actions/renameLexeme'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/toggleMulticursor'
 import { tutorialNextActionCreator as tutorialNext } from '../actions/tutorialNext'
@@ -44,6 +45,7 @@ import getContexts from '../selectors/getContexts'
 import getSetting from '../selectors/getSetting'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursorSelector from '../selectors/hasMulticursor'
+import isContextViewActive from '../selectors/isContextViewActive'
 import isMultiEditing from '../selectors/isMultiEditing'
 import isMulticursorPath from '../selectors/isMulticursorPath'
 import isUndoEnabled from '../selectors/isUndoEnabled'
@@ -251,6 +253,13 @@ const Editable = ({
   const multiEditing = caretRectStore.useSelector(caretRect => caretRect.x !== null)
   // store the old value so that we have a transcendental head when it is changed
   const oldValueRef = useRef(value)
+  // The value before the first edit since the thought was last blurred, and the length of the undo history at that
+  // point. When editing ends with the context view open, every thought that shares the old value's Lexeme is renamed.
+  const editSessionRef = useRef<{ value: string; undoPatchCount: number } | null>(null)
+  // thoughtChangeHandler is called through a throttle that was created on the first render, so it reads the latest path
+  // from a ref
+  const pathRef = useRef(path)
+  pathRef.current = path
   const generatingCaretRef = useRef<{ start: number; end: number } | null>(null)
   const nullRef = useRef<HTMLInputElement>(null)
   const contentRef = editableRef || nullRef
@@ -383,6 +392,17 @@ const Editable = ({
 
     const oldValue = oldValueRef.current
 
+    // The first edit of a session in an open context view starts its own undo patch, so that the rename on blur can fold
+    // every edit of the session into its undo step. Otherwise the first edit could merge into an older patch, e.g. a
+    // contiguous edit of the previous thought, and a single undo of the rename would leave it applied.
+    const isFirstEditInContextView =
+      !editSessionRef.current &&
+      dispatch((dispatch, getState) => {
+        const state = getState()
+        editSessionRef.current = { value: oldValue, undoPatchCount: state.undoPatches.length }
+        return isContextViewActive(state, pathRef.current)
+      })
+
     // Log the value transition at the point the edit is committed to Redux. Correlates with the 'change' branch that queued it.
     debugLog.log('edit', { oldValue, newValue, rank })
 
@@ -396,6 +416,7 @@ const Editable = ({
         // This will have no effect on useEditMode, which does not subscribe to state.cursorOffset reactively.
         cursorOffset: cursorOffset ?? selection.offsetThought() ?? undefined,
         force,
+        ...(isFirstEditInContextView ? { preventMerge: true } : null),
       }),
     )
 
@@ -909,6 +930,21 @@ const Editable = ({
         contentRef.current.innerHTML = contentRef.current.hasAttribute('data-generating')
           ? wrapGeneratingEmoji(oldValueRef.current)
           : oldValueRef.current
+      }
+
+      // Editing of the thought ends here, even when the focus moves to another thought, so the other thoughts that
+      // share its Lexeme are renamed now if its context view is open, rather than on every keystroke.
+      const editSession = editSessionRef.current
+      editSessionRef.current = null
+      if (editSession) {
+        dispatch(
+          renameLexeme({
+            path,
+            oldValue: editSession.value,
+            newValue: oldValueRef.current,
+            undoPatchCount: editSession.undoPatchCount,
+          }),
+        )
       }
 
       // if we know that the focus is changing to another editable or note then do not set editing to false
