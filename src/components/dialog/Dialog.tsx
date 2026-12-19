@@ -88,6 +88,9 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({
           dialog.overlay,
           alignTop || availableHeight !== undefined
             ? css({
+                // Keep the header light at its usual position and size for an 80dvh sheet as the form resizes.
+                '--dialog-light-top': '-10dvh',
+                '--dialog-light-height': '32dvh',
                 alignItems: 'flex-start',
                 paddingTop: 'calc(env(safe-area-inset-top) + 1rem)',
                 paddingBottom: '1rem',

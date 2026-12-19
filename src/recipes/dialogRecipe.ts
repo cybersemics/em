@@ -186,11 +186,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     /** Same highlight image clipped to the glass — paired with highlightUnclipped to suggest light "trapped" inside the glass. Mobile-only (paired with highlightUnclipped). */
     highlightClipped: {
       position: 'absolute',
-      top: 'calc(-50vh + 50%)',
+      top: 'var(--dialog-light-top, calc(-50vh + 50%))',
       left: '50%',
       transform: 'translateX(-50%)',
       width: '100vw',
-      height: '40%',
+      height: 'var(--dialog-light-height, 40%)',
       backgroundImage: 'url(/img/dialog/dialog-highlight.avif)',
       backgroundSize: '100% 100%',
       backgroundRepeat: 'no-repeat',
@@ -202,11 +202,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     /** Rainbow refraction image that bleeds past the top edge of the glass. Mobile-only (paired with rainbowClipped). */
     rainbowUnclipped: {
       position: 'absolute',
-      top: 'calc(-50vh + 50%)',
+      top: 'var(--dialog-light-top, calc(-50vh + 50%))',
       left: '50%',
       transform: 'translateX(-50%)',
       width: '200vw',
-      height: '40%',
+      height: 'var(--dialog-light-height, 40%)',
       backgroundImage: 'url(/img/dialog/dialog-highlight-rainbow.avif)',
       backgroundSize: 'cover',
       backgroundRepeat: 'no-repeat',
@@ -219,11 +219,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     /** Same rainbow refraction clipped to the glass — paired with rainbowUnclipped to suggest refractions trapped inside the glass. Mobile-only (paired with rainbowUnclipped). */
     rainbowClipped: {
       position: 'absolute',
-      top: 'calc(-50vh + 50%)',
+      top: 'var(--dialog-light-top, calc(-50vh + 50%))',
       left: '50%',
       transform: 'translateX(-50%)',
       width: '200vw',
-      height: '40%',
+      height: 'var(--dialog-light-height, 40%)',
       backgroundImage: 'url(/img/dialog/dialog-highlight-rainbow.avif)',
       backgroundSize: 'cover',
       backgroundRepeat: 'no-repeat',
