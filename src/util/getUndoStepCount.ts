@@ -7,8 +7,11 @@ const isPendingFormat = (patch: Patch | undefined) =>
   !!patch?.metadata.actionTypes.includes('formatSelection') && patch.ops.some(op => op.path.endsWith('/pendingFormat'))
 
 /** Determines a history step's size from action semantics. Undo and the slider traverse newest first; Redo traverses
- * forward and attaches navigation to the following patch. The slider preserves its existing structural grouping of
- * formatting with a new thought; keyboard Undo supplies the live formatting classification to keep it separate. */
+ * forward and attaches navigation to the following patch. Redo brings a new thought back with the edit that follows
+ * it, but not with a navigation-only patch: that is a later caret move, such as a click on another thought, and
+ * replaying it would take the caret away from the new thought (#6593). The slider preserves its existing structural
+ * grouping of formatting with a new thought; keyboard Undo supplies the live formatting classification to keep it
+ * separate. */
 const getUndoStepCount = (
   patch: Patch | undefined,
   adjacent: Patch | undefined,
@@ -17,7 +20,10 @@ const getUndoStepCount = (
   const grouped =
     direction === 'redo'
       ? !!patch &&
-        (patch.metadata.isNavigation || (patch.metadata.actionTypes[0] === 'newThought' && !isPendingFormat(adjacent)))
+        (patch.metadata.isNavigation ||
+          (patch.metadata.actionTypes[0] === 'newThought' &&
+            !adjacent?.metadata.isNavigation &&
+            !isPendingFormat(adjacent)))
       : !!patch &&
         !!adjacent &&
         (patch.metadata.isNavigation
