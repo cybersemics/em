@@ -2,6 +2,7 @@ import { act } from 'react'
 import Context from '../../@types/Context'
 import Thought from '../../@types/Thought'
 import { clearActionCreator as clear } from '../../actions/clear'
+import { cursorBackActionCreator as cursorBack } from '../../actions/cursorBack'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
@@ -345,4 +346,48 @@ it('requests superscript links for displayed contexts but not their ancestors or
   expect(requested).toContain(office.id)
   expect.soft(requested).not.toContain(north.id)
   expect.soft(requested).not.toContain(note.id)
+})
+
+// https://github.com/cybersemics/em/issues/6505
+it.skip('skips superscript reads below a Context View with no other contexts', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - x
+          - topic
+            - single
+              - value
+              - word
+        - far
+          - b
+            - c
+              - d
+                - e
+                  - value
+                  - =note
+                    - word
+        - rest
+      `,
+    }),
+    setCursor(['x', 'topic']),
+  ])
+  await act(() => vi.runAllTimersAsync())
+  const value = contextToThought(store.getState(), ['far', 'b', 'c', 'd', 'e', 'value'])!
+
+  await refreshTestApp()
+  const getContextLinks = vi.spyOn(db, 'getContextLinks')
+  onTestFinished(() => getContextLinks.mockRestore())
+  await dispatch(setCursor(['x', 'topic']))
+  await act(() => vi.runAllTimersAsync())
+  expect(getContextLinks.mock.calls.flatMap(([ids]) => ids)).toContain(value.id)
+
+  await dispatch(toggleContextView())
+  await act(() => vi.runAllTimersAsync())
+  await dispatch([cursorBack(), cursorBack()])
+  await act(() => vi.runAllTimersAsync())
+  getContextLinks.mockClear()
+
+  await dispatch(setCursor(['x']))
+  await act(() => vi.runAllTimersAsync())
+  expect(getContextLinks).not.toHaveBeenCalled()
 })

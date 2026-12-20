@@ -221,3 +221,36 @@ it('rechecks a buffered occurrence when its ancestor becomes a meta attribute', 
   await clickThought('a')
   await waitForSuperscripts(['a', 2])
 })
+
+// https://github.com/cybersemics/em/issues/6505
+it.skip('keeps the selected archive count when hiding other attributes', async () => {
+  await paste(`
+    - a
+      - =archive
+        - first
+      - =flag
+    - b
+      - c
+        - d
+          - e
+            - f
+              - =archive
+                - second
+  `)
+  await clickThought('a')
+  await waitForUrlCursor('a')
+  await refresh()
+  await press('h', { alt: true, shift: true })
+  await waitForEditable('=flag')
+  await waitForSuperscripts(['=archive', 2])
+  await clickThought('=archive')
+  await waitForCursor('=archive')
+
+  const frames = await trackCursorSuperscript()
+  await press('h', { alt: true, shift: true })
+  await waitUntil(
+    () => !Array.from(document.querySelectorAll('[data-editable]')).some(el => el.textContent === '=flag'),
+  )
+  await waitForBrowserSettled()
+  expect(await frames.evaluate(stop => stop())).toEqual(['2'])
+})
