@@ -56,7 +56,11 @@ const toLetterCase = (s: string, target: LetterCase): string => {
   return rest.replace(/\p{L}/u, letter => letter.toUpperCase())
 }
 
-/** Returns true if the word or phrase is plural, i.e. it singularizes to something else. */
+/**
+ * Returns true if the word or phrase is plural, i.e. it singularizes to something else. Uncountable words such as
+ * "sheep" count as singular. The built-in pluralize.isPlural counts them as plural, which would make renameVariation
+ * drop the plural of a variation like "fishes" when the edited thought is "fish".
+ */
 const isPlural = (s: string) => pluralize.singular(s.toLowerCase()) !== s.toLowerCase()
 
 /**
