@@ -11,6 +11,8 @@ import doubleTapWord from '../helpers/doubleTapWord'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
 import getSelection from '../helpers/getSelection'
+import keyboard from '../helpers/keyboard'
+import longPressBullet from '../helpers/longPressBullet'
 import longPressThought from '../helpers/longPressThought'
 import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
@@ -147,6 +149,48 @@ describe('multiselect', () => {
     expect(alertContent).toContain('2 thoughts selected')
   })
 
+  // https://github.com/cybersemics/em/issues/6270
+  it('removes the caret from the thought when a long press on its bullet starts a multiselect', async () => {
+    await paste(`
+        - aaa
+        - bbb
+        - ccc
+        `)
+
+    await clickThought('aaa')
+    await waitForCursor('aaa')
+
+    await longPressBullet(await waitForEditable('aaa'))
+    await longPressBullet(await waitForEditable('bbb'))
+    await waitForMultiselect(['aaa', 'bbb'])
+
+    expect(await getSelection().focusNode?.textContent).toBeUndefined()
+  })
+
+  // https://github.com/cybersemics/em/issues/6271
+  it('toggles a selected thought when its text is clicked instead of editing the multiselection', async () => {
+    await paste(`
+        - aaa
+        - bbb
+        - ccc
+        `)
+
+    await clickThought('aaa')
+    await waitForCursor('aaa')
+
+    await longPressBullet(await waitForEditable('aaa'))
+    await longPressBullet(await waitForEditable('bbb'))
+    await waitForMultiselect(['aaa', 'bbb'])
+
+    await clickThought('aaa')
+    await waitForMultiselect(['bbb'])
+
+    await keyboard.type('x')
+
+    const values = await page.$$eval('[data-editable]', editables => editables.map(editable => editable.textContent))
+    expect(values).toEqual(['aaa', 'bbb', 'ccc'])
+  })
+
   // https://github.com/cybersemics/em/issues/3993
   // When Select All is active, the native copy handler must copy all selected thoughts, not just the focused cursor.
   // .skip keeps normal CI green while the test is red; remove the .skip when the fix lands.
@@ -248,7 +292,7 @@ describe('multiselect', () => {
   })
 
   // https://github.com/cybersemics/em/issues/5108
-  it('keeps multiselect edit mode active when Select All runs while multiselect is being edited', async () => {
+  it('deselects all when Select All runs while multiselect is being edited', async () => {
     await paste(`
         - a
         - b
@@ -263,11 +307,33 @@ describe('multiselect', () => {
     await press('c', { alt: true, shift: true, meta: true })
     await page.waitForSelector('[data-testid="faux-caret-multicursor"]')
 
+    // All thoughts are selected, so Select All toggles to Deselect All, as it does on touch.
     await command('selectAll')
 
-    // Select All should preserve edit mode in this branch, keeping the faux carets rendered.
-    await page.waitForSelector('[data-testid="faux-caret-multicursor"]')
+    await waitForHighlightedBullets(0)
+    await page.waitForFunction(() => !document.querySelector('[data-testid="faux-caret-multicursor"]'))
+  })
+
+  it('selects text with Ctrl+A while editing multiple thoughts', async () => {
+    await paste(`
+        - a
+        - b
+        - c
+        `)
+
+    await clickThought('b')
+    await command('selectAll')
     await waitForHighlightedBullets(3)
+    await command('clearThought')
+    await waitForSelector('[data-testid="faux-caret-multicursor"]')
+    await page.keyboard.type('draft')
+    await waitForMultiselect(['draft', 'draft', 'draft'])
+
+    await press('a', { ctrl: true })
+
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('draft')
+    await page.keyboard.type('new')
+    await waitForMultiselect(['new', 'new', 'new'])
   })
 
   // https://github.com/cybersemics/em/issues/4738
@@ -449,7 +515,7 @@ describe('multiselect', () => {
 
     // the Command Universe restores the browser selection it saved when it opened, so the faux carets would be
     // rendered on the frame after it unmounts
-    await page.waitForSelector('[data-testid=desktop-command-universe]', { hidden: true })
+    await page.waitForSelector('input[aria-label="Search for a command"]', { hidden: true })
     await nextFrame()
     await nextFrame()
 
@@ -497,13 +563,13 @@ describe('multiselect', () => {
     await waitForHighlightedBullets(2)
 
     await press('P', { meta: true })
-    await waitForSelector('[data-testid=desktop-command-universe]')
+    await waitForSelector('input[aria-label="Search for a command"]')
     await page.keyboard.type('New Grandchild')
-    await click('[data-testid=desktop-command-universe] ::-p-text(Create a thought within the first subthought)')
+    await click('[role=listbox] ::-p-text(Create a thought within the first subthought)')
 
     await waitForAlert('New Grandchild cannot be executed on 1 of the selected thoughts: "c"')
     // the Command Universe fades out before it unmounts, so it may still be in the DOM when the alert appears
-    await waitForSelector('[data-testid=desktop-command-universe]', { hidden: true })
+    await waitForSelector('input[aria-label="Search for a command"]', { hidden: true })
   })
 
   it('should delete all selected thoughts when Backspace is pressed with Select All active', async () => {
