@@ -111,12 +111,20 @@ it('counts buffered matches under each expanded occurrence in Context View', asy
               - =note
                 - apple
   `)
+  // Navigate by cursor while the expanding rows are still moving under the pointer.
   await clickThought('x')
-  await clickThought('topic')
+  await waitForCursor('x')
+  await press('ArrowDown')
   await waitForUrlCursor('topic')
   await refresh()
   await press('s', { alt: true, shift: true })
-  await clickThought('y')
+  await waitForEditable('y')
+  await press('ArrowDown')
+  await waitForCursor('x')
+  // Cursor navigation is throttled to one move per animation frame.
+  await waitForBrowserSettled()
+  await press('ArrowDown')
+  await waitForCursor('y')
   await waitForEditable('pear')
   await waitForEditable('apple')
   await waitForSuperscripts(['topic', 3], ['pear', 2], ['apple', 2])
