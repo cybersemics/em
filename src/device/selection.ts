@@ -266,6 +266,16 @@ export const offsetFromNode = (node: Node): number | null => {
   return range.toString().length
 }
 
+/** Returns the plain-text character offset of the selection's anchor, the end the selection was started from, relative to the given root node, ignoring nested HTML markup. Returns null if there is no selection or the anchor is not within the node. */
+export const anchorOffsetFromNode = (node: Node): number | null => {
+  const selection = window.getSelection()
+  if (!selection?.anchorNode || !node.contains(selection.anchorNode)) return null
+  const range = document.createRange()
+  range.selectNodeContents(node)
+  range.setEnd(selection.anchorNode, selection.anchorOffset)
+  return range.toString().length
+}
+
 /** Returns the plain-text character offsets [start, end) of the current selection relative to the given editable
  * element (ignoring nested HTML), or null if there is no selection within it. Used to apply formatting to an
  * arbitrary sub-range synchronously (#4637). */
