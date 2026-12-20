@@ -166,8 +166,9 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
     const { contextParents } = state
     const used = new Set<ThoughtId>()
     const missing = new Set<ThoughtId>()
+    const options = { used }
     visitSuperscriptContexts(state, id => {
-      const result = getContextVisibility(state, id, used)
+      const result = getContextVisibility(state, id, options)
       if (typeof result === 'string') missing.add(result)
     })
 

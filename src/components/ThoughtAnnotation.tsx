@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { weakMapMemoize } from 'reselect'
 import { css } from '../../styled-system/css'
 import LazyEnv from '../@types/LazyEnv'
 import Path from '../@types/Path'
@@ -18,6 +17,7 @@ import getContextVisibility from '../selectors/getContextVisibility'
 import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
+import getVisibleParentId from '../selectors/getVisibleParentId'
 import rootedParentOf from '../selectors/rootedParentOf'
 import editingValueStore from '../stores/editingValueStore'
 import containsURL from '../util/containsURL'
@@ -189,23 +189,37 @@ const ThoughtAnnotation = React.memo(
   },
 )
 
-/**
- * Share the calculated count per Lexeme within a Redux snapshot. Weak keys retain neither the snapshot nor
- * the context list. A new snapshot always rechecks visibility, even when an edit leaves the ids unchanged.
- */
-const countVisibleContexts = weakMapMemoize(function count(state: State, contexts: ThoughtId[]): number | null {
+// One confirmed count per live Lexeme context list. Keep only ids and visibility decisions.
+const countCache = new WeakMap<ThoughtId[], { total: number; parents: Map<ThoughtId, ThoughtId | null> }>()
+
+/** Each visited id must still lead to the same parent or stop at the same hidden or deleted thought. */
+const hasSameContextPaths = (state: State, parents: Map<ThoughtId, ThoughtId | null>) => {
+  for (const [id, parentId] of parents) {
+    if (getVisibleParentId(state, id) !== parentId) return false
+  }
+  return true
+}
+
+/** Share a count across annotations and unrelated edits without retaining any thought records. */
+const countVisibleContexts = (state: State, contexts: ThoughtId[]): number | null => {
+  const cached = countCache.get(contexts)
+  if (cached && hasSameContextPaths(state, cached.parents)) return cached.total
+
+  const parents = new Map<ThoughtId, ThoughtId | null>()
+  const options = { parents }
   let total = 0
   for (const id of contexts) {
-    const visible = getContextVisibility(state, id)
+    const visible = getContextVisibility(state, id, options)
     if (typeof visible !== 'boolean') {
       // Showing hidden thoughts can require more links above a known attribute to rule out deletion.
       // Keep the ordinary count only if every path can still be classified with attributes hidden.
-      return state.showHiddenThoughts ? count({ ...state, showHiddenThoughts: false }, contexts) : null
+      return state.showHiddenThoughts ? countVisibleContexts({ ...state, showHiddenThoughts: false }, contexts) : null
     }
     if (visible) total++
   }
+  countCache.set(contexts, { total, parents })
   return total
-})
+}
 
 /** Container for ThoughtAnnotation. */
 const ThoughtAnnotationContainer = React.memo(
