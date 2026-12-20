@@ -13,9 +13,11 @@ import waitForCursor from '../helpers/waitForCursor'
 import { page } from '../session'
 
 describe.each([
-  { platform: 'Android', device: KnownDevices['Pixel 5'] },
+  { platform: 'Android', device: KnownDevices['Pixel 5'], minStretch: 5, maxStretch: 25 },
   {
     platform: 'desktop with touch',
+    minStretch: -1,
+    maxStretch: 1,
     device: {
       ...KnownDevices['Pixel 5'],
       userAgent:
@@ -23,10 +25,10 @@ describe.each([
       viewport: { ...KnownDevices['Pixel 5'].viewport, isMobile: false },
     },
   },
-])('$platform scroll bounds', ({ device }) => {
+])('$platform scroll bounds', ({ device, minStretch, maxStretch }) => {
   deviceEmulation.useForSuite(device)
 
-  it('stops at the visible boundary without rubber-banding during a held touch', async () => {
+  it('keeps scrolling clamped and stretches only on Android during a downward pull', async () => {
     await paste(`
       - a
       - b
@@ -75,13 +77,22 @@ describe.each([
     await waitForBrowserSettled()
 
     const topAtBoundary = await getThoughtTop('1')
+    const navTop = await page.$eval('[aria-label="nav"]', nav => nav.getBoundingClientRect().top)
     const gesture = await startGesture({ xStart: 350, yStart: 100 })
     await gesture.move('d', { segmentLength: 200 })
     await waitForBrowserSettled()
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(minScrollY - 1)
-    expect(Math.abs((await getThoughtTop('1')) - topAtBoundary)).toBeLessThan(1)
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - minScrollY)).toBeLessThan(1)
+    const stretch = (await getThoughtTop('1')) - topAtBoundary
+    expect(stretch).toBeGreaterThan(minStretch)
+    expect(stretch).toBeLessThan(maxStretch)
+    const navHeld = await page.$eval('[aria-label="nav"]', nav => nav.getBoundingClientRect().top)
+    expect(Math.abs(navHeld - navTop - stretch)).toBeLessThan(1)
     await gesture.end()
-    await waitForBrowserSettled()
+    await page.waitForFunction(
+      top => Math.abs(document.querySelector('[aria-label="nav"]')!.getBoundingClientRect().top - top) < 1,
+      {},
+      navTop,
+    )
     expect(Math.abs((await getThoughtTop('1')) - topAtBoundary)).toBeLessThan(1)
   })
 })

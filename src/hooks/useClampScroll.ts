@@ -8,7 +8,8 @@ import { TOUCH_SLOP } from '../constants'
 const RUBBER_BAND_COEFFICIENT = 0.55
 // A critically damped 2 Hz spring approximates UIKit's return without oscillating across the boundary.
 // UIKit's exact bounce parameters are private; these are not claimed to be its implementation.
-const SPRING_FREQUENCY = 2 * Math.PI * 2
+// Android's much shorter edge stretch settles in about a quarter second.
+const SPRING_FREQUENCY = 2 * Math.PI * (isAndroid ? 3.5 : 2)
 const SPRING_STIFFNESS = SPRING_FREQUENCY ** 2
 const SPRING_DAMPING = 2 * SPRING_FREQUENCY
 // UIScrollView.DecelerationRate.normal decays velocity by 0.998 per millisecond.
@@ -208,10 +209,11 @@ const useClampScroll = ({
       const toolbarBottom = document.getElementById('toolbar')?.getBoundingClientRect().bottom || 0
       const navRect = document.querySelector('[aria-label="nav"]')?.getBoundingClientRect()
       const footerRect = document.querySelector('[aria-label="footer"]')?.getBoundingClientRect()
+      const navOffset = isAndroid ? elasticOffset.current : Math.min(0, elasticOffset.current)
       // Respect the nav's bottom inset, while retaining space for it when editing puts it below the viewport.
       const viewportBottomBoundary = Math.min(
         viewportHeight - (navRect?.height || 0),
-        navRect ? navRect.top - Math.min(0, elasticOffset.current) : viewportHeight,
+        navRect ? navRect.top - navOffset : viewportHeight,
       )
       const viewportUsableHeight = Math.max(1, viewportBottomBoundary - toolbarBottom)
       const viewportAllowance = viewportUsableHeight * 0.8
@@ -311,8 +313,11 @@ const useClampScroll = ({
         if (hasElasticOverscroll) {
           setElasticOffset(Math.sign(rawOffset) * rubberBand(Math.abs(rawOffset)))
         } else {
-          // Discard travel past a hard edge so the finger can reverse immediately from the boundary.
-          drag.current.startY += rawOffset
+          // Keep only the visible stretch beyond the top edge so a reversal follows the finger immediately.
+          const resisted = elasticOffset.current + (rawOffset - elasticOffset.current) * 0.1
+          const stretch = Math.max(0, Math.min(rawOffset, resisted, geometry.current.viewportHeight * 0.025))
+          drag.current.startY += rawOffset - stretch
+          setElasticOffset(stretch)
         }
         return
       }
@@ -367,6 +372,7 @@ const useClampScroll = ({
       stopAnimation()
       momentumInProgress.current = false
       if (!hasElasticOverscroll && !controlled) {
+        setElasticOffset(0)
         setScrollRemainder(0)
         return
       }
@@ -386,9 +392,10 @@ const useClampScroll = ({
       const { viewportHeight } = geometry.current
       const distance = Math.abs(elasticOffset.current)
       // Invert the drag curve so subsequent native scroll deltas continue from this exact visible position.
-      dragCarry.current =
-        (-Math.sign(elasticOffset.current) * distance * viewportHeight) /
-        (RUBBER_BAND_COEFFICIENT * Math.max(1, viewportHeight - distance))
+      dragCarry.current = isAndroid
+        ? -elasticOffset.current
+        : (-Math.sign(elasticOffset.current) * distance * viewportHeight) /
+          (RUBBER_BAND_COEFFICIENT * Math.max(1, viewportHeight - distance))
       scrollSample.current = {
         y: window.scrollY - scrollRemainder.current + dragCarry.current,
         time: performance.now(),
@@ -488,7 +495,9 @@ const useClampScroll = ({
       momentumInProgress.current = event.type !== 'touchcancel' && Math.abs(velocity) > 1
 
       if (nativeOverscroll) return
-      if (hasElasticOverscroll && Math.abs(rawOffset) >= 0.5) {
+      if (isAndroid && elasticOffset.current) {
+        springBack({ offset: elasticOffset.current, velocity: 0, boundary: clampedScrollY })
+      } else if (hasElasticOverscroll && Math.abs(rawOffset) >= 0.5) {
         const offset = Math.sign(rawOffset) * rubberBand(Math.abs(rawOffset))
         // The derivative of the resistance curve converts native scroll speed into visible content speed.
         const resistance =

@@ -65,8 +65,9 @@ const NavBar = ({ position }: { position: string }) => {
     <div
       className={css({
         zIndex: 'navbar',
-        // Bounce with the footer at the bottom; retain the sticky position during top overscroll.
+        // Follow the footer at the bottom and Android’s stretch at the top.
         transform: 'translateY(min(0px, var(--layout-tree-elastic-offset, 0px)))',
+        _android: { transform: 'translateY(var(--layout-tree-elastic-offset, 0px))' },
         ...(!isTouch || !editing
           ? {
               position: 'sticky',
