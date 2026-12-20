@@ -59,7 +59,7 @@ const waitForFeedbackExpansion = async (initialBottom: number) => {
 // https://github.com/cybersemics/em/pull/6073#issuecomment-6594233627
 it('scrolls the focused message above an overlay keyboard', async () => {
   await setVirtualKeyboardHeight(400)
-  await command('sendFeedback')
+  await gesture('rdldr')
   await waitForFeedbackAboveKeyboard()
   await press('Tab')
   await press('Tab')
@@ -97,7 +97,7 @@ it('dims unavailable thought attachment controls', async () => {
 // https://github.com/cybersemics/em/pull/6073#issuecomment-6603321800
 it('matches feedback action and attachment button text sizes on wide screens', async () => {
   await page.setViewport({ ...page.viewport()!, width: 1280, height: 900 })
-  await command('sendFeedback')
+  await gesture('rdldr')
   await waitForSelector(feedbackDialog)
   const attachmentSize = await page.$eval(
     'button::-p-text(Add attachment)',
@@ -187,7 +187,7 @@ it('prevents selecting feedback instructions while preserving field and preview 
 it('expands feedback when the keyboard closes', async () => {
   const fullHeight = await page.evaluate(() => window.innerHeight)
   await setVisualViewportHeight(fullHeight - 300)
-  await command('sendFeedback')
+  await gesture('rdldr')
   const { bottom } = await waitForFeedbackAboveKeyboard()
 
   await setVisualViewportHeight(fullHeight)
@@ -198,7 +198,7 @@ it('expands feedback when the keyboard closes', async () => {
 it('expands feedback when a Safari field blurs before the viewport finishes resizing', async () => {
   const fullHeight = await page.evaluate(() => window.innerHeight)
   await setVisualViewportHeight(fullHeight - 300, { emulateSafari: true })
-  await command('sendFeedback')
+  await gesture('rdldr')
   await waitForSelector(feedbackDialog)
   await press('Tab')
   await press('Tab')
@@ -247,7 +247,7 @@ it('locks the page behind feedback while editing in iOS Capacitor', async () => 
 it('keeps the top of feedback in place when the Safari keyboard closes', async () => {
   const fullHeight = await page.evaluate(() => window.innerHeight)
   await setVisualViewportHeight(fullHeight - 300, { emulateSafari: true })
-  await command('sendFeedback')
+  await gesture('rdldr')
   const { top, bottom } = await waitForFeedbackAboveKeyboard()
 
   await setVisualViewportHeight(fullHeight)
