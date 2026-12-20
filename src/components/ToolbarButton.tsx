@@ -242,15 +242,20 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
     }),
     [buttonError, fontSize, isButtonActive, isButtonExecutable, isDragging],
   )
+  // Like the other surfaces that show a command's label, the button reads its labelInverse while the command is active,
+  // e.g. Close Portal. It follows the command's own state rather than the button's, which is its selection while the
+  // toolbar is customized.
+  const label = command.labelInverse && isCommandActive ? command.labelInverse : command.label
+
   return (
     <div
       {...longPress.props}
-      aria-label={command.label}
+      aria-label={label}
       data-testid='toolbar-icon'
       data-active={isButtonActive}
       ref={dndRef(node => dragSource(dropTarget(node)))}
       key={commandId}
-      title={`${command.label}${(command.overlay?.keyboard ?? command.keyboard) ? ` (${formatKeyboardShortcut((command.overlay?.keyboard ?? command.keyboard)!)})` : ''}${buttonError ? '\nError: ' + buttonError : ''}`}
+      title={`${label}${(command.overlay?.keyboard ?? command.keyboard) ? ` (${formatKeyboardShortcut((command.overlay?.keyboard ?? command.keyboard)!)})` : ''}${buttonError ? '\nError: ' + buttonError : ''}`}
       className={css({
         display: 'inline-block',
         borderRadius: '3px',

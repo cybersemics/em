@@ -165,6 +165,7 @@ The Toolbar renders a configurable subset of commands as buttons. The user's cus
 
 - **`svg`** — icon component.
 - **`isActive(state)`** — returns true if the command should be highlighted (e.g. `pin` is active when the cursor thought is pinned).
+- **`labelInverse`** — the label while `isActive`, e.g. Unpin or Close Portal. The button's tooltip and accessible name use it, as do the Command Palette, Gesture Menu, Command Universe, pinned command tooltip, and system menu.
 - **`isDropdownOpen(state)`** — renders a small dropdown indicator beneath the icon. It also marks the command as the owner of a toolbar dropdown: tapping a button whose command has no `isDropdownOpen` closes any open toolbar dropdown before the command executes, while a dropdown command toggles its own dropdown and closes the others itself through `toggleDropdown`. The Command Center and the multiselect survive the tap, since the command may act on the selected thoughts. Undo and Redo also leave the [Undo Slider](#undo-history-and-the-undo-slider) open, since they move through the history it shows.
 - **`overlay.gesture` / `overlay.keyboard`** — alternative shortcuts shown in the toolbar long-press overlay.
 - **`longPress(dispatch)`** — runs when a toolbar button is long-pressed.
@@ -798,9 +799,9 @@ Swap Note only converts literal notes. Path-based notes reference existing thoug
 
 https://github.com/user-attachments/assets/f25656ff-c347-4543-9da6-f47a46c656ef
 
-### Context View
+### Open Portal
 
-Opens the context view of the current thought. The context view shows all contexts throughout your thoughtspace in which the thought can be found. Use the same command to close the context view.
+Opens a portal on the current thought. The portal shows all contexts throughout your thoughtspace in which the thought can be found. Use the same command, labelled Close Portal while the portal is open, to close it. Portal is the user-facing name of the [context view](data-model.md#context-view-1); the code keeps the name context view.
 
 <kbd>Option + Shift + S</kbd>
 
