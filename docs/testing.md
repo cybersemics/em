@@ -411,7 +411,7 @@ Browserless Chromium runs with HTTP/2 disabled because current Chromium can rese
 
 High level helper functions are available for executing common user interactions: [/src/e2e/puppeteer/helpers](../src/e2e/puppeteer/helpers)
 
-`startGesture` holds a real touch across multiple `move` calls before `end`. Its `stepSize` option controls the distance between input events; larger steps allow a faster flick for momentum tests without artificial delays. Browser device emulation exercises the app's scroll controller, but does not reproduce UIKit's native physics.
+`startGesture` holds a real touch across multiple `move` calls before `end`. Its `stepSize` option controls the distance between input events; larger steps allow a faster flick for momentum tests without artificial delays. When a test needs a specific release velocity, `swipeWithDuration` sends a straight swipe with explicit touch timestamps so browser round trips cannot change the simulated speed. Browser device emulation exercises the app's scroll controller, but does not reproduce UIKit's native physics.
 
 To test whether native momentum repeatedly crosses a visible scroll boundary, observe scroll positions in a capture-phase `scroll` listener before the app corrects them. Animation-frame reads alone can report a stable clamped position while the compositor continues moving the page between corrections. Complete the release before checking the recorded positions, and verify that a new swipe can immediately scroll again.
 

@@ -134,6 +134,36 @@ export const startGesture = async ({ target, xStart, yStart }: GesturePositionOp
 }
 
 /**
+ * Swipes over the given milliseconds and returns the scroll position just before the finger lifts.
+ * Puppeteer's touch.move timestamps each step on arrival, so a slow CDP round trip can turn a flick into a pause.
+ */
+export const swipeWithDuration = async ({ from, to, duration }: { from: Point; to: Point; duration: number }) => {
+  const points = getMovePoints(from.x, from.y, to.x, to.y, 20)
+  const client = await page.createCDPSession()
+  // CDP expects epoch seconds. End at the current time so no input is dated in the future.
+  const start = Date.now() - duration
+  try {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from], timestamp: start / 1000 })
+    for (const [index, point] of points.entries()) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [point],
+        timestamp: (start + (duration * (index + 1)) / points.length) / 1000,
+      })
+    }
+    const scrollAtRelease = await page.evaluate(() => window.scrollY)
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+      timestamp: (start + duration) / 1000,
+    })
+    return scrollAtRelease
+  } finally {
+    await client.detach()
+  }
+}
+
+/**
  * Swipe gesture helper for testing.
  * Creates a series of touch events to simulate realistic gesture movement.
  * Uses fixed step sizes for simplicity and reliability.

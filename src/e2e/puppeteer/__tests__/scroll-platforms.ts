@@ -2,7 +2,7 @@ import { KnownDevices } from 'puppeteer'
 import clickThought from '../helpers/clickThought'
 import closeKeyboard from '../helpers/closeKeyboard'
 import deviceEmulation from '../helpers/deviceEmulation'
-import { startGesture } from '../helpers/gesture'
+import { startGesture, swipeWithDuration } from '../helpers/gesture'
 import getThoughtTop from '../helpers/getThoughtTop'
 import getVisibleThoughtBounds from '../helpers/getVisibleThoughtBounds'
 import paste from '../helpers/paste'
@@ -191,9 +191,13 @@ describe('Android scroll momentum', () => {
 
     const motion = await recordNativeScroll()
     try {
-      const swipe = await startGesture({ xStart: 350, yStart: 100 })
-      await swipe.move('d', { segmentLength: 430, stepSize: 60 })
-      await swipe.end()
+      // Release short of the boundary with enough momentum to reach it even on a busy runner.
+      const scrollAtRelease = await swipeWithDuration({
+        from: { x: 350, y: 100 },
+        to: { x: 350, y: 530 },
+        duration: 400,
+      })
+      expect(scrollAtRelease).toBeGreaterThan(minScrollY + 1)
       await page.waitForFunction(min => Math.abs(window.scrollY - min) <= 1, {}, minScrollY)
       await page.evaluate(async () => {
         for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame)

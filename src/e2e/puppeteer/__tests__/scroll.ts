@@ -3,7 +3,7 @@ import cursorBackCommand from '../../../commands/cursorBack'
 import clickThought from '../helpers/clickThought'
 import closeKeyboard from '../helpers/closeKeyboard'
 import deviceEmulation from '../helpers/deviceEmulation'
-import gesture, { startGesture } from '../helpers/gesture'
+import gesture, { startGesture, swipeWithDuration } from '../helpers/gesture'
 import getEditingText from '../helpers/getEditingText'
 import getThoughtTop from '../helpers/getThoughtTop'
 import getVisibleThoughtBounds from '../helpers/getVisibleThoughtBounds'
@@ -723,9 +723,8 @@ describe('iOS momentum', () => {
     await waitForBrowserSettled()
 
     const topBeforeSwipe = await getThoughtTop('1')
-    const swipe = await startGesture({ xStart: 350, yStart: 450 })
-    await swipe.move('u', { segmentLength: 80, stepSize: 5 })
-    await swipe.end()
+    // A 400px/s release clears the jitter threshold but leaves room to coast before the lower bound.
+    await swipeWithDuration({ from: { x: 350, y: 450 }, to: { x: 350, y: 370 }, duration: 200 })
 
     // The first movement can go toward pan recognition. Measure coasting from release.
     const topAtRelease = await getThoughtTop('1')
@@ -801,12 +800,9 @@ describe('iOS momentum', () => {
     const topAtBoundary = await getThoughtTop('1')
     await scrollTo(minScrollY + 160)
     await waitForBrowserSettled()
-    const gesture = await startGesture({ xStart: 350, yStart: 100 })
-    await gesture.move('d', { segmentLength: 80, stepSize: 40 })
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(minScrollY + 60)
-    // End with two fresh input samples; the assertion round trip may have outlasted the velocity window.
-    await gesture.move('d', { segmentLength: 40, stepSize: 20 })
-    await gesture.end()
+    // The finger stops inside the range. Only momentum should take the thought past the boundary.
+    const scrollAtRelease = await swipeWithDuration({ from: { x: 350, y: 100 }, to: { x: 350, y: 180 }, duration: 160 })
+    expect(scrollAtRelease).toBeGreaterThan(minScrollY + 60)
     await page.waitForFunction(
       top => {
         const thought = Array.from(document.querySelectorAll('[data-editable]')).find(
