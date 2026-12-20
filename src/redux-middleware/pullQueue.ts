@@ -10,6 +10,7 @@ import { pullActionCreator as pull } from '../actions/pull'
 import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAncestors'
 import { EM_TOKEN, HOME_TOKEN, REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
 import db, { thoughtspaceRuntime } from '../data-providers/thoughtspace'
+import calculateAutofocus from '../selectors/calculateAutofocus'
 import childIdsToThoughts from '../selectors/childIdsToThoughts'
 import { childrenFilterPredicate, getAllChildrenAsThoughts, getChildren } from '../selectors/getChildren'
 import getContextVisibility from '../selectors/getContextVisibility'
@@ -94,6 +95,7 @@ const expandPullQueue = (state: State) => {
 /** Visit repeated Lexemes on reachable outline rows, without sorting or calculating layout. */
 const visitSuperscriptContexts = (state: State, visit: (id: ThoughtId) => void) => {
   if (getUserSetting(Settings.hideSuperscripts)(state)) return
+  const getAutofocus = calculateAutofocus(state)
   const seen = new Set<ThoughtId[]>()
 
   /** Follow linearizeTree from the root. An expanded path can be below a suppressed context row. */
@@ -116,16 +118,20 @@ const visitSuperscriptContexts = (state: State, visit: (id: ThoughtId) => void) 
     visible.forEach(child => {
       const row = showContexts ? getThoughtById(state, child.parentId) : child
       if (!row) return
+      const rowPath = appendToPath(path, row.id)
+      const autofocus = getAutofocus(rowPath)
+      const isVisible = autofocus === 'show' || autofocus === 'dim'
       const { value } = row
-      if (value && !REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))) {
+      if (isVisible && value && !REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))) {
         const contexts = getContexts(state, value)
         if (contexts.length > 1 && !seen.has(contexts)) {
           seen.add(contexts)
           contexts.forEach(visit)
         }
       }
+      // Autofocus can hide a parent while leaving its descendants visible.
       // Normalized siblings can share a displayed parent path but have distinct children.
-      walk(appendToPath(path, row.id), showContexts ? child.id : undefined)
+      walk(rowPath, showContexts ? child.id : undefined)
     })
   }
 
@@ -175,6 +181,7 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
         current.thoughts !== state.thoughts ||
         current.contextParents !== contextParents ||
         current.expanded !== state.expanded ||
+        current.expandHoverUpPath !== state.expandHoverUpPath ||
         current.expandHoverDownPath !== state.expandHoverDownPath ||
         current.contextViews !== state.contextViews ||
         current.cursor !== state.cursor ||

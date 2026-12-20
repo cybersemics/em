@@ -394,7 +394,7 @@ it('skips superscript reads below a Context View with no other contexts', async 
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('defers superscript reads for an autofocus-hidden ancestor until it becomes visible', async () => {
+it('defers superscript reads for an autofocus-hidden ancestor until it becomes visible', async () => {
   await dispatch([
     importText({
       text: `
