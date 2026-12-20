@@ -5,6 +5,7 @@ import { clearActionCreator as clear } from '../../actions/clear'
 import { cursorBackActionCreator as cursorBack } from '../../actions/cursorBack'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { pullActionCreator as pull } from '../../actions/pull'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { HOME_TOKEN } from '../../constants'
 import type { DataProvider } from '../../data-providers/DataProvider'
@@ -390,4 +391,47 @@ it('skips superscript reads below a Context View with no other contexts', async 
   await dispatch(setCursor(['x']))
   await act(() => vi.runAllTimersAsync())
   expect(getContextLinks).not.toHaveBeenCalled()
+})
+
+// https://github.com/cybersemics/em/issues/6505
+it.skip('defers superscript reads for an autofocus-hidden ancestor until it becomes visible', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - work
+          - Todo
+            - project
+              - task
+                - inside
+                  - sub
+        - Meetings
+          - 2026
+            - December
+              - Meeting
+                - =note
+                  - Todo
+      `,
+    }),
+    setCursor(['work', 'Todo', 'project', 'task', 'inside']),
+  ])
+  await act(() => vi.runAllTimersAsync())
+  const match = contextToThought(store.getState(), ['Meetings', '2026', 'December', 'Meeting', '=note', 'Todo'])!
+  const { cursor } = store.getState()
+
+  // Load the cursor path as initializeCursor does on reload.
+  await refreshTestApp()
+  await act(async () => {
+    await store.dispatch(pull(cursor!, { maxDepth: 0 }))
+  })
+  await act(() => vi.runAllTimersAsync())
+  const getContextLinks = vi.spyOn(db, 'getContextLinks')
+  onTestFinished(() => getContextLinks.mockRestore())
+
+  await dispatch(setCursor(['work', 'Todo', 'project', 'task', 'inside']))
+  await act(() => vi.runAllTimersAsync())
+  expect(getContextLinks).not.toHaveBeenCalled()
+
+  await dispatch([cursorBack(), cursorBack()])
+  await act(() => vi.runAllTimersAsync())
+  expect(getContextLinks.mock.calls.flatMap(([ids]) => ids)).toContain(match.id)
 })
