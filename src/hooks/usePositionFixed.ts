@@ -12,6 +12,8 @@ type PositionFixedOptions = {
   offset?: number
   /** Container height for bottom positioning on mobile Safari. */
   height?: number
+  /** Hold the last anchor while the consumer animates away independently of the keyboard. */
+  paused?: boolean
 }
 
 /**
@@ -47,7 +49,7 @@ function usePositionFixed(options: PositionFixedOptions): {
   bottom?: string
   translate?: MotionValue<string>
 }
-function usePositionFixed({ fromBottom, offset = 0, height }: PositionFixedOptions = {}): {
+function usePositionFixed({ fromBottom, offset = 0, height, paused }: PositionFixedOptions = {}): {
   position: 'fixed' | 'absolute'
   top?: string | MotionValue<string>
   bottom?: string
@@ -80,7 +82,7 @@ function usePositionFixed({ fromBottom, offset = 0, height }: PositionFixedOptio
   )
   const keyboardTop = useMotionValue(calculateKeyboardTop(currentHeight))
   useLayoutEffect(() => {
-    if (!fromBottom) return
+    if (!fromBottom || paused) return
     /** Maps scalar geometry directly to declarative styles, without another derived-value frame. */
     const update = (value: number) => {
       keyboardTranslate.set(`0 ${-value}px`)
@@ -88,7 +90,7 @@ function usePositionFixed({ fromBottom, offset = 0, height }: PositionFixedOptio
     }
     update(virtualKeyboardStore.getState().height)
     return virtualKeyboardStore.subscribeSelector(state => state.height, update)
-  }, [fromBottom, calculateKeyboardTop, keyboardTranslate, keyboardTop])
+  }, [fromBottom, paused, calculateKeyboardTop, keyboardTranslate, keyboardTop])
 
   if (fromBottom) {
     return position === 'absolute'
