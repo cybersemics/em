@@ -349,7 +349,7 @@ it('requests superscript links for displayed contexts but not their ancestors or
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('skips superscript reads below a Context View with no other contexts', async () => {
+it('skips superscript reads below a Context View with no other contexts', async () => {
   await dispatch([
     importText({
       text: `

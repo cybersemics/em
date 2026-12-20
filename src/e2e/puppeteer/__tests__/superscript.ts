@@ -223,7 +223,7 @@ it('rechecks a buffered occurrence when its ancestor becomes a meta attribute', 
 })
 
 // https://github.com/cybersemics/em/issues/6505
-it.skip('keeps the selected archive count when hiding other attributes', async () => {
+it('keeps the selected archive count when hiding other attributes', async () => {
   await paste(`
     - a
       - =archive
