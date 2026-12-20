@@ -10,26 +10,22 @@ import { pullActionCreator as pull } from '../actions/pull'
 import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAncestors'
 import { EM_TOKEN, HOME_TOKEN, REGEX_PUNCTUATIONS, REGEX_TAGS, Settings } from '../constants'
 import db, { thoughtspaceRuntime } from '../data-providers/thoughtspace'
-import calculateAutofocus from '../selectors/calculateAutofocus'
-import childIdsToThoughts from '../selectors/childIdsToThoughts'
-import { childrenFilterPredicate, getAllChildrenAsThoughts, getChildren } from '../selectors/getChildren'
+import createOutlineSelector from '../selectors/createOutlineSelector'
+import getChildren from '../selectors/getChildren'
 import getContextVisibility from '../selectors/getContextVisibility'
 import getContexts from '../selectors/getContexts'
 import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import isContextViewActive from '../selectors/isContextViewActive'
-import simplifyPath from '../selectors/simplifyPath'
 import thoughtToPath from '../selectors/thoughtToPath'
 import ministore from '../stores/ministore'
 import syncStatusStore from '../stores/syncStatusStore'
 import appendToPath from '../util/appendToPath'
 import equalArrays from '../util/equalArrays'
-import equalPath from '../util/equalPath'
 import hashPath from '../util/hashPath'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
-import isRoot from '../util/isRoot'
 import isUnarchivedAttribute from '../util/isUnarchivedAttribute'
 import keyValueBy from '../util/keyValueBy'
 
@@ -95,33 +91,16 @@ const expandPullQueue = (state: State) => {
 /** Visit repeated Lexemes on reachable outline rows, without sorting or calculating layout. */
 const visitSuperscriptContexts = (state: State, visit: (id: ThoughtId) => void) => {
   if (getUserSetting(Settings.hideSuperscripts)(state)) return
-  const getAutofocus = calculateAutofocus(state)
+  const getLevel = createOutlineSelector(state, 'pull')
   const seen = new Set<ThoughtId[]>()
 
-  /** Follow linearizeTree from the root. An expanded path can be below a suppressed context row. */
+  /** Autofocus can hide a parent while leaving its descendants visible. */
   const walk = (path: Path, contextId?: ThoughtId) => {
-    if (!isRoot(path) && !state.expanded[hashPath(path)] && !equalPath(state.expandHoverDownPath, path)) return
-
-    const thought = getThoughtById(state, head(path))
-    if (!thought) return
-    const showContexts = isContextViewActive(state, path)
-    // Wait for confirmed visibility before fetching matches for a context's parent.
-    const children = showContexts
-      ? childIdsToThoughts(
-          state,
-          getContexts(state, thought.value).filter(id => getContextVisibility(state, id) === true),
-        )
-      : getAllChildrenAsThoughts(state, contextId || thought.id)
-    const visible = children.filter(childrenFilterPredicate(state, simplifyPath(state, path)))
-    if (showContexts && visible.length === 1) return
-
-    visible.forEach(child => {
-      const row = showContexts ? getThoughtById(state, child.parentId) : child
-      if (!row) return
-      const rowPath = appendToPath(path, row.id)
-      const autofocus = getAutofocus(rowPath)
+    getLevel(path, contextId)?.rows.forEach(row => {
+      if (!row.child) return
+      const { autofocus } = row
       const isVisible = autofocus === 'show' || autofocus === 'dim'
-      const { value } = row
+      const { value } = row.child
       if (isVisible && value && !REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, ''))) {
         const contexts = getContexts(state, value)
         if (contexts.length > 1 && !seen.has(contexts)) {
@@ -129,9 +108,7 @@ const visitSuperscriptContexts = (state: State, visit: (id: ThoughtId) => void) 
           contexts.forEach(visit)
         }
       }
-      // Autofocus can hide a parent while leaving its descendants visible.
-      // Normalized siblings can share a displayed parent path but have distinct children.
-      walk(rowPath, showContexts ? child.id : undefined)
+      walk(row.childPath, row.contextId)
     })
   }
 
