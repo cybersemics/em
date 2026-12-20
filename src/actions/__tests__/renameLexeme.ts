@@ -57,10 +57,7 @@ it('renames every thought that shares the Lexeme, keeping each one’s plurality
     - 🕊️ Dove
   - Exclamations
     - Dove!`)
-  expect(store.getState().alert).toMatchObject({
-    value: 'Renamed 4 thoughts to Dove.',
-    undoPatchCount: store.getState().undoPatches.length,
-  })
+  expect(store.getState().alert?.value).toBe('Renamed 4 thoughts to Dove.')
 })
 
 it('a single undo restores every renamed thought, including the edits typed into the edited thought', () => {

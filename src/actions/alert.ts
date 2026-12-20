@@ -16,7 +16,6 @@ interface Options {
   importFileId?: string
   clearDelay?: number | null
   userCanDismiss?: boolean
-  undoPatchCount?: number
 }
 
 /** A special alert value that is masked by alertStore. This just needs to be a non-empty stable value to avoid Redux state changes. */
@@ -25,9 +24,9 @@ const ALERT_WITH_MINITORE = '__ALERT_WITH_MINITORE__'
 /** Set an alert with an optional close link. */
 const alertReducer = (
   state: State,
-  { alertType, value, subtitle, importFileId, clearDelay, userCanDismiss = true, undoPatchCount }: Options,
+  { alertType, value, subtitle, importFileId, clearDelay, userCanDismiss = true }: Options,
 ) => {
-  if (value === state.alert?.value && undoPatchCount === state.alert?.undoPatchCount) return state
+  if (value === state.alert?.value) return state
   // Default clearDelay to 5000ms when undefined. Use null to prevent auto-dismiss.
   const resolvedClearDelay = clearDelay === undefined ? 5000 : clearDelay
   // Guard against an invalid clearDelay, which must be a finite number of milliseconds or null.
@@ -49,7 +48,6 @@ const alertReducer = (
           // assumed present until manually cleared.
           clearDelay: typeof navigator !== 'undefined' && navigator.webdriver ? null : resolvedClearDelay,
           userCanDismiss,
-          ...(undoPatchCount != null ? { undoPatchCount } : null),
         }
       : null,
   }
@@ -72,7 +70,6 @@ export const alertActionCreator =
       userCanDismiss,
       importFileId,
       subtitle,
-      undoPatchCount,
     }: Omit<Alert, 'value'> & {
       clearDelay?: number | null
     } = {},
@@ -82,11 +79,7 @@ export const alertActionCreator =
 
     // do not show the same alert twice
     // do not clear an alert with a non-matching alertType
-    if (
-      (value === (alert?.value || null) && undoPatchCount === alert?.undoPatchCount) ||
-      (!value && alert && alertType && alertType !== alert.alertType)
-    )
-      return
+    if (value === (alert?.value || null) || (!value && alert && alertType && alertType !== alert.alertType)) return
 
     // clear alert store value
     if (!value) {
@@ -101,7 +94,6 @@ export const alertActionCreator =
       importFileId,
       clearDelay,
       userCanDismiss,
-      undoPatchCount,
     })
   }
 

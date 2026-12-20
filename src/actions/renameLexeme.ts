@@ -131,7 +131,7 @@ const renameLexeme = (
 
 /**
  * When editing of a thought whose context view is open ends, renames every other thought that shares its Lexeme, shows
- * an alert with an Undo link, and folds the edits made while editing into the rename's undo step, so that a single undo
+ * an alert, and folds the edits made while editing into the rename's undo step, so that a single undo
  * restores every thought. Does nothing when the context view is closed.
  */
 export const renameLexemeActionCreator =
@@ -175,13 +175,7 @@ export const renameLexemeActionCreator =
         : 0
 
     dispatch({ type: 'renameLexeme', thoughtId, oldValue, newValue, mergePrevious, undoLabel: 'Rename' })
-    dispatch((dispatch, getState) =>
-      dispatch(
-        alert(`Renamed ${pluralize('thought', renames.length + 1, true)} to ${toVisibleText(newValue)}.`, {
-          undoPatchCount: getState().undoPatches.length,
-        }),
-      ),
-    )
+    dispatch(alert(`Renamed ${pluralize('thought', renames.length + 1, true)} to ${toVisibleText(newValue)}.`))
   }
 
 export default _.curryRight(renameLexeme)

@@ -375,7 +375,7 @@ The context view is gated by `state.contextViews`, an object keyed by `hashPath(
 
 **Usage tip:** [`getContexts(state, value)`](../src/selectors/getContexts.ts) returns the live list. Internally that's just the `Lexeme.contexts` array.
 
-Editing a thought while its context view is open renames every thought that shares its Lexeme. The Editable remembers the value from before the first edit, and when the thought blurs it dispatches [`renameLexeme`](../src/actions/renameLexeme.ts), which does nothing if the context view is closed. Each listed thought keeps the form that made it a variation: its leading and trailing emoji, punctuation and formatting, its plurality, and its letter case. The rename is folded into one undo step together with the edits typed while editing (`mergePrevious` in [`undoRedoEnhancer`](../src/redux-enhancers/undoRedoEnhancer.ts)), and an alert offers an Undo link.
+Editing a thought while its context view is open renames every thought that shares its Lexeme. The Editable remembers the value from before the first edit, and when the thought blurs it dispatches [`renameLexeme`](../src/actions/renameLexeme.ts), which does nothing if the context view is closed. Each listed thought keeps the form that made it a variation: its leading and trailing emoji, punctuation and formatting, its plurality, and its letter case. The rename is folded into one undo step together with the edits typed while editing (`mergePrevious` in [`undoRedoEnhancer`](../src/redux-enhancers/undoRedoEnhancer.ts)), and an alert reports how many thoughts were renamed.
 
 #### Context view recursion
 

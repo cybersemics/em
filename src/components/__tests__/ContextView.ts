@@ -18,7 +18,6 @@ import freeThoughtsThresholdStore from '../../stores/freeThoughtsThresholdStore'
 import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
-import { editThoughtByContextActionCreator as editThought } from '../../test-helpers/editThoughtByContext'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import findAllThoughtsByText from '../../test-helpers/queries/findAllThoughtsByText'
 import findSubthoughts from '../../test-helpers/queries/findSubthoughts'
@@ -607,7 +606,7 @@ describe.skip('editing', () => {
   })
 })
 
-it('editing a thought with its context view open renames every thought that shares its Lexeme when editing ends, and the alert’s Undo link restores them', async () => {
+it('editing a thought with its context view open renames every thought that shares its Lexeme when editing ends, and a single undo restores them', async () => {
   await dispatch([
     importText({
       text: `
@@ -646,7 +645,7 @@ it('editing a thought with its context view open renames every thought that shar
     - Dove!`)
   expect(screen.getByTestId('alert-content').textContent).toBe('Renamed 4 thoughts to Dove.')
 
-  await act(async () => fireEvent.click(screen.getByText('Undo')))
+  await dispatch(undoActionCreator())
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -657,34 +656,6 @@ it('editing a thought with its context view open renames every thought that shar
     - 🕊️ Bird
   - Exclamations
     - Bird!`)
-})
-
-it('the alert’s Undo link is withdrawn once another undoable action is taken', async () => {
-  await dispatch([
-    importText({
-      text: `
-        - Animals
-          - Bird
-        - Zoo
-          - birds
-        - Other
-      `,
-    }),
-    setCursor(['Animals', 'Bird']),
-    toggleContextView(),
-  ])
-
-  const editable = (await findThoughtByText('Bird'))!
-  editable.innerHTML = 'Dove'
-  fireEvent.input(editable, { bubbles: true })
-  await act(vi.runAllTimersAsync)
-  await act(async () => fireEvent.focusOut(editable))
-
-  expect(screen.getByText('Undo')).toBeInTheDocument()
-
-  await dispatch(editThought(['Other'], 'Others'))
-
-  expect(screen.queryByText('Undo')).toBeNull()
 })
 
 it('a single undo restores the edited thought even when its first edit could merge with an earlier edit of the same thought', async () => {

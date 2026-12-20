@@ -18,12 +18,6 @@ type Alert = {
    * which the app clears itself.
    */
   userCanDismiss?: boolean
-  /**
-   * Offers an Undo link while the undo history still has this many patches, i.e. until another undoable action is
-   * taken, so that the link only ever undoes what the alert reports, e.g. the rename of every thought that shares a
-   * Lexeme.
-   */
-  undoPatchCount?: number
 }
 
 export default Alert
