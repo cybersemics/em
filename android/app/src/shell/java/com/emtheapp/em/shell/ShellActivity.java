@@ -33,8 +33,8 @@ import java.util.concurrent.Future;
 import org.json.JSONObject;
 
 /**
- * The test shell's bridge activity, which replaces {@link MainActivity} after the launcher checks for updates in the `shell`
- * build type. It loads the build selected in the switcher, live from its server or from a verified download, in that
+ * The development build's bridge activity replaces {@link MainActivity} after the launcher checks for updates.
+ * It loads the build selected in the switcher, live from its server or from a verified download, in that
  * build's own WebView data directory.
  */
 public class ShellActivity extends MainActivity {

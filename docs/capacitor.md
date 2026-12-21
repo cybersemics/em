@@ -1,25 +1,44 @@
-# Capacitor Test Shell
+# Native app development with Capacitor
 
-The test shell is a separate build of em's iOS and Android Capacitor apps that loads em from a server instead of bundled files, so one installed app can switch between published main, a pull request's preview, and a local dev server. It is for testing only and is never released.
+Start with the [installation instructions](../README.md#native-app-development). Both platform commands sync the selected native project and open its IDE. Press **Run** to build and install em. The first launch opens **main**. Touch and hold **em** on the Home Screen and choose **Change Build** to switch to a PR or a nearby server. The app remembers your selection.
 
 ## Run from the IDE
 
-On a fresh checkout, run `yarn install` with Node 24 or later. Run `yarn exec cap sync ios` (requires CocoaPods) or `yarn exec cap sync android` once for the platform you're using. Repeat the sync after native dependencies or build configurations change. It generates the Capacitor configuration and plugin list, and on iOS installs the pods for each configuration.
+- **iOS** — `yarn cap:ios` opens `ios/App/App.xcworkspace` in Xcode. For a physical iPhone, choose your team under **App → Signing & Capabilities**. Keep local signing changes out of commits.
+- **Android** — `yarn cap:android` opens `android/` in Android Studio. Use Gradle JDK 21 and let the project sync. For a USB-connected phone, enable USB debugging and accept the connection on the device.
 
-- **Xcode** — Open `ios/App/App.xcworkspace`, select **Test Shell** and an iPhone or simulator running iOS 17 or later, then press **⌘R**. For a physical device, choose your team under **App → Signing & Capabilities**. Select **App** to switch back to the normal build.
-- **Android Studio** — Open the `android/` project with Gradle JDK 21 and let it sync. Choose **Build → Select Build Variant** and set **Active Build Variant** for `:app` to **shell**. Select an Android 9 or newer phone or emulator and run **app** with the default activity. Select **debug** to switch back.
+After changing native dependencies or Capacitor settings, rerun the platform command. To sync without opening the IDE, run `yarn cap:sync ios` or `yarn cap:sync android`. A sync copies the assets and configuration, refreshes the native plugins and installs CocoaPods dependencies on iOS. Use `yarn cap:copy ios` or `yarn cap:copy android` if only the assets or configuration changed.
 
-After the first launch, return to the Home Screen, touch and hold **em** and choose **Change Build**. Switching between web builds needs no native rebuild. Only local development needs a running dev server.
+## Testing a production build
+
+Run `yarn cap:ios:static` or `yarn cap:android:static` and press **Run**. This builds em's production web bundle and embeds it in a debuggable native app. The app opens the bundled code without a server or build switcher. For a store release, native release signing and distribution are separate steps.
+
+Run `yarn cap:ios` or `yarn cap:android` again to return to development. The commands leave the other platform's settings alone.
+
+## Troubleshooting
+
+- **Wrong build opens** — Use the **App** scheme in Xcode or the **debug** variant for `:app` under **Build → Select Build Variant** in Android Studio. These defaults follow the last sync. The explicit **Test Shell** scheme and **shell** variant always include the switcher. If the IDE prompts you to reload the project or sync Gradle, accept.
+- **Missing native files or plugins** — Check that `yarn exec node -v` reports Node 24 or later, then rerun the platform command. If Android Studio is installed in a custom location, open `android/` manually or set `CAPACITOR_ANDROID_STUDIO_PATH`.
+- **No nearby servers** — Run `yarn start` on the same local network, allow local network access and check that the network permits device discovery. Use **Enter URL** with the network address Vite prints if discovery fails. For the Android emulator, use `https://10.0.2.2:3000` with Vite's actual port.
+- **PR won't open** — Check that the PR's latest commit has a successful Vercel preview. Web previews can only test the native code and plugins already installed on the device.
+
+## Build modes
+
+Capacitor records the development mode in `plugins.TestShell.enabled` when copying the app configuration. Xcode's **App** scheme reads the [generated Debug settings](../scripts/capacitor-build-settings.mjs) and [Gradle](../android/app/build.gradle) reads the generated JSON. Both choose the native code and resources at build time. The IDE's personal settings are unchanged.
+
+For tooling that needs a fixed server, set `BUILD_MODE=server` and `CAPACITOR_SERVER_URL` when syncing. This uses the standard bridge without the switcher. The [BrowserStack build](../scripts/build-em-browserstack-ipa.sh) uses this mode. An explicit server URL in the process environment also selects it if `BUILD_MODE` is unset. Development builds discover local servers automatically.
+
+`yarn cap:sync:prod` builds and syncs the production web bundle. `yarn cap:copy:prod` copies an existing bundle. Pass `ios` or `android` to limit either command to one platform.
 
 ## Main server
 
-`CAPACITOR_MAIN_URL` in the root `.env` sets the published main server for both shells. Use an HTTPS origin such as `https://main.example.org`. Override it in `.env.development.local` or set it in the environment when running `yarn exec cap copy ios` or `yarn exec cap copy android`. Explicit environment values take precedence. Rebuild after copying. Both build scripts run the copy step automatically. Both shells read `plugins.TestShell.mainUrl` from the generated Capacitor configuration. The development server setting `CAPACITOR_SERVER_URL` is independent.
+`CAPACITOR_MAIN_URL` in the root `.env` sets the published main server for iOS and Android. Use an HTTPS origin such as `https://main.example.org`. Override it in `.env.development.local` or set it in the environment when running `yarn exec cap copy ios` or `yarn exec cap copy android`. Explicit environment values take precedence. Rebuild after copying. Both build scripts run the copy step automatically. Both platforms read `plugins.TestShell.mainUrl` from the generated Capacitor configuration. The development server setting `CAPACITOR_SERVER_URL` is independent.
 
 ## iOS
 
-The shared **Test Shell** scheme uses the App target with `Debug-Shell` for Run and `Release-Shell` for Archive. Both define `TEST_SHELL`, require iOS 17 and copy a [minimal connection page](../ios/App/TestShell/index.html) into the bundle's `public/` directory. Capacitor requires that page even when loading remotely. The shell chooses the server in Swift and leaves the regular app's generated web files untouched. The **App** scheme uses Debug and Release, which omit the shell code and connection page. Both schemes use the name **em** and identifier `com.thinkwithem.em`, so installing one replaces the other.
+The **App** scheme runs Debug with the selected mode and archives Release without the switcher. The **Test Shell** scheme uses `Debug-Shell` for Run and `Release-Shell` for Archive. Builds with the switcher define `TEST_SHELL`, require iOS 17 and copy a [minimal connection page](../ios/App/TestShell/index.html) into the bundle's `public/` directory. Capacitor requires that page even when loading remotely. Swift chooses the server or a downloaded build at launch. Both schemes use the name **em** and identifier `com.thinkwithem.em`, so installing one replaces the other.
 
-[`scripts/build-test-shell.sh`](../scripts/build-test-shell.sh) builds the same scheme for the arm64 iOS Simulator without signing, uploading or deploying. The output is `.local/test-shell/DerivedData/Build/Products/Debug-Shell-iphonesimulator/App.app`. Set `SHELL_CONFIGURATION=Release` to build into `Release-Shell-iphonesimulator` instead.
+[`scripts/build-test-shell.sh`](../scripts/build-test-shell.sh) builds the **Test Shell** scheme for the arm64 iOS Simulator without signing, uploading or deploying. The output is `.local/test-shell/DerivedData/Build/Products/Debug-Shell-iphonesimulator/App.app`. Set `SHELL_CONFIGURATION=Release` to build into `Release-Shell-iphonesimulator` instead.
 
 The shell initially loads published main at `https://main.emthought.space`. The app shows no build controls of its own: touching and holding its home-screen icon offers a **Change Build** quick action, which opens a native switcher independently of the web content and closes the keyboard if a thought was being edited. The switcher always lists main first, then nearby dev servers when any are found, recently opened builds, and the open pull requests GitHub most recently updated. The current build is checked wherever it appears. **Scan QR**, **Enter PR**, and **Enter URL** open any other build. There are no bundled em builds, sandbox choices, or user-supplied storage keys.
 
@@ -47,7 +66,9 @@ A QR code or typed preview URL joins a PR's thoughtspace only when GitHub confir
 
 ## Android
 
-[`scripts/build-test-shell-android.sh`](../scripts/build-test-shell-android.sh) builds the same `shell` variant as Android Studio. It produces a debug-signed APK at `android/app/build/outputs/apk/shell/app-shell.apk`, named **em**, with the main app's identifier, `com.emtheapp.em`, so installing it replaces a development build of the main app. Only the [`shell` build type](../android/app/build.gradle) compiles [`android/app/src/shell`](../android/app/src/shell). Its launcher checks for updates before opening `ShellActivity`, a subclass of `MainActivity`. Both the IDE and the script use the standard Capacitor configuration. `ShellActivity` rewrites it at launch, setting `server.url` to the selected build, or removing it and serving a downloaded build from its folder.
+[`scripts/build-test-shell-android.sh`](../scripts/build-test-shell-android.sh) builds the explicit `shell` variant and produces a debug-signed APK at `android/app/build/outputs/apk/shell/app-shell.apk`, named **em**, with the main app's identifier, `com.emtheapp.em`, so installing it replaces a development build of the main app.
+
+Development builds compile [`android/app/src/shell`](../android/app/src/shell), use Android 9 (API 28) or newer and include the QR scanner. The same sources are always available through the explicit `shell` build type. Release builds omit them. The launcher checks for updates before opening `ShellActivity`, a subclass of `MainActivity`. It sets `server.url` to the selected build or removes it to serve a downloaded build from disk.
 
 The switcher, loading page, allow-list, GitHub requests, update check, manifest verification, launch rollback and texts follow the iOS shell, drawn with native Android views on a pure black background. **Change Build** is a launcher shortcut, shown when the icon is touched and held, and the shell adds it the first time it opens. Choosing it opens the switcher over the running build without reloading it. Nearby dev servers are found with Android's network service discovery, `NsdManager`, and listed by their IPv4 address rather than their `.local` name. **Scan QR** opens Google's code scanner from Play services (`play-services-code-scanner`, a dependency of the `shell` build type only), restricted to QR codes, and loads the address it reads through the same path as **Enter URL**, so the allow-list applies. Play services draws the camera view itself, so the shell asks for no camera permission. The shell's manifest asks Play services to download the scanner's module when the shell is installed; until that download finishes, Scan QR says the scanner is still downloading. Cancelling returns to the switcher, and any other failure is shown in a dialog.
 

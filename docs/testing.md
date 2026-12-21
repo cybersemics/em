@@ -38,9 +38,9 @@ yarn test:android:local         # local Appium and a USB-connected Android devic
 > [!IMPORTANT]
 > See [WebdriverIO tests](#5-webdriverio-tests) for the full BrowserStack and local Appium prerequisites.
 
-### Local Capacitor test shell
+### Local Capacitor development builds
 
-The test shell, a native app that switches between em builds for testing on devices, is documented in [Capacitor Test Shell](capacitor.md).
+See [Native app development](../README.md#native-app-development) to try a PR preview on a device and [Capacitor](capacitor.md) to troubleshoot or test a bundled build.
 
 ### Run a specific test
 

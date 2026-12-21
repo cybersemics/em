@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- The shell build type's additions to the main manifest. See "Local Capacitor test shell" in docs/testing.md. -->
+<!-- Development builds add the build switcher to the main manifest. See docs/capacitor.md. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Dev servers may be served over HTTP; the shell's allow-list accepts plain HTTP only for local hosts. -->
     <application android:usesCleartextTraffic="true">
