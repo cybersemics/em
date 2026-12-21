@@ -1,24 +1,81 @@
 name: Fork Approval
 
-# The trust gate for workflows that run a fork's code with repository secrets under
+# The trust gate for workflows that run a pull request's code with repository secrets under
 # pull_request_target. GitHub's "require approval for outside collaborators" setting does NOT cover
 # pull_request_target, so without this a fork's code runs unapproved. Callers add it as a job and
 # make their real job `needs` it, proceeding when it succeeded or was skipped. See docs/testing.md
-# § Fork pull requests.
+# § Fork pull requests and § Pull request diff scan.
 #
 # A pull_request_target caller resolves this file from the base branch, like the caller itself, so a
-# fork cannot edit its own gate.
+# pull request cannot edit its own gate. The scanner and its rules are checked out from the base
+# branch for the same reason.
 on:
   workflow_call:
 
 jobs:
+  # Reads what the pull request adds, statically, for code that sends secrets off the runner (#6611).
+  # Every pull request is scanned, whoever wrote it: author_association says nothing about a diff.
+  # The pull request's files are only read, never run, and this job holds no secret.
+  scan:
+    name: Scan PR diff
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      flagged: ${{ steps.scan.outputs.flagged }}
+    steps:
+      - name: Check out the scanner from the base branch
+        uses: actions/checkout@v6
+        with:
+          path: base
+          sparse-checkout: .github/pr-scan
+          persist-credentials: false
+
+      - name: Check out the pull request (read, never run)
+        uses: actions/checkout@v6
+        with:
+          path: pr
+          ref: ${{ github.event.pull_request.head.sha }}
+          # Full history to find the merge base, without file contents until semgrep reads them.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+          # v6 refuses to check out fork code under pull_request_target unless this is set. Nothing
+          # in this job executes it.
+          allow-unsafe-pr-checkout: true
+
+      - name: Install semgrep
+        run: pipx install semgrep==1.190.0
+
+      - name: Scan
+        id: scan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # Exit 1 is findings: the approve job then holds the run for a maintainer. Any other failure
+        # fails this job, which fails the gate, so the caller's real job does not run.
+        run: |
+          set +e
+          node base/.github/pr-scan/scan.mjs pr "$BASE_SHA"
+          code=$?
+          if [ $code = 1 ]; then echo flagged=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          exit $code
+
   approve:
     name: Approve fork PR
-    # Only a fork author new to the repo waits. Anyone whose work a maintainer has already merged
-    # (CONTRIBUTOR), and anyone with repository access (OWNER, MEMBER, COLLABORATOR), runs at once —
-    # the same line GitHub's own fork-approval policy draws for pull_request runs here. A deleted
-    # fork has no head repository, so it counts as a fork.
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.pull_request.author_association)
+    needs: scan
+    # Waits for a maintainer when either:
+    #   - the scan flagged the diff, whoever the author; or
+    #   - the pull request is from a fork whose author is new to the repo. Anyone whose work a
+    #     maintainer has already merged (CONTRIBUTOR), and anyone with repository access (OWNER,
+    #     MEMBER, COLLABORATOR), runs at once — the same line GitHub's own fork-approval policy draws
+    #     for pull_request runs here. A deleted fork has no head repository, so it counts as a fork.
+    # A failed scan skips this job but fails the gate as a whole.
+    if: >-
+      !cancelled() && github.event_name == 'pull_request_target' && needs.scan.result == 'success' && (
+        needs.scan.outputs.flagged == 'true' ||
+        (github.event.pull_request.head.repo.full_name != github.repository && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.pull_request.author_association))
+      )
     runs-on: ubuntu-latest
     environment: fork-pr
     permissions: {}
