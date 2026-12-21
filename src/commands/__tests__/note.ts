@@ -237,6 +237,31 @@ describe('note', () => {
     expectPathToEqual(store.getState(), store.getState().cursor, ['a', '=note', ''])
   })
 
+  // https://github.com/cybersemics/em/issues/6574
+  // Skipped until #6588 is merged in from main. Moving the caret back to the thought merges into the Add Note step,
+  // because the setCursor that ends that step is a navigation action, so redo restores the note without the caret.
+  // #6588 starts a new undo step for navigation that follows an undoable step.
+  it.skip('redoes creating a note with the caret in it after the caret moved back to the thought', () => {
+    store.dispatch([importText({ text: '- a' }), setCursor(['a'])])
+
+    executeCommandWithMulticursor(noteCommand, { store })
+    expectPathToEqual(store.getState(), store.getState().cursor, ['a', '=note', ''])
+
+    store.dispatch(setCursor(['a']))
+
+    store.dispatch(undo())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a`)
+    expectPathToEqual(store.getState(), store.getState().cursor, ['a'])
+
+    store.dispatch(redo())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - `)
+    expectPathToEqual(store.getState(), store.getState().cursor, ['a', '=note', ''])
+  })
+
   describe('multicursor', () => {
     it('creates a note on each selected thought', () => {
       store.dispatch([
