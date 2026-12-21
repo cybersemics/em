@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "yarn build && node scripts/test-shell-manifest.mjs",
   "git": {
     "deploymentEnabled": {
       "**": false,

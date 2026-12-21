@@ -39,6 +39,25 @@
   <body>
     <!-- data-app="em" identifies this document as em's own HTML to the iOS origin health check. See: src/e2e/iOS/config/wdio.base.conf.ts -->
     <div id="root" data-app="em"></div>
+    <div
+      style="
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 72px);
+        right: 12px;
+        z-index: 2147483647;
+        pointer-events: none;
+        user-select: none;
+        border-radius: 8px;
+        padding: 6px 12px;
+        background: #ffcf40;
+        color: #171000;
+        font:
+          800 16px/1.25 system-ui,
+          sans-serif;
+      "
+    >
+      Shell V1
+    </div>
     <!-- Safari on macOS 26 and later tints the area beneath its toolbar, which shows when the page is pulled past its
       top, to match a fixed element along the top edge of the page, and otherwise in the system's appearance. In Light
       appearance over the dark theme, that is a grey bar above the toolbar (#6332). Safari takes the first such element
