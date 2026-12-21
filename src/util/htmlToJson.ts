@@ -58,15 +58,22 @@ const isInline = (node: HimalayaNode): boolean =>
   node.type === 'text' ||
   (node.type === 'element' && !isIgnored(node) && !isBlockContainer(node) && !isStructure(node) && !hasBlocks(node))
 
-/** Returns the text of a node and its descendants. */
-const textContent = (node: HimalayaNode): string =>
-  node.type === 'text' ? node.content : node.type === 'element' ? node.children.map(textContent).join('') : ''
+/** Returns true if the node is a <br> tag. */
+const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
+
+/** Returns the text of a node and its descendants, treating line breaks as spaces. */
+const textContent = (node: HimalayaNode): string => {
+  if (node.type === 'text') return node.content
+  if (isBr(node)) return ' '
+  return node.type === 'element' ? node.children.map(textContent).join('') : ''
+}
 
 /**
  * Prepares inline content to be merged into a thought's text. Comments and ignored tags are removed, a line break
  * becomes a space, and an inline element that is not formatting, such as a link, is replaced by its content.
  * Whitespace-only text is collapsed to one space as the browser displays it, or removed where the text before it is
- * empty or already ends in whitespace. Other whitespace inside inline content is kept as it is.
+ * empty or already ends in whitespace, and so is the whitespace at the start of other text after such text. Other
+ * whitespace inside inline content is kept as it is.
  *
  * @param textBefore The text that comes before the nodes in the same run, when they are the children of an element.
  */
@@ -77,11 +84,16 @@ const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
       const previous = _.findLast(accum, node => !!textContent(node))
       const before = previous ? textContent(previous) : textBefore
 
-      if (node.type === 'text' ? isEmpty(node) : node.type === 'element' && node.tagName === 'br') {
-        return /(^|\s)$/.test(before) ? accum : [...accum, { type: 'text', content: ' ' } as Text]
+      if (node.type === 'text' ? isEmpty(node) : isBr(node)) {
+        return !before || /\s$/.test(before) ? accum : [...accum, { type: 'text', content: ' ' } as Text]
       }
 
-      if (node.type !== 'element') return node.type === 'text' ? [...accum, node] : accum
+      if (node.type === 'text') {
+        const content = /\s$/.test(before) ? node.content.trimStart() : node.content
+        return content ? [...accum, { ...node, content }] : accum
+      }
+
+      if (node.type !== 'element') return accum
 
       const children = cleanInline(node.children, before)
       return !isFormatting(node)
@@ -157,9 +169,6 @@ const textNodeToBlock = (node: Text): Block => ({
   scope: node.content.trim(),
   children: [],
 })
-
-/** Returns true if the node is a <br> tag. */
-const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
 
 /** Convert Workflowy tag to Block. */
 const workflowyNoteToBlock = (node: Element): Block => {
