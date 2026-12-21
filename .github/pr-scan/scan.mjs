@@ -86,12 +86,12 @@ for (const result of report.results) {
 }
 // A file semgrep cannot parse still gets the regex rules; say so rather than staying silent.
 for (const error of report.errors) {
-  console.log(`::notice::semgrep: ${(error.message ?? error.type ?? '').toString().split('\n')[0]}`)
+  console.info(`::notice::semgrep: ${(error.message ?? error.type ?? '').toString().split('\n')[0]}`)
 }
 
 const github = !!process.env.GITHUB_ACTIONS
 for (const { path, line, rule, message } of findings) {
-  console.log(
+  console.info(
     github
       ? `::error file=${path},line=${line},title=PR scan: ${rule}::${message}`
       : `${path}:${line} ${rule}: ${message}`,
@@ -106,5 +106,5 @@ if (process.env.GITHUB_STEP_SUMMARY) {
       : `### PR scan: nothing found in ${changed.length} changed file(s)\n`,
   )
 }
-console.log(`${findings.length} finding(s) in ${changed.length} changed file(s)`)
+console.info(`${findings.length} finding(s) in ${changed.length} changed file(s)`)
 process.exit(findings.length ? 1 : 0)

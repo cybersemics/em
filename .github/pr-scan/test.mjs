@@ -164,7 +164,7 @@ const CASES = [
   ],
   [
     'harmless node -e',
-    { '.github/actions/install/action.yml': actionWith('node -e "console.log(process.version)"') },
+    { '.github/actions/install/action.yml': actionWith('node -e "console.info(process.version)"') },
     null,
   ],
   [
@@ -214,12 +214,12 @@ for (const [name, files, expected] of CASES) {
     const rules = [...stdout.matchAll(/^\S+:\d+ ([\w-]+):/gm)].map(match => match[1])
     const ok = expected ? status === 1 && rules.includes(expected) : status === 0
     if (!ok) failures++
-    console.log(
+    console.info(
       `${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` — expected ${expected ?? 'nothing'}, got exit ${status} [${rules.join(', ')}]\n${stderr}`}`,
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }
-console.log(failures ? `${failures} of ${CASES.length} failed` : `all ${CASES.length} passed`)
+console.info(failures ? `${failures} of ${CASES.length} failed` : `all ${CASES.length} passed`)
 process.exit(failures ? 1 : 0)
