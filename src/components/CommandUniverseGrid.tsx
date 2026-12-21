@@ -15,7 +15,7 @@ interface CommandUniverseGridProps {
   pageRef: RefObject<HTMLDivElement | null>
 }
 
-/** Renders a 2-column grid of commands for the Command Universe surfaces. Pure presentation: receives pre-filtered commands and renders them. Chrome (search bar, sort button) lives in the parent. */
+/** Renders one or two columns of commands for the Command Universe surfaces. Pure presentation: receives pre-filtered commands and renders them. Chrome (search bar, sort button) lives in the parent. */
 const CommandUniverseGrid = ({ commands, search, scrollRootRef, pageRef }: CommandUniverseGridProps) => {
   const fontSize = useSelector(state => state.fontSize)
   return (
@@ -23,8 +23,10 @@ const CommandUniverseGrid = ({ commands, search, scrollRootRef, pageRef }: Comma
       <tbody
         className={css({
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-          gap: '0.75rem',
+          // Two columns while each can be at least 6rem wide, which holds on a phone up to about font size 25. Past that the grid drops to one column rather than squeezing the text.
+          gridTemplateColumns: 'repeat(auto-fill, minmax(max(6rem, calc(50% - 6px)), 1fr))',
+          // The 6px above accounts for half the gap when two columns fit.
+          gap: '12px',
         })}
         // anchor all `em` units used in children to `fontSize`.
         style={{ fontSize }}
