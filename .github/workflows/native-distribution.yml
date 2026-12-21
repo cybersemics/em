@@ -78,6 +78,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Drop this step once #6564 lands. Only the unsigned draft builds need its
+      # native sources. Never fetch another PR's code for signing or distribution.
+      - name: Include the pinned test shell while this draft waits for #6564
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft && hashFiles('ios/App/TestShell/index.html') == ''
+        run: |
+          base=65fb84724c568f7434ee4c39e93756b8a01b316d
+          shell=146655db0016f704286ccf49bfc455008d028475
+          git fetch --no-tags --depth=1 https://github.com/cybersemics/em.git "$base" "$shell"
+          git diff --binary "$base" "$shell" -- ios android capacitor.config.ts \
+            scripts/capacitor-build-settings.mjs package.json yarn.lock .env .env.development | git apply
+
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
