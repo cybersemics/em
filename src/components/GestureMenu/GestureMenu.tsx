@@ -8,11 +8,13 @@ import openMobileCommandUniverseCommand from '../../commands/openMobileCommandUn
 import * as selection from '../../device/selection'
 import useFilteredCommands from '../../hooks/useFilteredCommands'
 import useGestureMenuLayout, {
-  COLUMN_GAP_REM,
-  HEADER_BLOCK_MARGIN_BOTTOM_REM,
+  COLUMN_GAP_PX,
+  HEADER_BLOCK_MARGIN_BOTTOM_PX,
+  HEADER_DIVIDER_HEIGHT_PX,
   HEADER_FONT_SIZE_REM,
-  HEADER_TITLE_MARGIN_BOTTOM_REM,
-  ROW_GAP_REM,
+  HEADER_LINE_HEIGHT,
+  HEADER_TITLE_MARGIN_BOTTOM_PX,
+  ROW_GAP_PX,
 } from '../../hooks/useGestureMenuLayout'
 import gestureStore, {
   onGestureMenuEntered,
@@ -44,9 +46,9 @@ const GestureMenu: FC<{
     maxColumns,
     columnWidth,
     dividerWidth,
-    horizontalPaddingRem,
-    paddingTopRem,
-    verticalPaddingRem,
+    horizontalPaddingPx,
+    paddingTopPx,
+    verticalPaddingPx,
     rowsPerColumn,
     visibleCommandCount,
     isMultiColumn,
@@ -113,19 +115,20 @@ const GestureMenu: FC<{
           <div
             data-testid='gesture-menu-content'
             style={{
-              paddingBlock: `${verticalPaddingRem}rem`,
-              paddingInline: `${horizontalPaddingRem}rem`,
-              paddingTop: `${paddingTopRem}rem`,
-              paddingLeft: `calc(${horizontalPaddingRem}rem + ${token.var('spacing.safeAreaLeft')})`,
+              paddingBlock: verticalPaddingPx,
+              paddingInline: horizontalPaddingPx,
+              paddingTop: paddingTopPx,
+              paddingLeft: `calc(${horizontalPaddingPx}px + ${token.var('spacing.safeAreaLeft')})`,
             }}
           >
             {/* Header */}
-            <div style={{ marginBottom: `${HEADER_BLOCK_MARGIN_BOTTOM_REM}rem` }}>
+            <div style={{ marginBottom: HEADER_BLOCK_MARGIN_BOTTOM_PX }}>
               <div
                 style={{
                   color: token('colors.gestureMenuLabel'),
-                  marginBottom: `${HEADER_TITLE_MARGIN_BOTTOM_REM}rem`,
+                  marginBottom: HEADER_TITLE_MARGIN_BOTTOM_PX,
                   fontSize: `${HEADER_FONT_SIZE_REM}rem`,
+                  lineHeight: HEADER_LINE_HEIGHT,
                   fontWeight: 500,
                 }}
               >
@@ -133,11 +136,10 @@ const GestureMenu: FC<{
               </div>
               <div
                 className={css({
-                  height: '1px',
                   // eslint-disable-next-line @pandacss/prefer-token -- every color in the gradient is a token reference
                   background: 'linear-gradient(90deg, {colors.gestureMenuDivider} 0%, {colors.bgTransparent} 100%)',
                 })}
-                style={{ width: dividerWidth }}
+                style={{ width: dividerWidth, height: HEADER_DIVIDER_HEIGHT_PX }}
               />
             </div>
 
@@ -151,7 +153,7 @@ const GestureMenu: FC<{
                   // Track count comes from what fits, not what's used, so the tracks keep their width
                   // as commands drop away; unused tracks simply render empty.
                   gridTemplateColumns: `repeat(${maxColumns}, minmax(0, 1fr))`,
-                  columnGap: `${COLUMN_GAP_REM}rem`,
+                  columnGap: COLUMN_GAP_PX,
                 }}
               >
                 {/* Split the commands into column-major chunks (top-to-bottom then left-to-right)
@@ -168,7 +170,7 @@ const GestureMenu: FC<{
                         // Auto rows (rather than a fixed repeat(rowsPerColumn)) so a short last column
                         // is only as tall as its own items, with no trailing empty tracks.
                         gridAutoRows: 'min-content',
-                        rowGap: `${ROW_GAP_REM}rem`,
+                        rowGap: ROW_GAP_PX,
                       }}
                     >
                       {renderCommands(columnCommands)}
@@ -185,8 +187,8 @@ const GestureMenu: FC<{
                   className={css({
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '1.2rem',
                   })}
+                  style={{ gap: ROW_GAP_PX }}
                 >
                   {renderCommands(visibleCommands)}
                 </div>
@@ -343,7 +345,7 @@ const GestureMenuWithTransition: FC = () => {
                   // Keeps the compositor layer alive so Android WebView doesn't drop the subtree for a
                   // frame at fade end, flashing the sibling GestureContentBlur blur through the menu.
                   willChange: 'opacity',
-                  paddingBottom: '11.111rem',
+                  paddingBottom: '177.776px',
                 })}
               >
                 <Overlay />
