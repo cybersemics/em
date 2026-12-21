@@ -36,7 +36,9 @@ For tooling that needs a fixed server, set `BUILD_MODE=server` and `CAPACITOR_SE
 
 ## iOS
 
-The **App** scheme runs Debug with the selected mode and archives Release without the switcher. The **Test Shell** scheme uses `Debug-Shell` for Run and `Release-Shell` for Archive. Builds with the switcher define `TEST_SHELL`, require iOS 17 and copy a [minimal connection page](../ios/App/TestShell/index.html) into the bundle's `public/` directory. Capacitor requires that page even when loading remotely. Swift chooses the server or a downloaded build at launch. Both schemes use the name **em** and identifier `com.thinkwithem.em`, so installing one replaces the other.
+The **App** scheme runs Debug with the selected mode and archives Release without the switcher. The **Test Shell** scheme uses `Debug-Shell` for Run and `Release-Shell` for Archive. Builds with the switcher define `TEST_SHELL`, require iOS 17 and copy a [minimal connection page](../ios/App/TestShell/index.html) into the bundle's `public/` directory. Capacitor requires that page even when loading remotely. Swift chooses the server or a downloaded build at launch.
+
+Both schemes use `com.thinkwithem.em.dev` for Debug builds and `com.thinkwithem.em` for Release builds. Running either scheme from Xcode replaces the other development build and leaves the TestFlight installation and its local data separate. Both installations use the same **em** name and icon.
 
 [`scripts/build-test-shell.sh`](../scripts/build-test-shell.sh) builds the **Test Shell** scheme for the arm64 iOS Simulator without signing, uploading or deploying. The output is `.local/test-shell/DerivedData/Build/Products/Debug-Shell-iphonesimulator/App.app`. Set `SHELL_CONFIGURATION=Release` to build into `Release-Shell-iphonesimulator` instead.
 
@@ -66,7 +68,7 @@ A QR code or typed preview URL joins a PR's thoughtspace only when GitHub confir
 
 ## Android
 
-[`scripts/build-test-shell-android.sh`](../scripts/build-test-shell-android.sh) builds the explicit `shell` variant and produces a debug-signed APK at `android/app/build/outputs/apk/shell/app-shell.apk`, named **em**, with the main app's identifier, `com.emtheapp.em`, so installing it replaces a development build of the main app.
+[`scripts/build-test-shell-android.sh`](../scripts/build-test-shell-android.sh) builds the explicit `shell` variant and produces a debug-signed APK at `android/app/build/outputs/apk/shell/app-shell.apk`. The `shell` variant inherits the `.dev` suffix from `debug`, so both use `com.emtheapp.em.dev` and replace each other. The `release` variant uses `com.emtheapp.em` and can stay installed alongside either development build. Both installations use the same **em** name and icon.
 
 Development builds compile [`android/app/src/shell`](../android/app/src/shell), use Android 9 (API 28) or newer and include the QR scanner. The same sources are always available through the explicit `shell` build type. Release builds omit them. The launcher checks for updates before opening `ShellActivity`, a subclass of `MainActivity`. It sets `server.url` to the selected build or removes it to serve a downloaded build from disk.
 
