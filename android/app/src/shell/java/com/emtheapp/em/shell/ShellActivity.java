@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.View;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -57,13 +58,17 @@ public class ShellActivity extends MainActivity {
                 return;
             }
             FrameLayout frame = new FrameLayout(this);
-            frame.addView(new ProgressBar(this), new FrameLayout.LayoutParams(
+            // Keep a cached launch quiet until the manifest confirms there's something to download.
+            ProgressBar spinner = new ProgressBar(this);
+            if (shell.localFolder(current) != null) spinner.setVisibility(View.GONE);
+            frame.addView(spinner, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             setContentView(frame);
             handler.postDelayed(timeout, 30_000);
             update = TestShell.background.submit(() -> {
                 try {
-                    TestShell.ShellBuild next = shell.launchUpdate(current);
+                    TestShell.ShellBuild next = shell.launchUpdate(current, (files, bytes) ->
+                        handler.post(() -> spinner.setVisibility(View.VISIBLE)));
                     handler.post(() -> open(next));
                 } catch (Exception ignored) {
                     handler.post(timeout);

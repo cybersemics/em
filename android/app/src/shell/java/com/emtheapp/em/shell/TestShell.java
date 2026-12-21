@@ -111,15 +111,16 @@ final class TestShell {
     }
 
     /** What downloading a build reports as it goes. Called on a background thread. */
+    @FunctionalInterface
     interface MirrorListener {
         /** The manifest was read, listing this many files and bytes. */
         void manifest(int files, long bytes);
 
         /** A file was downloaded and matched the hash in the manifest. */
-        void file(String path, int size);
+        default void file(String path, int size) {}
 
         /** Nothing is downloaded, and the server is opened live for this reason. */
-        void live(String reason);
+        default void live(String reason) {}
     }
 
     /** A failure whose message is shown to the user as it is. */
@@ -301,14 +302,14 @@ final class TestShell {
     }
 
     /** Resolves the selected channel before opening the bridge. Only the launcher can commit the result. */
-    ShellBuild launchUpdate(ShellBuild current) throws Exception {
+    ShellBuild launchUpdate(ShellBuild current, MirrorListener progress) throws Exception {
         ShellBuild candidate = current;
         if (current.pr != null) {
             ShellGitHub.Pull pull = github.pull(current.pr);
             if (pull.headSHA.equals(current.commit) && (current.folder == null || localFolder(current) != null)) return null;
             candidate = github.preview(pull);
         } else if (!mainAddress.equals(current.address)) return null;
-        ShellBuild update = mirror(candidate, current, null);
+        ShellBuild update = mirror(candidate, current, progress);
         if (update == current || (update.folder == null && localFolder(current) != null)) return null;
         return update;
     }

@@ -128,7 +128,7 @@ final class TestShell {
     }
 
     /// Resolves the selected channel before creating the bridge. A failed check leaves the saved build untouched.
-    func launchUpdate() async throws -> ShellBuild? {
+    func launchUpdate(progress: (ShellMirrorEvent) -> Void) async throws -> ShellBuild? {
         let current = selected
         var candidate = current
         if let number = current.pr {
@@ -138,7 +138,7 @@ final class TestShell {
         } else if current.address != Self.mainAddress {
             return nil
         }
-        let update = try await mirror(candidate, previous: current)
+        let update = try await mirror(candidate, previous: current, progress: progress)
         if update.folder == current.folder && update.address == current.address { return nil }
         // A temporary HTML fallback must never displace a verified offline build.
         if update.folder == nil && localFolder(current) != nil { return nil }

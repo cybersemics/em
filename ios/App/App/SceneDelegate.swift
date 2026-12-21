@@ -41,11 +41,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         spinner.center = loading.view.center
         spinner.autoresizingMask = [.flexibleWidth, .flexibleHeight, .flexibleTopMargin, .flexibleBottomMargin]
         loading.view.addSubview(spinner)
-        spinner.startAnimating()
+        // Keep a cached launch quiet until the manifest confirms there's something to download.
+        if shell.localFolder(shell.selected) == nil { spinner.startAnimating() }
         window.rootViewController = loading
         window.makeKeyAndVisible()
         update = Task {
-            let next = try? await shell.launchUpdate()
+            let next = try? await shell.launchUpdate { event in
+                if case .manifest = event { spinner.startAnimating() }
+            }
             guard !Task.isCancelled else { return }
             if let next { shell.select(next) }
             openBuild()

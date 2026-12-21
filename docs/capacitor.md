@@ -52,6 +52,8 @@ A pull request opens its newest successful preview deployment, which GitHub reco
 
 On a cold launch, the shell checks the selected build before creating the Capacitor bridge. Main reads the published manifest directly, including on first launch. For a PR, the shell asks GitHub for its head and looks up the successful preview only when the commit changes or its download is missing. It checks the manifest commit against that head. A matching local revision opens without downloading the files again. Dev servers and standalone URLs open directly. Resuming an open app does not replace its page.
 
+With a cached build, the launch spinner stays hidden during the update check and appears only if a download starts. Without a usable local copy, the spinner appears as soon as the check starts.
+
 The shell waits up to 30 seconds for the new build. A failed check, pending deployment, timeout or failed verification keeps the existing selection. A download is staged in a new folder and selected only after all files pass verification. If em never renders, the next launch restores the previous selection and skips the update check. This checks rendering, not database health. The **Change Build** shortcut bypasses the wait.
 
 Each downloaded PR uses a persistent WebKit store keyed by PR number. The files load at Capacitor's local origin, so a change in Vercel URL preserves localStorage, IndexedDB and OPFS. Main and standalone URLs use the normalized scheme, host and port. Old live previews keep their original URL storage. A live page and a downloaded copy have different web origins, so existing live data does not transfer to downloads. Switching recreates the whole bridge. Use disposable test data. Old folders and stores are not automatically deleted.
