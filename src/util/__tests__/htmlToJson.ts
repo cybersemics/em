@@ -1,13 +1,12 @@
 import Block from '../../@types/Block'
 import htmlToJson from '../htmlToJson'
-import textToHtml from '../textToHtml'
 
-/** Parses HTML as every import does, and returns the scopes of the blocks as an outline. */
+/** Parses HTML with htmlToJson, and returns the scopes of the blocks as an outline. */
 const parseOutline = (html: string) => {
   /** Writes the blocks as an outline, indented by depth. */
   const outline = (blocks: Block[], depth = 0): string =>
     blocks.map(block => `${'  '.repeat(depth)}- ${block.scope}\n${outline(block.children, depth + 1)}`).join('')
-  return outline(htmlToJson(textToHtml(html)))
+  return outline(htmlToJson(html))
 }
 
 // https://github.com/cybersemics/em/issues/6451
