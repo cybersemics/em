@@ -187,13 +187,16 @@ env:
   PUPPETEER_SKIP_DOWNLOAD: true
 
 jobs:
-  # Fork pull requests wait here for a maintainer's approval before any of their code runs with this
-  # workflow's secrets. GitHub's "require approval for outside collaborators" setting does NOT cover
-  # pull_request_target, so without this job a fork's code runs unapproved. See docs/testing.md
-  # § Fork pull requests.
+  # A fork pull request from someone new to the repo waits here for a maintainer's approval before
+  # any of its code runs with this workflow's secrets. GitHub's "require approval for outside
+  # collaborators" setting does NOT cover pull_request_target, so without this job a fork's code runs
+  # unapproved. See docs/testing.md § Fork pull requests.
   fork-approval:
     name: Approve fork PR
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository
+    # Only a fork author new to the repo waits. Anyone whose work a maintainer has already merged
+    # (CONTRIBUTOR), and anyone with repository access (OWNER, MEMBER, COLLABORATOR), runs at once —
+    # the same line GitHub's own fork-approval policy draws for pull_request runs here.
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     environment: fork-pr
     permissions: {}
