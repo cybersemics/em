@@ -623,11 +623,24 @@ const Editable = ({
     }
   }, [contentRef, rank, simplePath])
 
+  // Whether a multiselection existed when the effect below last ran, or when the editable mounted.
+  const hadMulticursorRef = useRef(hasMulticursor)
+
   useEffect(() => {
-    // If there is a multicursor, blur the contentRef. A note keeps the caret, so that the Note command run on a
-    // multiselection leaves the caret in the note it puts it in.
-    if (hasMulticursor && !isNote && contentRef.current && contentRef.current === document.activeElement) {
+    const startedMulticursor = hasMulticursor && !hadMulticursorRef.current
+    hadMulticursorRef.current = hasMulticursor
+    if (!contentRef.current || contentRef.current !== document.activeElement) return
+
+    // If there is a multicursor, blur the contentRef.
+    if (hasMulticursor && !isNote) {
       contentRef.current.blur()
+    }
+    // A note only lets go of the caret when a multiselection starts, e.g. Select Between from the note, so that the
+    // keyboard closes (#6413). The Note command run on a multiselection mounts the note it puts the caret in while the
+    // multiselection is still active, so the caret stays in that note. Clear the selection rather than only blurring,
+    // since Chromium retains the range after a blur, and Copy would restore it and refocus the note.
+    else if (startedMulticursor) {
+      selection.clear()
     }
   }, [hasMulticursor, contentRef, isNote])
 
