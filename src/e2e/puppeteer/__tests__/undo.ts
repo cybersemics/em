@@ -182,6 +182,7 @@ it('undoing the first edit after clicking into a note puts the caret back where 
 })
 
 // https://github.com/cybersemics/em/issues/6339
+// Skipped until #6339 is fixed: undoing Bold in a note moves the caret to the end of the note.
 it.skip('undoing Bold in a note leaves the caret where it was when Bold was applied', async () => {
   await paste(`
     - foo bar
@@ -205,6 +206,7 @@ it.skip('undoing Bold in a note leaves the caret where it was when Bold was appl
 })
 
 // https://github.com/cybersemics/em/issues/6339
+// Skipped until #6339 is fixed: undoing Bold in a note moves the caret to the end of the note.
 it.skip('undoing Bold applied to part of a note leaves the caret at the end of what was selected', async () => {
   await paste(`
     - foo bar
@@ -231,6 +233,7 @@ it.skip('undoing Bold applied to part of a note leaves the caret at the end of w
 })
 
 // https://github.com/cybersemics/em/issues/6338
+// Skipped until #6338 is fixed: Backspace does nothing in a note after Bold is undone.
 it.skip('Backspace edits a note after undoing Bold', async () => {
   await paste(`
     - a
