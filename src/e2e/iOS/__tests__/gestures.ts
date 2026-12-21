@@ -43,8 +43,10 @@ const getCaretPosition = async (): Promise<{ x: number; y: number }> => {
   return { x: Math.round(rect.x), y: Math.round(rect.y + rect.height / 2 + SAFARI_CHROME_OFFSET_Y) }
 }
 
-/** Counts the thoughts rendered in the thoughtspace. */
-const thoughtCount = () => browser.execute(() => document.querySelectorAll('[data-editable]').length)
+/** Counts the thoughts rendered in the thoughtspace. A literal note is rendered by an editable of its own, so notes are
+ * excluded. */
+const thoughtCount = () =>
+  browser.execute(() => document.querySelectorAll('[data-editable]:not([aria-label="note-editable"])').length)
 
 describe('Gestures', () => {
   // https://github.com/cybersemics/em/issues/4521
