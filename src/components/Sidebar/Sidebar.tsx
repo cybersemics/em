@@ -289,13 +289,12 @@ const Sidebar = () => {
               onTouchMove={handleDrawerTouchMove}
               onTouchEnd={() => setIsSwiping(false)}
             >
-              {/* Non-scrolling header. Fades in with the sidebar; the 3.75rem top margin
-                  sits just below the safe-area inset. */}
+              {/* The header sits 60px below the safe area at every font size. */}
               <FadeTransition type='medium' in={showSidebar}>
                 <div
                   className={css({
-                    marginTop: '3.75rem',
-                    padding: '0 1em',
+                    marginTop: '60px',
+                    padding: '0 16px',
                   })}
                 >
                   <SidebarHeader
