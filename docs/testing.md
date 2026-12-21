@@ -838,6 +838,14 @@ Merge `main` in when the pull request actually conflicts, which is not a matter 
 
 BrowserStack, BrowserStack Android, Vercel Preview, and Evals are the exception on both counts. They trigger on `pull_request_target` and check out `github.event.pull_request.head.sha`, so they test the head commit rather than a merge with `main` — and they keep running while a pull request conflicts, which is why a conflicting pull request reports those four checks and none of the others.
 
+#### Fork pull requests
+
+BrowserStack, BrowserStack Android, Vercel Preview, and Evals run a fork's code with repository secrets in reach: `pull_request_target` gives them the secrets, and they check out the pull request's head commit and run its `.github/actions/install` and `package.json` scripts. GitHub's "require approval for outside collaborators" setting does **not** apply to `pull_request_target` — it holds only `pull_request` runs such as Test and Lint — so these four gate fork code themselves.
+
+Each begins with a `fork-approval` job bound to the `fork-pr` environment, which requires a maintainer's review. It runs only when the pull request's head repository is not this one (a deleted fork counts as a fork), and the real job `needs` it, proceeding when it succeeded or was skipped. A pull request from a branch in this repository, Dependabot's and Copilot's included, skips it and runs at once; so do pushes to `main` and `workflow_dispatch`. A fork's push waits under **Review deployments** on each of the four runs, and every new push asks again, since approval is per run and each run checks out the commit its event fired for.
+
+Approve only after reading the diff for anything that sends the environment off the runner. #6611 is the case to remember: it replaced the install action with a step that encrypted `process.env` and POSTed it to a webhook, and ran unapproved in three of these workflows before the gate existed. Its own syntax error was all that stopped it.
+
 #### Path filtering
 
 Test, Puppeteer, BrowserStack, BrowserStack Android, and Vercel Preview each carry a `paths-ignore` filter. **The five lists are not identical.** Test, Puppeteer, BrowserStack, and BrowserStack Android share a core and then diverge, because a unit run and a browser run have different inputs; Vercel Preview keeps the documentation and native groups plus CI files — `.github/workflows/` (which `pull_request_target` always reads from `main`) and `scripts/ci/` — since it builds `packages/ai` alongside the web app and so cannot filter it.
