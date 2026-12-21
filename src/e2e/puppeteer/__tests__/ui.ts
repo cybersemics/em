@@ -17,7 +17,9 @@ import setFontSize from '../helpers/setFontSize'
 import setTheme from '../helpers/setTheme'
 import useTestFlags from '../helpers/useTestFlags'
 import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
+import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForSelector from '../helpers/waitForSelector'
+import { page } from '../session'
 
 expect.extend({
   toMatchImageSnapshot: configureSnapshots({ fileName: path.basename(__filename).replace('.ts', '') }),
@@ -172,6 +174,39 @@ describe('GestureMenu', () => {
 
       expect(await screenshot()).toMatchImageSnapshot()
     })
+  })
+})
+
+describe('Tip', () => {
+  deviceEmulation.useForSuite(KnownDevices['iPhone 15 Pro'])
+
+  // Tips follow the user's font size. See docs/liminal-ui/a11y.md.
+  it.each([13, 16, 30])('new thought tip at font size %i', async fontSize => {
+    await hideHUD()
+
+    // a thought, so that the empty thoughtspace's own instructions are not in the snapshot
+    await paste('Hello')
+    await clickThought('Hello')
+
+    await setFontSize(fontSize)
+
+    // Close the keyboard so Tip isn't hidden on touch devices, then show TipId.NewThought.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
+      }
+      window.em.store.dispatch({ type: 'setCursor', path: null, isKeyboardOpen: false })
+      window.em.store.dispatch({ type: 'showTip', tip: 0 })
+    })
+    await waitForSelector('::-p-text(Clear)')
+    await waitForBackgroundImage('.notification__glow')
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-notification-opacity-wrapper]')
+      return !!el && parseFloat(getComputedStyle(el).opacity) === 1
+    })
+    await waitForBrowserSettled()
+
+    expect(await screenshot()).toMatchImageSnapshot()
   })
 })
 
