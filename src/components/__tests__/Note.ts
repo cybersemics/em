@@ -612,6 +612,31 @@ describe('=note', () => {
     expect(getCaretEditable()).toBe(note)
   })
 
+  // https://github.com/cybersemics/em/issues/5491
+  test('copying with only a caret in a note copies the thought it belongs to, as Copy Cursor does', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - n\n  - b' }), setCursor(['a'])])
+    await dispatch(toggleNote())
+    await act(vi.runOnlyPendingTimersAsync)
+
+    const note = screen.getByLabelText('note-editable')
+    expect(getCaretEditable()).toBe(note)
+
+    // The browser's own copy event fires after Copy Cursor, since Copy Cursor permits the default, so what it writes is
+    // what ends up on the clipboard.
+    const clipboard: Record<string, string> = {}
+    fireEvent.copy(note, {
+      clipboardData: {
+        setData: (type: string, value: string) => (clipboard[type] = value),
+        getData: (type: string) => clipboard[type] ?? '',
+      },
+    })
+
+    expect(clipboard['text/plain']).toBe(`- a
+  - =note
+    - n
+  - b`)
+  })
+
   describe('multicursor', () => {
     // https://github.com/cybersemics/em/issues/5491
     test('the Note command puts the caret in the note of the last selected thought in document order', async () => {

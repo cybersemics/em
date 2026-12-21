@@ -906,7 +906,8 @@ const Editable = ({
 
   /** Imports text that is pasted onto the thought. */
   const onPaste = useOnPaste({ contentRef, simplePath })
-  const onCopy = useOnCopy({ thoughtId })
+  // Copying with only a caret copies what Copy Cursor copies, which for a note is the thought it belongs to.
+  const onCopy = useOnCopy({ thoughtId: owner ? head(owner) : thoughtId })
   const onCut = useOnCut()
   /** Flushes edits and updates certain state variables on blur. */
   const onBlur: FocusEventHandler<HTMLElement> = useCallback(

@@ -9,7 +9,12 @@ import strip from '../../util/strip'
 import trimBullet from '../../util/trimBullet'
 
 /** Returns an onCopy handler that copies the selection text and sets a text/em flag in the clipboard data to detect the source is 'em' on paste. */
-const useOnCopy = ({ thoughtId }: { thoughtId: ThoughtId }) => {
+const useOnCopy = ({
+  thoughtId,
+}: {
+  /** The thought copied when nothing is selected: the thought Copy Cursor copies. */
+  thoughtId: ThoughtId
+}) => {
   const onCopy = useCallback(
     (event: React.ClipboardEvent) => {
       event.preventDefault()
@@ -24,7 +29,7 @@ const useOnCopy = ({ thoughtId }: { thoughtId: ThoughtId }) => {
       const ids = hasMulticursor(state) ? getMulticursorThoughtIds(state) : null
       const currentText = selection.text()
 
-      // multicursor: all selected thoughts; else the current selection, falling back to the focused thought when the selection is empty.
+      // multicursor: all selected thoughts; else the current selection, falling back to thoughtId when the selection is empty.
       const plainText = ids
         ? trimBullet(ids.map(id => strip(exportContext(state, id, 'text/plain'))).join('\n'))
         : currentText || trimBullet(exportContext(state, thoughtId, 'text/plain'))
