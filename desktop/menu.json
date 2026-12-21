@@ -369,15 +369,6 @@
       "checkable": false
     },
     {
-      "id": "toggleContextView",
-      "label": "Context View",
-      "accelerator": {
-        "macos": "Alt+Shift+S",
-        "windowsLinux": "Alt+Shift+S"
-      },
-      "checkable": true
-    },
-    {
       "id": "fontSizeDown",
       "label": "Decrease Font Size",
       "accelerator": {
@@ -392,6 +383,15 @@
       "accelerator": {
         "macos": "Cmd+=",
         "windowsLinux": "Ctrl+="
+      },
+      "checkable": false
+    },
+    {
+      "id": "toggleContextView",
+      "label": "Open Portal",
+      "accelerator": {
+        "macos": "Alt+Shift+S",
+        "windowsLinux": "Alt+Shift+S"
       },
       "checkable": false
     },
