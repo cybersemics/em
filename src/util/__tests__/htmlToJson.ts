@@ -97,6 +97,15 @@ describe('structure from parsed nodes', () => {
 `)
   })
 
+  it('keep the formatting of a ChatGPT paragraph', () => {
+    expect(
+      parseOutline(`<p class="p1">a <b>b</b> c</p>
+<p class="p2"><span>d</span> <span>e</span></p>`),
+    ).toBe(`- a <b>b</b> c
+  - d e
+`)
+  })
+
   it('import nothing from blank lines', () => {
     expect(parseOutline('<p><b><br></b></p><p><b><br></b></p><p><b><br></b></p>')).toBe('')
   })

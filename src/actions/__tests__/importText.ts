@@ -1020,24 +1020,14 @@ it('do not import the indentation before a comment as a thought', () => {
 })
 
 // https://github.com/cybersemics/em/pull/6555#discussion_r4971479027
-it('keep the plain text and the formatting of a ChatGPT paragraph', () => {
+it('keep the plain text around a formatted word in a ChatGPT paragraph', () => {
   expect(
-    importExport(
-      `<p class="p1">a <b>b</b> c</p>
-<p class="p2"><span>d</span> <span>e</span></p>`,
-      'text/html',
-    ),
-  ).toBe(`<ul>
-  <li>${HOME_TOKEN}${EMPTY_SPACE}
-    <ul>
-      <li>a <b>b</b> c${EMPTY_SPACE}${EMPTY_SPACE}${EMPTY_SPACE}
-        <ul>
-          <li>d e</li>
-        </ul>
-      </li>
-    </ul>
-  </li>
-</ul>`)
+    importExport(`<p class="p1">a <b>b</b> c</p>
+<p class="p2"><span>d</span> <span>e</span></p>`),
+  ).toBe(`
+- a b c
+  - d e
+`)
 })
 
 it('keep words separated across a line break in a paragraph', () => {
