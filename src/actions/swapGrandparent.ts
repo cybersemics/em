@@ -40,7 +40,7 @@ const swapGrandparent = (state: State): State => {
     isContextViewActive(state, rootedParentOf(state, cursor)) ||
     isContextViewActive(state, cursor)
   ) {
-    return alert(state, { value: 'Swap Grandparent cannot be performed in the context view.' })
+    return alert(state, { value: 'Swap Grandparent cannot be performed in a portal.' })
   }
 
   const childId = head(cursor)

@@ -523,7 +523,7 @@ it('Verify superscript colors in different views', async () => {
   // Switch to context view and verify superscript color
   await clickThought('a')
   await clickThought('m')
-  await clickToolbar('Context View')
+  await clickToolbar('Open Portal')
 
   // Click the green 'b' context. clickThought matches the editable's innerHTML, which is why the color markup has to
   // be included: after 'b' is colored, its value is no longer the bare 'b' that clickThought('b') would look for.

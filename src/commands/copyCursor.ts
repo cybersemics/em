@@ -40,7 +40,7 @@ const copyThoughts = async (ids: ThoughtId[], dispatch: Dispatch, getState: () =
   )
 
   if (needsPull) {
-    dispatch(alert('Loading thoughts...', { clearDelay: null }))
+    dispatch(alert('Loading thoughts...', { clearDelay: null, userCanDismiss: false }))
     await dispatch(pull(ids, { maxDepth: Infinity }))
   }
 

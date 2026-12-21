@@ -56,7 +56,7 @@ const swapNote = (state: State): State => {
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {
-      value: `A context in the context view cannot be converted to a note.`,
+      value: `A context in a portal cannot be converted to a note.`,
     })
   }
 

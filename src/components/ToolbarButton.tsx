@@ -9,7 +9,7 @@ import { closeDropdownsActionCreator as closeDropdowns } from '../actions/closeD
 import { isTouch } from '../browser'
 import { commandById, formatKeyboardShortcut } from '../commands'
 import { executeCommandWithMulticursor } from '../commands'
-import { TOOLBAR_BUTTON_PADDING, TOOLBAR_SWIPE_THRESHOLD } from '../constants'
+import { TOOLBAR_BUTTON_PADDING, TOOLBAR_BUTTON_PADDING_TOP, TOOLBAR_SWIPE_THRESHOLD } from '../constants'
 import useDragAndDropToolbarButton from '../hooks/useDragAndDropToolbarButton'
 import useLongPress from '../hooks/useLongPress'
 import store from '../stores/app'
@@ -242,15 +242,20 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
     }),
     [buttonError, fontSize, isButtonActive, isButtonExecutable, isDragging],
   )
+  // Like the other surfaces that show a command's label, the button reads its labelInverse while the command is active,
+  // e.g. Close Portal. It follows the command's own state rather than the button's, which is its selection while the
+  // toolbar is customized.
+  const label = command.labelInverse && isCommandActive ? command.labelInverse : command.label
+
   return (
     <div
       {...longPress.props}
-      aria-label={command.label}
+      aria-label={label}
       data-testid='toolbar-icon'
       data-active={isButtonActive}
       ref={dndRef(node => dragSource(dropTarget(node)))}
       key={commandId}
-      title={`${command.label}${(command.overlay?.keyboard ?? command.keyboard) ? ` (${formatKeyboardShortcut((command.overlay?.keyboard ?? command.keyboard)!)})` : ''}${buttonError ? '\nError: ' + buttonError : ''}`}
+      title={`${label}${(command.overlay?.keyboard ?? command.keyboard) ? ` (${formatKeyboardShortcut((command.overlay?.keyboard ?? command.keyboard)!)})` : ''}${buttonError ? '\nError: ' + buttonError : ''}`}
       className={css({
         display: 'inline-block',
         borderRadius: '3px',
@@ -277,7 +282,7 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
       style={{
         // extend drop area down, otherwise the drop hover is blocked by the user's finger
         // must match toolbar marginBottom
-        padding: `14px ${TOOLBAR_BUTTON_PADDING}px ${isDraggingAny ? '7em' : 0}px ${TOOLBAR_BUTTON_PADDING}px`,
+        padding: `${TOOLBAR_BUTTON_PADDING_TOP}px ${TOOLBAR_BUTTON_PADDING}px ${isDraggingAny ? '7em' : 0}px ${TOOLBAR_BUTTON_PADDING}px`,
       }}
       onMouseLeave={() => {
         isMouseDownRef.current = false

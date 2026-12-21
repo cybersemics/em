@@ -34,9 +34,9 @@ const STUB_COMMANDS: NonNullable<PreloadedTestFlags['stubCommands']> = [
   ),
 ]
 
-/** A fixed list of commands with keyboard shortcuts, enough to overflow the Desktop Command Universe panel. Every command but one has an icon, so that the snapshot covers the position of an icon and of the placeholder that keeps the row layout without one. One description is long enough to wrap onto a second line. Open Command Universe is kept, since the command that opens the panel has to exist for the test to open it; it hides itself from the list. */
-const DESKTOP_STUB_COMMANDS: NonNullable<PreloadedTestFlags['stubCommands']> = [
-  'openDesktopCommandUniverse',
+/** A fixed list of commands with keyboard shortcuts, enough to overflow the Command Universe list. Every command but one has an icon, so that the snapshot covers the position of an icon and of the placeholder that keeps the row layout without one. One description is long enough to wrap onto a second line. Open Command Universe is kept, since the command that opens the dialog has to exist for the test to open it; it hides itself from the list. */
+const COMMAND_UNIVERSE_STUB_COMMANDS: NonNullable<PreloadedTestFlags['stubCommands']> = [
+  'openMobileCommandUniverse',
   ...Array.from({ length: 8 }, (_, i) => ({
     label: `Command ${i + 1}`,
     keyboard: { key: (i + 1).toString(), meta: true },
@@ -50,25 +50,25 @@ const DESKTOP_STUB_COMMANDS: NonNullable<PreloadedTestFlags['stubCommands']> = [
 
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
 
-describe('DesktopCommandUniverse', () => {
+describe('CommandUniverse', () => {
   // stub the commands so that the snapshot covers only the appearance of the command list and does not change whenever a command is added, removed, or renamed
-  useTestFlags({ stubCommands: DESKTOP_STUB_COMMANDS })
+  useTestFlags({ stubCommands: COMMAND_UNIVERSE_STUB_COMMANDS })
 
   it('standard view', async () => {
-    // hide the HUD so that the snapshot only includes the command universe and is not affected by unrelated toolbar or navbar changes
+    // hide the HUD so that the snapshot only includes the Command Universe and is not affected by unrelated toolbar or navbar changes
     await hideHUD()
 
     await press('P', { meta: true })
 
-    // wait for the desktop command universe to appear before taking screenshot
-    await waitForSelector('[data-testid=desktop-command-universe]')
+    // wait for the Command Universe to appear before taking the screenshot
+    await waitForSelector('input[aria-label="Search for a command"]')
 
     expect(await screenshot()).toMatchImageSnapshot({
-      customSnapshotIdentifier: 'desktopCommandUniverse',
+      customSnapshotIdentifier: 'commandUniverse',
     })
     await setTheme('Light')
     expect(await screenshot()).toMatchImageSnapshot({
-      customSnapshotIdentifier: 'desktopCommandUniverse-light',
+      customSnapshotIdentifier: 'commandUniverse-light',
     })
   })
 })

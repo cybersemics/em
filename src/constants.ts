@@ -45,6 +45,9 @@ export const LATEST_COMMAND_DIAGRAM_DURATION = 800
 // number of latest commands to show at a time
 export const LATEST_COMMAND_LIMIT = 3
 
+/** The maximum number of recently executed commands to store, shown first in the command universe. */
+export const MAX_RECENT_COMMANDS = 5
+
 /** Practice repetitions needed to learn a command. Captured into a command's progress record when it is first pinned, so changing this does not change existing records. Provisional value pending a product decision (see #5485). */
 export const LEARNING_TARGET_REPS = 5
 
@@ -148,6 +151,9 @@ export const AUTO_PROSE_VIEW_MIN_CHARS = 200
 /** The left and right padding of each toolbar button (px). */
 export const TOOLBAR_BUTTON_PADDING = 8
 
+/** The top padding of each toolbar button (px). Its icon sits just below it. */
+export const TOOLBAR_BUTTON_PADDING_TOP = 14
+
 /** The minimum horizontal finger travel (px) that distinguishes a toolbar swipe from a button tap. Used to suppress the button command when the user swipes even at a scroll boundary, where the toolbar cannot scroll and scrollLeft therefore cannot change. */
 export const TOOLBAR_SWIPE_THRESHOLD = 10
 
@@ -165,7 +171,7 @@ export const FONT_SCALE_INCREMENT = 1
 // to detect if field has multiline
 export const MIN_LINE_HEIGHT = 26
 
-// delay after gesture hint is activated before desktop command universe appears
+// delay after a gesture starts before the gesture menu appears
 export const COMMAND_PALETTE_TIMEOUT = 400
 
 // delay to show executed command after gesture is completed
@@ -558,7 +564,6 @@ export const COMMAND_DIFFICULTIES = [
           'moveCursorForward',
           'navigateBack',
           'navigateForward',
-          'openDesktopCommandUniverse',
           'find',
           'home',
           'selectAll',

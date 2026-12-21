@@ -49,7 +49,7 @@ const indent = (state: State, { selectionOffset }: indentPayload = {}): State =>
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {
-      value: `Contexts may not be indented in the context view.`,
+      value: `Contexts may not be indented in a portal.`,
     })
   }
 
