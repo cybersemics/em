@@ -324,6 +324,11 @@ const useEditMode = ({
         return
       }
 
+      // iOS selects the word under a double tap before the second tap's mousedown arrives, and placing the caret below
+      // would collapse it. A note leaves that mousedown to the browser, so a double tap selects a word in a note. A
+      // thought still places the caret here.
+      if (isNote && isTouch && isSafari() && e.detail >= 2) return
+
       // If editing or the cursor is on the thought, allow the default browser selection or perform manual caret positioning so the offset is correct.
       // See: #981
       // A note is placed in edit mode even during a multiselection, which the click then ends (see Editable) (#5491).

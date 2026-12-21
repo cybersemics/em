@@ -168,6 +168,10 @@ Chrome for Android selects the word under the finger on a double tap only when t
 
 em can break that when its first tap suppresses the browser's handling, as the tap that ends a multiselect does. The first tap never focuses the thought, so Chrome still treats the second as a double tap (its `mousedown` carries a `detail` of 2), and `useEditMode`'s `mousedown` handler sets the caret and focuses the thought from script during the gesture. Chrome then selects the word with its context menu but without selection handles, which leaves a selection the user cannot adjust ([#6171](https://github.com/cybersemics/em/issues/6171)). On Android, when a `mousedown` with a `detail` of 2 or more reaches an editable that was not focused, the handler therefore keeps the caret it set and calls `preventDefault()`, so the double tap ends as Chrome's own would, with the caret where the finger landed.
 
+### Double tap on a word in a note on iOS
+
+iOS Safari selects the word under a double tap before the second tap's synthesized `mousedown` arrives, and that `mousedown` carries a `detail` of 2. Placing the caret there, as `useEditMode`'s `mousedown` handler does for any other tap, collapses the selection. In a note the handler leaves that `mousedown` to the browser, so a double tap selects a word in a note ([#6414](https://github.com/cybersemics/em/issues/6414)). A thought still places the caret, so a double tap on a word in a thought ends with a caret. That is not handled yet.
+
 ### How iOS moves the caret
 
 The following is iOS Safari's own behavior, observed on devices with the [debug log](debug-log.md). em's caret handling works around it, and it explains much of what the log shows during a touch. Only some of it reproduces on BrowserStack (see [WebdriverIO tests](testing.md#5-webdriverio-tests)).
