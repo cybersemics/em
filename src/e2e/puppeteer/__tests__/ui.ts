@@ -12,6 +12,7 @@ import paste from '../helpers/paste'
 import { PreloadedTestFlags } from '../helpers/preloadTestFlags'
 import press from '../helpers/press'
 import screenshot from '../helpers/screenshot'
+import setFontSize from '../helpers/setFontSize'
 import setTheme from '../helpers/setTheme'
 import useTestFlags from '../helpers/useTestFlags'
 import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
@@ -157,6 +158,20 @@ describe('CommandCenter', async () => {
     await gesture(openCommandCenterCommand)
 
     // wait for the command center panel to appear before taking screenshot
+    await waitForSelector('[data-testid=command-center-panel]')
+
+    expect(await screenshot()).toMatchImageSnapshot()
+  })
+  // The Command Center follows the user's font size. See docs/liminal-ui/a11y.md.
+  it.each([13, 30])('standard view at font size %i', async fontSize => {
+    await hideHUD()
+
+    await paste('Hello')
+    await clickThought('Hello')
+
+    await setFontSize(fontSize)
+
+    await gesture(openCommandCenterCommand)
     await waitForSelector('[data-testid=command-center-panel]')
 
     expect(await screenshot()).toMatchImageSnapshot()

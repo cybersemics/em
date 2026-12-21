@@ -6,9 +6,15 @@ import Command from '../../@types/Command'
 import Icon from '../../@types/IconType'
 import { isTouch } from '../../browser'
 import { executeCommandWithMulticursor } from '../../commands'
+import useRemAsPx from '../../hooks/useRemAsPx'
 import store from '../../stores/app'
 import fastClick from '../../util/fastClick'
 import FadeTransition from '../FadeTransition'
+
+// At the default font size, icon-only buttons use 24px icons and labelled buttons use 22px icons.
+// Leave room for the name beside an icon in a labelled button.
+const MAX_SMALL_ICON_SIZE = 44
+const MAX_LABEL_ICON_SIZE = 32
 
 interface PanelCommandProps {
   /** The command to execute when the button is tapped. */
@@ -59,6 +65,10 @@ const PanelCommand: FC<PanelCommandProps> = ({ command, size }) => {
   const { svg, isActive, canExecute } = command
   const isButtonExecutable = useSelector(state => !canExecute || canExecute(state))
   const isButtonActive = useSelector(state => isActive?.(state))
+  const iconSize = Math.min(
+    useRemAsPx(size === 'medium' ? 1.375 : 1.5),
+    size === 'medium' ? MAX_LABEL_ICON_SIZE : MAX_SMALL_ICON_SIZE,
+  )
 
   /** Handles the onClick event. Executes the command when tapped. */
   const handleTap = useCallback(
@@ -103,7 +113,7 @@ const PanelCommand: FC<PanelCommandProps> = ({ command, size }) => {
         {SVG && (
           <SVG
             style={{ justifySelf: 'center' }}
-            size={size === 'small' ? 24 : size === 'medium' ? 22 : 24}
+            size={iconSize}
             animated={isAnimated}
             animationComplete={() => setIsAnimated(false)}
           />

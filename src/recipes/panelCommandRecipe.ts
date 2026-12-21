@@ -7,7 +7,8 @@ export default defineRecipe({
     color: 'fgOverlay75',
     position: 'relative',
     boxSizing: 'border-box',
-    padding: '0.444rem 0.889rem',
+    // Preserve the space for the icon inside a 60px button at every font size.
+    padding: '7px 14px',
     // Use CSS variables for border radii
     '--panel-command-radius': '48px',
     '--panel-command-radius-inner': '24px',
