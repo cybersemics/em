@@ -838,6 +838,16 @@ Merge `main` in when the pull request actually conflicts, which is not a matter 
 
 BrowserStack, BrowserStack Android, Vercel Preview, and Evals are the exception on both counts. They trigger on `pull_request_target` and check out `github.event.pull_request.head.sha`, so they test the head commit rather than a merge with `main` — and they keep running while a pull request conflicts, which is why a conflicting pull request reports those four checks and none of the others.
 
+#### Fork pull requests
+
+BrowserStack, BrowserStack Android, Vercel Preview, and Evals run a fork's code with repository secrets in reach: `pull_request_target` gives them the secrets, and they check out the pull request's head commit and run its `.github/actions/install` and `package.json` scripts. GitHub's "require approval for outside collaborators" setting does **not** apply to `pull_request_target` — it holds only `pull_request` runs such as Test and Lint — so these four gate fork code themselves.
+
+Each begins with a `fork-approval` job that calls the reusable [`fork-approval.yml`](../.github/workflows/fork-approval.yml), whose one job is bound to the `fork-pr` environment and so requires a maintainer's review. The rule lives only there. It runs only when the pull request comes from a fork (a deleted fork counts as one) **and** its author is new to the repository: an `author_association` other than `OWNER`, `MEMBER`, `COLLABORATOR`, or `CONTRIBUTOR`. The real job `needs` it, proceeding when it succeeded or was skipped. So a maintainer approves a newcomer until their first pull request merges, and never again: from then on GitHub reports them as `CONTRIBUTOR` and their forks run at once, the same line the repository's own approval policy ("first-time contributors") draws for `pull_request` runs. A pull request from a branch in this repository, Dependabot's and Copilot's included, never waits; nor do pushes to `main` and `workflow_dispatch`. A waiting push shows under **Review deployments** on each of the four runs, and each new push asks again, since approval is per run and each run checks out the commit its event fired for.
+
+The cost of that line is wider here than for `pull_request`: one merged pull request, however small, earns a fork author unreviewed runs **with secrets**, where GitHub's own gate grants only unprivileged ones.
+
+Approve only after reading the diff for anything that sends the environment off the runner. #6611 is the case to remember: it replaced the install action with a step that encrypted `process.env` and POSTed it to a webhook, and ran unapproved in three of these workflows before the gate existed. Its own syntax error was all that stopped it.
+
 #### Path filtering
 
 Test, Puppeteer, BrowserStack, BrowserStack Android, and Vercel Preview each carry a `paths-ignore` filter. **The five lists are not identical.** Test, Puppeteer, BrowserStack, and BrowserStack Android share a core and then diverge, because a unit run and a browser run have different inputs; Vercel Preview keeps the documentation and native groups plus CI files — `.github/workflows/` (which `pull_request_target` always reads from `main`) and `scripts/ci/` — since it builds `packages/ai` alongside the web app and so cannot filter it.
