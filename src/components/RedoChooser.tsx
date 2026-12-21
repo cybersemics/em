@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react'
 import pluralize from 'pluralize'
 import { FC, ReactNode, TouchEvent as ReactTouchEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetRef } from 'react-modal-sheet'
@@ -15,8 +16,8 @@ import fastClick from '../util/fastClick'
 import sheetEasing from '../util/sheetEasing'
 import toVisibleText from '../util/toVisibleText'
 import GestureDiagram from './GestureDiagram'
-import Kbd from './Kbd'
 import RedoIcon from './RedoIcon'
+import RowGlow from './RowGlow'
 import SheetBlur from './SheetBlur'
 import SheetFalloff from './SheetFalloff'
 
@@ -92,7 +93,7 @@ const SWIPE_DISTANCE = 40
 /** The column of the chooser's title, options and hints: as wide as the Command Center's content on a phone, and kept to a readable width on a wide window. */
 const column = css({ width: 'calc(100% - 2.666rem)', maxWidth: '36rem', marginInline: 'auto' })
 
-/** A hint below the options: what a key or gesture does. */
+/** A hint below the options on touch devices: what a tap or gesture does. */
 const FooterHint: FC<{ label: string; children?: ReactNode }> = ({ label, children }) => (
   <div className={css({ display: 'flex', alignItems: 'center', gap: '4px' })}>
     {children}
@@ -100,7 +101,7 @@ const FooterHint: FC<{ label: string; children?: ReactNode }> = ({ label, childr
   </div>
 )
 
-/** One branch in the chooser: the summary, with the top-most thought's formatting as in the editor, and how long ago the branch was made. The highlighted row, which Enter chooses, is lit with a translucent foreground, which shows against the sheet in either theme. */
+/** One branch in the chooser: the summary, with the top-most thought's formatting as in the editor, and how long ago the branch was made. The highlighted row, which Enter chooses, is lit by RowGlow, and the others are dimmed. Its weight does not change, since that would read as the formatting of the thought. */
 const OptionRow: FC<{
   option: RedoOption
   singleThought: boolean
@@ -108,15 +109,20 @@ const OptionRow: FC<{
   isHighlighted: boolean
   onHighlight: () => void
   onChoose: () => void
-}> = ({ option, singleThought, isAmbiguous, isHighlighted, onHighlight, onChoose }) => {
+  /** Receives the row's icon and text when it is highlighted, for RowGlow to light. The light covers them rather than the full width of the row. */
+  setHighlightedContent: (row: HTMLElement | null) => void
+}> = ({ option, singleThought, isAmbiguous, isHighlighted, onHighlight, onChoose, setHighlightedContent }) => {
   const fontSize = useSelector(state => state.fontSize)
   const ref = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const description = describe(option, { singleThought, isAmbiguous })
 
   // keep the highlighted row in view as the arrow keys move it through a list too long for the sheet
   useEffect(() => {
-    if (isHighlighted) ref.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [isHighlighted])
+    if (!isHighlighted) return
+    ref.current?.scrollIntoView?.({ block: 'nearest' })
+    setHighlightedContent(contentRef.current)
+  }, [isHighlighted, setHighlightedContent])
   const { time, value, rest, note } = description
   // the small line under the summary: how long ago the branch was made, and the action that tells it apart from an option that looks the same
   const details = [time, note].filter(Boolean).join(' · ')
@@ -135,62 +141,70 @@ const OptionRow: FC<{
       onMouseEnter={onHighlight}
       className={css({
         display: 'flex',
-        alignItems: 'center',
-        gap: '0.75rem',
-        paddingBlock: '0.65rem',
-        paddingInline: '0.85rem',
-        borderRadius: '12px',
         cursor: 'pointer',
         outline: 'none',
-        transition: 'background {durations.fast} ease-out',
-        background: isHighlighted ? 'fgOverlay10' : 'transparent',
+        transition: 'opacity {durations.fast} ease-out',
+        opacity: isHighlighted ? 1 : 0.6,
       })}
     >
-      <span className={css({ flex: 'none', display: 'inline-flex' })}>
-        <RedoIcon size={fontSize * 0.9} fill={token('colors.fg')} />
-      </span>
-      <div className={css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.15rem' })}>
-        <span
-          className={css({
-            color: 'fg',
-            lineHeight: 1.3,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          })}
-        >
-          {value === null ? (
-            rest
-          ) : !toVisibleText(value).trim() ? (
-            <>
-              {/* an empty thought, which would otherwise be a blank row, reads as the editor's placeholder */}
-              <span className={css({ fontStyle: 'italic', color: 'fgOverlay50' })}>{EMPTY_THOUGHT_PLACEHOLDER}</span>
-              {rest}
-            </>
-          ) : (
-            <>
-              {!singleThought && '"'}
-              {/* A thought's value is HTML, rendered as ContentEditable renders it in the editor, so that two branches that only format the same thought differently can be told apart. Long values are cut by the row's ellipsis rather than by truncating the HTML. */}
-              <span dangerouslySetInnerHTML={{ __html: value }} />
-              {!singleThought && '"'}
-              {rest}
-            </>
-          )}
+      <div
+        ref={contentRef}
+        className={css({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          minWidth: 0,
+          paddingBlock: '0.65rem',
+          paddingInline: '0.85rem',
+        })}
+      >
+        <span className={css({ flex: 'none', display: 'inline-flex' })}>
+          <RedoIcon size={fontSize * 0.9} fill={token('colors.fg')} />
         </span>
-        {details && (
-          <span className={css({ color: 'fgOverlay50', fontSize: '0.8em', lineHeight: 1.3 })}>{details}</span>
-        )}
+        <div className={css({ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.15rem' })}>
+          <span
+            className={css({
+              color: 'fg',
+              lineHeight: 1.3,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            })}
+          >
+            {value === null ? (
+              rest
+            ) : !toVisibleText(value).trim() ? (
+              <>
+                {/* an empty thought, which would otherwise be a blank row, reads as the editor's placeholder */}
+                <span className={css({ fontStyle: 'italic', color: 'fgOverlay50' })}>{EMPTY_THOUGHT_PLACEHOLDER}</span>
+                {rest}
+              </>
+            ) : (
+              <>
+                {!singleThought && '"'}
+                {/* A thought's value is HTML, rendered as ContentEditable renders it in the editor, so that two branches that only format the same thought differently can be told apart. Long values are cut by the row's ellipsis rather than by truncating the HTML. */}
+                <span dangerouslySetInnerHTML={{ __html: value }} />
+                {!singleThought && '"'}
+                {rest}
+              </>
+            )}
+          </span>
+          {details && (
+            <span className={css({ color: 'fgOverlay50', fontSize: '0.8em', lineHeight: 1.3 })}>{details}</span>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
-/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; Cancel, a tap above the sheet, dragging it down or a swipe right cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
+/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. It is not a modal: the editor, the toolbar, keyboard shortcuts and gestures keep working while it is open, and it closes when any of them moves the undo history away from the fork (see undoRedoEnhancer). Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; dragging it down or a swipe right over it cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
 const RedoChooser: FC = () => {
   const dispatch = useDispatch()
   const isOpen = useSelector(state => state.showRedoChooser)
   const currentOptions = useSelector(redoOptions)
   const [highlighted, setHighlighted] = useState(0)
+  const [highlightedContent, setHighlightedContent] = useState<HTMLElement | null>(null)
   const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const sheetRef = useRef<SheetRef>(null)
   const { height, opacity, blurHeight } = useSheetTransforms(sheetRef)
@@ -236,7 +250,7 @@ const RedoChooser: FC = () => {
     )
   }, [])
 
-  /** A swipe right cancels, like the gesture of Cursor Back, which is the gesture counterpart of Escape. Given to the sheet and to the backdrop above it, so the swipe can be drawn anywhere on the screen. */
+  /** A swipe right cancels, like the gesture of Cursor Back, which is the gesture counterpart of Escape. Above the sheet, a swipe is an ordinary gesture. */
   const swipeRightToCancel = {
     onTouchStart: (e: ReactTouchEvent) => {
       swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
@@ -272,15 +286,21 @@ const RedoChooser: FC = () => {
     [dispatch],
   )
 
-  // Listen in the capture phase, so that the chooser receives the keys before the app's keyDown handler, which would otherwise execute their commands, e.g. Escape would clear the cursor.
+  // Listen in the capture phase, so that the chooser receives its keys before the app's keyDown handler, which would otherwise execute their commands, e.g. Escape would clear the cursor.
   useEffect(() => {
     if (!isOpen) return
 
-    /** Operates the chooser by keyboard and keeps every key from the rest of the app, and from the thought behind it, while it is open. */
+    /** Operates the chooser with the unmodified ↑, ↓, Enter and Escape. Every other key is left to the app and to the thought being edited. */
     const onKeyDown = (e: KeyboardEvent) => {
-      e.stopPropagation()
-      // On desktop the thought behind the sheet keeps the focus, so a key's default would act on it: Backspace or a paste would edit it, and Command + Z would undo it natively, which nativeHistory routes to em's undo beneath the options the chooser lists.
-      e.preventDefault()
+      if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      // a text field, such as the query of the find bar, keeps its own keys
+      if (e.target instanceof Element && e.target.closest('input, textarea, select')) return
+      // a surface that opened over the chooser takes the keys until it closes
+      const isCovered = dispatch((dispatch, getState) => {
+        const { showCommandUniverse, showModal, showSidebar } = getState()
+        return !!showCommandUniverse || !!showModal || showSidebar
+      })
+      if (isCovered) return
 
       if (e.key === 'Escape') {
         close()
@@ -290,12 +310,16 @@ const RedoChooser: FC = () => {
         setHighlighted(i => (i - 1 + options.length) % options.length)
       } else if (e.key === 'Enter' && options[highlighted]) {
         choose(options[highlighted])
+      } else {
+        return
       }
+      e.stopPropagation()
+      e.preventDefault()
     }
 
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [isOpen, options, highlighted, close, choose])
+  }, [isOpen, options, highlighted, close, choose, dispatch])
 
   const singleThought = options.every(option => option.value !== null && option.others === 0)
 
@@ -321,17 +345,12 @@ const RedoChooser: FC = () => {
         // as in the Command Center: fixes the sheet shifting up on iOS when it opens
         disableScrollLocking
       >
-        <Sheet.Backdrop
-          // a swipe right is drawn over the thoughts as much as over the sheet, and the backdrop covers the thoughts
-          {...swipeRightToCancel}
-          // Transparent, so the thoughts stay in view above the sheet as they do above the Command Center. A tap on it cancels.
-          onClick={close}
-          // it is rendered as a button, so the browser's button styles are cleared
-          className={css({ all: 'unset', position: 'fixed', inset: 0 })}
-        />
         <SheetFalloff height={height} opacity={opacity} />
         <Sheet.Container
           ref={preventPageScrollRef}
+          data-redo-chooser
+          // a click on the sheet leaves the caret in the thought, so that the user can go on typing
+          onMouseDown={e => e.preventDefault()}
           className={css({
             backgroundColor: 'transparent',
             overflow: 'visible',
@@ -339,120 +358,117 @@ const RedoChooser: FC = () => {
             // a long press reaches for an option, so it must not select the text or open the callout
             userSelect: 'none',
             WebkitTouchCallout: 'none',
-            // Keeps the thoughts in view above a long list, and room above the sheet to tap to cancel. react-modal-sheet sets its own maxHeight inline with detent='content', after any given in style, so only an important rule overrides it. react-modal-sheet's own zIndex keeps the container above the backdrop, so only the area above the sheet cancels.
+            // Keeps the thoughts in view above a long list. react-modal-sheet sets its own maxHeight inline with detent='content', after any given in style, so only an important rule overrides it.
             maxHeight: '70%!',
           })}
         >
-          <Sheet.Header {...swipeRightToCancel}>
-            <div
-              className={cx(
-                column,
-                css({
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'space-between',
-                  paddingTop: '1.333rem',
-                  paddingBottom: '0.889rem',
-                }),
-              )}
-            >
-              <span
-                id='redo-chooser-title'
-                className={css({
-                  color: 'fg',
-                  fontWeight: 700,
-                  letterSpacing: '-0.011em',
-                  opacity: 0.6,
-                  fontSize: '1.3em',
-                })}
-              >
-                Redo
-              </span>
-              <button
-                {...fastClick(close)}
-                className={css({
-                  all: 'unset',
-                  fontSize: '0.85em',
-                  fontWeight: 500,
-                  letterSpacing: '-0.011em',
-                  color: 'fg',
-                  opacity: 0.5,
-                  borderRadius: 46,
-                  cursor: 'pointer',
-                  padding: '8px 16px',
-                  background: 'commandCenterDoneButton',
-                })}
-              >
-                Cancel
-              </button>
-            </div>
-          </Sheet.Header>
-          {/* Only the list scrolls, so the title, Cancel and the hints stay in view above and below a list too long for the sheet. */}
-          <Sheet.Content className={css({ overflow: 'visible' })}>
-            <div
-              role='listbox'
-              aria-labelledby='redo-chooser-title'
-              {...swipeRightToCancel}
-              className={cx(column, css({ display: 'flex', flexDirection: 'column', gap: '0.25rem' }))}
-            >
-              {options.map((option, i) => (
-                <OptionRow
-                  key={option.branch ?? 'current'}
-                  option={option}
-                  singleThought={singleThought}
-                  isAmbiguous={
-                    visibleTexts[i] !== null &&
-                    visibleTexts.indexOf(visibleTexts[i]) !== visibleTexts.lastIndexOf(visibleTexts[i])
-                  }
-                  isHighlighted={i === highlighted}
-                  onHighlight={() => setHighlighted(i)}
-                  onChoose={() => choose(option)}
-                />
-              ))}
-            </div>
-          </Sheet.Content>
+          {/* Stacks the content and the glow in one cell. Not positioned, so that the light's containing block is the container, which holds the rows that the light is placed on. */}
           <div
-            {...swipeRightToCancel}
-            className={cx(
-              column,
-              css({
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
-                color: 'fgOverlay50',
-                fontSize: '0.8em',
-                paddingInline: '0.85rem',
-                paddingTop: '0.889rem',
-                marginBottom: 'calc(1.333rem + env(safe-area-inset-bottom))',
-              }),
-            )}
+            className={css({
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              gridTemplateRows: 'minmax(0, 1fr)',
+              minHeight: 0,
+              '& > *': { gridArea: '1 / 1' },
+            })}
           >
-            {isTouch ? (
-              <>
-                <FooterHint label='Tap to redo' />
-                <FooterHint label='Cancel'>
-                  <GestureDiagram path='r' size={24} color={token('colors.fgOverlay50')} />
-                </FooterHint>
-              </>
-            ) : (
-              <>
-                <FooterHint label='Navigate'>
-                  <Kbd size={21}>↑</Kbd>
-                  <Kbd size={21}>↓</Kbd>
-                </FooterHint>
-                <div className={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
-                  <FooterHint label='Redo'>
-                    <Kbd size={21}>↵</Kbd>
-                  </FooterHint>
+            {/* before the content, so that the light is behind the text, which stays legible in either theme */}
+            <div
+              aria-hidden
+              className={css({
+                pointerEvents: 'none',
+                // Fades the light out over the title, so that it does not end in a hard line, and a row scrolled under the title does not light it.
+                maskImage: 'linear-gradient(to bottom, transparent 1rem, black 5.5rem)',
+              })}
+            >
+              <AnimatePresence>
+                {highlightedContent && options[highlighted] && (
+                  <RowGlow
+                    key={options[highlighted].branch ?? 'current'}
+                    row={highlightedContent}
+                    isActive={isOpen}
+                    fitRow
+                  />
+                )}
+              </AnimatePresence>
+            </div>
+            <div className={css({ display: 'flex', flexDirection: 'column', minHeight: 0, zIndex: 1 })}>
+              <Sheet.Header {...swipeRightToCancel}>
+                <div className={cx(column, css({ paddingTop: '1.333rem', paddingBottom: '0.889rem' }))}>
+                  <div
+                    id='redo-chooser-title'
+                    className={css({
+                      color: 'fg',
+                      fontWeight: 700,
+                      letterSpacing: '-0.011em',
+                      opacity: 0.6,
+                      fontSize: '1.3em',
+                    })}
+                  >
+                    Redo
+                  </div>
+                  <div
+                    id='redo-chooser-description'
+                    className={css({ color: 'fgOverlay50', fontSize: '0.85em', marginTop: '0.25rem' })}
+                  >
+                    A fork in the road. Choose a path to redo…
+                  </div>
+                </div>
+              </Sheet.Header>
+              {/* Only the list scrolls, so the title, and the hints on touch devices, stay in view above and below a list too long for the sheet. */}
+              <Sheet.Content className={css({ overflow: 'visible' })}>
+                <div
+                  role='listbox'
+                  aria-labelledby='redo-chooser-title'
+                  aria-describedby='redo-chooser-description'
+                  {...swipeRightToCancel}
+                  className={cx(column, css({ display: 'flex', flexDirection: 'column', gap: '0.25rem' }))}
+                >
+                  {options.map((option, i) => (
+                    <OptionRow
+                      key={option.branch ?? 'current'}
+                      option={option}
+                      singleThought={singleThought}
+                      isAmbiguous={
+                        visibleTexts[i] !== null &&
+                        visibleTexts.indexOf(visibleTexts[i]) !== visibleTexts.lastIndexOf(visibleTexts[i])
+                      }
+                      isHighlighted={i === highlighted}
+                      onHighlight={() => setHighlighted(i)}
+                      onChoose={() => choose(option)}
+                      setHighlightedContent={setHighlightedContent}
+                    />
+                  ))}
+                </div>
+              </Sheet.Content>
+              {isTouch ? (
+                <div
+                  {...swipeRightToCancel}
+                  className={cx(
+                    column,
+                    css({
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '16px',
+                      color: 'fgOverlay50',
+                      fontSize: '0.8em',
+                      paddingInline: '0.85rem',
+                      paddingTop: '0.889rem',
+                      marginBottom: 'calc(1.333rem + env(safe-area-inset-bottom))',
+                    }),
+                  )}
+                >
+                  <FooterHint label='Tap to redo' />
                   <FooterHint label='Cancel'>
-                    <Kbd size={21} isText>
-                      Esc
-                    </Kbd>
+                    <GestureDiagram path='r' size={24} color={token('colors.fgOverlay50')} />
                   </FooterHint>
                 </div>
-              </>
-            )}
+              ) : (
+                // keeps the last option off the bottom edge of the window
+                <div className={css({ flex: 'none', height: '1.333rem' })} />
+              )}
+            </div>
           </div>
         </Sheet.Container>
       </Sheet>

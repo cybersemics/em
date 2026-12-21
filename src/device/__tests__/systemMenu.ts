@@ -1,6 +1,5 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { showModalActionCreator as showModal } from '../../actions/showModal'
-import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../../actions/toggleRedoChooser'
 import { executeCommand } from '../../commands'
 import moveThoughtDownCommand from '../../commands/moveThoughtDown'
 import pinCommand from '../../commands/pin'
@@ -216,31 +215,6 @@ it('enables Undo and Redo while em has a change to undo and redo, and undoes and
   expect(menuItem('redo')).toEqual({ enabled: true, text: 'Redo', checked: false })
 
   chooseMenuItem('redo')
-
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
-  - b
-  - a`)
-})
-
-it('disables Undo and Redo, and runs neither, while the Redo chooser is open', async () => {
-  store.dispatch([
-    importText({
-      text: `
-        - a
-        - b
-      `,
-    }),
-    setCursor(['a']),
-  ])
-  executeCommand(moveThoughtDownCommand, { store })
-  store.dispatch(toggleRedoChooser({ value: true }))
-  systemMenu.init()
-  await vi.runAllTimersAsync()
-
-  expect(menuItem('undo')).toEqual({ enabled: false, text: 'Undo', checked: false })
-
-  // On macOS, Command + Z reaches the menu item once the chooser has kept it from the app, so the item must not run either.
-  chooseMenuItem('undo')
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - b

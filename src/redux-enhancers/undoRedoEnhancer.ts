@@ -666,7 +666,19 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         : newState
     }
 
-    return createStore(undoAndRedoReducer, initialState)
+    /**
+     * Closes the Redo chooser when the undo history moves away from the fork that the chooser lists, e.g. when the user undoes, edits, or moves the cursor while it is open. Closed here, where the history changes, so that the chooser never offers branches that cannot be redone.
+     */
+    const closeRedoChooserReducer = (state: State | undefined, action: A): State => {
+      const newState = undoAndRedoReducer(state, action)
+      return state?.showRedoChooser &&
+        newState.showRedoChooser &&
+        (newState.undoPatches !== state.undoPatches || newState.redoPatches !== state.redoPatches)
+        ? { ...newState, showRedoChooser: false }
+        : newState
+    }
+
+    return createStore(closeRedoChooserReducer, initialState)
   }
 
 export default undoRedoReducerEnhancer

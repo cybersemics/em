@@ -108,11 +108,7 @@ const swipeRight = (element: Element) => {
   fireEvent.touchEnd(element, { changedTouches: [{ clientX: 250, clientY: 305 }] })
 }
 
-it.each([
-  ['over the sheet', () => screen.getByRole('listbox')],
-  // gestures are drawn over the thoughts, which the backdrop covers while the chooser is open
-  ['above the sheet', () => document.querySelector('.react-modal-sheet-backdrop')!],
-])('a swipe right %s closes the chooser without redoing anything', async (_, target) => {
+it('a swipe right over the sheet closes the chooser without redoing anything', async () => {
   await dispatch([
     importText({
       text: `
@@ -124,28 +120,47 @@ it.each([
   ])
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
-
   await pressRedo()
-  await screen.findByRole('listbox')
 
-  swipeRight(target())
+  swipeRight(screen.getByRole('listbox'))
   await act(vi.runOnlyPendingTimersAsync)
   await finishSheetAnimation()
 
-  expect(store.getState().showRedoChooser).toBe(false)
+  expect(screen.queryByRole('listbox')).toBeNull()
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a`)
 })
 
-it.each([
-  ['Backspace', { key: 'Backspace' }],
-  ['Delete', { key: 'Delete' }],
-  ['paste', { key: 'v', [isMac ? 'metaKey' : 'ctrlKey']: true }],
-  ['cut', { key: 'x', [isMac ? 'metaKey' : 'ctrlKey']: true }],
-  ['bold', { key: 'b', [isMac ? 'metaKey' : 'ctrlKey']: true }],
-  // the browser's own undo reaches em's undo through the historyUndo beforeinput
-  ['undo', { key: 'z', [isMac ? 'metaKey' : 'ctrlKey']: true }],
-])('%s does not reach the thought behind the chooser', async (_, key) => {
+it('Command + Z undoes while the chooser is open, and closes it, since its branches can no longer be redone', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'x' }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => vi.advanceTimersByTime(60_000))
+  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
+  await pressRedo()
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+  - x`)
+
+  act(() => {
+    fireEvent.keyDown(document.body, { key: 'z', [isMac ? 'metaKey' : 'ctrlKey']: true })
+  })
+  await finishSheetAnimation()
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a`)
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+it('Command + P opens the Command Universe over the chooser, which then leaves Escape to it', async () => {
   await dispatch([
     importText({
       text: `
@@ -158,10 +173,39 @@ it.each([
   act(() => vi.advanceTimersByTime(60_000))
   await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
   await pressRedo()
-  await screen.findByRole('listbox')
+
+  act(() => {
+    fireEvent.keyDown(document.body, { key: 'p', [isMac ? 'metaKey' : 'ctrlKey']: true })
+  })
+  await act(vi.runOnlyPendingTimersAsync)
+  const search = screen.getByLabelText('Search for a command')
+
+  act(() => {
+    fireEvent.keyDown(search, { key: 'Escape' })
+  })
+  await finishSheetAnimation()
+
+  expect(screen.queryByLabelText('Search for a command')).toBeNull()
+  expect(screen.getAllByRole('option').map(option => option.getAttribute('aria-label'))).toEqual(['c', 'b'])
+})
+
+it('leaves typing to the thought being edited', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - a`,
+    }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => vi.advanceTimersByTime(60_000))
+  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
+  await pressRedo()
 
   // fireEvent returns false when the event's default was prevented
-  expect(fireEvent.keyDown(document.body, key)).toBe(false)
+  expect(fireEvent.keyDown(document.body, { key: 'd' })).toBe(true)
+  expect(fireEvent.keyDown(document.body, { key: 'v', [isMac ? 'metaKey' : 'ctrlKey']: true })).toBe(true)
 })
 
 it('a second click on an option while the chooser slides away redoes nothing more', async () => {

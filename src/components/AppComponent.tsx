@@ -101,9 +101,9 @@ const shouldCancelGesture = (
     state.longPress !== LongPressState.Inactive ||
     !!state.showModal ||
     state.showSidebar ||
-    // A touch while the Redo chooser is open belongs to the chooser: it scrolls a long list or drags the sheet, and
-    // must neither be traced as a gesture over the thoughts nor have its scrolling prevented as one would.
-    state.showRedoChooser ||
+    // A touch on the Redo chooser belongs to the chooser: it scrolls a long list or drags the sheet, and must neither
+    // be traced as a gesture over the thoughts nor have its scrolling prevented as one would.
+    !!(x != null && y != null && document.elementFromPoint(x, y)?.closest('[data-redo-chooser]')) ||
     // Over the Command Universe, only a trace over the open pinned command tooltip is a gesture: a dry run of
     // the pinned command. A touch anywhere else there belongs to the Command Universe. Calls without coordinates come
     // from the responder, which only sees touches on the pinned command while the Command Universe covers the rest.
