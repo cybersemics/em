@@ -1,3 +1,4 @@
+import Path from '../@types/Path'
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
 import deleteThought from '../actions/deleteThought'
@@ -29,19 +30,9 @@ import archiveThought from './archiveThought'
 import { errorActionCreator as error } from './error'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
 
-/** Deletes an empty thought or merges two siblings if deleting from the beginning of a thought. */
-const deleteEmptyThought = (state: State): State => {
-  const { cursor, isKeyboardOpen } = state
-
-  if (!cursor) return state
-
-  const cursorThought = getThoughtById(state, head(cursor))
-  if (!cursorThought) return state
-
-  const { value } = cursorThought
-
+/** Returns how deleteEmptyThought handles the thought at the cursor: delete it, archive its hidden children and then delete it, or merge it into its previous sibling. */
+const deleteEmptyThoughtOperation = (state: State, cursor: Path): 'delete' | 'archiveAndDelete' | 'merge' => {
   const showContexts = isContextViewActive(state, rootedParentOf(state, cursor))
-  const simplePath = simplifyPath(state, cursor)
   const allChildren = getChildrenRanked(state, head(cursor))
   // Hidden children are still hidden when Show Hidden Thoughts displays them, so that deleting an empty thought does not depend on that setting (#6519).
   const hasOnlyHiddenChildren = allChildren.every(child => !isVisible(state, child))
@@ -51,13 +42,36 @@ const deleteEmptyThought = (state: State): State => {
   // or delete an empty context with an only-child and no grandchildren
   // e.g. delete a/m~/_ if ABS/_ has no other children (besides m) and ABS/_/m has no children
   if (
-    (isEmpty || isDivider(value)) &&
+    (isEmpty || isDivider(headValue(state, cursor))) &&
     (showContexts ? allChildren.length === 1 && !hasChildren(state, allChildren[0].id) : allChildren.length === 0)
   ) {
-    return deleteThoughtWithCursor(state)
+    return 'delete'
   }
   // archive an empty thought with only hidden children
   else if (isEmpty && hasOnlyHiddenChildren) {
+    return 'archiveAndDelete'
+  }
+  // delete from beginning and merge with previous sibling
+  return 'merge'
+}
+
+/** Deletes an empty thought or merges two siblings if deleting from the beginning of a thought. */
+const deleteEmptyThought = (state: State): State => {
+  const { cursor, isKeyboardOpen } = state
+
+  if (!cursor) return state
+
+  const cursorThought = getThoughtById(state, head(cursor))
+  if (!cursorThought) return state
+
+  const showContexts = isContextViewActive(state, rootedParentOf(state, cursor))
+  const simplePath = simplifyPath(state, cursor)
+  const allChildren = getChildrenRanked(state, head(cursor))
+  const operation = deleteEmptyThoughtOperation(state, cursor)
+
+  if (operation === 'delete') {
+    return deleteThoughtWithCursor(state)
+  } else if (operation === 'archiveAndDelete') {
     const statePrev = state
 
     return reducerFlow([
@@ -160,7 +174,11 @@ export const deleteEmptyThoughtActionCreator: Thunk = (dispatch, getState) => {
     return
   }
 
-  dispatch({ type: 'deleteEmptyThought' })
+  dispatch({
+    type: 'deleteEmptyThought',
+    // name the undo step after what Backspace did rather than after the command (#6389)
+    undoLabel: deleteEmptyThoughtOperation(state, cursor) === 'merge' ? 'Merge Thoughts' : 'Delete Thought',
+  })
 }
 
 export default deleteEmptyThought
