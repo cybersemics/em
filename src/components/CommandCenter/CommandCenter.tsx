@@ -18,6 +18,8 @@ import note from '../../commands/note'
 import outdent from '../../commands/outdent'
 import swapParent from '../../commands/swapParent'
 import uncategorize from '../../commands/uncategorize'
+import useFitText from '../../hooks/useFitText'
+import useRemAsPx from '../../hooks/useRemAsPx'
 import isTutorial from '../../selectors/isTutorial'
 import backgroundGlowStore from '../../stores/backgroundGlowStore'
 import durations from '../../util/durations'
@@ -50,19 +52,27 @@ const useNonzeroNumMulticursors = () => {
 /** Shows a message with the number of thoughts selected, and a cancel button to deselect all. */
 const MultiselectMessage: FC = () => {
   const displayNumMulticursors = useNonzeroNumMulticursors()
+  const message = `${displayNumMulticursors} ${pluralize('thought', displayNumMulticursors, false)} selected`
+  const ref = useRef<HTMLDivElement>(null)
+  // The count grows from 20.8px and shrinks only when it needs to fit beside Done.
+  useFitText(ref, { text: message, maxFontSize: useRemAsPx(1.3, { shrink: false }) })
   return (
-    <div>
-      <span
-        className={css({
-          color: 'fg',
-          fontWeight: 700,
-          letterSpacing: '-0.011em',
-          opacity: 0.6,
-          fontSize: '1.3em',
-        })}
-      >
-        {displayNumMulticursors} {pluralize('thought', displayNumMulticursors, false)} selected
-      </span>
+    <div
+      ref={ref}
+      className={css({
+        flex: 1,
+        minWidth: 0,
+        whiteSpace: 'nowrap',
+        // A last resort in case the measurement and the rendered text disagree by a pixel.
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        color: 'fg',
+        fontWeight: 700,
+        letterSpacing: '-0.011em',
+        opacity: 0.6,
+      })}
+    >
+      {message}
     </div>
   )
 }
