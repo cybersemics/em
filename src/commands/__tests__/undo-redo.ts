@@ -11,7 +11,6 @@ import { indentActionCreator as indent } from '../../actions/indent'
 import { moveThoughtDownActionCreator as moveThoughtDown } from '../../actions/moveThoughtDown'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { redoActionCreator as redo } from '../../actions/redo'
-import { setNoteFocusActionCreator as setNoteFocus } from '../../actions/setNoteFocus'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommandWithMulticursor } from '../../commands'
@@ -565,23 +564,18 @@ describe('undo', () => {
       importText({
         text: `
         - a
-          - =note
-            - hello
         - b`,
       }),
       setCursor(['a']),
       editThought(['a'], 'aa'),
-      // Open, close, and open the note again with the Note command. It is not undoable, so it records no patch, and it leaves
-      // cursorOffset at the end of the thought.
-      toggleNote(),
-      toggleNote(),
-      toggleNote(),
-      // Note.tsx dispatches setNoteFocus when the note is blurred. It is undoable, so it records a patch, and noteFocus and
-      // noteOffset are the only two properties it restores.
-      setNoteFocus({ value: false }),
-      // The Note command opens the note again, setting noteFocus and noteOffset back to exactly what that patch restores and
-      // leaving it with nothing left to revert.
-      toggleNote(),
+      // Selecting a thought is not undoable, so it records no patch.
+      addMulticursor(['b']),
+      // Setting the cursor is undoable and clears the selection, so it records a patch, and the selection of b is the
+      // only thing it restores.
+      setCursor(['aa']),
+      // Selecting b again sets the selection back to exactly what that patch restores, leaving it with nothing left to
+      // revert.
+      addMulticursor(['b']),
       // Undoing a patch that reverts nothing produces an empty patch for redo. An empty patch carries no actions, so redoing it
       // threw on the spread of its actions, which left the redo stack permanently broken.
       undo(),
@@ -591,8 +585,6 @@ describe('undo', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - aa
-    - =note
-      - hello
   - b`)
   })
 
@@ -1259,7 +1251,7 @@ describe('grouping', () => {
             - `,
       }),
       setCursor(['note-delete-empty']),
-      setNoteFocus({ value: true, offset: 0 }),
+      toggleNote(),
     ])
 
     const undoPatchesBefore = store.getState().undoPatches.length
@@ -1275,52 +1267,6 @@ describe('grouping', () => {
     expect(exportContext(store.getState(), ['note-delete-empty'], 'text/plain')).toEqual(`- note-delete-empty
   - =note
     - `)
-  })
-
-  it('note offset should round trip with a note edit', () => {
-    const original = 'one two three'
-    const updated = 'one two'
-
-    store.dispatch([
-      importText({
-        text: `
-        - note-offset
-          - =note
-            - ${original}`,
-      }),
-      setCursor(['note-offset']),
-    ])
-
-    store.dispatch(setNoteFocus({ value: true, offset: null }))
-
-    const path = contextToPath(store.getState(), ['note-offset', '=note', original])!
-    store.dispatch(
-      editThoughtRaw({
-        path,
-        oldValue: original,
-        newValue: updated,
-        noteOffset: updated.length,
-      }),
-    )
-
-    expect(store.getState().noteOffset).toBe(updated.length)
-
-    store.dispatch(undo())
-
-    expect(store.getState().noteFocus).toBe(true)
-    expect(store.getState().noteOffset).toBe(original.length)
-    expect(exportContext(store.getState(), ['note-offset'], 'text/plain')).toEqual(`- note-offset
-  - =note
-    - ${original}`)
-
-    store.dispatch(setNoteFocus({ value: true, offset: null }))
-
-    store.dispatch(redo())
-
-    expect(store.getState().noteOffset).toBe(updated.length)
-    expect(exportContext(store.getState(), ['note-offset'], 'text/plain')).toEqual(`- note-offset
-  - =note
-    - ${updated}`)
   })
 
   it('contiguous edit additions should should not be grouped with deletions', () => {
