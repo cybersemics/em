@@ -3,6 +3,7 @@ import { redoActionCreator as redo } from '../actions/redo'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
 import RedoIcon from '../components/RedoIcon'
 import isRedoEnabled from '../selectors/isRedoEnabled'
+import redoOptions from '../selectors/redoOptions'
 import getLatestActionLabel from '../util/getLatestActionLabel'
 
 const redoCommand = {
@@ -10,7 +11,12 @@ const redoCommand = {
   label: 'Redo' as const,
   multicursor: false,
   description: state => {
-    const lastActionLabel = getLatestActionLabel(state.redoPatches)
+    const options = redoOptions(state)
+    // At a fork Redo asks which branch to restore, so no single action is named. Otherwise the only option is named, whether it is the redo history or a branch that was set aside.
+    const only = options.length === 1 ? options[0] : null
+    const lastActionLabel = only
+      ? getLatestActionLabel(only.branch === null ? state.redoPatches : state.redoBranches[only.branch].patches)
+      : undefined
 
     if (lastActionLabel) {
       return `Redo ${lastActionLabel}`

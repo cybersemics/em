@@ -16,3 +16,9 @@ it('strip font-weight: normal or 300', () => {
   expect(stripStyleAttribute('color: red; font-weight: normal')).toBe('color: red;')
   expect(stripStyleAttribute('color: red; font-weight: 300')).toBe('color: red;')
 })
+
+// https://github.com/cybersemics/em/issues/6567
+it('strip a property whose value contains a quote or angle bracket', () => {
+  expect(stripStyleAttribute('color: x" onmouseover="alert(1); font-weight: bold')).toBe('font-weight: bold;')
+  expect(stripStyleAttribute('color: red; background-color: x><img src=x>')).toBe('color: red;')
+})

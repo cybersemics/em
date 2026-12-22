@@ -4,6 +4,7 @@ import type ThoughtId from '../../../@types/ThoughtId'
 import type Timestamp from '../../../@types/Timestamp'
 import { EM_TOKEN } from '../../../constants'
 import type { DataProvider } from '../../DataProvider'
+import lexemes from '../lexemes'
 import type { enqueueMaterializedThoughtsToStore as EnqueueMaterializedThoughtsToStore } from '../sync/applyMaterializedThoughtsToStore'
 import createTreecrdtDataProvider from '../thoughtspace'
 
@@ -38,8 +39,14 @@ const persistThought = (db: Pick<DataProvider, 'updateThoughts'>, value: string)
   })
 
 it('retains the originating materialization context after rebinding the provider', async () => {
-  const clientOne = await createTreecrdtClient({ docId: 'materialization-context-one' })
-  const clientTwo = await createTreecrdtClient({ docId: 'materialization-context-two' })
+  const clientOne = await createTreecrdtClient({
+    docId: 'materialization-context-one',
+    payloadSchema: lexemes.payloadSchema,
+  })
+  const clientTwo = await createTreecrdtClient({
+    docId: 'materialization-context-two',
+    payloadSchema: lexemes.payloadSchema,
+  })
   const provider = createTreecrdtDataProvider()
   const bridgeOne = {
     getSnapshot: () => ({ thoughtIndex: {}, lexemeIndex: {} }),

@@ -3,6 +3,8 @@ require_relative '../../node_modules/@capacitor/ios/scripts/pods_helpers'
 platform :ios, '16.0'
 use_frameworks!
 
+project 'App', 'Debug-Shell' => :debug, 'Release-Shell' => :release
+
 # workaround to avoid Xcode caching of Pods that requires
 # Product -> Clean Build Folder after new Cordova plugins installed
 # Requires CocoaPods 1.6 or newer

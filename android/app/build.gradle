@@ -1,7 +1,11 @@
 apply plugin: 'com.android.application'
 
-android {
+// Sync writes the build mode into the same configuration as the native plugin settings.
+// Read it at Gradle configuration time so Run follows the last Android sync, even with the IDE open.
+def capacitorConfig = providers.fileContents(layout.projectDirectory.file("src/main/assets/capacitor.config.json")).asText.orNull
+def developmentBuild = capacitorConfig && new groovy.json.JsonSlurper().parseText(capacitorConfig).plugins?.TestShell?.enabled
 
+android {
     namespace 'com.emtheapp.em'
     compileSdkVersion rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -18,9 +22,31 @@ android {
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix '.dev'
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+        // Keep an explicit variant for scripts/build-test-shell-android.sh regardless of the IDE's mode.
+        shell {
+            initWith debug
+            matchingFallbacks = ['debug']
+        }
+    }
+}
+
+if (developmentBuild) {
+    android.sourceSets.debug.setRoot('src/shell')
+    configurations.debugImplementation.extendsFrom(configurations.shellImplementation)
+}
+
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        // A separate WebView data directory per build requires Android 9.
+        if (variant.buildType == 'shell' || (variant.buildType == 'debug' && developmentBuild)) {
+            variant.minSdk = 28
         }
     }
 }
@@ -31,6 +57,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    shellImplementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    shellImplementation "com.google.android.gms:play-services-code-scanner:$playServicesCodeScannerVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

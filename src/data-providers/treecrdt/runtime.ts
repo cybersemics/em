@@ -9,6 +9,7 @@ import type {
   ThoughtspaceStorage,
 } from '../thoughtspace'
 import { clientIdReady, tsid } from '../thoughtspaceSession'
+import lexemes from './lexemes'
 import acquireTreecrdtSessionLock from './sessionLock'
 import { getMaterializedThoughtsToStoreVersion, waitForMaterializedThoughtsToStore } from './sync/materializationQueue'
 import createTreecrdtWebSocketSync from './sync/treecrdtWebSocketSync'
@@ -54,8 +55,11 @@ const clientIdToReplicaId = (clientId: string): Uint8Array =>
       })()
 
 /** Converts the selected storage lifetime to TreeCRDT client options. */
-const getTreecrdtClientOptions = (storage: ThoughtspaceStorage): ClientOptions =>
-  storage === 'memory' ? { docId: tsid } : { docId: tsid, persistent: true, filename: `/treecrdt-em-${tsid}.db` }
+const getTreecrdtClientOptions = (storage: ThoughtspaceStorage): ClientOptions => ({
+  docId: tsid,
+  payloadSchema: lexemes.payloadSchema,
+  ...(storage === 'persistent' && { persistent: true, filename: `/treecrdt-em-${tsid}.db` }),
+})
 
 /** Opens the client, falling back to memory when persistent storage fails to open, which TreeCRDT no longer does itself. */
 const openTreecrdtClient = async (storage: ThoughtspaceStorage): Promise<TreecrdtClient> => {

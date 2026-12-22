@@ -21,11 +21,9 @@ import store from '../stores/app'
 import touchStore from '../stores/touchStore'
 import debugLog from '../util/debugLog'
 import isDocumentEditable from '../util/isDocumentEditable'
-import Alert from './Alert'
 import BackgroundGlow from './BackgroundGlow'
 import CommandCenter from './CommandCenter/CommandCenter'
 import Content from './Content'
-import DesktopCommandUniverse from './DesktopCommandUniverse'
 import DropGutter from './DropGutter'
 import ErrorMessage from './ErrorMessage'
 import FindBar from './FindBar'
@@ -37,6 +35,8 @@ import PinnedCommand from './Learning/PinnedCommand'
 import MultiGesture from './MultiGesture'
 import NativeTextDragCaret from './NativeTextDragCaret'
 import NavBar from './NavBar'
+import Alert from './Notifications/Alert'
+import RedoChooser from './RedoChooser'
 import SelectionStems from './SelectionStems'
 import ShowTouches from './ShowTouches'
 import Sidebar from './Sidebar/Sidebar'
@@ -44,7 +44,7 @@ import Tips from './Tips/Tips'
 import Toolbar from './Toolbar'
 import Tutorial from './Tutorial'
 import UndoSlider from './UndoSlider'
-import MobileCommandUniverse from './dialog/MobileCommandUniverse'
+import CommandUniverse from './dialog/CommandUniverse'
 import * as modals from './modals'
 
 /** A hook that sets an attribute on the document.body element. */
@@ -94,16 +94,20 @@ const shouldCancelGesture = (
     // Cancel when the touch starts on a range input (e.g. the background glow debug sliders). Otherwise the gesture disables scrolling by calling preventDefault on touchmove, which blocks the slider's native drag.
     !!(x && y && document.elementFromPoint(x, y)?.closest('input[type="range"]')) ||
     (x && y && selection.isNear(x, y, distance)) ||
-    // A touch that landed on the caret belongs to native caret repositioning. Latched at touchstart by initEvents, so
-    // it holds for the whole touch rather than only the call that carries coordinates.
+    // A touch that landed on the caret, or that iOS has started dragging the caret with, belongs to native caret
+    // repositioning. Latched by initEvents, so it holds for the rest of the touch rather than only the call that
+    // carries coordinates.
     touchStore.getState().pressOnCaret ||
     state.longPress !== LongPressState.Inactive ||
     !!state.showModal ||
     state.showSidebar ||
-    // Over the Mobile Command Universe, only a trace over the open pinned command tooltip is a gesture: a dry run of
+    // A touch on the Redo chooser belongs to the chooser: it scrolls a long list or drags the sheet, and must neither
+    // be traced as a gesture over the thoughts nor have its scrolling prevented as one would.
+    !!(x != null && y != null && document.elementFromPoint(x, y)?.closest('[data-redo-chooser]')) ||
+    // Over the Command Universe, only a trace over the open pinned command tooltip is a gesture: a dry run of
     // the pinned command. A touch anywhere else there belongs to the Command Universe. Calls without coordinates come
     // from the responder, which only sees touches on the pinned command while the Command Universe covers the rest.
-    (!!state.showMobileCommandUniverse &&
+    (!!state.showCommandUniverse &&
       !(
         state.showPinnedCommandTooltip &&
         (x === undefined || y === undefined || !!document.elementFromPoint(x, y)?.closest('[data-above-dialog]'))
@@ -231,11 +235,10 @@ const AppComponent: FC = () => {
       <BackgroundGlow />
       <Alert />
       <Tips />
-      {!isTouch && <DesktopCommandUniverse />}
       {!isTouch && <FindBar />}
       <ErrorMessage />
       {enableLatestCommandsDiagram && <LatestCommandsDiagram position='bottom' />}
-      <MobileCommandUniverse />
+      <CommandUniverse />
 
       {isDocumentEditable() && !tutorial && !showModal && (
         <>
@@ -277,6 +280,7 @@ const AppComponent: FC = () => {
           <NavBar position='bottom' />
 
           <CommandCenter />
+          <RedoChooser />
           <div style={{ fontSize }}>
             <Footer />
           </div>
