@@ -11,6 +11,7 @@ import openSidebar from '../helpers/openSidebar'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
 import screenshot from '../helpers/screenshot'
+import setFontSize from '../helpers/setFontSize'
 import setTheme from '../helpers/setTheme'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForSelector from '../helpers/waitForSelector'
@@ -41,6 +42,19 @@ describe('sidebar', () => {
 
     expect(await screenshotWithoutToolbarIcons()).toMatchImageSnapshot({
       customSnapshotIdentifier: 'sidebar-empty-light',
+    })
+  })
+
+  // The sidebar follows the user's font size. See docs/liminal-ui/a11y.md.
+  it.each([13, 30])('empty sidebar at font size %i', async fontSize => {
+    await setFontSize(fontSize)
+    await openSidebar()
+
+    // The footer shows the commit and a random session id, which would change the snapshot on every run.
+    await hideVisibility('[aria-label="footer"]')
+
+    expect(await screenshotWithoutToolbarIcons()).toMatchImageSnapshot({
+      customSnapshotIdentifier: `sidebar-empty-font-size-${fontSize}`,
     })
   })
 
