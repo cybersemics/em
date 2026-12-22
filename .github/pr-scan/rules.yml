@@ -42,6 +42,32 @@ rules:
           - pattern: $DNS.resolveTxt(...)
           - pattern: new WebSocket(...)
           - pattern: navigator.sendBeacon(...)
+      # Shelling out, as in spawnSync('curl', ['-d', JSON.stringify(process.env), url]). Only the command, its
+      # arguments and its stdin are sinks: handing env to the child through the env option is ordinary and must pass.
+      - patterns:
+          - pattern-either:
+              - pattern: $CP.$F($CMD, ...)
+              - pattern: $F($CMD, ...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(spawn|spawnSync|execFile|execFileSync|exec|execSync|fork)$
+          - focus-metavariable: $CMD
+      - patterns:
+          - pattern-either:
+              - pattern: $CP.$F($CMD, $ARGS, ...)
+              - pattern: $F($CMD, $ARGS, ...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(spawn|spawnSync|execFile|execFileSync|fork)$
+          - focus-metavariable: $ARGS
+      - patterns:
+          - pattern-either:
+              - pattern: '$CP.$F(..., {..., input: $IN, ...})'
+              - pattern: '$F(..., {..., input: $IN, ...})'
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(spawnSync|execFileSync|execSync)$
+          - focus-metavariable: $IN
 
   # 2. Dumping the whole environment in shell (run steps, scripts, package.json scripts, node -e).
   - id: em-env-dump-shell
@@ -95,15 +121,23 @@ rules:
   - id: em-dynamic-eval
     languages: [javascript, typescript]
     severity: WARNING
-    message: eval / Function constructor with a computed argument.
+    message: eval, the Function constructor or node:vm with a computed argument.
     patterns:
       - pattern-either:
           - pattern: eval($X)
           - pattern: new Function(..., $X)
           - pattern: Function(..., $X)
+          - pattern: $VM.runInThisContext($X, ...)
+          - pattern: $VM.runInNewContext($X, ...)
+          - pattern: $VM.runInContext($X, ...)
+          - pattern: $VM.compileFunction($X, ...)
+          - pattern: new $VM.Script($X, ...)
+          - pattern: new $VM.SourceTextModule($X, ...)
       - pattern-not: eval("...")
       - pattern-not: new Function(..., "...")
       - pattern-not: Function(..., "...")
+      - pattern-not: $VM.$RUN("...", ...)
+      - pattern-not: new $VM.$CLASS("...", ...)
 
   # 6. Shell download-and-execute, decode-and-execute, data-posting curl/wget.
   - id: em-shell-dropper
@@ -122,13 +156,16 @@ rules:
       - pattern-regex: wget\b[^\n]*--post-(data|file)
 
   # 7. Inline interpreter in a run step / script that does network I/O (#6611 shape: node -e "...https.request...").
+  #    Allows options before -e, a node: prefix, dynamic import, code spanning lines, and code fed on stdin.
   - id: em-inline-interpreter-network
     languages: [generic]
     severity: ERROR
     message: Inline `node -e` / `python -c` that does network I/O.
     paths:
       exclude: ['*.md', '*.lock', 'yarn.lock']
-    pattern-regex: (node|nodejs|python3?|perl|ruby)\s+(-e|-c|--eval|-p)\s+[^\n]{0,4000}?(require\(\\?["'](https?|net|dns|tls|child_process)\\?["']\)|\bfetch\(|urllib|requests\.|socket\.|http\.client|XMLHttpRequest)
+    pattern-either:
+      - pattern-regex: \b(node|nodejs|python3?|perl|ruby)(\s+-{1,2}[\w-]+(=\S+)?)*?\s+(-e|-c|-p|--eval|--print)\s+[\s\S]{0,4000}?((require|import)\(\s*\\?["'](node:)?(https?|http2|net|dns|tls|dgram|child_process)\\?["']|\bfetch\(|urllib|requests\.|socket\.|http\.client|XMLHttpRequest)
+      - pattern-regex: \b(node|nodejs|python3?|perl|ruby)\b[^\n]*<<-?\s*["']?\w+["']?[\s\S]{0,4000}?((require|import)\(\s*\\?["'](node:)?(https?|http2|net|dns|tls|dgram|child_process)\\?["']|\bfetch\(|urllib|requests\.|socket\.|http\.client|XMLHttpRequest)
 
   # 8. Reaching for CI credentials that live outside env: checkout's persisted token, runner memory.
   - id: em-ci-credential-theft
