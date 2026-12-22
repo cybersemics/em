@@ -8,6 +8,7 @@ import State from '../@types/State'
 import { commandUniverseNavigateActionCreator as commandUniverseNavigate } from '../actions/commandUniverseNavigate'
 import { isTouch } from '../browser'
 import { gestureString } from '../commands'
+import useRemAsPx from '../hooks/useRemAsPx'
 import GestureDiagram from './GestureDiagram'
 import HighlightedText from './HighlightedText'
 import CircleEllipsisIcon from './icons/CircleEllipsisIcon'
@@ -54,6 +55,7 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
   })
 
   const Icon = command.svg ?? SettingsIcon
+  const iconSize = useRemAsPx(1.25)
 
   const isNearViewport = useInView(gestureBoxRef, { root: scrollRootRef, margin: '180px 0px', once: false })
   useEffect(() => {
@@ -101,10 +103,10 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
             borderRadius: '8px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.533rem',
+            gap: '8.528px',
             justifyContent: 'flex-start',
             alignItems: 'flex-start',
-            marginInline: '0.2rem',
+            marginInline: '3.2px',
           })}
         >
           {/* Detail-page affordance. Command execution availability only affects the icon and text styling. */}
@@ -112,8 +114,8 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
             aria-hidden
             className={css({
               position: 'absolute',
-              top: '0.5rem',
-              right: '0.5rem',
+              top: '8px',
+              right: '8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -121,7 +123,7 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
               zIndex: 1,
             })}
           >
-            <CircleEllipsisIcon size={20} fill={token(disabled ? 'colors.gray50' : 'colors.fg')} />
+            <CircleEllipsisIcon size={iconSize} fill={token(disabled ? 'colors.gray50' : 'colors.fg')} />
           </div>
 
           {/* Gesture diagram container. */}
@@ -139,7 +141,8 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
                 className={css({
                   width: '100%',
                   aspectRatio: '1 / 1',
-                  maxWidth: '130px',
+                  // 130px at the default font size; grows with the text up to 180px so it stays in proportion with the title.
+                  maxWidth: 'min(8.125rem, 180px)',
                   margin: '0 auto',
                 })}
               >
@@ -155,6 +158,8 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
                     rounded={command.rounded}
                     gradient={GESTURE_GRADIENT}
                     glow={false}
+                    // Fill the box, rather than stopping at the size the diagram is drawn at.
+                    style={{ width: '100%' }}
                   />
                 )}
               </div>
@@ -179,17 +184,18 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
                 alignItems: 'center',
                 justifyContent: 'flex-start',
                 width: '100%',
-                gap: '0.75rem',
+                gap: '12px',
               })}
             >
               {/* `flex: none` overrides iconRecipe's `flex: 1` default so width/height set the size. */}
+              {/* The icon is read with the command's title, so it grows with the font size as the title does. */}
               <div
                 className={css({ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' })}
-                style={{ width: 20, height: 20 }}
+                style={{ width: iconSize, height: iconSize }}
               >
                 <Icon
                   className={css({ flex: 'none' })}
-                  size={20}
+                  size={iconSize}
                   fill={token(disabled ? 'colors.gray50' : 'colors.fg')}
                 />
               </div>
@@ -215,7 +221,7 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
                 marginBottom: '0.267rem',
                 fontSize: '0.75rem',
                 opacity: 0.8,
-                marginLeft: '-0.2rem',
+                marginLeft: '-3.2px',
                 lineHeight: 1.3,
               })}
             >
