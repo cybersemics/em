@@ -9,6 +9,10 @@ const TAP_INTERVAL = 80
 /**
  * Double tap the middle of a word in a thought, and wait for the browser to finish handling the double tap, which it
  * marks by dispatching the second tap's click with a detail of 2.
+ *
+ * When the double tap selects the word, Chrome for Android follows the selection with a touch contextmenu event, which
+ * opens its text selection menu. Headless Chrome selects the word but dispatches no contextmenu, so the helper
+ * simulates it in the page. A double tap whose mousedown was cancelled selects nothing, and gets no contextmenu.
  */
 const doubleTapWord = async (nodeHandle: ElementHandle<Element> | JSHandle<undefined>, word: string) => {
   const editable = nodeHandle.asElement()
@@ -58,6 +62,26 @@ const doubleTapWord = async (nodeHandle: ElementHandle<Element> | JSHandle<undef
   } finally {
     clearTimeout(timer)
   }
+
+  await page.evaluate(
+    (x, y) => {
+      if (window.getSelection()?.isCollapsed ?? true) return
+      const target = document.elementFromPoint(x, y)
+      if (!target) throw new Error('No element under the double tap')
+      target.dispatchEvent(
+        new PointerEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerType: 'touch',
+          clientX: x,
+          clientY: y,
+        }),
+      )
+    },
+    x,
+    y,
+  )
 }
 
 export default doubleTapWord

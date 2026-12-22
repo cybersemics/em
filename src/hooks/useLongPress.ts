@@ -45,7 +45,8 @@ const useLongPress = (
   const [pressing, setPressing] = useState(false)
   const longPressState = useSelector(state => state.longPress)
   const timerIdRef = useRef<number | undefined>(undefined)
-  // The element the press's touch began on, while the press lasts. Read by the unmount cleanup below.
+  // The element the press's touch began on, while the press lasts. Read by the unmount cleanup below, and by
+  // onContextMenu to tell a long press from a double tap.
   const touchTargetRef = useRef<EventTarget | null>(null)
   const dispatch = useDispatch()
   const dragDropManager = useDragDropManager()
@@ -206,12 +207,18 @@ const useLongPress = (
         return
       }
 
-      // On Android, double tap activation of context menu produces a pointerType of `mouse` whereas long press produces `touch`
       if ('pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') {
         const state = store.getState()
         const isEmptyThought = !!state.cursor && getThoughtById(state, head(state.cursor))?.value === ''
         const { pressOnCaret, pressInEmptyThought } = touchStore.getState()
         if ((pressOnCaret || pressInEmptyThought) && isEmptyThought) return
+
+        // Chrome for Android also dispatches a touch contextmenu to open its text selection menu after a double tap
+        // selects a word, and when the caret's teardrop handle is tapped. By then the finger has lifted, or its touch
+        // never reached the page, so no press is in progress, and a press in progress is what marks a long press.
+        // Leave that menu and the selection to the browser, and keep the keyboard open (#6581). A press on the caret
+        // never marks a press, but its menu is still suppressed below.
+        if (!touchTargetRef.current && !pressOnCaret) return
 
         e.preventDefault()
         e.stopPropagation()
