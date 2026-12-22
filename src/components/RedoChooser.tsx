@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import pluralize from 'pluralize'
-import { FC, ReactNode, TouchEvent as ReactTouchEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { FC, useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetRef } from 'react-modal-sheet'
 import { useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
@@ -8,7 +8,6 @@ import { token } from '../../styled-system/tokens'
 import RedoOption from '../@types/RedoOption'
 import { redoActionCreator as redo } from '../actions/redo'
 import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../actions/toggleRedoChooser'
-import { isTouch } from '../browser'
 import { EMPTY_THOUGHT_PLACEHOLDER } from '../constants'
 import useSheetTransforms from '../hooks/useSheetTransforms'
 import redoOptions from '../selectors/redoOptions'
@@ -16,7 +15,6 @@ import durations from '../util/durations'
 import fastClick from '../util/fastClick'
 import sheetEasing from '../util/sheetEasing'
 import toVisibleText from '../util/toVisibleText'
-import GestureDiagram from './GestureDiagram'
 import RedoIcon from './RedoIcon'
 import RowGlow from './RowGlow'
 import SheetBlur from './SheetBlur'
@@ -88,19 +86,8 @@ const describeText = (
   return time ? `${time}: ${described}` : described
 }
 
-/** The distance in px that a touch must travel to the right, more than it travels up or down, to be a swipe right. */
-const SWIPE_DISTANCE = 40
-
-/** The column of the chooser's title, options and hints: as wide as the Command Center's content on a phone, and kept to a readable width on a wide window. */
+/** The column of the chooser's title and options: as wide as the Command Center's content on a phone, and kept to a readable width on a wide window. */
 const column = css({ width: 'calc(100% - 2.666rem)', maxWidth: '36rem', marginInline: 'auto' })
-
-/** A hint below the options on touch devices: what a tap or gesture does. */
-const FooterHint: FC<{ label: string; children?: ReactNode }> = ({ label, children }) => (
-  <div className={css({ display: 'flex', alignItems: 'center', gap: '4px' })}>
-    {children}
-    <span className={css({ marginLeft: children ? '6px' : 0 })}>{label}</span>
-  </div>
-)
 
 /** One branch in the chooser: the summary, with the top-most thought's formatting as in the editor, and how long ago the branch was made. The highlighted row, which Enter chooses, is lit by RowGlow, and the others are dimmed. Its weight does not change, since that would read as the formatting of the thought. */
 const OptionRow: FC<{
@@ -205,7 +192,6 @@ const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isO
   const currentOptions = useSelector(redoOptions)
   const [highlighted, setHighlighted] = useState(0)
   const [highlightedContent, setHighlightedContent] = useState<HTMLElement | null>(null)
-  const swipeStart = useRef<{ x: number; y: number } | null>(null)
   const sheetRef = useRef<SheetRef>(null)
   const { height, opacity, blurHeight } = useSheetTransforms(sheetRef)
 
@@ -249,21 +235,6 @@ const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isO
       { passive: false },
     )
   }, [])
-
-  /** A swipe right cancels, like the gesture of Cursor Back, which is the gesture counterpart of Escape. Above the sheet, a swipe is an ordinary gesture. */
-  const swipeRightToCancel = {
-    onTouchStart: (e: ReactTouchEvent) => {
-      swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-    },
-    onTouchEnd: (e: ReactTouchEvent) => {
-      const start = swipeStart.current
-      swipeStart.current = null
-      if (!start) return
-      const dx = e.changedTouches[0].clientX - start.x
-      const dy = Math.abs(e.changedTouches[0].clientY - start.y)
-      if (dx > SWIPE_DISTANCE && dx > dy) close()
-    },
-  }
 
   // A long press on the sheet reaches for an option, so it must not select text. On iOS, a long press on text that cannot be selected selects the page around it instead, and the sheet is rendered in a portal on the body, outside the app whose gestures otherwise stop it. So the body itself cannot be selected while the chooser is open. Editable thoughts are unaffected, since they set their own userSelect.
   useEffect(() => {
@@ -394,7 +365,7 @@ const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isO
               </AnimatePresence>
             </div>
             <div className={css({ display: 'flex', flexDirection: 'column', minHeight: 0, zIndex: 1 })}>
-              <Sheet.Header {...swipeRightToCancel}>
+              <Sheet.Header>
                 <div className={cx(column, css({ paddingTop: '1.333rem', paddingBottom: '0.889rem' }))}>
                   <div
                     id='redo-chooser-title'
@@ -416,13 +387,12 @@ const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isO
                   </div>
                 </div>
               </Sheet.Header>
-              {/* Only the list scrolls, so the title, and the hints on touch devices, stay in view above and below a list too long for the sheet. */}
+              {/* Only the list scrolls, so the title stays in view above a list too long for the sheet. */}
               <Sheet.Content className={css({ overflow: 'visible' })}>
                 <div
                   role='listbox'
                   aria-labelledby='redo-chooser-title'
                   aria-describedby='redo-chooser-description'
-                  {...swipeRightToCancel}
                   className={cx(column, css({ display: 'flex', flexDirection: 'column', gap: '0.25rem' }))}
                 >
                   {options.map((option, i) => (
@@ -442,33 +412,8 @@ const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isO
                   ))}
                 </div>
               </Sheet.Content>
-              {isTouch ? (
-                <div
-                  {...swipeRightToCancel}
-                  className={cx(
-                    column,
-                    css({
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '16px',
-                      color: 'fgOverlay50',
-                      fontSize: '0.8em',
-                      paddingInline: '0.85rem',
-                      paddingTop: '0.889rem',
-                      marginBottom: 'calc(1.333rem + env(safe-area-inset-bottom))',
-                    }),
-                  )}
-                >
-                  <FooterHint label='Tap to redo' />
-                  <FooterHint label='Cancel'>
-                    <GestureDiagram path='r' size={24} color={token('colors.fgOverlay50')} />
-                  </FooterHint>
-                </div>
-              ) : (
-                // keeps the last option off the bottom edge of the window
-                <div className={css({ flex: 'none', height: '1.333rem' })} />
-              )}
+              {/* keeps the last option off the bottom edge of the window, and above the home indicator */}
+              <div className={css({ flex: 'none', height: 'calc(1.333rem + env(safe-area-inset-bottom))' })} />
             </div>
           </div>
         </Sheet.Container>
@@ -477,7 +422,7 @@ const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isO
   )
 }
 
-/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. It is not a modal: the editor, the toolbar, keyboard shortcuts and gestures keep working while it is open, and it closes when any of them moves the undo history away from the fork (see undoRedoEnhancer). Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; dragging it down or a swipe right over it cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
+/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. It is not a modal: the editor, the toolbar, keyboard shortcuts and gestures keep working while it is open, and it closes when any of them moves the undo history away from the fork (see undoRedoEnhancer). Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; dragging it down cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
 const RedoChooser: FC = () => {
   const isOpen = useSelector(state => state.showRedoChooser)
   const isOpenRef = useRef(isOpen)

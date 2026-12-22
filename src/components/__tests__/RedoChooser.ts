@@ -102,35 +102,6 @@ it('Escape closes the chooser without redoing anything', async () => {
   expect(store.getState().cursor).not.toBeNull()
 })
 
-/** Swipes right across the element, as far as a gesture is drawn. */
-const swipeRight = (element: Element) => {
-  fireEvent.touchStart(element, { touches: [{ clientX: 50, clientY: 300 }] })
-  fireEvent.touchEnd(element, { changedTouches: [{ clientX: 250, clientY: 305 }] })
-}
-
-it('a swipe right over the sheet closes the chooser without redoing anything', async () => {
-  await dispatch([
-    importText({
-      text: `
-        - a`,
-    }),
-    setCursor(['a']),
-    newThought({ value: 'b', insertNewSubthought: true }),
-    undo(),
-  ])
-  act(() => vi.advanceTimersByTime(60_000))
-  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), undo()])
-  await pressRedo()
-
-  swipeRight(screen.getByRole('listbox'))
-  await act(vi.runOnlyPendingTimersAsync)
-  await finishSheetAnimation()
-
-  expect(screen.queryByRole('listbox')).toBeNull()
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
-  - a`)
-})
-
 it('Command + Z undoes while the chooser is open, and closes it, since its branches can no longer be redone', async () => {
   await dispatch([
     importText({
