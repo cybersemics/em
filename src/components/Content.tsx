@@ -5,6 +5,7 @@ import Dispatch from '../@types/Dispatch'
 import { Thunk } from '../@types/Thunk'
 import { closeDropdownsActionCreator as closeDropdowns } from '../actions/closeDropdowns'
 import { closeModalActionCreator as closeModal } from '../actions/closeModal'
+import { toggleRedoChooserActionCreator as toggleRedoChooser } from '../actions/toggleRedoChooser'
 import { isTouch } from '../browser'
 import {
   CONTENT_BOX_PADDING_LEFT,
@@ -42,7 +43,7 @@ const Content: FC = () => {
   // common ancestor of the press and release targets rather than to the thought (#6057).
   const pressedThoughtRef = useRef(false)
 
-  /** Closes modals and dropdowns if the click goes all the way through to the content. */
+  /** Closes modals, dropdowns and the Redo chooser if the click goes all the way through to the content. */
   const clickOnEmptySpace: Thunk = (dispatch: Dispatch, getState) => {
     const state = getState()
 
@@ -50,7 +51,11 @@ const Content: FC = () => {
     if (state.longPress !== LongPressState.Inactive) return
 
     // if disableOnFocus is true, the click came from an Editable onFocus event and we should not reset the cursor
-    dispatch([state.showModal ? closeModal() : null, closeDropdowns()])
+    dispatch([
+      state.showModal ? closeModal() : null,
+      closeDropdowns(),
+      state.showRedoChooser ? toggleRedoChooser({ value: false }) : null,
+    ])
   }
 
   return (

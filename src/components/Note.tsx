@@ -20,6 +20,7 @@ import * as selection from '../device/selection'
 import useFreshCallback from '../hooks/useFreshCallback'
 import { firstVisibleChild, getChildrenSorted } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
+import hasMulticursorSelector from '../selectors/hasMulticursor'
 import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
 import resolveNoteKey from '../selectors/resolveNoteKey'
@@ -58,6 +59,7 @@ const Note = React.memo(
     const fontSize = useSelector(state => state.fontSize)
     const generating = useSelector(state => !!getThoughtById(state, head(path))?.generating)
     const hasFocus = useSelector(state => state.noteFocus && equalPathHead(state.cursor, path))
+    const hasMulticursor = useSelector(hasMulticursorSelector)
     const [justPasted, setJustPasted] = useState(false)
     // A draft preserves the user's comma spacing while typing. A forced editor refresh (e.g. undo/redo)
     // invalidates it in the same render, before the caret effect runs, so it cannot mask the restored value.
@@ -127,6 +129,14 @@ const Note = React.memo(
         dispatch(setNoteFocus({ value: true, offset: null }))
       }
     }, [dispatch, editableNonce, hasFocus])
+
+    // Clear the note caret when multiselection starts so the keyboard closes (#6413).
+    // Chromium retains the range after blur alone, so Copy would restore it and refocus the note.
+    useEffect(() => {
+      if (hasMulticursor && noteRef.current && noteRef.current === document.activeElement) {
+        selection.clear()
+      }
+    }, [hasMulticursor])
 
     /** Handles note keyboard shortcuts. */
     const onKeyDown = useCallback(

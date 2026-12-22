@@ -71,7 +71,7 @@ it('repeat does not repeat itself', () => {
   - a`)
 })
 
-it('repeats New Grandchild on the cursor thought after Select All + New Grandchild', () => {
+it('repeats Uncategorize on the cursor thought after Select All + Uncategorize', () => {
   store.dispatch([
     importText({
       text: `
@@ -89,17 +89,13 @@ it('repeats New Grandchild on the cursor thought after Select All + New Grandchi
     setCursor(['source', 'b']),
   ])
 
-  // Select All (ldr) + New Grandchild (rdrd).
-  handleGestureEnd({ sequence: 'ldrdrd', e: {} as GestureResponderEvent })
+  // Select All (ldr) + Uncategorize (dr).
+  handleGestureEnd({ sequence: 'ldrdr', e: {} as GestureResponderEvent })
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - source
-    - a
-      - aa
-        - ${''}
-    - b
-      - bb
-        - ${''}
+    - aa
+    - bb
   - target
     - eligible
       - child
@@ -110,16 +106,10 @@ it('repeats New Grandchild on the cursor thought after Select All + New Grandchi
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - source
-    - a
-      - aa
-        - ${''}
-    - b
-      - bb
-        - ${''}
+    - aa
+    - bb
   - target
-    - eligible
-      - child
-        - ${''}
+    - child
     - leaf`)
 })
 

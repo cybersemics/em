@@ -1,4 +1,4 @@
-import { isEqual, throttle } from 'lodash'
+import { isEqual } from 'lodash'
 import { RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { TransitionGroup } from 'react-transition-group'
@@ -9,6 +9,7 @@ import { isTouch } from '../browser'
 import { CONTENT_BOX_PADDING_LEFT, LongPressState } from '../constants'
 import scrollCursorIntoView from '../device/scrollCursorIntoView'
 import testFlags from '../e2e/testFlags'
+import useClampScroll from '../hooks/useClampScroll'
 import usePositionedThoughts from '../hooks/usePositionedThoughts'
 import useSizeTracking from '../hooks/useSizeTracking'
 import fauxCaretTreeProvider from '../recipes/fauxCaretTreeProvider'
@@ -26,7 +27,6 @@ import TreeNode from './TreeNode'
 
 /** The padding-bottom of the .content element. Make sure it matches the CSS. */
 const CONTENT_PADDING_BOTTOM = 153
-
 /** Calculates the height of a single-line thought. Initially uses an estimated height, then uses the height measured from thn DOM. */
 const useSingleLineHeight = (heights: Index<{ height: number; isVisible: boolean }>) => {
   const fontSize = useSelector(state => state.fontSize)
@@ -53,7 +53,7 @@ const useSingleLineHeight = (heights: Index<{ height: number; isVisible: boolean
   return singleLineHeight
 }
 
-/** Measure the total height of the .nav and .footer elements on render. Always triggers a second render (which is nonconsequential since useSizeTracking already entails additional renders as heights are rendered). */
+/** Measure the total height of the .nav and .footer elements on render. Triggers a second render only when a height has changed. */
 const useNavAndFooterHeight = () => {
   // Get the nav and footer heights for the spaceBelow calculation.
   // Nav hight changes when the breadcrumbs wrap onto multiple lines.
@@ -61,19 +61,17 @@ const useNavAndFooterHeight = () => {
   const [navbarHeight, setNavbarHeight] = useState(0)
   const [footerHeight, setFooterHeight] = useState(0)
 
-  // Read the footer and nav heights on render and set the refs so that the spaceBelow calculation is updated on the next render.
-  // This works because there is always a second render due to useSizeTracking.
-  // No risk of infinite render since the effect cannot change the height of the nav or footer.
-  // nav/footer height -> effect -> setNavbarHeight/setFooterHeight -> render -> effect -> setNavbarHeight/setFooterHeight (same values)
+  // Read the footer and nav heights after every render so that the spaceBelow calculation is updated on the next render.
+  // Only set state when a height has actually changed. Setting state to an unchanged value can still schedule another render while the component has other pending updates, and since this effect runs after every commit, an import that adds thoughts every few milliseconds adds one more update per commit. This setState was the call that exceeded React's nested update limit in #6491.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(
-    throttle(() => {
-      const navEl = document.querySelector('[aria-label="nav"]')
-      const footerEl = document.querySelector('[aria-label="footer"]')
-      setNavbarHeight(navEl?.getBoundingClientRect().height || 0)
-      setFooterHeight(footerEl?.getBoundingClientRect().height || 0)
-    }, 16.666),
-  )
+  useEffect(() => {
+    const navEl = document.querySelector('[aria-label="nav"]')
+    const footerEl = document.querySelector('[aria-label="footer"]')
+    const navbarHeightNew = navEl?.getBoundingClientRect().height || 0
+    const footerHeightNew = footerEl?.getBoundingClientRect().height || 0
+    if (navbarHeightNew !== navbarHeight) setNavbarHeight(navbarHeightNew)
+    if (footerHeightNew !== footerHeight) setFooterHeight(footerHeightNew)
+  })
 
   return {
     navbarHeight,
@@ -81,82 +79,75 @@ const useNavAndFooterHeight = () => {
   }
 }
 
-/** When navigating deep within the hierarchy, many ancestors and siblings of ancestors are hidden, resulting in a large blank space above the cursor. If the user scrolls up, the entire screen will be blank. To avoid this, crop the space above and simultaneously scroll up by the same amount so that the thoughts do not appear to move (relative to the viewport), but the empty space above is eliminated. While the Color Picker is open, the thoughts are shifted down by its height in the same way, which adds room above the first thought to scroll it out from under the Color Picker. Returns the number of pixels that all thoughts should be shifted off. */
-const useAutocrop = (
-  spaceAbove: number,
-  {
-    colorPickerHeight,
-    ref,
-  }: {
-    /** The height of the open Color Picker, or 0 when it is closed. See: viewportStore. */
-    colorPickerHeight: number
-    /** The element that is shifted by autocrop. Animated when the Color Picker closes near the top of the page. */
-    ref: RefObject<HTMLElement | null>
-  },
-): number => {
+/** Shifts the thoughts down by the height of the open Color Picker and simultaneously scrolls down by the same amount, so that the thoughts do not appear to move but there is room above the first thought to scroll it out from under the Color Picker. Returns the number of pixels that all thoughts should be shifted down. */
+const useColorPickerShift = ({
+  ref,
+  clampScrollTransform,
+}: {
+  /** The element that is shifted. Animated when the Color Picker closes near the top of the page. */
+  ref: RefObject<HTMLElement | null>
+  /** The transform applied by useClampScroll, which is kept while the element is animated. */
+  clampScrollTransform: string
+}): number => {
   // get the scroll position before the render so it can be preserved
   const scrollY = window.scrollY
 
-  const viewportHeight = viewportStore.useSelector(viewport => viewport.innerHeight)
-
-  // extend spaceAbove to be at least the height of the viewport so that there is room to scroll up
-  const spaceAboveExtended = Math.max(spaceAbove, viewportHeight)
-
-  // add a full viewport height's space above to ensure that there is room to scroll by the same amount as spaceAbove
-  const autocrop = -spaceAboveExtended + viewportHeight + colorPickerHeight
-
-  const autocropLast = useRef(autocrop)
+  const colorPickerHeight = viewportStore.useSelector(viewport => viewport.colorPickerHeight)
   const colorPickerHeightLast = useRef(colorPickerHeight)
   const closeAnimation = useRef<Animation | null>(null)
 
   // When the thoughts are shifted, scroll by the same amount so that they appear to stay in the same place.
-  // Track the shift itself rather than spaceAboveExtended, which also changes with the viewport height, e.g. on rotation (#3990).
   useEffect(
     () => {
+      const top = scrollY + colorPickerHeight - colorPickerHeightLast.current
       // scrollY is the position read during render, before this effect, so a scroll that happens in between is
       // overwritten. Logging it beside the target makes that visible.
       debugLog.log('scroll', () => ({
-        source: 'autocrop',
+        source: 'colorPicker',
         scrollY: Math.round(scrollY),
-        autocrop,
-        autocropLast: autocropLast.current,
-        top: Math.round(scrollY + autocrop - autocropLast.current),
+        colorPickerHeight,
+        colorPickerHeightLast: colorPickerHeightLast.current,
+        top: Math.round(top),
       }))
-      const top = scrollY + autocrop - autocropLast.current
+      // Take control from any elastic return of useClampScroll before moving the viewport.
+      window.dispatchEvent(new Event('em-scroll'))
       window.scrollTo({ top: Math.max(0, top) })
 
       // The page cannot scroll above the top, so when the Color Picker closes with less than its height scrolled, the
       // thoughts move up by the part of the shift that the scroll could not take. Slide them up instead of jumping, by
       // animating the transform from where they were. Only the compositor has to handle it. (#6057)
+      // The keyframes keep the elastic and remainder offsets of useClampScroll, which the animation would otherwise override.
       closeAnimation.current?.cancel()
       closeAnimation.current =
         top < 0 && colorPickerHeight < colorPickerHeightLast.current && ref.current
           ? ref.current.animate(
-              [{ transform: `translateY(${autocrop - top}px)` }, { transform: `translateY(${autocrop}px)` }],
+              [
+                { transform: `translateY(${colorPickerHeight - top}px) ${clampScrollTransform}` },
+                { transform: `translateY(${colorPickerHeight}px) ${clampScrollTransform}` },
+              ],
               { duration: durations.get('medium'), easing: 'ease-out' },
             )
           : null
 
-      autocropLast.current = autocrop
       colorPickerHeightLast.current = colorPickerHeight
     },
     // do not trigger effect on scrollY change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [autocrop],
+    [colorPickerHeight],
   )
 
-  return autocrop
+  return colorPickerHeight
 }
 
-/** Returns the distance from the top of the document to an element, summing offsetTop up the chain of offset parents. Unlike getBoundingClientRect, it ignores transforms, such as the autocrop shift. */
+/** Returns the distance from the top of the document to an element, summing offsetTop up the chain of offset parents. Unlike getBoundingClientRect, it ignores transforms, such as the Color Picker shift. */
 const documentOffsetTop = (el: Element | null): number =>
   el instanceof HTMLElement ? el.offsetTop + documentOffsetTop(el.offsetParent) : 0
 
 /** A hook that returns a ref to the content div and updates the viewport store's layoutTreeTop property on mount. */
 const useLayoutTreeTop = (
   ref: RefObject<HTMLElement | null>,
-  /** The amount that the layout tree is shifted up is needed to produce the correct layoutTreeTop value. See: useAutocrop. */
-  autocrop: number,
+  /** The amount that the layout tree is shifted down is needed to produce the correct layoutTreeTop value. See: useColorPickerShift. */
+  colorPickerShift: number,
 ) => {
   // A layout effect, so that layoutTreeTop is set before the cursor overlay's scrollCursorIntoView effect runs on mount.
   // Child effects run before their parent's, so a passive effect here would leave layoutTreeTop at 0 for that first
@@ -164,8 +155,8 @@ const useLayoutTreeTop = (
   useLayoutEffect(() => {
     if (!ref.current) return
     // offsetTop alone is relative to the offset parent, which starts below the safe-area inset at the top on iOS Capacitor (#6057)
-    viewportStore.update({ layoutTreeTop: documentOffsetTop(ref.current) + autocrop })
-  }, [ref, autocrop])
+    viewportStore.update({ layoutTreeTop: documentOffsetTop(ref.current) + colorPickerShift })
+  }, [ref, colorPickerShift])
 
   return ref
 }
@@ -230,7 +221,7 @@ const LayoutTree = () => {
   const viewportHeight = viewportStore.useSelector(viewport => viewport.innerHeight)
 
   const {
-    // the total amount of space above the first visible thought that will be cropped
+    // Hidden layout height above the cursor, used to extend the virtualization boundary.
     spaceAbove,
 
     // Sum all the heights to get the total height of the containing div.
@@ -278,31 +269,53 @@ const LayoutTree = () => {
     },
   )
 
+  // The top and bottom of the visible (autofocus show/dim) thoughts, used to clamp scrolling.
+  // treeThoughtsPositioned also contains hidden thoughts, so its first and last nodes cannot be used directly.
+  // The top is always the first visible thought's y, since y never decreases from one thought to the next.
+  // The bottom is not always the last visible thought's bottom: a table col1 thought does not advance y, so if it is taller than its col2, it extends below the thoughts that follow it. Take the max bottom across all visible thoughts instead.
+  const visibleThoughtExtrema = useMemo(
+    () =>
+      treeThoughtsPositioned.reduce<{ top: number; bottom: number } | null>((accum, thought) => {
+        if (thought.autofocus !== 'show' && thought.autofocus !== 'dim') return accum
+        const bottom = thought.y + thought.height
+        return !accum
+          ? { top: thought.y, bottom }
+          : {
+              top: Math.min(accum.top, thought.y),
+              bottom: Math.max(accum.bottom, bottom),
+            }
+      }, null),
+    [treeThoughtsPositioned],
+  )
+
   // compare between state.cursor and the position of the thought
   const cursorThoughtPositionedIndex = treeThoughtsPositioned.findIndex(thought => thought.isCursor)
   const cursorThoughtPositioned = treeThoughtsPositioned[cursorThoughtPositionedIndex]
-
   // The indentDepth multipicand (0.9) causes the horizontal counter-indentation to fall short of the actual indentation, causing a progressive shifting right as the user navigates deeper. This provides an additional cue for the user's depth, which is helpful when autofocus obscures the actual depth, but it must stay small otherwise the thought width becomes too small.
   // The indentCursorAncestorTables multipicand (0.5) is smaller, since animating over by the entire width of column 1 is too abrupt.
-  // (The same multiplicand is applied to the vertical translation that crops hidden thoughts above the cursor.)
   const indent = indentDepth * 0.9 + indentCursorAncestorTables / fontSize
 
-  const colorPickerHeight = viewportStore.useSelector(viewport => viewport.colorPickerHeight)
-  const autocrop = useAutocrop(spaceAbove, { colorPickerHeight, ref })
+  const scrollStyle = useClampScroll({
+    ref,
+    viewportHeight,
+    visibleTop: visibleThoughtExtrema?.top,
+    visibleBottom: visibleThoughtExtrema?.bottom,
+  })
+  const colorPickerHeight = useColorPickerShift({ ref, clampScrollTransform: scrollStyle.transform })
 
   /** The space added below the last rendered thought and the breadcrumbs/footer. This is calculated such that there is a total of one viewport of height between the last rendered thought and the bottom of the document. This ensures that when the keyboard is closed, the scroll position will not change. If the caret is on a thought at the top edge of the screen when the keyboard is closed, then the document will shrink by the height of the virtual keyboard. The scroll position will only be forced to change if the document height is less than window.scrollY + window.innerHeight. */
   // Subtract singleLineHeight since we can assume that the last rendered thought is within the viewport. (It would be more accurate to use its exact rendered height, but it just means that there may be slightly more space at the bottom, which is not a problem. The scroll position is only forced to change when there is not enough space.)
   const spaceBelow = viewportHeight - navAndFooterHeight - CONTENT_PADDING_BOTTOM - singleLineHeight
 
-  useLayoutTreeTop(ref, autocrop)
+  useLayoutTreeTop(ref, colorPickerHeight)
 
   // Scroll the cursor out from under the Color Picker when it opens. useScrollCursorIntoView does not, since opening the
   // Color Picker changes neither the y nor the height of the cursor. The open Color Picker is part of the toolbar, so
-  // scrollCursorIntoView already clears it. This effect is declared after useAutocrop and useLayoutTreeTop so that it
+  // scrollCursorIntoView already clears it. This effect is declared after useColorPickerShift and useLayoutTreeTop so that it
   // runs after the thoughts have been shifted down to make room for the Color Picker and layoutTreeTop includes the shift.
   // The cursor is kept two lines below the Color Picker, so that a thought just below it is moved down as well, rather
   // than being left touching it.
-  // The scroll waits two frames, until the counter-scroll in useAutocrop has been painted. WebKit applies a scroll on a
+  // The scroll waits two frames, until the counter-scroll in useColorPickerShift has been painted. WebKit applies a scroll on a
   // separate thread, and a smooth scroll requested in the same frame as an instant one jumps straight to its target
   // instead of animating.
   useEffect(
@@ -344,7 +357,7 @@ const LayoutTree = () => {
         }),
         fauxCaretTreeProvider(indent),
       )}
-      style={{ transform: `translateY(${autocrop}px)` }}
+      style={{ transform: `translateY(${colorPickerHeight}px) ${scrollStyle.transform}` }}
       ref={ref}
     >
       <HoverArrow
@@ -359,7 +372,6 @@ const LayoutTree = () => {
           // Otherwise scrolling down quickly will bottom out as virtualized thoughts are re-rendered and the document height is built back up.
           height: totalHeight + spaceBelow,
           // Use translateX instead of marginLeft to prevent multiline thoughts from continuously recalculating layout as their width changes during the transition.
-          // Instead of using spaceAbove, we use -min(spaceAbove, c) + c, where c is the number of pixels of hidden thoughts above the cursor before cropping kicks in.
           transform: `translateX(${1.5 - indent}em`,
           // Add a negative marginRight equal to translateX to ensure the thought takes up the full width.
           // Not animated for a more stable visual experience.
@@ -384,6 +396,8 @@ const LayoutTree = () => {
             <TreeNode
               {...thought}
               index={index}
+              // Strictly false: an unmeasured thought has no heights entry, and must still render so it can be measured.
+              measuredHidden={heights[thought.key]?.isVisible === false}
               // Pass unique key for the component
               key={thought.key}
               // Pass the thought key as a thoughtKey and not key property as it will conflict with React's key

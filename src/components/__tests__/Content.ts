@@ -4,6 +4,9 @@ import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { toggleAbsoluteContextActionCreator as toggleAbsoluteContext } from '../../actions/toggleAbsoluteContext'
 import { toggleDropdownActionCreator as toggleDropdown } from '../../actions/toggleDropdown'
+import { undoActionCreator as undo } from '../../actions/undo'
+import { executeCommandWithMulticursor } from '../../commands'
+import redoCommand from '../../commands/redo'
 import * as selection from '../../device/selection'
 import store from '../../stores/app'
 import click from '../../test-helpers/click'
@@ -124,4 +127,22 @@ it('clicking empty space closes the dropdowns', async () => {
   await click('#content')
 
   expect(store.getState().showColorPicker).toBe(false)
+})
+
+it('clicking empty space closes the Redo chooser, as it closes the Command Center', async () => {
+  await dispatch([
+    importText({ text: '- a' }),
+    setCursor(['a']),
+    newThought({ value: 'b', insertNewSubthought: true }),
+    undo(),
+    newThought({ value: 'c', insertNewSubthought: true }),
+    undo(),
+  ])
+  act(() => executeCommandWithMulticursor(redoCommand, { store, type: 'gesture' }))
+  await act(vi.runOnlyPendingTimersAsync)
+  expect(store.getState().showRedoChooser).toBe(true)
+
+  await click('#content-wrapper')
+
+  expect(store.getState().showRedoChooser).toBe(false)
 })

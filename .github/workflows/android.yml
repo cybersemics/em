@@ -187,11 +187,19 @@ env:
   PUPPETEER_SKIP_DOWNLOAD: true
 
 jobs:
+  # Holds a first-time contributor's fork pull request for a maintainer's approval before any of its
+  # code runs with this workflow's secrets. See fork-approval.yml.
+  fork-approval:
+    uses: ./.github/workflows/fork-approval.yml
+
   run:
     name: BrowserStack Android
     runs-on: ubuntu-latest
+    needs: fork-approval
+    # A skipped approval means a same-repo pull request, a push, or workflow_dispatch; a rejected or
+    # cancelled one stops the job. `!cancelled()` keeps a skipped need from skipping this job too.
     # A `prototype` pull request skips the suite; see docs/testing.md § Prototype pull requests.
-    if: (github.event_name != 'pull_request_target' || github.event.pull_request.changed_files > 0) && !contains(github.event.pull_request.labels.*.name, 'prototype')
+    if: ${{ !cancelled() && (needs.fork-approval.result == 'success' || needs.fork-approval.result == 'skipped') && (github.event_name != 'pull_request_target' || github.event.pull_request.changed_files > 0) && !contains(github.event.pull_request.labels.*.name, 'prototype') }}
     env:
       BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
       BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -283,8 +291,8 @@ jobs:
         with:
           ref: ${{github.event.pull_request.head.sha}}
           # v6 (upgraded from v4 in #3981) refuses to check out fork PR code from a
-          # pull_request_target workflow unless this is set. Untrusted fork code is
-          # gated by GitHub's "require approval for outside collaborators" setting.
+          # pull_request_target workflow unless this is set. Fork code reaches this step only
+          # after the fork-approval job above lets it through.
           # https://gh.io/securely-using-pull_request_target
           allow-unsafe-pr-checkout: true
 

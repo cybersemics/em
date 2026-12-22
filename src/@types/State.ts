@@ -15,6 +15,7 @@ import Patch from './Patch'
 import Path from './Path'
 import PushBatch from './PushBatch'
 import RecentlyEditedTree from './RecentlyEditedTree'
+import RedoBranch from './RedoBranch'
 import SimplePath from './SimplePath'
 import StorageCache from './StorageCache'
 import ThoughtId from './ThoughtId'
@@ -22,7 +23,7 @@ import ThoughtIndices from './ThoughtIndices'
 import Tip from './TipId'
 
 interface State {
-  /** A dismissable informational popup. See actions/alert.ts and components/Alert.tsx. */
+  /** A dismissable informational popup. See actions/alert.ts and components/Notifications/Alert.tsx. */
   alert?: Alert | null
   archived?: boolean
   authenticated: boolean
@@ -146,6 +147,8 @@ interface State {
   recentlyEdited: RecentlyEditedTree
   /** Redo history. Contains diffs that can be applied to State to restore actions that were reverted with undo. State.redoPatches[0] is the oldest action that was undone. */
   redoPatches: Patch[]
+  /** Redo histories that were set aside by an edit made while they could still be redone, so that Redo can offer them again at the point where they forked. The redo history in redoPatches is the newest branch at its fork. See RedoBranch. */
+  redoBranches: RedoBranch[]
   remoteSearch: boolean
   /** The root of the thoughts that are rendered: [HOME_TOKEN], or [ABSOLUTE_TOKEN] in the absolute context (Quick Add). */
   rootContext: Context
@@ -165,7 +168,6 @@ interface State {
   showBulletPicker: boolean
   showColorPicker: boolean
   showLetterCase: boolean
-  showDesktopCommandUniverse: boolean
   showGestureMenu: boolean
   showHiddenThoughts: boolean
   showSortPicker: boolean
@@ -181,8 +183,10 @@ interface State {
   /** Whether the pinned command's tooltip is expanded. Only ever true while a command is pinned: changing the pin closes it. */
   showPinnedCommandTooltip: boolean
   showSidebar: boolean
-  showMobileCommandUniverse?: boolean
+  showCommandUniverse?: boolean
   showUndoSlider: boolean
+  /** Whether the Redo chooser is open, which lists the branches of the redo history at a fork. See RedoChooser. */
+  showRedoChooser: boolean
   /* Status:
       'disconnected'   Logged out or yet to connect, but not in explicit offline mode.
       'connecting'     Connecting.

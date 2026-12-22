@@ -2,6 +2,14 @@ import { Element } from 'himalaya'
 import _ from 'lodash'
 import stripStyleAttribute from './stripStyleAttribute'
 
+/**
+ * Escapes an attribute value for writing between double quotes. The himalaya parser keeps a value as it appears in the
+ * source, with its entities intact, so only a literal double quote needs escaping. A value written in single quotes can
+ * contain one, which would otherwise end the attribute and let the rest of the value be read as attributes of its own,
+ * such as an event handler (#6567).
+ */
+const escapeAttributeValue = (value: string): string => value.replaceAll('"', '&quot;')
+
 /** Replace font to span return a new object with attributes. */
 const replaceFontToSpan = (node: Element) => {
   if (node.tagName === 'font') {
@@ -41,7 +49,7 @@ const formattingNodeToHtml = (node: Element) => {
     )
 
     return strippedStyleAttribute.length > 0
-      ? `<${newNode.tagName} style="${strippedStyleAttribute}">${content}</${newNode.tagName}>`
+      ? `<${newNode.tagName} style="${escapeAttributeValue(strippedStyleAttribute)}">${content}</${newNode.tagName}>`
       : content
   }
 
