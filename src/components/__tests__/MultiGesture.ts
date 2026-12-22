@@ -89,6 +89,37 @@ describe('MultiGesture', () => {
       ).toBe('lrl')
     })
 
+    // https://github.com/cybersemics/em/issues/6616
+    it('reads an Archive whose last ← slants downward as ←↓←', () => {
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:249,453 72:241,456 88:239,456 92:237,456 104:233,457 121:228,458 138:224,459 155:221,461 172:220,463 189:219,465 206:219,470 222:219,476 239:219,483 259:219,491 271:219,498 288:219,505 305:218,511 322:217,516 338:214,521 354:211,524 371:207,527 388:203,529 405:199,531 421:195,533 438:192,534 455:190,536',
+        ),
+      ).toBe('ldl')
+    })
+
+    it('reads an Outdent whose → briefly dips past the diagonal as ←→←', () => {
+      // The → stroke dips 53° below horizontal for 15px before it levels out, which is too short to be a turn.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:300,400 0:285,400 0:270,400 0:255,400 0:270,400 0:285,400 0:294,412 0:309,412 0:324,412 0:309,412 0:294,412 0:279,412',
+        ),
+      ).toBe('lrl')
+    })
+
+    // https://github.com/cybersemics/em/issues/1983
+    it('reads a ↓ that wavers around the diagonal as a single ↓', () => {
+      // After the ↓ begins, its segments alternate between 37° and 53° below horizontal.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:200,400 0:215,400 0:230,400 0:230,412 0:218,421 0:209,433 0:197,442 0:188,454 0:176,463 0:167,475',
+        ),
+      ).toBe('rd')
+    })
+
     it('reads an Archive whose ↓ stroke drifts sideways as ←↓←', () => {
       // The ↓ stroke drifts 40° to the right of vertical. A zigzag already favoured the stroke in progress, and this keeps a
       // change to the bias from splitting the drift into an extra →.

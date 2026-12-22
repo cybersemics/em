@@ -84,6 +84,18 @@ const dirToRad = {
     SE: Math.PI * (13 / 36),
     SW: Math.PI * (23 / 36),
   },
+  SlightVerticalBias: {
+    NW: -Math.PI * (7 / 9),
+    NE: -Math.PI * (2 / 9),
+    SE: Math.PI * (2 / 9),
+    SW: Math.PI * (7 / 9),
+  },
+  SlightHorizontalBias: {
+    NW: -Math.PI * (13 / 18),
+    NE: -Math.PI * (5 / 18),
+    SE: Math.PI * (5 / 18),
+    SW: Math.PI * (13 / 18),
+  },
 }
 
 type BiasType = keyof typeof dirToRad
@@ -146,6 +158,8 @@ class MultiGesture extends React.Component<MultiGestureProps> {
   blockScrollStart: number | null = null
   clientStart: Point | null = null
   currentStart: Point | null = null
+  /** Where the finger began to lean off the axis of the last swipe, or null if it is following it. */
+  leanStart: Point | null = null
   leftHanded = false
   minDistanceSquared = 0
   multitouch = false
@@ -609,32 +623,48 @@ class MultiGesture extends React.Component<MultiGestureProps> {
 
   /** Recognizes the swipe, if any, from the current start to a point the finger moved to, and appends it to the sequence. */
   swipe(point: Point, e: GestureResponderEvent) {
-    const g = gesture(
+    const last = this.sequence[this.sequence.length - 1]
+    const isLastVertical = ['u', 'd'].includes(last)
+
+    const nearest = gesture(this.currentStart!, point, this.minDistanceSquared)
+    if (!nearest) return
+
+    // Favour the axis of the last swipe, which is usually still being drawn, since a new letter is appended as soon as
+    // it is detected. A reversal such as Outdent (←→←) thus tolerates as much drift as a zigzag such as Archive (←↓←).
+    // Favouring the axis of the next turn in a zigzag instead would read an Outdent whose → drifts down, or whose last ←
+    // begins with a downward curl, as ←→↓←, an Archive alias (#6508).
+    const biased = gesture(
       this.currentStart!,
       point,
       this.minDistanceSquared,
-      // Favour the axis of the last swipe, which is usually still being drawn, since a new letter is appended as soon as
-      // it is detected. A reversal such as Outdent (←→←) thus tolerates as much drift as a zigzag such as Archive (←↓←).
-      // Favouring the axis of the next turn in a zigzag instead would read an Outdent whose → drifts down, or whose last ←
-      // begins with a downward curl, as ←→↓←, an Archive alias (#6508).
-      this.sequence.length > 1
-        ? ['u', 'd'].includes(this.sequence[this.sequence.length - 1])
-          ? 'VerticalBias'
-          : 'HorizontalBias'
-        : 'NoBias',
-    )
+      this.sequence.length > 1 ? (isLastVertical ? 'VerticalBias' : 'HorizontalBias') : 'NoBias',
+    )!
 
-    if (g) {
-      this.disableScroll = true
-      this.currentStart = point
+    // The bias alone would never recognize a turn drawn as a slant, such as an Archive whose last ← slants downward
+    // (#6616). Measure from where the finger began to lean off the last swipe, and accept a turn once it has leaned for
+    // twice the minimum distance. The slight bias keeps a swipe that wavers around the diagonal from turning (#1983).
+    this.leanStart = nearest === last ? null : (this.leanStart ?? this.currentStart)
+    const leaned =
+      this.leanStart &&
+      gesture(
+        this.leanStart,
+        point,
+        this.minDistanceSquared * 4,
+        isLastVertical ? 'SlightVerticalBias' : 'SlightHorizontalBias',
+      )
 
-      if (g !== this.sequence[this.sequence.length - 1]) {
-        // append the gesture to the sequence and call the onGesture handler
-        this.sequence += g
-        debugLog.log('swipe', { dir: g, sequence: this.sequence })
-        this.props.onGesture?.({ gesture: g, sequence: this.sequence, clientStart: this.clientStart!, e })
-        updateGesture(this.sequence)
-      }
+    const g = biased === last && leaned ? leaned : biased
+
+    this.disableScroll = true
+    this.currentStart = point
+
+    if (g !== last) {
+      this.leanStart = null
+      // append the gesture to the sequence and call the onGesture handler
+      this.sequence += g
+      debugLog.log('swipe', { dir: g, sequence: this.sequence })
+      this.props.onGesture?.({ gesture: g, sequence: this.sequence, clientStart: this.clientStart!, e })
+      updateGesture(this.sequence)
     }
   }
 
@@ -671,6 +701,7 @@ class MultiGesture extends React.Component<MultiGestureProps> {
   reset() {
     this.abandon = false
     this.currentStart = null
+    this.leanStart = null
     this.scrollYStart = null
     this.disableScroll = false
     this.blockScrollStart = null
