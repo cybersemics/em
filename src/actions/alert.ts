@@ -21,12 +21,18 @@ interface Options {
 /** A special alert value that is masked by alertStore. This just needs to be a non-empty stable value to avoid Redux state changes. */
 const ALERT_WITH_MINITORE = '__ALERT_WITH_MINITORE__'
 
+/** Joins composeAlert pieces that hold no thought into a plain string, so an alert with nothing to ellipsize stays a plain string. */
+const normalizeAlertValue = (value: AlertValue): AlertValue =>
+  Array.isArray(value) && value.every(part => typeof part === 'string') ? value.join('') : value
+
 /** Set an alert with an optional close link. */
 const alertReducer = (
   state: State,
-  { alertType, value, subtitle, importFileId, clearDelay, userCanDismiss = true }: Options,
+  { alertType, value: rawValue, subtitle, importFileId, clearDelay, userCanDismiss = true }: Options,
 ) => {
-  if (value === state.alert?.value) return state
+  const value = normalizeAlertValue(rawValue)
+  // Compare deeply, since an composeAlert value is a new array on every dispatch.
+  if (_.isEqual(value, state.alert?.value)) return state
   // Default clearDelay to 5000ms when undefined. Use null to prevent auto-dismiss.
   const resolvedClearDelay = clearDelay === undefined ? 5000 : clearDelay
   // Guard against an invalid clearDelay, which must be a finite number of milliseconds or null.
@@ -56,7 +62,7 @@ const alertReducer = (
 /**
  * Dispatches an alert action.
  *
- * @param value The string or React Component that will be rendered in the alert.
+ * @param value The string, composeAlert pieces, or React Component that will be rendered in the alert.
  * @param type An arbitrary alert type that can be added to the alert. This is useful if specific alerts needs to be detected later on, for example, to determine if the alert should be closed, or if it has been superceded by a different alert type.
  * @param clearDelay Timeout after which alert will be cleared. Default: 5000ms. Set to null to prevent auto-dismiss.
  * @param userCanDismiss Whether the user can dismiss the alert, with its Close link on non-touch devices or by swiping it away on touch devices. Default: true. Set to false for an alert that the app clears itself.
@@ -76,10 +82,12 @@ export const alertActionCreator =
   ): Thunk =>
   (dispatch, getState) => {
     const { alert } = getState()
+    value = normalizeAlertValue(value)
 
     // do not show the same alert twice
     // do not clear an alert with a non-matching alertType
-    if (value === (alert?.value || null) || (!value && alert && alertType && alertType !== alert.alertType)) return
+    if (_.isEqual(value, alert?.value || null) || (!value && alert && alertType && alertType !== alert.alertType))
+      return
 
     // clear alert store value
     if (!value) {
