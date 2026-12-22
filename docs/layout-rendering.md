@@ -123,7 +123,7 @@ indent = indentDepth * 0.9 + indentCursorAncestorTables / fontSize
 
 `indentDepth` is `cursor.length` minus 2 or 3 (depending on whether the cursor is on a leaf), so the indent only kicks in once the cursor has descended past the second level. The `0.9` multiplier is intentionally less than 1 — it under-shifts the tree by 10% per level so the user keeps a visual sense of depth. (Going to 1.0 makes deep navigation feel completely flat.)
 
-`indentCursorAncestorTables` was captured during the position pass; it adjusts the indent based on whether the cursor is in col1 (extra 1em), col2 (offset by col1 width minus 3em), or a col2 child (offset by col1 width minus 4em).
+`indentCursorAncestorTables` was captured during the position pass; it adjusts the indent based on whether the cursor is in col1 (extra 1em), col2 (offset by col1 width minus 3em), or a col2 child (offset by col1 width minus 4em). With the caret in a literal note, the cursor node is the note's own row, so the adjustment is taken from the thought the note belongs to, the row just above it: the note's path is two levels deeper and a note is always a leaf, so neither would locate the table column, and the tree would shift left by the whole width of col1.
 
 The indent is applied as `transform: translateX(${1.5 - indent}em)` on the inner container with a slow CSS transition (`durations.layoutSlowShift`). A matching negative `marginRight` keeps thought widths from being clipped during the shift.
 

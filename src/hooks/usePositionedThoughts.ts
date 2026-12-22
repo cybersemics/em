@@ -203,20 +203,24 @@ const usePositionedThoughts = (
       // Calculate the cursor ancestor table width when we are on the cursor node.
       // This is used to animate the entire tree to the left as the cursor moves right.
       if (node.isCursor) {
+        // With the caret in a note, the tree shifts as it does with the cursor on the thought the note belongs to, which
+        // is the row just above the note (see linearizeTree). The note's own path is two levels deeper, and it is always a
+        // leaf, so neither would locate the table column.
+        const cursorNode = node.isNote && prev ? prev : node
         indentCursorAncestorTables =
           ancestorTableWidths +
           // table col1: shift left by an additional 1 em so that the shift at the next depth does not feel so extreme
-          (node.isTableCol1
+          (cursorNode.isTableCol1
             ? fontSize
             : // table col2: shift right by the width of table col1 to offset ancestorTableWidths, since col1 is still visible
               // then shift left by 3 em, which is about the most we can do without col1 getting cropped by the left edge of the screen
               // fall back to HOME_TOKEN when the table is on the root context (its col1 is not present in the Path)
-              node.isTableCol2
-              ? -(tableCol1Widths.get(node.path[node.path.length - 3] ?? HOME_TOKEN) || 0) + fontSize * 3
+              cursorNode.isTableCol2
+              ? -(tableCol1Widths.get(cursorNode.path[cursorNode.path.length - 3] ?? HOME_TOKEN) || 0) + fontSize * 3
               : // table col2 child: if the child is a leaf, shift right by the width of table col1 again since col1 is still visible
                 // otherwise, shift by 3 em since col1 is now hidden, but we don't want too much of a jump
-                node.isTableCol2Child && node.leaf
-                ? -(tableCol1Widths.get(node.path[node.path.length - 4] ?? HOME_TOKEN) || 0) + fontSize * 4
+                cursorNode.isTableCol2Child && cursorNode.leaf
+                ? -(tableCol1Widths.get(cursorNode.path[cursorNode.path.length - 4] ?? HOME_TOKEN) || 0) + fontSize * 4
                 : 0)
       }
 

@@ -1,5 +1,6 @@
 import path from 'path'
 import configureSnapshots from '../configureSnapshots'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import getEditable from '../helpers/getEditable'
@@ -45,6 +46,14 @@ const waitForLayout = () =>
       previous = current
     }
   })
+
+/** Returns the horizontal shift of the thoughts, which LayoutTree sets from the depth and table column of the cursor. */
+const layoutShift = () =>
+  page.evaluate(
+    () =>
+      Array.from(document.querySelectorAll<HTMLElement>('div')).find(el => el.style.transform.startsWith('translateX('))
+        ?.style.transform ?? null,
+  )
 
 describe('Table View', () => {
   beforeEach(hideHUD)
@@ -217,5 +226,27 @@ describe('Table View', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('keeps the table in place when the caret moves into the note of a col2 thought', async () => {
+    await paste(`
+      - t
+        - =view
+          - Table
+        - Lorem ipsum dolor
+          - b
+            - =note
+              - n
+    `)
+
+    await clickThought('b')
+    await waitForLayout()
+    const shiftOnThought = await layoutShift()
+
+    await clickNote('n')
+    await waitForLayout()
+
+    expect(await layoutShift()).toBe(shiftOnThought)
   })
 })
