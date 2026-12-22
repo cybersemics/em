@@ -1,8 +1,18 @@
-import { findAllByLabelText, findByLabelText, queryByLabelText, queryByText, screen } from '@testing-library/dom'
+import {
+  findAllByLabelText,
+  findByLabelText,
+  fireEvent,
+  queryByLabelText,
+  queryByText,
+  screen,
+} from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
+import { undoActionCreator } from '../../actions/undo'
+import { HOME_TOKEN } from '../../constants'
+import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import freeThoughtsThresholdStore from '../../stores/freeThoughtsThresholdStore'
 import click from '../../test-helpers/click'
@@ -594,6 +604,96 @@ describe.skip('editing', () => {
     const thoughtB = await findAllThoughtsByText('b')
     expect(thoughtB).toHaveLength(1)
   })
+})
+
+it('editing a thought with its context view open renames every thought that shares its Lexeme when editing ends, and a single undo restores them', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - Animals
+          - Bird
+        - Zoo
+          - birds
+        - Symbols
+          - 🕊️ Bird
+        - Exclamations
+          - Bird!
+      `,
+    }),
+    setCursor(['Animals', 'Bird']),
+    toggleContextView(),
+  ])
+
+  const editable = (await findThoughtByText('Bird'))!
+  editable.innerHTML = 'Dove'
+  fireEvent.input(editable, { bubbles: true })
+  await act(vi.runAllTimersAsync)
+
+  // the other thoughts are not renamed while editing
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- birds')
+
+  await act(async () => fireEvent.focusOut(editable))
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dove
+  - Zoo
+    - doves
+  - Symbols
+    - 🕊️ Dove
+  - Exclamations
+    - Dove!`)
+  expect(screen.getByTestId('alert-content').textContent).toBe('Renamed 4 thoughts to Dove.')
+
+  await dispatch(undoActionCreator())
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
+  - Zoo
+    - birds
+  - Symbols
+    - 🕊️ Bird
+  - Exclamations
+    - Bird!`)
+})
+
+it('a single undo restores the edited thought even when its first edit could merge with an earlier edit of the same thought', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - Animals
+          - Bird
+        - Zoo
+          - birds
+      `,
+    }),
+    setCursor(['Animals', 'Bird']),
+    toggleContextView(),
+  ])
+
+  // a punctuation-only edit renames nothing, and leaves a longer edit at the top of the undo history
+  const bird = (await findThoughtByText('Bird'))!
+  bird.innerHTML = 'Bird!'
+  fireEvent.input(bird, { bubbles: true })
+  await act(vi.runAllTimersAsync)
+  await act(async () => fireEvent.focusOut(bird))
+
+  // the next longer edit of the same thought would merge into that patch
+  bird.innerHTML = 'Birdy!'
+  fireEvent.input(bird, { bubbles: true })
+  await act(vi.runAllTimersAsync)
+  await act(async () => fireEvent.focusOut(bird))
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- birdies')
+
+  await dispatch(undoActionCreator())
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird!
+  - Zoo
+    - birds`)
 })
 
 it('the toolbar button reads Open Portal while the portal is closed and Close Portal while it is open', async () => {
