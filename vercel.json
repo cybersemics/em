@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "yarn build && node scripts/test-shell-manifest.mjs",
   "git": {
     "deploymentEnabled": {
       "**": false,
@@ -14,6 +15,10 @@
     },
     {
       "source": "/index.html",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/build-manifest.json",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {

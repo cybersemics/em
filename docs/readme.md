@@ -26,3 +26,4 @@ The in-repo documentation for **em**. The GitHub wiki is being deprecated in fav
 - [Commands](commands.md) — All user-facing commands and keyboard shortcuts, plus the architecture of the command system.
 - [Converting Figma lighting to CSS](liminal-ui/figma-to-css.md) — How the Command Universe's desktop lighting gradients and masks were derived from Figma, and how to check a conversion.
 - [Testing](testing.md) — Testing approach, platforms, and frameworks.
+- [Capacitor Test Shell](capacitor.md) — The separate iOS and Android app that loads em from main, a pull request's preview, or a local dev server, chosen from a native switcher on the home-screen icon.
