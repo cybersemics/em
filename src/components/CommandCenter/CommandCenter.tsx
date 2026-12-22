@@ -280,7 +280,7 @@ const CommandCenter = () => {
                       all: 'unset',
                       flex: 'none',
                       // Grows with the font size only as far as 17px, its size at font size 20, so that it leaves the room beside it to the message, which is what the user is reading.
-                      fontSize: 'min(0.85rem, 17px)',
+                      fontSize: 'clamp(13.6px, 0.85rem, 17px)',
                       fontWeight: 500,
                       letterSpacing: '-0.011em',
                       color: 'fg',

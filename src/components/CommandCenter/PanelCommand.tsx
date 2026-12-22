@@ -66,7 +66,7 @@ const PanelCommand: FC<PanelCommandProps> = ({ command, size }) => {
   const isButtonExecutable = useSelector(state => !canExecute || canExecute(state))
   const isButtonActive = useSelector(state => isActive?.(state))
   const iconSize = Math.min(
-    useRemAsPx(size === 'medium' ? 1.375 : 1.5),
+    useRemAsPx(size === 'medium' ? 1.375 : 1.5, { shrink: false }),
     size === 'medium' ? MAX_LABEL_ICON_SIZE : MAX_SMALL_ICON_SIZE,
   )
 
