@@ -2,13 +2,12 @@ import { useRef } from 'react'
 import { shallowEqual, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import Path from '../@types/Path'
-import { isCapacitor, isSafari, isTouch } from '../browser'
+import { isTouch } from '../browser'
 import { commandById } from '../commands'
 import { BASE_FONT_SIZE, PINNED_COMMAND_RESERVED_WIDTH } from '../constants'
 import isTutorial from '../selectors/isTutorial'
 import backgroundGlowStore from '../stores/backgroundGlowStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
-import virtualKeyboardStore from '../stores/virtualKeyboardStore'
 import isDocumentEditable from '../util/isDocumentEditable'
 import publishMode from '../util/publishMode'
 import ContextBreadcrumbs from './ContextBreadcrumbs'
@@ -47,10 +46,6 @@ const NavBar = ({ position }: { position: string }) => {
   const isTutorialOn = useSelector(isTutorial)
   const authenticated = useSelector(state => state.authenticated)
   const editing = useSelector(state => state.isKeyboardOpen)
-  // Safari can paint a sticky bar at the old viewport offset while the keyboard is sliding away.
-  // Keep it in document flow until the keyboard finishes closing, even though the editable has blurred.
-  const safari = isSafari() && !isCapacitor()
-  const safariKeyboardOpen = virtualKeyboardStore.useSelector(state => safari && state.open)
   const distractionFreeTyping = distractionFreeTypingStore.useState()
   const fontSize = useSelector(state => state.fontSize)
   const scale = fontSize / BASE_FONT_SIZE
@@ -70,7 +65,7 @@ const NavBar = ({ position }: { position: string }) => {
     <div
       className={css({
         zIndex: 'navbar',
-        ...(!isTouch || (!editing && !safariKeyboardOpen)
+        ...(!isTouch || !editing
           ? {
               position: 'sticky',
               /* spacing.safeAreaBottom applies for rounded screens */
