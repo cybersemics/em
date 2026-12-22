@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { css, cx } from '../../styled-system/css'
 import CommandSortType from '../@types/CommandSortType'
 import useOnClickOutside from '../hooks/useOnClickOutside'
+import useRemAsPx from '../hooks/useRemAsPx'
 import FadeTransition from './FadeTransition'
 import SortOption from './SortOption'
 import AToZIcon from './icons/AToZIcon'
@@ -25,6 +26,7 @@ interface CommandUniverseSortButtonProps {
  */
 const CommandUniverseSortButton = ({ sortOrder: selectedSort, onSortChange }: CommandUniverseSortButtonProps) => {
   const [isDropdownOpen, setDropdownOpen] = useState(false)
+  const iconSize = Math.min(useRemAsPx(1.75, { shrink: false }), 36)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const closeDropdown = useCallback(() => setDropdownOpen(false), [])
 
@@ -68,6 +70,7 @@ const CommandUniverseSortButton = ({ sortOrder: selectedSort, onSortChange }: Co
         // Keep the button (and the dropdown that fades in within it) above the gesture/text layer.
         zIndex: 'dialog',
         color: 'fg',
+        // Keep the tap target at its default size even when the user chooses smaller text.
         flex: 'none',
         width: '28px',
         height: '28px',
@@ -84,22 +87,21 @@ const CommandUniverseSortButton = ({ sortOrder: selectedSort, onSortChange }: Co
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          width: '28px',
-          height: '28px',
           opacity: 0.5,
           // Same plus-lighter blend as the search icon and gradient text so the row
           // reads as one continuous luminous element.
           mixBlendMode: 'plus-lighter',
         })}
+        style={{ width: iconSize, height: iconSize }}
       >
         {/* Reflect the active sort mode: A→Z glyph for alphabetical, clock for recent,
             list/group glyph for type. */}
         {selectedSort === 'alphabetical' ? (
-          <AToZIcon size={28} fill='#D9D3D5' strokeWidth={0} className={css({ flex: 'none' })} />
+          <AToZIcon size={iconSize} fill='#D9D3D5' strokeWidth={0} className={css({ flex: 'none' })} />
         ) : selectedSort === 'recent' ? (
-          <ClockIcon size={28} fill='#D9D3D5' strokeWidth={1.5} className={css({ flex: 'none' })} />
+          <ClockIcon size={iconSize} fill='#D9D3D5' strokeWidth={1.5} className={css({ flex: 'none' })} />
         ) : (
-          <CommandsListIcon size={28} fill='#D9D3D5' strokeWidth={0} className={css({ flex: 'none' })} />
+          <CommandsListIcon size={iconSize} fill='#D9D3D5' strokeWidth={0} className={css({ flex: 'none' })} />
         )}
       </div>
       <FadeTransition in={isDropdownOpen} type='fast' unmountOnExit>
@@ -108,7 +110,7 @@ const CommandUniverseSortButton = ({ sortOrder: selectedSort, onSortChange }: Co
             css({
               position: 'absolute',
               top: '100%',
-              marginTop: '0.444rem',
+              marginTop: '7.104px',
               right: 0,
               // This popover is absolutely positioned inside the 28×28px `position: relative`
               // button, so the button is its containing block. With `right: 0` and no
@@ -121,10 +123,10 @@ const CommandUniverseSortButton = ({ sortOrder: selectedSort, onSortChange }: Co
               border: 'solid 1px {colors.gray50}',
               borderRadius: '8px',
               zIndex: 'dialog',
-              padding: '1rem',
+              padding: '16px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.444rem',
+              gap: '7.104px',
             }),
           )}
         >

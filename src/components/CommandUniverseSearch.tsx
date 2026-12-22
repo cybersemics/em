@@ -2,7 +2,15 @@ import { FC, KeyboardEvent, useEffect, useRef } from 'react'
 import { css } from '../../styled-system/css'
 import { token } from '../../styled-system/tokens'
 import useDismissKeyboardOnScroll from '../hooks/useDismissKeyboardOnScroll'
+import useFitText from '../hooks/useFitText'
+import useRemAsPx from '../hooks/useRemAsPx'
 import CommandsSearchIcon from './icons/CommandsSearchIcon'
+
+/** The text shown in the empty search input. */
+const PLACEHOLDER = 'Search for a command'
+
+/** The largest the search glyph grows to as the font size increases. */
+const MAX_ICON_SIZE = 36
 
 /**
  * Search input used by the Command Universe dialog. Sits flush against the
@@ -19,6 +27,10 @@ const CommandUniverseSearch: FC<{
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
 }> = ({ value, onInput, autoFocus, onKeyDown }) => {
   const inputRef = useRef<HTMLInputElement>(null)
+  // The glyph is read with the search text, so it grows with the font size, but only as far as the search row has room for.
+  const iconSize = Math.min(useRemAsPx(1.75, { shrink: false }), MAX_ICON_SIZE)
+  // The placeholder and query grow from 14.4px. Only the placeholder shrinks to fit. A long query scrolls.
+  useFitText(inputRef, { text: value ? '' : PLACEHOLDER, maxFontSize: useRemAsPx(0.9, { shrink: false }) })
 
   useDismissKeyboardOnScroll(inputRef)
   useEffect(() => {
@@ -57,16 +69,15 @@ const CommandUniverseSearch: FC<{
           alignItems: 'center',
           justifyContent: 'center',
           pointerEvents: 'none',
-          width: '28px',
-          height: '28px',
           opacity: 0.5,
           // plus-lighter additively brightens the glyph against the dialog glass, same as
           // the gradient text — so search icon, text, and sort icon read as one element.
           mixBlendMode: 'plus-lighter',
         })}
+        style={{ width: iconSize, height: iconSize }}
       >
         <CommandsSearchIcon
-          size={28}
+          size={iconSize}
           fill={token('colors.dialogSearchAccent')}
           strokeWidth={1.5}
           className={css({ flex: 'none' })}
@@ -78,7 +89,8 @@ const CommandUniverseSearch: FC<{
         aria-label='Search for a command'
         value={value}
         onKeyDown={onKeyDown}
-        placeholder='Search for a command'
+        style={{ paddingLeft: iconSize + 8 }}
+        placeholder={PLACEHOLDER}
         onMouseDown={autoFocus ? undefined : handleMouseDown}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
           onInput(e.currentTarget.value)
@@ -89,13 +101,11 @@ const CommandUniverseSearch: FC<{
           boxSizing: 'border-box',
           width: '100%',
           minWidth: '100%',
-          // 28 (28px) + 8px gap so typed text always clears the glyph. Written
-          // as a literal because Panda's `css()` is compile-time and won't evaluate `${expr}`.
-          paddingLeft: '36px',
-          paddingBlock: '0.25rem',
+          paddingBlock: '4px',
+          // A placeholder too long for the row at a large font size is cut short rather than clipped mid-word.
+          textOverflow: 'ellipsis',
           border: 'none',
           outline: 'none',
-          fontSize: '0.9rem',
           // Form controls don't inherit font-family by default — opt in so the dialog's font applies to the placeholder and typed text.
           fontFamily: 'inherit',
           // plus-lighter brightens the input text against the dialog's translucent glass — additive blend lifts the placeholder & typed text out of the background.
