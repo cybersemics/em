@@ -4,6 +4,7 @@ import { Provider } from 'react-redux'
 import Path from '../../@types/Path'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
+import * as selection from '../../device/selection'
 import contextToPath from '../../selectors/contextToPath'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
@@ -19,22 +20,23 @@ vi.mock('../../browser', async importOriginal => {
   return { ...actual, isTouch: true, isSafari: () => true }
 })
 
-// Place the caret at the start of the text it is in.
-vi.mock('../../device/selection', async importOriginal => {
-  const actual = await importOriginal<typeof import('../../device/selection')>()
-  return { ...actual, isStartOfElementNode: () => true, isEndOfElementNode: () => false }
-})
-
 /** Provides the Redux store to the hook under test. */
 const wrapper = ({ children }: PropsWithChildren) => createElement(Provider, { store, children })
 
 /** Returns the faux caret CSS variables of the TreeNode at the given path, once its effect has run. */
 const fauxCaretStyles = async (path: Path, { isCursor }: { isCursor: boolean }) => {
+  // Place the caret on an element at offset 0, before its text, which is where the faux caret at the start is drawn.
+  const element = document.createElement('div')
+  element.textContent = 'text'
+  document.body.append(element)
+  selection.restore({ node: element, offset: 0 })
+
   const { result } = renderHook(
     () => useFauxCaretCssVars({ editing: true, fadeThoughtElement: null, isCursor, isTableCol1: false, path }),
     { wrapper },
   )
   await act(vi.runOnlyPendingTimersAsync)
+  element.remove()
   return result.current.styles
 }
 
