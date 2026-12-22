@@ -101,10 +101,18 @@ const EmailIconLink = React.memo(({ email }: { email: string }) => (
 ))
 EmailIconLink.displayName = 'EmailIconLink'
 /** A non-interactive annotation overlay that contains intrathought links (superscripts and underlining). */
+/** The line end faux caret of a thought, sized and placed for a thought's text. */
+const thoughtEndCaretClassName = css({ fontSize: '1.25em', margin: '-0.3625em 0 0 -0.0875em', position: 'absolute' })
+
+/** The line end faux caret of a literal note, sized and placed for the note's smaller text so that it covers the real
+ * caret: 1.1em of the note's text, raised as the note's own faux caret is in Note. */
+const noteEndCaretClassName = css({ fontSize: '1.1em', margin: '-0.15em 0 0 -0.0875em', position: 'absolute' })
+
 const ThoughtAnnotation = React.memo(
   ({
     email,
     isEditing,
+    isNote,
     ellipsizedUrl,
     numContexts,
     showSuperscript,
@@ -119,6 +127,8 @@ const ThoughtAnnotation = React.memo(
   }: {
     email?: string
     isEditing: boolean
+    /** The annotation is of a literal note, whose text is smaller than a thought's. */
+    isNote?: boolean
     ellipsizedUrl?: boolean
     numContexts: number
     showSuperscript?: boolean
@@ -181,7 +191,7 @@ const ThoughtAnnotation = React.memo(
             />
           ) : null
         }
-        <span className={css({ fontSize: '1.25em', margin: '-0.3625em 0 0 -0.0875em', position: 'absolute' })}>
+        <span className={isNote ? noteEndCaretClassName : thoughtEndCaretClassName}>
           <FauxCaret caretType='thoughtEnd' />
         </span>
       </ThoughtAnnotationWrapper>
@@ -307,6 +317,7 @@ const ThoughtAnnotationContainer = React.memo(
         {...{
           simplePath,
           isEditing,
+          isNote,
           multiline,
           ellipsizedUrl: ellipsizedUrl,
           numContexts,
