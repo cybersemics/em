@@ -199,10 +199,9 @@ const OptionRow: FC<{
   )
 }
 
-/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. It is not a modal: the editor, the toolbar, keyboard shortcuts and gestures keep working while it is open, and it closes when any of them moves the undo history away from the fork (see undoRedoEnhancer). Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; dragging it down or a swipe right over it cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
-const RedoChooser: FC = () => {
+/** The Redo chooser's sheet, mounted from the moment the chooser opens until its sheet has slid away after it closes. See RedoChooser. */
+const RedoChooserSheet: FC<{ isOpen: boolean; onCloseEnd: () => void }> = ({ isOpen, onCloseEnd }) => {
   const dispatch = useDispatch()
-  const isOpen = useSelector(state => state.showRedoChooser)
   const currentOptions = useSelector(redoOptions)
   const [highlighted, setHighlighted] = useState(0)
   const [highlightedContent, setHighlightedContent] = useState<HTMLElement | null>(null)
@@ -336,6 +335,7 @@ const RedoChooser: FC = () => {
         ref={sheetRef}
         isOpen={isOpen}
         onClose={close}
+        onCloseEnd={onCloseEnd}
         detent='content'
         unstyled
         tweenConfig={{
@@ -475,6 +475,23 @@ const RedoChooser: FC = () => {
       </Sheet>
     </>
   )
+}
+
+/** Lists the branches of the redo history at a fork, newest first, so that Redo can restore the one that is chosen. Opened by Redo at a fork (see redoActionCreator). An edge-to-edge sheet that slides up from the bottom of the screen like the Command Center, on every platform. It is not a modal: the editor, the toolbar, keyboard shortcuts and gestures keep working while it is open, and it closes when any of them moves the undo history away from the fork (see undoRedoEnhancer). Operated by keyboard (↑ and ↓ move the highlight, Enter chooses, Escape cancels) and by touch (a tap chooses; dragging it down or a swipe right over it cancels), always without redoing anything on cancel. Its text cannot be selected, since a long press is the user reaching for an option. */
+const RedoChooser: FC = () => {
+  const isOpen = useSelector(state => state.showRedoChooser)
+  const isOpenRef = useRef(isOpen)
+  isOpenRef.current = isOpen
+  // Stays true after the chooser closes until its sheet has slid away, so that the sheet can animate closed. Nothing else of the chooser runs while it is closed.
+  const [isMounted, setIsMounted] = useState(isOpen)
+  if (isOpen && !isMounted) setIsMounted(true)
+
+  // the chooser can reopen while its sheet is still sliding away, which keeps the sheet mounted
+  const onCloseEnd = useCallback(() => {
+    if (!isOpenRef.current) setIsMounted(false)
+  }, [])
+
+  return isMounted ? <RedoChooserSheet isOpen={isOpen} onCloseEnd={onCloseEnd} /> : null
 }
 
 export default RedoChooser
