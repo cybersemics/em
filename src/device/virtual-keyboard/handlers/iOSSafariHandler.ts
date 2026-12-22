@@ -66,7 +66,8 @@ const updateIOSSafariKeyboardState = () => {
       // Unlike Android, iOS also shows the edit menu (Paste | Select | Select All) for a caret that was tapped, which
       // dismissKeyboard leaves alone. Remove the caret too, but only once no thought or note has focus, so that one
       // that has already taken the caret back keeps it.
-      if (!selection.isThought()) selection.removeRanges()
+      // A native field can take focus directly from a thought. Removing its caret breaks typing in Safari.
+      if (!selection.isThought() && !document.activeElement?.matches('input, textarea')) selection.removeRanges()
 
       controls?.stop()
 

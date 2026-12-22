@@ -299,6 +299,9 @@ const globalCss = defineGlobalStyles({
   },
   /* Disables pull-to-refresh but allows overscroll glow effects. */
   body: { overscrollBehaviorY: 'contain', color: 'fg', backgroundColor: 'bg' },
+  // In iOS Capacitor, a tap after resuming can pan the document while the fixed feedback form stays put.
+  // Lock the root and body while feedback is open so WebKit draws the caret in the form's viewport.
+  'html:has([data-lock-feedback-scroll]), body:has([data-lock-feedback-scroll])': { overflow: 'hidden' },
   // In the dark theme, matches the caret to the Android app's native selection handles, which the Android theme tints with selectionHandle (android/app/src/main/res/values/styles.xml). On iOS, caret-color also tints the selection handles and selection highlight.
   // Set on the body rather than on the editable so that the hideCaret animation on the LayoutTree can still hide the caret through inheritance.
   'body[data-device=mobile][data-color-mode=dark]': { caretColor: 'selectionHandle' },

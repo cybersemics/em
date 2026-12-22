@@ -186,11 +186,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     /** Same highlight image clipped to the glass — paired with highlightUnclipped to suggest light "trapped" inside the glass. Mobile-only (paired with highlightUnclipped). */
     highlightClipped: {
       position: 'absolute',
-      top: 'calc(-50vh + 50%)',
+      top: 'var(--dialog-light-top, calc(-50vh + 50%))',
       left: '50%',
       transform: 'translateX(-50%)',
       width: '100vw',
-      height: '40%',
+      height: 'var(--dialog-light-height, 40%)',
       backgroundImage: 'url(/img/dialog/dialog-highlight.avif)',
       backgroundSize: '100% 100%',
       backgroundRepeat: 'no-repeat',
@@ -202,11 +202,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     /** Rainbow refraction image that bleeds past the top edge of the glass. Mobile-only (paired with rainbowClipped). */
     rainbowUnclipped: {
       position: 'absolute',
-      top: 'calc(-50vh + 50%)',
+      top: 'var(--dialog-light-top, calc(-50vh + 50%))',
       left: '50%',
       transform: 'translateX(-50%)',
       width: '200vw',
-      height: '40%',
+      height: 'var(--dialog-light-height, 40%)',
       backgroundImage: 'url(/img/dialog/dialog-highlight-rainbow.avif)',
       backgroundSize: 'cover',
       backgroundRepeat: 'no-repeat',
@@ -219,11 +219,11 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
     /** Same rainbow refraction clipped to the glass — paired with rainbowUnclipped to suggest refractions trapped inside the glass. Mobile-only (paired with rainbowUnclipped). */
     rainbowClipped: {
       position: 'absolute',
-      top: 'calc(-50vh + 50%)',
+      top: 'var(--dialog-light-top, calc(-50vh + 50%))',
       left: '50%',
       transform: 'translateX(-50%)',
       width: '200vw',
-      height: '40%',
+      height: 'var(--dialog-light-height, 40%)',
       backgroundImage: 'url(/img/dialog/dialog-highlight-rainbow.avif)',
       backgroundSize: 'cover',
       backgroundRepeat: 'no-repeat',
@@ -233,7 +233,7 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       pointerEvents: 'none',
       lg: { display: 'none' },
     },
-    /** The glass sheet itself — rounded translucent panel that hosts the dialog content and decorative layers. Lays out its in-flow content as a flex column so the scrollable region (`content`) can shrink to fill whatever space the header and search row leave, rather than overflowing this 80dvh budget and being clipped by `overflow: hidden`. Decorative layers are absolutely positioned and so sit outside this flex flow. */
+    /** The glass sheet itself — rounded translucent panel that hosts the dialog content and decorative layers. Lays out its in-flow content as a flex column so the scrollable region (`content`) can shrink to fill whatever space the header and search row leave, rather than overflowing the available height budget and being clipped by `overflow: hidden`. Defaults to 80dvh unless the caller supplies a keyboard-constrained maximum. Decorative layers are absolutely positioned and so sit outside this flex flow. */
     glassSheet: {
       color: 'fg',
       fontFamily: 'radioCanada',
@@ -245,9 +245,9 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       overflow: 'hidden',
       clipPath: 'inset(0 round 32px)',
       position: 'relative',
-      maxHeight: '80dvh',
+      maxHeight: 'var(--dialog-max-height, 80dvh)',
       // 560px at the default font size, growing with it like the list inside (see CommandUniverse).
-      lg: { maxHeight: '35rem' },
+      lg: { maxHeight: 'var(--dialog-max-height, 35rem)' },
       display: 'flex',
       flexDirection: 'column',
     },
