@@ -47,14 +47,6 @@ const waitForLayout = () =>
     }
   })
 
-/** Returns the horizontal shift of the thoughts, which LayoutTree sets from the depth and table column of the cursor. */
-const layoutShift = () =>
-  page.evaluate(
-    () =>
-      Array.from(document.querySelectorAll<HTMLElement>('div')).find(el => el.style.transform.startsWith('translateX('))
-        ?.style.transform ?? null,
-  )
-
 describe('Table View', () => {
   beforeEach(hideHUD)
 
@@ -242,11 +234,12 @@ describe('Table View', () => {
 
     await clickThought('b')
     await waitForLayout()
-    const shiftOnThought = await layoutShift()
+    const col1OnThought = await (await getEditable('Lorem ipsum dolor')).boundingBox()
 
     await clickNote('n')
     await waitForLayout()
+    const col1InNote = await (await getEditable('Lorem ipsum dolor')).boundingBox()
 
-    expect(await layoutShift()).toBe(shiftOnThought)
+    expect(col1InNote!.x).toBe(col1OnThought!.x)
   })
 })
