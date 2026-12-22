@@ -161,8 +161,10 @@ it('undoing the first edit after clicking into a note puts the caret back where 
         - Wonderful
   `)
 
-  // A click within a word places the caret where it lands. A click on the space between two words is recorded one
-  // character before where the browser places the caret, for thoughts as well as notes.
+  // A click within a word places the caret where it lands. A click on the left half of the space between two words is
+  // recorded one character before where the browser places the caret, for thoughts as well as notes, and Undo restores
+  // the recorded offset. #6257 has Undo restore the caret read just before the edit instead, after which the click can
+  // land on a space again.
   await clickNote('Wonderful')
   const clicked = await getNoteState()
   if (clicked.offset === null) throw new Error('The click did not place the caret in the note')
