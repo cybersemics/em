@@ -72,7 +72,7 @@ const deleteThoughtWithCursor = (state: State): State => {
     ),
 
     // move cursor
-    stateNew => updateCursorAfterDelete(stateNew, state),
+    stateNew => updateCursorAfterDelete(stateNew, state, { path: cursor }),
 
     /* If the second-to-last context is deleted, and it is a tangential context, we need to manually close the context view.
        Other cases are handled by deleteThought.

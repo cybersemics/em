@@ -1,5 +1,7 @@
 import { screen } from '@testing-library/dom'
 import { act } from 'react'
+import SimplePath from '../../@types/SimplePath'
+import importData from '../../actions/importData'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
@@ -92,6 +94,21 @@ describe('delete', () => {
       - n
   - b`)
     expect(store.getState().error).toBe('"a" is read-only and cannot be deleted.')
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('deletes the thought after an import replaced the empty thought that had the cursor', async () => {
+    store.dispatch([importText({ text: '- a\n- b' }), setCursor(['a']), toggleNote()])
+
+    // A multi-line import into an empty thought deletes it and adds each line as a new thought. Delete then restores the
+    // cursor from before the newThought that added the first line, which is the thought the import deleted.
+    store.dispatch(importData({ path: store.getState().cursor as SimplePath, text: 'first line\nsecond line' }))
+    await vi.runOnlyPendingTimersAsync()
+
+    executeCommand(deleteCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - b`)
   })
 
   // https://github.com/cybersemics/em/issues/5856

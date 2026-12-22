@@ -26,8 +26,17 @@ import parentOf from '../util/parentOf'
  * -   If the last action was a new subthought, i.e. newThought with insertNewSubthought: true, restore the cursor to the parent.
  * -   Restoring the cursor and making the delete action an exact inverse to newThought is more intuitive than moving the cursor elsewhere, and helps the user with error correction.
  **/
-const updateCursorAfterDelete = (state: State, statePrev: State) => {
-  const cursor = statePrev.cursor
+const updateCursorAfterDelete = (
+  state: State,
+  statePrev: State,
+  {
+    path,
+  }: {
+    /** The deleted thought, if it is not the cursor. With the caret in a note, deleteThoughtWithCursor deletes the thought the note belongs to, so the cursor moves relative to that thought. */
+    path?: Path
+  } = {},
+) => {
+  const cursor = path ?? statePrev.cursor
   if (!cursor) return state
 
   const parentPath = rootedParentOf(statePrev, cursor)
@@ -78,8 +87,9 @@ const updateCursorAfterDelete = (state: State, statePrev: State) => {
   // If the last action was a new subthought, i.e. newThought with insertNewSubthought: true, restore the cursor to the parent.
   // Restoring the cursor and making the delete action an exact inverse to newThought is more intuitive than moving the cursor elsewhere, and helps the user with error correction.
   const revertedCursor = once(() => {
-    // check cursor prior to deleteThought, not state.cursor
-    if (!cursor) return null
+    // check cursor prior to deleteThought, not state.cursor. The patch below was recorded against the cursor itself, even
+    // when the deleted thought is the thought a note belongs to.
+    if (!statePrev.cursor) return null
 
     const lastPatches = state.undoPatches[state.undoPatches.length - 1]
     const lastCursorOps =
@@ -95,8 +105,10 @@ const updateCursorAfterDelete = (state: State, statePrev: State) => {
       path: operation.path.replace('/cursor', ''),
     }))
     // apply to the cursor prior to deleteThought, not state.cursor
-    const cursorNew = applyPatch([...cursor], revertCursorPatch).newDocument as Path
-    return cursorNew
+    const cursorNew = applyPatch([...statePrev.cursor], revertCursorPatch).newDocument as Path | null
+    // The cursor from before newThought can name a thought that no longer exists, e.g. the empty thought that a
+    // multi-line import deleted before adding its lines, so fall back to the usual cursor then.
+    return cursorNew?.every(id => getThoughtById(state, id)) ? cursorNew : null
   })
 
   const cursorNew = revertedCursor()
