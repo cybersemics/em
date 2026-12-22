@@ -5,8 +5,8 @@ import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggle
 import HelpIcon from '../components/icons/HelpIcon'
 import { AlertType } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
-import noteOwner from '../selectors/noteOwner'
 import scrollZoneHelpMessage from '../selectors/scrollZoneHelpMessage'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** If zero, then the Command Center was opened without a cursor recently and the default message can be shown. If non-zero, then Open Commmand Center was attempted within the last 10 second and a special alert should be shown that describes where the Scroll Zone is. */
 let scrollZoneHelpAlertTimeout = 0
@@ -57,7 +57,7 @@ const openCommandCenterCommand = {
     // see is closed.
     // From a note, select the thought the note belongs to. The note's editable, like a thought's, lets go of the caret
     // once the selection starts, which closes the keyboard (see Editable and Note).
-    const cursor = noteOwner(state, state.cursor) ?? state.cursor
+    const cursor = thoughtCursor(state)
     dispatch([
       cursor && !hasMulticursor(state) ? addMulticursor({ path: cursor }) : null,
       toggleDropdown({ dropDownType: 'commandCenter', value: true }),

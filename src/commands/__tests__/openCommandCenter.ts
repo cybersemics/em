@@ -1,12 +1,17 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { setCursorActionCreator as setCursorAction } from '../../actions/setCursor'
 import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } from '../../actions/setIsMulticursorExecuting'
+import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import clearThoughtCommand from '../../commands/clearThought'
 import closeCommandCenter from '../../commands/closeCommandCenter'
+import contextToPath from '../../selectors/contextToPath'
+import noteCursorPath from '../../selectors/noteCursorPath'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import pathToContext from '../../util/pathToContext'
 import openCommandCenter from '../openCommandCenter'
 
 // The Command Center is only shown on touch devices, so emulate a touch device for these tests.
@@ -86,5 +91,61 @@ describe('openCommandCenter', () => {
 
     expect(store.getState().showCommandCenter).toBe(true)
     expect(Object.keys(store.getState().multicursors).length).toBe(1)
+  })
+
+  describe('with the caret in a note', () => {
+    /** Returns the selected thoughts, each as the values of its path. */
+    const selectedContexts = () => {
+      const state = store.getState()
+      return Object.values(state.multicursors).map(path => pathToContext(state, path))
+    }
+
+    /** Sets the caret in the note of the thought at the given context. */
+    const setCaretInNote = (context: string[]) => {
+      const state = store.getState()
+      store.dispatch(setCursorAction({ path: noteCursorPath(state, contextToPath(state, context)!) }))
+    }
+
+    it('selects the thought the note belongs to', () => {
+      store.dispatch([importText({ text: '- a\n  - =note\n    - n' })])
+      setCaretInNote(['a'])
+
+      executeCommand(openCommandCenter, { store })
+
+      expect(selectedContexts()).toEqual([['a']])
+    })
+
+    it('selects the text of a literal note with hidden thoughts shown, where it is a thought of its own', () => {
+      store.dispatch([importText({ text: '- a\n  - =note\n    - n' }), toggleHiddenThoughts()])
+      setCaretInNote(['a'])
+
+      executeCommand(openCommandCenter, { store })
+
+      expect(selectedContexts()).toEqual([['a', '=note', 'n']])
+    })
+
+    it('selects the thought a path-based note belongs to with hidden thoughts shown', () => {
+      store.dispatch([
+        importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
+        toggleHiddenThoughts(),
+      ])
+      setCaretInNote(['a'])
+
+      executeCommand(openCommandCenter, { store })
+
+      expect(selectedContexts()).toEqual([['a']])
+    })
+
+    it('selects the thought an inherited note belongs to with hidden thoughts shown', () => {
+      store.dispatch([
+        importText({ text: '- p\n  - =children\n    - =note\n      - shared\n  - c' }),
+        toggleHiddenThoughts(),
+      ])
+      setCaretInNote(['p', 'c'])
+
+      executeCommand(openCommandCenter, { store })
+
+      expect(selectedContexts()).toEqual([['p', 'c']])
+    })
   })
 })
