@@ -165,6 +165,7 @@ The Toolbar renders a configurable subset of commands as buttons. The user's cus
 
 - **`svg`** — icon component.
 - **`isActive(state)`** — returns true if the command should be highlighted (e.g. `pin` is active when the cursor thought is pinned).
+- **`labelInverse`** — the label while `isActive`, e.g. Unpin or Close Portal. The button's tooltip and accessible name use it, as do the Command Palette, Gesture Menu, Command Universe, pinned command tooltip, and system menu.
 - **`isDropdownOpen(state)`** — renders a small dropdown indicator beneath the icon. It also marks the command as the owner of a toolbar dropdown: tapping a button whose command has no `isDropdownOpen` closes any open toolbar dropdown before the command executes, while a dropdown command toggles its own dropdown and closes the others itself through `toggleDropdown`. The Command Center and the multiselect survive the tap, since the command may act on the selected thoughts. Undo and Redo also leave the [Undo Slider](#undo-history-and-the-undo-slider) open, since they move through the history it shows.
 - **`overlay.gesture` / `overlay.keyboard`** — alternative shortcuts shown in the toolbar long-press overlay.
 - **`longPress(dispatch)`** — runs when a toolbar button is long-pressed.
@@ -473,7 +474,7 @@ Opens a special keyboard which contains commands that can be executed on the cur
 
 Both [`openCommandCenter`](../src/commands/openCommandCenter.ts) and [`closeCommandCenter`](../src/commands/closeCommandCenter.ts) set `showCommandCenter` themselves rather than leaving [`multicursorAlertMiddleware`](../src/redux-middleware/multicursorAlertMiddleware.ts) to derive it from the selection they changed. The middleware governs multiselection changes, and it deliberately ignores them in states where the Command Center is hidden with the selection intact — over an edit ([Clear Thought](cursor-and-caret.md#multi-edit-mode)), under the Undo Slider, and while `isMulticursorExecuting` is set. In each of those the user can see the panel's actual state, so an explicit gesture must move it rather than be filtered out: swiping up over a hidden panel re-opens it (the selection is already there, so there is nothing for `addMulticursor` to add), and swiping down over a visible one closes it outright instead of clearing the selection and waiting for the middleware to notice. Deciding on `showCommandCenter` rather than on `hasMulticursor` is what keeps the panel from getting stuck open or stuck closed with its own gesture inert.
 
-Opening it from a note first dismisses the keyboard with [`dismissKeyboard`](../src/actions/dismissKeyboard.ts), so that the note's thought is selected with the caret gone, just as it is when opening from a thought. A thought's editable blurs itself as soon as a selection starts (see `Editable`), but a note keeps the caret, which would leave the keyboard up beneath the sheet. Clear Thought is different on purpose: there the caret is the multi-edit session, so swiping up re-opens the sheet over it without touching the keyboard.
+Opening it from a note selects the note's thought with the caret gone, just as it does from a thought. Both editables blur themselves as soon as a selection starts (see `Editable` and [`Note`](../src/components/Note.tsx)), which closes the keyboard, so the same holds for any command that opens the Command Center by selecting thoughts, such as Select Between ([#6413](https://github.com/cybersemics/em/issues/6413)). Clear Thought is different on purpose: there the caret is the multi-edit session, so swiping up re-opens the sheet over it without touching the keyboard.
 
 The sheet is lifted above the keyboard only while it is open (`avoidKeyboard={isOpen}` in [`CommandCenter`](../src/components/CommandCenter/CommandCenter.tsx)). On Chromium react-modal-sheet pads the sheet with the live `env(keyboard-inset-height)`, so a keyboard that rises while the sheet is closing — as it does after Note — would otherwise grow the sheet back into view in the middle of its exit. The prop only takes effect because of the [react-modal-sheet patch](../.yarn/patches/react-modal-sheet-npm-5.6.0-f2ff243f4a.patch): with `unstyled`, the unpatched library writes that padding into its shared, module-level scroller style object rather than a copy, so after the first open every render would keep it regardless of `avoidKeyboard`. The patch copies the style before padding it.
 
@@ -798,9 +799,9 @@ Swap Note only converts literal notes. Path-based notes reference existing thoug
 
 https://github.com/user-attachments/assets/f25656ff-c347-4543-9da6-f47a46c656ef
 
-### Context View
+### Open Portal
 
-Opens the context view of the current thought. The context view shows all contexts throughout your thoughtspace in which the thought can be found. Use the same command to close the context view.
+Opens a portal on the current thought. The portal shows all contexts throughout your thoughtspace in which the thought can be found. Use the same command, labelled Close Portal while the portal is open, to close it. Portal is the user-facing name of the [context view](data-model.md#context-view-1); the code keeps the name context view.
 
 <kbd>Option + Shift + S</kbd>
 
