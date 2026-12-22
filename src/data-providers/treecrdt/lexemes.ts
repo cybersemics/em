@@ -29,7 +29,7 @@ const payloadSchema: PayloadSchema = {
     ALTER TABLE tree_nodes ADD COLUMN em_updated_by TEXT;
     ALTER TABLE tree_nodes ADD COLUMN em_value_hash BLOB;
     UPDATE tree_nodes SET ${project('p.payload')} FROM tree_payload p WHERE tree_nodes.node = p.node;
-    CREATE INDEX em_lexeme ON tree_nodes(em_value_hash, node) WHERE tombstone = 0;
+    CREATE INDEX em_lexeme ON tree_nodes(em_value_hash, node) WHERE em_value_hash IS NOT NULL;
     CREATE INDEX em_unhashed_values ON tree_nodes(em_value) WHERE ${unhashed};
     CREATE TABLE IF NOT EXISTS em_favorites_order (id INTEGER PRIMARY KEY CHECK (id = 1), contexts TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS em_lexemes (id TEXT PRIMARY KEY NOT NULL, payload_json TEXT NOT NULL);
