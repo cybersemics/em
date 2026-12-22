@@ -4,6 +4,7 @@ import { KnownDevices } from 'puppeteer'
 import openCommandCenterCommand from '../../../commands/openCommandCenter'
 import configureSnapshots from '../configureSnapshots'
 import clickThought from '../helpers/clickThought'
+import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
 import gesture from '../helpers/gesture'
 import hide from '../helpers/hide'
@@ -71,6 +72,21 @@ describe('CommandUniverse', () => {
     expect(await screenshot()).toMatchImageSnapshot({
       customSnapshotIdentifier: 'commandUniverse-light',
     })
+  })
+})
+
+describe('MobileCommandUniverse', () => {
+  deviceEmulation.useForSuite(KnownDevices['iPhone 15 Pro'])
+
+  // The dialog follows the user's font size. See docs/liminal-ui/a11y.md.
+  it.each([13, 16, 30])('standard view at font size %i', async fontSize => {
+    await hideHUD()
+    await setFontSize(fontSize)
+
+    await command('openMobileCommandUniverse')
+    await waitForSelector('::-p-aria([name="Commands"][role="heading"])')
+
+    expect(await screenshot()).toMatchImageSnapshot()
   })
 })
 

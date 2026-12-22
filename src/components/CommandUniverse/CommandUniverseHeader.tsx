@@ -1,14 +1,46 @@
-import React, { PropsWithChildren } from 'react'
+import React, { FC, PropsWithChildren, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import { toggleHelpGenieActionCreator as toggleHelpGenie } from '../../actions/toggleHelpGenie'
+import useFitText from '../../hooks/useFitText'
+import useRemAsPx from '../../hooks/useRemAsPx'
 import CircleButton from '../dialog/CircleButton'
 import DialogHeader from '../dialog/DialogHeader'
 import ArrowLeftIcon from '../icons/ArrowLeftIcon'
 import ArrowRightIcon from '../icons/ArrowRightIcon'
 import InfoGenieIcon from '../icons/InfoGenieIcon'
 import XIcon from '../icons/XIcon'
+
+/** The dialog's title. It grows from 20px and shrinks only when the header buttons leave too little room. */
+const DialogTitle: FC<PropsWithChildren> = ({ children }) => {
+  const ref = useRef<HTMLHeadingElement>(null)
+  useFitText(ref, {
+    text: typeof children === 'string' ? children : '',
+    maxFontSize: useRemAsPx(1.25, { shrink: false }),
+  })
+  return (
+    <h2
+      ref={ref}
+      className={css({
+        flex: 1,
+        fontWeight: '400',
+        color: 'fg',
+        borderBottom: 'none',
+        margin: 0,
+        textAlign: 'center',
+        lg: { textAlign: 'left' },
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+        // A last resort in case the measurement and the rendered text disagree by a pixel.
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      })}
+    >
+      {children}
+    </h2>
+  )
+}
 
 interface CommandUniverseHeaderProps {
   onClose: () => void
@@ -21,8 +53,7 @@ interface CommandUniverseHeaderProps {
 
 /**
  * Dialog header row. Three parts: left button cluster (Back/Forward), centered title,
- * right button cluster (Help/Close). The flex:1 cluster wrappers balance the row so
- * the title stays optically centered.
+ * right button cluster (Help/Close). Fixed button clusters leave the remaining width for the title.
  *
  * Back and Forward navigate the dialog history. Help lets the help genie out, or puts it back.
  */
@@ -39,14 +70,13 @@ const CommandUniverseHeader: React.FC<PropsWithChildren<CommandUniverseHeaderPro
   const dispatch = useDispatch()
   const genieVisible = useSelector(state => state.helpGenie.visible)
   const genieUnavailable = useSelector(state => state.helpGenie.unavailable)
-  // Left/right header cluster wrapper — the flex container that holds the circular header buttons.
-  // `flex: 1` lets each cluster claim half the row so the centered title sits in the middle.
-  // `&:last-child` aligns the right cluster's buttons to the trailing edge.
+  // Leave at least 3px on either side inside the fixed 36px button.
+  const iconSize = Math.min(useRemAsPx(1.5, { shrink: false }), 30)
   const headerSide = css({
     display: 'flex',
     alignItems: 'center',
-    gap: '0.25rem',
-    flex: 1,
+    gap: '4px',
+    flex: 'none',
     '&:last-child': {
       justifyContent: 'flex-end',
       lg: { flex: '0 0 auto' },
@@ -82,29 +112,14 @@ const CommandUniverseHeader: React.FC<PropsWithChildren<CommandUniverseHeaderPro
       {!searchControls && (
         <div className={headerSide}>
           <CircleButton ariaLabel='Back' onClick={onBack} disabled={!canGoBack}>
-            <ArrowLeftIcon size={24} fill={iconFill} />
+            <ArrowLeftIcon size={iconSize} fill={iconFill} />
           </CircleButton>
           <CircleButton ariaLabel='Forward' onClick={onForward} disabled={!canGoForward}>
-            <ArrowRightIcon size={24} fill={iconFill} />
+            <ArrowRightIcon size={iconSize} fill={iconFill} />
           </CircleButton>
         </div>
       )}
-      {!searchControls && (
-        <h2
-          className={css({
-            fontWeight: '400',
-            color: 'fg',
-            borderBottom: 'none',
-            fontSize: '1.25rem',
-            margin: 0,
-            textAlign: 'center',
-            whiteSpace: 'nowrap',
-            lg: { textAlign: 'left', flex: 1 },
-          })}
-        >
-          {children}
-        </h2>
-      )}
+      {!searchControls && <DialogTitle>{children}</DialogTitle>}
       {searchControls && (
         <div className={css({ display: 'flex', flex: 1, minWidth: 0, alignItems: 'center', gap: '0.5rem' })}>
           {searchControls}
@@ -117,10 +132,10 @@ const CommandUniverseHeader: React.FC<PropsWithChildren<CommandUniverseHeaderPro
           disabled={genieUnavailable}
           onClick={() => dispatch(toggleHelpGenie({}))}
         >
-          <InfoGenieIcon size={24} fill={iconFill} />
+          <InfoGenieIcon size={iconSize} fill={iconFill} />
         </CircleButton>
         <CircleButton ariaLabel='Close' onClick={onClose}>
-          <XIcon size={24} fill={iconFill} />
+          <XIcon size={iconSize} fill={iconFill} />
         </CircleButton>
       </div>
     </DialogHeader>
