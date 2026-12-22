@@ -49,67 +49,32 @@ There are two ways to run bash on Windows:
 
 ## Native App Development
 
-**em** is a Progressive Web App (PWA) that runs on native platforms using [Capacitor](https://capacitorjs.com/).
+**em** runs on iOS and Android using [Capacitor](https://capacitorjs.com/).
 
-### Prerequisites
+### Installation
 
-- For iOS development, ensure Xcode and CocoaPods are installed.
-- For Android development, ensure Android Studio is installed.
+With Node.js 24 or later, run `yarn` to install dependencies. Then run the command for your platform.
 
-### Modes
+| Platform   | Prerequisites              | Command            |
+| ---------- | -------------------------- | ------------------ |
+| iOS 17+    | Xcode and CocoaPods        | `yarn cap:ios`     |
+| Android 9+ | Android Studio with JDK 21 | `yarn cap:android` |
 
-There are two development modes that determine where the Capacitor build loads the web resources from. Each mode can be run on iOS or Android.
+The command opens your IDE. Select a device or simulator and press **Run**.
 
-| Mode   | Description                                          | iOS                   | Android                   |
-| ------ | ---------------------------------------------------- | --------------------- | ------------------------- |
-| live   | Connect to live dev server at `CAPACITOR_SERVER_URL` | `yarn cap:ios`        | `yarn cap:android`        |
-| static | Build production app and output to `/build`          | `yarn cap:ios:static` | `yarn cap:android:static` |
+### Development builds
 
-#### Live (default)
+By default, em opens **main**, the latest published version of the app. It checks for updates on launch and remembers the last build you opened.
 
-Runs off the local Vite development server. Ideal for rapid prototyping, debugging, and hot-reloading your changes.
+Touch and hold **em** on the Home Screen and choose **Change Build**.
 
-1. Set the development server URL
-   Update your local development environment file (`.env.development.local`) by setting the following variable to the URL of your Vite dev server.
+- **Local development** — Run `yarn start` on a computer on the same network and select your branch under **Nearby Dev Servers**. Web changes reload automatically.
+- **Testing a PR** — Choose a PR with a deployed preview, enter its number or scan its preview QR code. You can do this without a local checkout or dev server.
+- **Returning to main** — Select **main**.
 
-   ```sh
-   CAPACITOR_SERVER_URL=https://192.168.x.x:3000
-   ```
+Repeat the installation steps when native code, plugins or build configuration change.
 
-   **Note**: Use your machine's local network IP (e.g., https://192.168.x.x:3000) rather than localhost (https://localhost:3000).
-
-2. Start the Vite development server
-
-   ```sh
-   yarn start
-   ```
-
-3. Synchronise the native project and open it in the IDE
-
-   ```sh
-   yarn cap:ios       # runs cap:sync and opens iOS project in Xcode
-   yarn cap:android   # runs cap:sync and opens Android project in Android Studio
-   ```
-
-   **Notes**:
-   - Make sure to run these commands again any time you change `CAPACITOR_SERVER_URL`.
-   - If you see a blank screen when the app starts, then either `CAPACITOR_SERVER_URL` is wrong or you need to disable your VPN/firewall.
-
-#### Static
-
-Outputs the production build to `/build` and syncs capacitor to the static build output. This will test the production build output, but allow inspecting the WebView and attaching a debugger.
-
-```sh
-yarn cap:ios:static     # runs cap:sync pointing to static /build output
-yarn cap:android:static # runs cap:sync pointing to static /build output
-```
-
-#### Other Scripts
-
-- `cap:copy` – Copies the web app build and Capacitor configuration file into the native platform project. Run this each time you make changes that are not picked up by the live-reload server, and when you change a configuration value in capacitor.config.ts.
-- `cap:sync` – Runs `cap:copy` and updates native Capacitor plugins.
-- `cap:copy:prod` – Copies the Capacitor configuration in "release" mode. WebView is not inspectable and debugger cannot be attached.
-- `cap:sync:prod` – Syncs in "release" mode.
+For troubleshooting information and instructions on how to create production builds of the app for testing, read [`docs/capacitor.md`](docs/capacitor.md).
 
 ## Deployment
 
