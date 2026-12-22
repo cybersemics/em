@@ -20,11 +20,14 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# The system menu watches key presses as the app dispatches them (see menu::monitor_key_presses).
+# The system menu watches key presses as the app dispatches them (see menu::monitor_key_presses). Global Quick Add
+# registers its shortcut and makes its box a non-activating panel (see quick_add.rs).
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSEvent"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSColor", "NSEvent", "NSGraphics", "NSPanel", "NSResponder", "NSView", "NSWindow"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+tauri-plugin-global-shortcut = "2"
 
 # The system menu leaves its shortcuts' keys to the page by detaching GTK's accelerators (see menu.rs).
 [target.'cfg(target_os = "linux")'.dependencies]
