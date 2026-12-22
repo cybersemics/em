@@ -5,18 +5,22 @@ import viewportStore, { isTablet } from '../stores/viewportStore'
 
 /**************************************************************
  * Width capacity
+ *
+ * Horizontal spacing is fixed px, so that a larger font size leaves the width of the screen to the
+ * text rather than to padding and gutters. The values are what the rem values were at the default
+ * font size. Columns are still sized in rem, so fewer of them fit as the font size grows.
  **************************************************************/
 /** Smallest usable column width in rem. */
 export const MIN_COLUMN_WIDTH_REM = 15.5
 
-/** Horizontal space between columns. Also rendered by GestureMenu. */
-export const COLUMN_GAP_REM = 2
+/** Horizontal space between columns in px. Also rendered by GestureMenu. */
+export const COLUMN_GAP_PX = 32
 
-/** Panel inset used when only one column fits. */
-export const SINGLE_COLUMN_INLINE_PADDING_REM = 2.25
+/** Panel inset in px used when only one column fits. */
+export const SINGLE_COLUMN_INLINE_PADDING_PX = 36
 
-/** Panel inset used when multi columns fit with wide gutters. */
-export const MULTI_COLUMN_INLINE_PADDING_REM = 5
+/** Panel inset in px used when multi columns fit with wide gutters. */
+export const MULTI_COLUMN_INLINE_PADDING_PX = 80
 
 /**************************************************************
  * Height capacity
@@ -25,81 +29,26 @@ export const MULTI_COLUMN_INLINE_PADDING_REM = 5
 /** Reachable vertical portion of a tablet viewport. */
 export const TABLET_AVAILABLE_HEIGHT_RATIO = 0.44
 
-/** Vertical panel inset when only one column fits. */
-export const SINGLE_COLUMN_BLOCK_PADDING_REM = 2.25
+// These are the pixel values at the default font size. GestureMenu and GestureMenuItem use
+// the same measurements as the row count below, including in the single-column layout.
+export const SINGLE_COLUMN_BLOCK_PADDING_PX = 36
+export const MULTI_COLUMN_BLOCK_PADDING_PX = 27.2
+export const CAPACITOR_TOP_PADDING_PX = 12
+export const ROW_GAP_PX = 19.2
 
-/** Vertical panel inset when multi columns fit. */
-export const MULTI_COLUMN_BLOCK_PADDING_REM = 1.7
-
-/** Top inset when a single column Capacitor viewport runs under the status bar. */
-export const CAPACITOR_TOP_PADDING_REM = 0.75
-
-/** Vertical gap between each GestureMenuItem. */
-export const ROW_GAP_REM = 1.2
-
-/** Approximate row height of regular GestureMenuItem: the icon/label height (1rem) plus the row gap. */
-export const APPROXIMATE_ROW_HEIGHT_REM = 1 + ROW_GAP_REM
-
-/**************************************************************
- * Rendered header measurements
- *
- * These are exported because GestureMenu renders the same dimensions
- * that the row-capacity calculation budgets.
- **************************************************************/
-
-/** Font size of the Gesture Menu's header title in rem. */
 export const HEADER_FONT_SIZE_REM = 0.9
+export const HEADER_LINE_HEIGHT = 1.25
+export const HEADER_TITLE_MARGIN_BOTTOM_PX = 7.104
+export const HEADER_BLOCK_MARGIN_BOTTOM_PX = 22.224
+export const HEADER_DIVIDER_HEIGHT_PX = 1
 
-/** Space between the header title and the divider in rem. */
-export const HEADER_TITLE_MARGIN_BOTTOM_REM = 0.444
-
-/** Gesture Menu header divider height in rem. */
-export const HEADER_DIVIDER_HEIGHT_REM = 0.056
-/** Space between the header block and the content below it in rem. */
-export const HEADER_BLOCK_MARGIN_BOTTOM_REM = 1.389
-
-/** Estimated height of the header block. */
-export const ESTIMATED_HEADER_HEIGHT_REM =
-  HEADER_FONT_SIZE_REM + HEADER_TITLE_MARGIN_BOTTOM_REM + HEADER_DIVIDER_HEIGHT_REM + HEADER_BLOCK_MARGIN_BOTTOM_REM
-
-/**************************************************************
- * Gesture Menu item measurements
- *
- * These are exported so the row-capacity calculation can use
- * the same dimensions that GestureMenuItem uses when rendering.
- **************************************************************/
-
-/** Extra top padding for a selected GestureMenuItem. */
-export const SELECTED_ITEM_PADDING_TOP_REM = 0.6
-
-/** Gap between the selected item label and its description. */
-export const SELECTED_ITEM_GAP_REM = 0.5
-
-/** Line height of the selected item description. */
+export const SELECTED_ITEM_PADDING_TOP_PX = 9.6
+export const SELECTED_ITEM_PADDING_BOTTOM_PX = 1.6
+export const SELECTED_ITEM_GAP_PX = 8
 export const SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM = 1.1
 
-/** Extra bottom padding for a selected GestureMenuItem. */
-export const SELECTED_ITEM_PADDING_BOTTOM_REM = 0.1
-
-/**
- * Approximate maximum number of description rows displayed.
- *
- * Some items, such as Context View, have longer descriptions. However,
- * since this command requires two steps (`ru`), there are usually
- * few possible commands remaining, so they are rendered
- * in a single column and the exact height is less important here.
- */
-
+// Most selected commands need at most two lines. Longer descriptions are an estimate.
 const SELECTED_ITEM_DESCRIPTION_MAX_LINES = 2
-
-/**
- * Estimated extra height for a selected Gesture Menu item, which displays
- * a description and additional spacing. */
-export const ESTIMATED_SELECTED_ITEM_EXTRA_HEIGHT_REM =
-  SELECTED_ITEM_PADDING_TOP_REM +
-  SELECTED_ITEM_GAP_REM +
-  SELECTED_ITEM_DESCRIPTION_MAX_LINES * SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM +
-  SELECTED_ITEM_PADDING_BOTTOM_REM
 
 /**
  * Calculates how many columns of at least `minColumnWidthPx` can fit within the
@@ -109,19 +58,16 @@ export const ESTIMATED_SELECTED_ITEM_EXTRA_HEIGHT_REM =
  * have a trailing gap.
  */
 const columnsFittingAtPadding = ({
-  paddingRem,
+  paddingPx,
   viewportWidth,
-  remInPx,
   columnGapPx,
   minColumnWidthPx,
 }: {
   viewportWidth: number
-  paddingRem: number
-  remInPx: number
+  paddingPx: number
   columnGapPx: number
   minColumnWidthPx: number
-}) =>
-  Math.max(1, Math.floor((viewportWidth - 2 * paddingRem * remInPx + columnGapPx) / (minColumnWidthPx + columnGapPx)))
+}) => Math.max(1, Math.floor((viewportWidth - 2 * paddingPx + columnGapPx) / (minColumnWidthPx + columnGapPx)))
 
 /**
  * How many command rows fit in a column height.
@@ -159,17 +105,17 @@ type GestureMenuLayout = {
    * to 100%. */
   dividerWidth: string
   /**
-   * Horizontal panel padding per side, in rem.
+   * Horizontal panel padding per side, in px.
    */
-  horizontalPaddingRem: number
+  horizontalPaddingPx: number
   /**
-   * Top panel padding, in rem.
+   * Top panel padding, in px.
    */
-  paddingTopRem: number
+  paddingTopPx: number
   /**
-   * Vertical panel padding per side, in rem.
+   * Vertical panel padding per side, in px.
    */
-  verticalPaddingRem: number
+  verticalPaddingPx: number
   /** Rows per column (capped by available height so trimming has a defined capacity). */
   rowsPerColumn: number
   /** Number of commands actually rendered (may be trimmed when they overflow the grid). */
@@ -204,29 +150,29 @@ const useGestureMenuLayout = (
   // Get the rem basis to convert rem-based measurements to pixels.
   const remPx = useSelector(state => state.fontSize)
 
-  // convert rem-based measurements to px for layout calculations.
+  // Only text and the space needed to read it scale with the font setting.
   const minColumnWidthPx = MIN_COLUMN_WIDTH_REM * remPx
-  const columnGapPx = COLUMN_GAP_REM * remPx
-  const rowGapPx = ROW_GAP_REM * remPx
-  const headerPx = ESTIMATED_HEADER_HEIGHT_REM * remPx
-  const approxRowHeightPx = APPROXIMATE_ROW_HEIGHT_REM * remPx
+  const headerPx =
+    HEADER_FONT_SIZE_REM * HEADER_LINE_HEIGHT * remPx +
+    HEADER_TITLE_MARGIN_BOTTOM_PX +
+    HEADER_DIVIDER_HEIGHT_PX +
+    HEADER_BLOCK_MARGIN_BOTTOM_PX
+  const approxRowHeightPx = remPx + ROW_GAP_PX
 
   // At this stage, compute how many columns can fit at each padding level.
   // If it render in tablet and more columns can fit with narrower padding, prefer the narrower inset.
   // This is useful on smaller tablets like the iPad mini, allowing more commands
   // to fit while still avoiding rendering the list in the hand-grip area.
   const columnsAtWidePadding = columnsFittingAtPadding({
-    paddingRem: MULTI_COLUMN_INLINE_PADDING_REM,
+    paddingPx: MULTI_COLUMN_INLINE_PADDING_PX,
     viewportWidth: innerWidth,
-    remInPx: remPx,
-    columnGapPx,
+    columnGapPx: COLUMN_GAP_PX,
     minColumnWidthPx,
   })
   const columnsAtNarrowPadding = columnsFittingAtPadding({
-    paddingRem: SINGLE_COLUMN_INLINE_PADDING_REM,
+    paddingPx: SINGLE_COLUMN_INLINE_PADDING_PX,
     viewportWidth: innerWidth,
-    remInPx: remPx,
-    columnGapPx,
+    columnGapPx: COLUMN_GAP_PX,
     minColumnWidthPx,
   })
 
@@ -240,31 +186,26 @@ const useGestureMenuLayout = (
   const fitsMultiColumn = maxColumns > 1
 
   // Determine which inset values to use based on the column layout.
-  const horizontalPaddingRem =
-    fitsMultiColumn && !useNarrowMultiColumn ? MULTI_COLUMN_INLINE_PADDING_REM : SINGLE_COLUMN_INLINE_PADDING_REM
-  const verticalPaddingRem = fitsMultiColumn ? MULTI_COLUMN_BLOCK_PADDING_REM : SINGLE_COLUMN_BLOCK_PADDING_REM
+  const horizontalPaddingPx =
+    fitsMultiColumn && !useNarrowMultiColumn ? MULTI_COLUMN_INLINE_PADDING_PX : SINGLE_COLUMN_INLINE_PADDING_PX
+  const verticalPaddingPx = fitsMultiColumn ? MULTI_COLUMN_BLOCK_PADDING_PX : SINGLE_COLUMN_BLOCK_PADDING_PX
 
-  const verticalPaddingPx = 2 * verticalPaddingRem * remPx
-
-  // Specific in Capacitor and single-column layout, we may need to adjust the top padding
-  // so we can to be match with the design
-  const paddingTopRem = !fitsMultiColumn && !isBrowser ? CAPACITOR_TOP_PADDING_REM : verticalPaddingRem
+  // A single column in Capacitor needs less space under the status bar.
+  const paddingTopPx = !fitsMultiColumn && !isBrowser ? CAPACITOR_TOP_PADDING_PX : verticalPaddingPx
 
   // Compute actual column width and divider width based on the number of columns that can fit in the viewport.
-  const columnWidth = `calc((100% - ${(maxColumns - 1) * COLUMN_GAP_REM}rem) / ${maxColumns})`
+  const columnWidth = `calc((100% - ${(maxColumns - 1) * COLUMN_GAP_PX}px) / ${maxColumns})`
   const dividerWidth = isMobilePortrait ? '100%' : columnWidth
 
-  // Extra height (in px) for selected GestureMenuItem to budget for the description.
-  const selectedRowExtraHeightPx = ESTIMATED_SELECTED_ITEM_EXTRA_HEIGHT_REM * remPx
+  const selectedRowExtraHeightPx =
+    SELECTED_ITEM_PADDING_TOP_PX +
+    SELECTED_ITEM_GAP_PX +
+    SELECTED_ITEM_DESCRIPTION_MAX_LINES * SELECTED_ITEM_DESCRIPTION_LINE_HEIGHT_REM * remPx +
+    SELECTED_ITEM_PADDING_BOTTOM_PX
 
-  // Find the remaining height (in px) available to render the list,
-  // after subtracting space for header, padding, and selected row extra height.
-  const availableListHeightPx = availableHeightPx - headerPx - verticalPaddingPx - selectedRowExtraHeightPx
-
-  // Get num of rows can fit depending for `availableListHeightPx`
   const rowsPerColumn = findNumOfRowsFittingIn({
-    listHeightPx: availableListHeightPx,
-    rowGapPx,
+    listHeightPx: availableHeightPx - headerPx - paddingTopPx - verticalPaddingPx - selectedRowExtraHeightPx,
+    rowGapPx: ROW_GAP_PX,
     rowHeightPx: approxRowHeightPx,
   })
 
@@ -280,9 +221,9 @@ const useGestureMenuLayout = (
     maxColumns,
     columnWidth,
     dividerWidth,
-    horizontalPaddingRem,
-    paddingTopRem,
-    verticalPaddingRem,
+    horizontalPaddingPx,
+    paddingTopPx,
+    verticalPaddingPx,
     rowsPerColumn,
     visibleCommandCount,
     isMobilePortrait,
