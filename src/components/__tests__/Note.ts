@@ -637,6 +637,23 @@ describe('=note', () => {
   - b`)
   })
 
+  // https://github.com/cybersemics/em/issues/5491
+  test('pasting several lines into a note keeps them in the note, joined on one line', async () => {
+    await dispatch([importText({ text: '- a' }), setCursor(['a'])])
+    await dispatch(toggleNote())
+    await act(vi.runOnlyPendingTimersAsync)
+
+    const note = screen.getByLabelText('note-editable')
+    const clipboard: Record<string, string> = { 'text/plain': 'first line\nsecond line' }
+    fireEvent.paste(note, { clipboardData: { getData: (type: string) => clipboard[type] ?? '' } })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - first line second line`)
+  })
+
   describe('multicursor', () => {
     // https://github.com/cybersemics/em/issues/5491
     test('the Note command puts the caret in the note of the last selected thought in document order', async () => {
