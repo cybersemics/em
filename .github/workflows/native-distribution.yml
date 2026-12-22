@@ -1,0 +1,256 @@
+name: Native test shell
+
+# PRs exercise the same release builds as main, with no signing credentials.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &native
+      - '.github/workflows/native-distribution.yml'
+      - 'android/**'
+      - 'ios/**'
+      - 'packages/webview/**'
+      - 'capacitor.config.ts'
+      - 'scripts/capacitor-build-settings.mjs'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.env'
+      - '.env.development'
+  push:
+    branches: [main]
+    paths: *native
+  # Keep the TestFlight build available through quiet stretches (90-day lifetime).
+  schedule:
+    - cron: '17 7 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-shell-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Avoid rebuilding the shell for web-only dependency bumps. A manual dispatch
+  # rehearses both builds, without distributing them.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      platforms: ${{ steps.select.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          platforms='["ios","android"]'
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            platforms='["ios"]'
+          elif [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            deps=$(git diff -U0 "$BASE" HEAD -- package.json yarn.lock)
+            if ! grep -Eq '^(packages/webview/|capacitor\.config\.ts|scripts/capacitor-build-settings\.mjs|\.env(\.development)?$|\.github/workflows/native-distribution\.yml)' <<< "$files" &&
+               ! grep -Eq '^[+-].*(@capacitor/|capacitor:|webview-background)' <<< "$deps"; then
+              platforms=$(jq -Rsc 'split("\n") | map(split("/")[0]) | map(select(. == "ios" or . == "android")) | unique' <<< "$files")
+            fi
+          fi
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.platforms != '[]'
+    name: Build ${{ matrix.platform }} test shell
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.changes.outputs.platforms) }}
+    # App Store Connect refuses uploads built with an SDK older than iOS 27 from April 2027.
+    # The macos-26 image stops at Xcode 26.
+    runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: true
+      COCOAPODS_DISABLE_STATS: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies and sync the native project
+        run: |
+          corepack enable
+          yarn install --immutable
+          BUILD_MODE=development NODE_ENV=development node_modules/.bin/cap sync ${{ matrix.platform }}
+
+      - name: Archive the iOS shell for devices
+        if: matrix.platform == 'ios'
+        run: |
+          xcodebuild archive -workspace ios/App/App.xcworkspace -scheme 'Test Shell' \
+            -configuration Release-Shell -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/em.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          app="$RUNNER_TEMP/em.xcarchive/Products/Applications/App.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.thinkwithem.em
+          cmp ios/App/TestShell/index.html "$app/public/index.html"
+          # GitHub artifacts don't preserve the archive's executable bits.
+          COPYFILE_DISABLE=1 tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/em.tar" em.xcarchive
+
+      - name: Build the unsigned Android release shell
+        if: matrix.platform == 'android'
+        working-directory: android
+        run: |
+          version=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          ./gradlew :app:assembleShellRelease -PshellVersionCode="$version"
+          cp app/build/outputs/apk/shellRelease/app-shellRelease-unsigned.apk "$RUNNER_TEMP/em.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$RUNNER_TEMP/em.apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.emtheapp.em' versionCode='$version'" "$RUNNER_TEMP/badging"
+          grep -F "launchable-activity: name='com.emtheapp.em.shell.ShellActivity\$Launcher'" "$RUNNER_TEMP/badging"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
+
+      - name: Pass the unsigned build to the signing job
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: shell-${{ matrix.platform }}
+          path: ${{ runner.temp }}/${{ matrix.platform == 'ios' && 'em.tar' || 'em.apk' }}
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+
+  # Fresh runners. Neither signing job checks out the repository, restores a
+  # cache or invokes the app's build system. Each gets only its own artifact.
+  testflight:
+    name: Upload to TestFlight
+    needs: [changes, build]
+    if: >-
+      github.repository == 'cybersemics/em' && github.ref == 'refs/heads/main' &&
+      contains(fromJSON(needs.changes.outputs.platforms), 'ios') &&
+      (github.event_name == 'push' || github.event_name == 'schedule')
+    environment: testflight
+    runs-on: xcode-27
+    timeout-minutes: 20
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: shell-ios
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Check the archive before signing
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -I - <<'PY'
+          import pathlib, plistlib, tarfile
+
+          with tarfile.open("unsigned/em.tar") as archive:
+              for entry in archive:
+                  path = pathlib.PurePosixPath(entry.name)
+                  if path.parts[:1] != ("em.xcarchive",) or ".." in path.parts or not (entry.isfile() or entry.isdir()):
+                      raise SystemExit("Invalid archive entry")
+              archive.extractall(filter="data")
+
+          root = pathlib.Path("em.xcarchive")
+          info = plistlib.loads((root / "Info.plist").read_bytes())
+          app = root / "Products/Applications/App.app"
+          if info["SchemeName"] != "Test Shell" or info["ApplicationProperties"]["ApplicationPath"] != "Applications/App.app":
+              raise SystemExit("Unexpected archive")
+          if plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"] != "com.thinkwithem.em":
+              raise SystemExit("Unexpected bundle ID")
+          PY
+
+      - name: Cloud sign and upload for internal and external testing
+        working-directory: ${{ runner.temp }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          : "${APPLE_TEAM_ID:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_KEY_P8:?}"
+          umask 077
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          unset ASC_KEY_P8
+          plutil -create xml1 ExportOptions.plist
+          plutil -insert method -string app-store-connect ExportOptions.plist
+          plutil -insert destination -string upload ExportOptions.plist
+          plutil -insert teamID -string "$APPLE_TEAM_ID" ExportOptions.plist
+          plutil -insert signingStyle -string automatic ExportOptions.plist
+          plutil -insert testFlightInternalTestingOnly -bool NO ExportOptions.plist
+          xcodebuild -exportArchive -archivePath em.xcarchive -exportPath export \
+            -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+  # Set the repository variable ANDROID_RELEASE_ENABLED to true once the android-release environment
+  # holds the keystore. Until then main builds and checks the APK without publishing it.
+  android-release:
+    name: Publish Android APK
+    needs: [changes, build]
+    if: >-
+      vars.ANDROID_RELEASE_ENABLED == 'true' &&
+      github.repository == 'cybersemics/em' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' && contains(fromJSON(needs.changes.outputs.platforms), 'android')
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: shell-android
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Check the release package before signing
+        working-directory: ${{ runner.temp }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -c -P 16 4 unsigned/em.apk
+          "$tools/aapt" dump badging unsigned/em.apk > badging.txt
+          grep -F "package: name='com.emtheapp.em'" badging.txt
+          grep -F "launchable-activity: name='com.emtheapp.em.shell.ShellActivity\$Launcher'" badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+
+      - name: Sign and verify the APK
+        working-directory: ${{ runner.temp }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          : "${ANDROID_KEYSTORE_BASE64:?}" "${ANDROID_KEYSTORE_PASSWORD:?}"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          umask 077
+          trap 'rm -f em.p12' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > em.p12
+          unset ANDROID_KEYSTORE_BASE64
+          "$tools/apksigner" sign --ks em.p12 --ks-key-alias em \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out em-android.apk unsigned/em.apk
+          "$tools/apksigner" verify --print-certs em-android.apk
+
+      - name: Publish a prerelease for this commit
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-shell-$GITHUB_RUN_NUMBER" em-android.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "em Android test shell #$GITHUB_RUN_NUMBER" \
+            --notes "Install em-android.apk on Android 9 or later. Open em, then hold the icon and choose **Change Build**. Built from $GITHUB_SHA."
