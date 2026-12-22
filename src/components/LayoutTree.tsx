@@ -296,6 +296,7 @@ const LayoutTree = () => {
             <TreeNode
               {...thought}
               index={index}
+              // Strictly false: an unmeasured thought has no heights entry, and must still render so it can be measured.
               measuredHidden={heights[thought.key]?.isVisible === false}
               // Pass unique key for the component
               key={thought.key}
