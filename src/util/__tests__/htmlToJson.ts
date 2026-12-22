@@ -1,0 +1,112 @@
+import Block from '../../@types/Block'
+import htmlToJson from '../htmlToJson'
+
+/** Parses HTML with htmlToJson, and returns the scopes of the blocks as an outline. */
+const parseOutline = (html: string) => {
+  /** Writes the blocks as an outline, indented by depth. */
+  const outline = (blocks: Block[], depth = 0): string =>
+    blocks.map(block => `${'  '.repeat(depth)}- ${block.scope}\n${outline(block.children, depth + 1)}`).join('')
+  return outline(htmlToJson(html))
+}
+
+// https://github.com/cybersemics/em/issues/6451
+describe('block elements', () => {
+  it('parse a heading and a paragraph as siblings', () => {
+    expect(parseOutline('<h2>Heading</h2><p>Some text</p>')).toBe(`- Heading
+- Some text
+`)
+  })
+
+  it('parse a heading and a paragraph with attributes as siblings', () => {
+    expect(parseOutline('<h2 style="color: red">Heading</h2><p style="color: red">Some text</p>')).toBe(`- Heading
+- Some text
+`)
+  })
+
+  it('keep the formatting of a paragraph with attributes', () => {
+    expect(parseOutline('<h2 style="color: red">Heading</h2><p style="color: red">Some <b>bold</b> text</p>'))
+      .toBe(`- Heading
+- Some <b>bold</b> text
+`)
+  })
+
+  it('parse table cells as siblings', () => {
+    expect(parseOutline('<table><tr><td>Name</td><td>Value</td></tr></table>')).toBe(`- Name
+- Value
+`)
+  })
+
+  it('parse table cells with attributes as siblings', () => {
+    expect(
+      parseOutline('<table><tr><td style="padding: 6px">Name</td><td style="padding: 6px">Value</td></tr></table>'),
+    ).toBe(`- Name
+- Value
+`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6375
+  it('parse each paragraph as its own block', () => {
+    expect(parseOutline('<p>a</p>\n<p>b</p>\n<p>c</p>')).toBe(`- a
+- b
+- c
+`)
+  })
+})
+
+// https://github.com/cybersemics/em/issues/6451
+describe('structure from parsed nodes', () => {
+  it('keep a link in the text around it', () => {
+    expect(parseOutline('<p>Some <a href="https://example.com">link</a> text</p>')).toBe(`- Some link text
+`)
+  })
+
+  it('read a page wrapped in html and body', () => {
+    expect(parseOutline('<html><body><p>a</p><p>b</p></body></html>')).toBe(`- a
+- b
+`)
+  })
+
+  it('nest an ordered list inside a list item', () => {
+    expect(parseOutline('<ul><li>a<ol><li>b</li><li>c</li></ol></li></ul>')).toBe(`- a
+  - b
+  - c
+`)
+  })
+
+  it('read a paragraph inside a list item as the text of the item', () => {
+    expect(parseOutline('<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>')).toBe(`- a
+  - b
+`)
+  })
+
+  it('apply a formatting tag that wraps several paragraphs to each one', () => {
+    expect(parseOutline('<i><p>a</p><p>b</p></i>')).toBe(`- <i>a</i>
+- <i>b</i>
+`)
+  })
+
+  it('drop the plain bold wrapper that Google Docs puts around a copy', () => {
+    expect(parseOutline('<b style="font-weight:normal;" id="docs-internal-guid-1"><p>a</p><p>b</p></b>')).toBe(`- a
+- b
+`)
+  })
+
+  it('split formatted text at a line break, as unformatted text is', () => {
+    expect(parseOutline('<p><b>a<br>b</b></p>')).toBe(`- <b>a</b>
+- <b>b</b>
+`)
+  })
+
+  it('keep the formatting of a ChatGPT paragraph', () => {
+    expect(
+      parseOutline(`<p class="p1">a <b>b</b> c</p>
+<p class="p2"><span>d</span> <span>e</span></p>`),
+    ).toBe(`- a <b>b</b> c
+  - d e
+`)
+  })
+
+  it('import nothing from blank lines', () => {
+    expect(parseOutline('<p><b><br></b></p><p><b><br></b></p><p><b><br></b></p>')).toBe('')
+  })
+})
