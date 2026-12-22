@@ -1,5 +1,4 @@
 import sleep from '../../../util/sleep'
-import click from '../helpers/click'
 import clickThought from '../helpers/clickThought'
 import clickToolbar from '../helpers/clickToolbar'
 import getEditingText from '../helpers/getEditingText'
@@ -16,19 +15,6 @@ usePersistentTreecrdtStorage()
 
 /** Waits a single animation frame, long enough for the cursor navigation throttle to reset after the move that just landed. The cursorUp and cursorDown commands are throttled to one execution per animation frame by throttleByAnimationFrame, and the cursor moves during the keydown that dispatched the move, so a key pressed as soon as waitForCursor resolves can still be dropped. */
 const nextFrame = () => page.evaluate(() => new Promise(requestAnimationFrame))
-
-/** Returns the persistent tree node that contains the editable with the given value. */
-const getTreeNode = async (value: string) => {
-  const editable = (await waitForEditable(value)).asElement()
-  if (!editable) throw new Error(`Editable "${value}" not found.`)
-
-  const treeNode = (
-    await editable.evaluateHandle(element => (element as Element).closest('[aria-label="tree-node"]'))
-  ).asElement()
-  if (!treeNode) throw new Error(`Tree node for "${value}" not found.`)
-
-  return treeNode
-}
 
 it('set the cursor to a thought in the home context on load', async () => {
   const importText = `
@@ -112,10 +98,13 @@ it('do nothing when clicking on a hidden ancestor', async () => {
         - d`
   await paste(importText)
   await waitForEditable('d')
-  const ancestorTreeNode = await getTreeNode('a')
+  // Autofocus unmounts the row, so save its click target while it is still visible.
+  const ancestor = (await waitForEditable('a')).asElement()!
+  const { x, y } = await ancestor.clickablePoint()
   await clickThought('d')
-  await ancestorTreeNode.waitForSelector('[data-editable]', { hidden: true })
-  await click(ancestorTreeNode)
+  await waitForCursor('d')
+  await page.waitForFunction(element => !element.isConnected, {}, ancestor)
+  await page.mouse.click(x, y)
 
   const thoughtValue = await getEditingText()
   expect(thoughtValue).toBe('d')
@@ -129,18 +118,18 @@ it('do nothing when clicking on a hidden great uncle', async () => {
   - d`
   await paste(importText)
 
-  const greatUncleTreeNode = await getTreeNode('d')
-
   // click a to expand b and c
   await waitForEditable('a')
   await clickThought('a')
 
-  // click c to hide d
-  // for some reason we need to sleep before clicking c, otherwise the cursor is moved to d
+  // Expanding a moves d below c. Measure it there before c hides it.
   await waitForEditable('c')
+  const greatUncle = (await waitForEditable('d')).asElement()!
+  const { x, y } = await greatUncle.clickablePoint()
   await clickThought('c')
-  await greatUncleTreeNode.waitForSelector('[data-editable]', { hidden: true })
-  await click(greatUncleTreeNode)
+  await waitForCursor('c')
+  await page.waitForFunction(element => !element.isConnected, {}, greatUncle)
+  await page.mouse.click(x, y)
 
   const thoughtValue = await getEditingText()
   expect(thoughtValue).toBe('c')

@@ -130,7 +130,7 @@ it('show the no-other-contexts placeholder only while its thought is expanded', 
 
   // turn on the context view of the first aaa
   await user.click(first)
-  await click('[data-testid="toolbar-icon"][aria-label="Context View"]')
+  await click('[data-testid="toolbar-icon"][aria-label="Open Portal"]')
   await act(vi.runOnlyPendingTimersAsync)
 
   // set the cursor on the second aaa and edit it to aaap, which leaves the first aaa with no other contexts
@@ -694,4 +694,16 @@ it('a single undo restores the edited thought even when its first edit could mer
     - Bird!
   - Zoo
     - birds`)
+})
+
+it('the toolbar button reads Open Portal while the portal is closed and Close Portal while it is open', async () => {
+  await dispatch([importText({ text: `- a` }), setCursor(['a'])])
+  await act(vi.runOnlyPendingTimersAsync)
+
+  await click('[data-testid="toolbar-icon"][aria-label="Open Portal"]')
+  await act(vi.runOnlyPendingTimersAsync)
+
+  const button = document.querySelector('[data-testid="toolbar-icon"][aria-label="Close Portal"]')
+  expect(button).toBeTruthy()
+  expect(button!.getAttribute('title')).toMatch(/^Close Portal/)
 })
