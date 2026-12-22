@@ -88,6 +88,12 @@ const dirToRad = {
 
 type BiasType = keyof typeof dirToRad
 
+/** The longest leading ↑ that can be read as a curl into the swipe after it rather than as a stroke of its own (in pixels). The upward curls recorded in #6590 and on review of its fix ended 10 to 13px from where the finger landed, while a deliberate ↑ as short as 16 to 20px, such as one that starts Generate Emoji (↑→↓), must keep its letter. */
+const CURL_LENGTH = 16
+
+/** The least a curl leans toward the horizontal swipe it curls into, measured from vertical (in degrees). A curl is the finger already turning, so it drifts toward where it is going, by 23° to 42° in the recorded curls, while a deliberate ↑ runs closer to vertical. */
+const CURL_LEAN = 15
+
 /** Width of the strips along the left and right edges of the screen where a touch can start Mobile Safari's swipe-back and swipe-forward gestures (in pixels). */
 const SWIPE_NAVIGATION_EDGE = 20
 
@@ -626,16 +632,32 @@ class MultiGesture extends React.Component<MultiGestureProps> {
 
     if (g) {
       this.disableScroll = true
+      const strokeStart = this.currentStart!
       this.currentStart = point
 
       if (g !== this.sequence[this.sequence.length - 1]) {
         // append the gesture to the sequence and call the onGesture handler
-        this.sequence += g
+        this.sequence = this.isCurl(g, strokeStart, point) ? g : this.sequence + g
         debugLog.log('swipe', { dir: g, sequence: this.sequence })
         this.props.onGesture?.({ gesture: g, sequence: this.sequence, clientStart: this.clientStart!, e })
         updateGesture(this.sequence)
       }
     }
+  }
+
+  /** Returns true if the first swipe of the sequence was only the finger curling up into the horizontal swipe g, which begins at strokeStart and has reached point, rather than a ↑ of its own. A curl is a short ↑ that leans toward g and leaves the path from where the finger landed still reading as g, with a horizontal bias. Only a leading ↑ is read as a curl. Every curl recorded so far rose before a → (#6590), while a short ← at the start of Archive (←↓←) that drifts toward its ↓ is drawn on purpose. */
+  isCurl(g: Direction, strokeStart: Point, point: Point): boolean {
+    if (this.sequence !== 'u' || (g !== 'l' && g !== 'r') || !this.clientStart) return false
+    const dx = strokeStart.x - this.clientStart.x
+    const dy = strokeStart.y - this.clientStart.y
+    const curlLength = Math.sqrt(dx * dx + dy * dy)
+    // how far the ↑ moved in the direction of g
+    const lean = g === 'r' ? dx : -dx
+    return (
+      curlLength < CURL_LENGTH &&
+      lean >= curlLength * Math.sin((CURL_LEAN * Math.PI) / 180) &&
+      gesture(this.clientStart, point, 0, 'HorizontalBias') === g
+    )
   }
 
   /** Ends the gesture, executing it unless it was abandoned. */
