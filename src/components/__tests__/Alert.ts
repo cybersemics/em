@@ -17,14 +17,6 @@ beforeEach(() => {
   return initStore()
 })
 
-/** Renders the alert for a message whose two thoughts are the long parent and child above. */
-const renderTwoThoughtAlert = async () => {
-  await dispatch(
-    alert(composeAlert`"${{ thought: parent }}" is read-only so "${{ thought: child }}" may not be indented.`),
-  )
-  render(createElement(Provider, { store, children: createElement(Alert) }))
-}
-
 it('shows a short thought in full', async () => {
   await dispatch(alert(composeAlert`Removed "${{ thought: 'a' }}" from favorites`))
   render(createElement(Provider, { store, children: createElement(Alert) }))
@@ -41,7 +33,10 @@ it('renders a message with no thought as its text', async () => {
 
 it('cuts long thoughts to the ellipsize default on a phone', async () => {
   viewportStore.update({ innerWidth: 375 })
-  await renderTwoThoughtAlert()
+  await dispatch(
+    alert(composeAlert`"${{ thought: parent }}" is read-only so "${{ thought: child }}" may not be indented.`),
+  )
+  render(createElement(Provider, { store, children: createElement(Alert) }))
 
   expect(screen.getByTestId('alert-content').textContent).toBe(
     '"Plan for the f..." is read-only so "Book a larger ..." may not be indented.',
