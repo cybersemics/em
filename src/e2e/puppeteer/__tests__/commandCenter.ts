@@ -67,7 +67,7 @@ describe('command center', () => {
     await click('[data-testid="command-center-panel"] [aria-label="Delete"]')
 
     // wait for the thought to be deleted before asserting on the Command Center
-    await waitForAlert('Deleted 1 thought')
+    await waitForAlert('Deleted "a"')
 
     // The delete is what would dismiss the Command Center, and its alert renders in the same update, so a wrongly
     // dismissed sheet is already sliding shut by now and never reports itself as open again.

@@ -61,8 +61,11 @@ const deleteCommand = {
     preventSetCursor: true,
     reverse: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch, getState) {
-      dispatch(alert(`Deleted ${pluralize('thought', filteredCursors.length, true)}.`))
+    onComplete(filteredCursors, dispatch) {
+      // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection.
+      if (filteredCursors.length > 1) {
+        dispatch(alert(`Deleted ${pluralize('thought', filteredCursors.length, true)}.`))
+      }
     },
   },
   keyboard: { key: 'Backspace', alt: true, shift: true, meta: true },
