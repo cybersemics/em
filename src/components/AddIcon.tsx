@@ -1,18 +1,10 @@
-import { FC } from 'react'
 import { cx } from '../../styled-system/css'
 import { iconRecipe } from '../../styled-system/recipes'
 import { token } from '../../styled-system/tokens'
-import Index from '../@types/IndexType'
+import IconType from '../@types/IconType'
 
-interface SearchIconProps {
-  fill?: string
-  size: number
-  style?: Index<string>
-  className?: string
-}
-
-// eslint-disable-next-line jsdoc/require-jsdoc
-const AddIcon: FC<SearchIconProps> = ({ className, fill, size = 20, style }) => {
+/** A plus in a circle. The icon of Quick Add. */
+const AddIcon = ({ className, fill, size = 20, style }: IconType) => {
   return (
     <svg
       version='1.1'

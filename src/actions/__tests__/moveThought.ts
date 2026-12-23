@@ -3,6 +3,7 @@ import importText from '../../actions/importText'
 import moveThought from '../../actions/moveThought'
 import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
+import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
 import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
@@ -24,6 +25,30 @@ import appendToPath from '../../util/appendToPath'
 import head from '../../util/head'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
+
+// https://github.com/cybersemics/em/issues/5193
+it('rebase the cursor that leaving the absolute context restores', () => {
+  const text = `
+    - a
+      - a1
+    - b`
+
+  const steps = [
+    importText({ text }),
+    setCursor(['a', 'a1']),
+    toggleAbsoluteContext,
+    moveThoughtAtFirstMatch({
+      from: ['a', 'a1'],
+      to: ['b', 'a1'],
+      newRank: 0,
+    }),
+    toggleAbsoluteContext,
+  ]
+
+  const stateNew = reducerFlow(steps)(initialState())
+
+  expectPathToEqual(stateNew, stateNew.cursor, ['b', 'a1'])
+})
 
 it('move within root', () => {
   const steps = [

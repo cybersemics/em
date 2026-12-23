@@ -78,6 +78,9 @@ const parseStyleString = (styleString: string): StyleProperty[] => {
     })
 }
 
+/** Matches a character that no allowed style value contains, but that pasted HTML can smuggle into one to break out of the style attribute or tag it is written into (#6567). */
+const REGEX_UNSAFE_STYLE_VALUE = /["<>]/
+
 /** Parse and strip style attribute, returns stripped style attribute string. */
 const stripStyleAttribute = (style: string) => {
   const styles = parseStyleString(style)
@@ -85,7 +88,11 @@ const stripStyleAttribute = (style: string) => {
     const styleProperty = allowedStyleProperties
       .filter(property => property.enabled !== false)
       .find(allowedStyleProperty => property.name.startsWith(allowedStyleProperty.property))
-    if (styleProperty && (!styleProperty.test || styleProperty.test(property, styles))) {
+    if (
+      styleProperty &&
+      !REGEX_UNSAFE_STYLE_VALUE.test(property.value ?? '') &&
+      (!styleProperty.test || styleProperty.test(property, styles))
+    ) {
       return (
         acc + `${property.name}: ${property.name === 'font-weight' && +property.value >= 500 ? 700 : property.value};`
       )

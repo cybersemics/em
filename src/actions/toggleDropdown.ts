@@ -10,6 +10,7 @@ import clearMulticursors from './clearMulticursors'
  * Toggle a specific dropdown and close all others.
  * The commandCenter is not in a mutually exclusive relationship with the toolbar dropdowns
  * (colorPicker, letterCase, sortPicker, undoSlider); they can be open at the same time.
+ * Opening the commandCenter closes the Redo chooser, which occupies the same place (see toggleRedoChooser).
  */
 const toggleDropdown = (state: State, { dropDownType, value }: { dropDownType: DropdownType; value?: boolean }) => {
   const dropdownStates = Object.fromEntries(
@@ -29,7 +30,11 @@ const toggleDropdown = (state: State, { dropDownType, value }: { dropDownType: D
   )
 
   return reducerFlow([
-    state => ({ ...state, ...dropdownStates }),
+    state => ({
+      ...state,
+      ...dropdownStates,
+      ...(dropDownType === 'commandCenter' && dropdownStates.showCommandCenter ? { showRedoChooser: false } : null),
+    }),
     // When closing the commandCenter, clear the multicursors.
     // This is necessary because multicursorAlertMiddleware only handles Multiselect -> Alert/CommandCenter.
     dropDownType === 'commandCenter' && !value ? clearMulticursors : null,

@@ -1,7 +1,8 @@
+import { useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import Path from '../@types/Path'
 import { isTouch } from '../browser'
-import { HOME_PATH } from '../constants'
+import getRootPath from '../selectors/getRootPath'
 import head from '../util/head'
 import unroot from '../util/unroot'
 import DropEnd from './DropEnd'
@@ -22,12 +23,13 @@ const DropCliff = ({
   prevWidth?: number
   isLastVisible?: boolean
 }) => {
+  const rootPath = useSelector(getRootPath)
   if (cliff >= 0) return null
 
   return Array(-cliff)
     .fill(0)
     .map((_, i) => {
-      const pathEnd = -(cliff + i) < path.length ? (path.slice(0, cliff + i) as Path) : HOME_PATH
+      const pathEnd = -(cliff + i) < path.length ? (path.slice(0, cliff + i) as Path) : rootPath
       const cliffDepth = unroot(pathEnd).length
       const depthDiff = cliffDepth - depth
 

@@ -65,6 +65,9 @@ const NavBar = ({ position }: { position: string }) => {
     <div
       className={css({
         zIndex: 'navbar',
+        // Follow the footer at the bottom and Android’s stretch at the top.
+        transform: 'translateY(min(0px, var(--layout-tree-elastic-offset, 0px)))',
+        _android: { transform: 'translateY(var(--layout-tree-elastic-offset, 0px))' },
         ...(!isTouch || !editing
           ? {
               position: 'sticky',
@@ -158,7 +161,6 @@ const NavBar = ({ position }: { position: string }) => {
                     <>
                       {authenticated && <InvitesButton />}
                       {/* <FeedbackButton /> */}
-                      {/* <QuickAddButton /> */}
                     </>
                   </div>
                 </>

@@ -1,6 +1,26 @@
 {
   "Edit": [
     {
+      "id": "undo",
+      "label": "Undo",
+      "role": "undo",
+      "accelerator": {
+        "macos": "Cmd+Z",
+        "windowsLinux": "Ctrl+Z"
+      },
+      "checkable": false
+    },
+    {
+      "id": "redo",
+      "label": "Redo",
+      "role": "redo",
+      "accelerator": {
+        "macos": "Cmd+Shift+Z",
+        "windowsLinux": "Ctrl+Shift+Z"
+      },
+      "checkable": false
+    },
+    {
       "id": "favorite",
       "label": "Add to Favorites",
       "checkable": false
@@ -252,117 +272,6 @@
       "checkable": true
     }
   ],
-  "View": [
-    {
-      "id": "openDesktopCommandUniverse",
-      "label": "Command Universe",
-      "accelerator": {
-        "macos": "Cmd+P",
-        "windowsLinux": "Ctrl+P"
-      },
-      "checkable": false
-    },
-    {
-      "id": "toggleContextView",
-      "label": "Context View",
-      "accelerator": {
-        "macos": "Alt+Shift+S",
-        "windowsLinux": "Alt+Shift+S"
-      },
-      "checkable": true
-    },
-    {
-      "id": "fontSizeDown",
-      "label": "Decrease Font Size",
-      "checkable": false
-    },
-    {
-      "id": "fontSizeUp",
-      "label": "Increase Font Size",
-      "checkable": false
-    },
-    {
-      "id": "pin",
-      "label": "Pin",
-      "accelerator": {
-        "macos": "Cmd+Alt+P",
-        "windowsLinux": "Ctrl+Alt+P"
-      },
-      "checkable": false
-    },
-    {
-      "id": "pinAll",
-      "label": "Pin All",
-      "accelerator": {
-        "macos": "Cmd+Shift+P",
-        "windowsLinux": "Ctrl+Shift+P"
-      },
-      "checkable": false
-    },
-    {
-      "id": "pinDescendants",
-      "label": "Pin Descendants",
-      "accelerator": {
-        "macos": "Cmd+Alt+Shift+P",
-        "windowsLinux": "Ctrl+Alt+Shift+P"
-      },
-      "checkable": false
-    },
-    {
-      "id": "proseView",
-      "label": "Prose View",
-      "accelerator": {
-        "macos": "Alt+Shift+P",
-        "windowsLinux": "Alt+Shift+P"
-      },
-      "checkable": true
-    },
-    {
-      "id": "reload",
-      "label": "Reload",
-      "accelerator": {
-        "macos": "Cmd+R",
-        "windowsLinux": "Ctrl+R"
-      },
-      "checkable": false
-    },
-    {
-      "id": "toggleHiddenThoughts",
-      "label": "Show Hidden Thoughts",
-      "accelerator": {
-        "macos": "Alt+Shift+H",
-        "windowsLinux": "Alt+Shift+H"
-      },
-      "checkable": false
-    },
-    {
-      "id": "toggleSort",
-      "label": "Sort",
-      "accelerator": {
-        "macos": "Cmd+Alt+S",
-        "windowsLinux": "Ctrl+Alt+S"
-      },
-      "checkable": true
-    },
-    {
-      "id": "toggleTableView",
-      "label": "Table View",
-      "accelerator": {
-        "macos": "Alt+Shift+T",
-        "windowsLinux": "Alt+Shift+T"
-      },
-      "checkable": true
-    },
-    {
-      "id": "toggleSidebar",
-      "label": "Toggle Recently Edited",
-      "accelerator": {
-        "macos": "Alt+R",
-        "windowsLinux": "Alt+R"
-      },
-      "checkable": false
-    }
-  ],
   "Cursor": [
     {
       "id": "cursorBack",
@@ -446,6 +355,125 @@
     {
       "id": "importFile",
       "label": "Import",
+      "checkable": false
+    }
+  ],
+  "View": [
+    {
+      "id": "openMobileCommandUniverse",
+      "label": "Command Universe",
+      "accelerator": {
+        "macos": "Cmd+P",
+        "windowsLinux": "Ctrl+P"
+      },
+      "checkable": false
+    },
+    {
+      "id": "fontSizeDown",
+      "label": "Decrease Font Size",
+      "accelerator": {
+        "macos": "Cmd+-",
+        "windowsLinux": "Ctrl+-"
+      },
+      "checkable": false
+    },
+    {
+      "id": "fontSizeUp",
+      "label": "Increase Font Size",
+      "accelerator": {
+        "macos": "Cmd+=",
+        "windowsLinux": "Ctrl+="
+      },
+      "checkable": false
+    },
+    {
+      "id": "toggleContextView",
+      "label": "Open Portal",
+      "accelerator": {
+        "macos": "Alt+Shift+S",
+        "windowsLinux": "Alt+Shift+S"
+      },
+      "checkable": false
+    },
+    {
+      "id": "pin",
+      "label": "Pin",
+      "accelerator": {
+        "macos": "Cmd+Alt+P",
+        "windowsLinux": "Ctrl+Alt+P"
+      },
+      "checkable": false
+    },
+    {
+      "id": "pinAll",
+      "label": "Pin All",
+      "accelerator": {
+        "macos": "Cmd+Shift+P",
+        "windowsLinux": "Ctrl+Shift+P"
+      },
+      "checkable": false
+    },
+    {
+      "id": "pinDescendants",
+      "label": "Pin Descendants",
+      "accelerator": {
+        "macos": "Cmd+Alt+Shift+P",
+        "windowsLinux": "Ctrl+Alt+Shift+P"
+      },
+      "checkable": false
+    },
+    {
+      "id": "proseView",
+      "label": "Prose View",
+      "accelerator": {
+        "macos": "Alt+Shift+P",
+        "windowsLinux": "Alt+Shift+P"
+      },
+      "checkable": true
+    },
+    {
+      "id": "reload",
+      "label": "Reload",
+      "accelerator": {
+        "macos": "Cmd+R",
+        "windowsLinux": "Ctrl+R"
+      },
+      "checkable": false
+    },
+    {
+      "id": "toggleHiddenThoughts",
+      "label": "Show Hidden Thoughts",
+      "accelerator": {
+        "macos": "Alt+Shift+H",
+        "windowsLinux": "Alt+Shift+H"
+      },
+      "checkable": false
+    },
+    {
+      "id": "toggleSort",
+      "label": "Sort",
+      "accelerator": {
+        "macos": "Cmd+Alt+S",
+        "windowsLinux": "Ctrl+Alt+S"
+      },
+      "checkable": true
+    },
+    {
+      "id": "toggleTableView",
+      "label": "Table View",
+      "accelerator": {
+        "macos": "Alt+Shift+T",
+        "windowsLinux": "Alt+Shift+T"
+      },
+      "checkable": true
+    },
+    {
+      "id": "toggleSidebar",
+      "label": "Toggle Recently Edited",
+      "accelerator": {
+        "macos": "Alt+R",
+        "windowsLinux": "Alt+R"
+      },
       "checkable": false
     }
   ],

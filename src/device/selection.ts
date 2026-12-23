@@ -588,12 +588,12 @@ export const split = (el: HTMLElement): SplitResult | null => {
 
 /**
  * Returns the caret's geometry in viewport coordinates, along with the rect of the editable that holds it, or null if
- * the caret is not in a thought. The editable's rect is returned rather than the element so that callers needing it
- * do not measure it again.
+ * the caret is not in a thought or a note. The editable's rect is returned rather than the element so that callers
+ * needing it do not measure it again.
  */
 export const caretRectViewport = (): { editableRect: DOMRect; x: number; y: number; height: number } | null => {
   const editable = document.activeElement
-  if (!isHTMLElement(editable) || !isContentEditable(editable)) return null
+  if (!isHTMLElement(editable) || !(isContentEditable(editable) || isNoteEditable(editable))) return null
 
   const editableRect = editable.getBoundingClientRect()
   const sel = window.getSelection()
@@ -755,6 +755,12 @@ export const isRightOfCaret = (x: number, y: number, distance: number): boolean 
 export const isCaretNear = (x: number, y: number): boolean => {
   // A range is handled by isNear and by selectionRangeStore, which disable the same interactions ahead of the press.
   if (!isActive() || !isCollapsed()) return false
+
+  // A selection outside the focused editable is not a caret iOS can raise the magnifier for, though caretRectViewport
+  // still measures it: a quick magnifier flick has moved it into the next thought's line start faux caret, just below
+  // the editable (#6314). iOS takes a drag beside it as a pan, so it must not be latched as a press on the caret (#5844).
+  const focusNode = window.getSelection()?.focusNode
+  if (!focusNode || !document.activeElement?.contains(focusNode)) return false
 
   const caret = caretRectViewport()
   if (!caret) return false

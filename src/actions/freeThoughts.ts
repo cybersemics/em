@@ -54,6 +54,8 @@ const freeThoughts = (state: State): State => {
     ...(state.draggedSimplePath ?? []),
     ...(state.draggingThoughts.flat() as ThoughtId[]),
     ...(state.hoveringPath ?? []),
+    // preserve the cursor that leaving the absolute context (Quick Add) restores, since its thoughts are not expanded there
+    ...(state.cursorBeforeQuickAdd ?? []),
     // preserve the last few jump history points
     ...state.jumpHistory.slice(0, FREE_THOUGHT_JUMPS).flatMap(path => path || []),
     ...(state.importThoughtPath ?? []),

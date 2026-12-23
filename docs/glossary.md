@@ -6,7 +6,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ABSOLUTE_TOKEN** — Sentinel `ThoughtId` (`'__ABSOLUTE__'`) for the absolute root, the parallel root used for the absolute context view. See [`constants.ts`](../src/constants.ts).
 
-**absolute context** — A second root context whose ordering reflects recency rather than the home tree. `state.absoluteContextTime` is the timestamp captured when the absolute context was last entered; it shifts visibility for newly added thoughts so they surface in the absolute view. See `childrenFilterPredicate` in [`getChildren.ts`](../src/selectors/getChildren.ts).
+**absolute context** — A second root context, apart from the home tree, for thoughts captured without choosing where they go. The Quick Add command (<kbd>Command + Control + a</kbd>) toggles it, and it renders all of its thoughts in place of the home context's. Back with no cursor leaves it, and Home does too. See [`toggleAbsoluteContext`](../src/actions/toggleAbsoluteContext.ts) and [data-model.md → Special tokens](data-model.md#special-tokens).
 
 **accessToken** — Per-device 21-char nanoid stored in `localStorage`. The device's secret: *clientId* (and from it the *replicaId*) is derived from it, and it keys the device's entry in *permissionsStore*. Override with `?auth=<token>`. See [persistence.md → Identity & sharing](persistence.md#identity--sharing).
 
@@ -20,7 +20,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **attribute / meta-attribute** — A child thought whose value starts with `=` (e.g. `=pin`, `=style`, `=view`). Meta-attributes change app behaviour for their parent (or, with `=children`/`=grandchildren`, for descendants). Stored under their value in `childrenMap` for `O(1)` lookup. See [metaprogramming.md](metaprogramming.md).
 
-**autocrop** — Vertical: hides the empty space above a deep cursor by translating the layout container upward and counter-scrolling to keep visible thoughts stable. Horizontal: see *indent*. See [layout-rendering.md → useAutocrop](layout-rendering.md#useautocrop-vertical-autocrop).
+**autocrop** — Horizontal: see *indent*. Vertical empty space from hidden thoughts remains in document coordinates; the [visible-thought scroll clamp](layout-rendering.md#scroll-clamp-for-visible-thoughts) limits access to it.
 
 **autofocus** — Per-thought visibility classification (`show | dim | hide | hide-parent`) computed from depth relative to the cursor. The closer to the cursor, the more visible. `=focus/Zoom` overrides this by hiding everything outside the zoomed thought's subtree. See [`Autofocus.ts`](../src/@types/Autofocus.ts) and [`calculateAutofocus.ts`](../src/selectors/calculateAutofocus.ts).
 
@@ -46,11 +46,11 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **command** — A user-triggered operation (keyboard shortcut, gesture, toolbar button, Command Universe entry, or system menu item). Single-file definition under [`/src/commands`](../src/commands) implementing the [`Command`](../src/@types/Command.ts) interface; auto-registered via the barrel import in [`commands.ts`](../src/commands.ts). The legacy name *shortcut* still appears in some places. See [commands.md](commands.md).
 
-**Command Universe** — Searchable list of all commands, opened with `Command/Ctrl + P` on desktop.
+**Command Universe** — Searchable dialog of all commands, opened with `Command/Ctrl + P` on desktop or the Open Command Universe gesture. Implemented by [`CommandUniverse`](../src/components/dialog/CommandUniverse.tsx); see [commands.md](commands.md).
 
 **Context** — `string[]` — a sequence of thought *values* from root to leaf, e.g. `['Animals', 'Cats']`. Ambiguous when duplicate values exist at the same level. Prefer `ThoughtId`/`Path` when an id is in scope. See [data-model.md → Context](data-model.md#context).
 
-**context view** — A view mode that replaces a thought's children with the contexts in which the thought's value appears. Toggled with `Option + Shift + S`. The "inbound links" dual to the outbound parent-child links. State: `state.contextViews`, keyed by `hashPath(path)`. See [data-model.md → Context view](data-model.md#context-view).
+**context view** — A view mode that replaces a thought's children with the contexts in which the thought's value appears. Called the **portal** in user-facing text: the command reads Open Portal and Close Portal. Toggled with `Option + Shift + S`. The "inbound links" dual to the outbound parent-child links. State: `state.contextViews`, keyed by `hashPath(path)`. See [data-model.md → Context view](data-model.md#context-view).
 
 **contextChain** — A `Path` that crosses one or more context views, split into its `SimplePath` segments. `Path → SimplePath[]` via [`splitChain`](../src/selectors/splitChain.ts). See [data-model.md → contextChain](data-model.md#contextchain).
 
@@ -128,7 +128,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ministore** — Lightweight non-Redux store, in [`/src/stores`](../src/stores). Redux is the primary store for UI state, including state that never enters undo/redo or persistence, such as whether a panel is open (the `show*` flags). A ministore is for state that changes in real time, such as on `input` or `selectionchange`, or that is otherwise kept out of Redux on purpose (e.g. `editingValueStore`, `viewportStore`, `scrollTopStore`). A module may also create one for its own bookkeeping that must reset between tests — the pull queue's once-per-session favorites flag, the URL middleware's last path and cursor, the multiselect middleware's parked cursor — since every store the factory creates is restored by `resetStores`, while a module-level `let` would carry its value from one test into the next.
 
-**movePlacements** — `Index<ThoughtId | null>` on `PushBatch`. Keyed by moved thought; the value is the sibling to place it after (`null` = first). Carries reorder intent from the action layer to TreeCRDT, which stores sibling order directly instead of by rank. See [persistence.md → Order and placement](persistence.md#order-and-placement).
+**movePlacements** — `Index<ThoughtId | null>` on `PushBatch`. Keyed by new or moved thought; the value is the sibling to place it after (`null` = first). Carries sibling order from the action layer to TreeCRDT, which stores sibling order directly instead of by rank. See [persistence.md → Order and placement](persistence.md#order-and-placement).
 
 **multicursor** — Multiple selected thoughts. `state.multicursors: Index<Path>` keyed by `hashPath(path)`. Commands that support multicursor declare it via the `multicursor` field on `Command`. Drag picks up the full set into `draggingThoughts`. See [commands.md → Multicursor](commands.md#multicursor).
 
@@ -159,6 +159,8 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 ## R
 
 **rank** — `number` on `Thought` that determines sort order among siblings. Unique per parent; absolute value irrelevant. Fractional and negative values let inserts avoid renumbering. Rank is the only order the render path reads: a parent's `=sort` takes effect by renumbering its children's ranks, not by re-sorting at render time. See [data-model.md → rank](data-model.md#rank).
+
+**redo branch** — A redo history that an edit set aside instead of discarding, kept on `state.redoBranches` at the point of the undo history where the edit forked from it. Redo at a fork opens the Redo chooser. See [commands.md → Redo branches](commands.md#redo-branches).
 
 **reducerFlow** — [`util/reducerFlow.ts`](../src/util/reducerFlow.ts) — composes a list of reducers into a single reducer. Standard pattern in `actions/`.
 

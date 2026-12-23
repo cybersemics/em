@@ -6,7 +6,9 @@ import { alertActionCreator as alert } from '../actions/alert'
 import { longPressActionCreator as longPress } from '../actions/longPress'
 import { toggleMulticursorActionCreator as toggleMulticursor } from '../actions/toggleMulticursor'
 import { AlertType, LongPressState } from '../constants'
+import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
+import isMultiEditing from '../selectors/isMultiEditing'
 import debugLog from '../util/debugLog'
 import isCommandKey from '../util/isCommandKey'
 import useLongPress from './useLongPress'
@@ -47,7 +49,8 @@ const useDragHold = ({
       const multiselectModifier = !!e && (e.shiftKey || isCommandKey(e))
 
       // touchcancel means the system claimed the touch, e.g. when the user swipes up from the bottom edge of the screen to switch apps on iOS. The page sees a touchstart with no touchmove, so the press outlasts the long press timer. A cancelled press is not a deliberate release, so it must not activate the multiselect, which would open the Command Center.
-      const cancelled = e?.type === 'touchcancel'
+      // On desktop a context menu ends the press in the same way, since the menu takes the mouseup (#6406).
+      const cancelled = e?.type === 'touchcancel' || e?.type === 'contextmenu'
 
       dispatch((dispatch, getState) => {
         const state = getState()
@@ -60,8 +63,15 @@ const useDragHold = ({
 
         if (state.longPress === LongPressState.DragHold) {
           if (!hasMulticursor(state)) dispatch(alert(null))
-          if (toggleMulticursorOnLongPress && !multiselectModifier && !cancelled)
+          if (toggleMulticursorOnLongPress && !multiselectModifier && !cancelled) {
+            // An ordinary multiselection leaves the caret outside any editable, as Cmd/Ctrl + Click does (see
+            // handleMultiselect in Thought). On desktop the press on the bullet blurs the editable but leaves the
+            // browser selection in it, and Safari types into the editable that holds the selection, which would edit
+            // every selected thought (#6270). Not while the multiselection is being edited, since clearing the caret
+            // would blur the thought being edited and exit the cleared state (see onBlur in Editable).
+            if (!isMultiEditing(state)) selection.clear()
             dispatch(toggleMulticursor({ path: simplePath }))
+          }
         }
 
         dispatch([

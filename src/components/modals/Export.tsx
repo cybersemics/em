@@ -23,7 +23,6 @@ import { alertActionCreator as alert } from '../../actions/alert'
 import { closeModalActionCreator as closeModal } from '../../actions/closeModal'
 import { errorActionCreator as error } from '../../actions/error'
 import { isIOS, isTouch } from '../../browser'
-import { HOME_PATH, HOME_TOKEN } from '../../constants'
 import replicateTree from '../../data-providers/data-helpers/replicateTree'
 import { thoughtspaceRuntime } from '../../data-providers/thoughtspace'
 import download from '../../device/download'
@@ -34,6 +33,7 @@ import documentSort from '../../selectors/documentSort'
 import exportContext, { exportFilter } from '../../selectors/exportContext'
 import { getChildrenRanked } from '../../selectors/getChildren'
 import getDescendantThoughtIds from '../../selectors/getDescendantThoughtIds'
+import getRootPath from '../../selectors/getRootPath'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import simplifyPath from '../../selectors/simplifyPath'
 import theme from '../../selectors/theme'
@@ -44,6 +44,7 @@ import fastClick from '../../util/fastClick'
 import head from '../../util/head'
 import headValue from '../../util/headValue'
 import initialState from '../../util/initialState'
+import isAbsolute from '../../util/isAbsolute'
 import isCommandKey from '../../util/isCommandKey'
 import isRoot from '../../util/isRoot'
 import removeHome from '../../util/removeHome'
@@ -240,7 +241,7 @@ const ExportThoughtsPhrase = ({
       excludeArchived,
     }),
   )
-  const numDescendants = thoughtsFiltered.length + (thoughtsFiltered[0]?.id === HOME_TOKEN ? -1 : 0)
+  const numDescendants = thoughtsFiltered.length + (thoughtsFiltered[0] && isRoot([thoughtsFiltered[0].id]) ? -1 : 0)
 
   // updates with latest number of descendants
   const n = numDescendantsFinal ?? numDescendants
@@ -301,7 +302,10 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
   // Clears the alert ERROR_TIMEOUT after a clipboard error; cancelled by a successful copy. Scoped to this modal instance rather than a global, so it needs no reset between tests.
   const errorTimer = useRef(0)
   const id = head(simplePaths[0])
-  const title = useSelector(state => (isRoot(simplePaths[0]) ? 'home' : headValue(state, simplePaths[0]))) ?? ''
+  const title =
+    useSelector(state =>
+      isRoot(simplePaths[0]) ? (isAbsolute(simplePaths[0]) ? 'quick-add' : 'home') : headValue(state, simplePaths[0]),
+    ) ?? ''
   const titleShort = ellipsize(title)
   // const titleMedium = ellipsize(title, 25)
 
@@ -370,7 +374,7 @@ const ModalExport: FC<{ simplePaths: SimplePath[] }> = ({ simplePaths }) => {
       if (
         sortedPaths.length === 1 &&
         isRoot(sortedPaths[0]) &&
-        !getChildrenRanked(exportedState, HOME_TOKEN).some(
+        !getChildrenRanked(exportedState, head(sortedPaths[0])).some(
           exportFilter({ excludeArchived: !shouldIncludeArchived, excludeMeta: !shouldIncludeMetaAttributes }),
         )
       ) {
@@ -796,7 +800,7 @@ const ModalExportWrapper = () => {
     state =>
       hasMulticursor(state)
         ? Object.values(state.multicursors).map(cursor => simplifyPath(state, cursor))
-        : [state.cursor ? simplifyPath(state, state.cursor) : HOME_PATH],
+        : [state.cursor ? simplifyPath(state, state.cursor) : getRootPath(state)],
     (a, b) => a.length === b.length && a.every((p, i) => equalPath(p, b[i])),
   )
 

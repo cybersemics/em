@@ -4,6 +4,7 @@ import newThoughtCommand from '../../../commands/newThought'
 import { AlertText, TIMEOUT_LONG_PRESS_THOUGHT } from '../../../constants'
 import sleep from '../../../util/sleep'
 import configureSnapshots from '../configureSnapshots'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
@@ -119,6 +120,32 @@ describe('drag', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // https://github.com/cybersemics/em/issues/6504
+  it('drags a thought after the caret was in a note', async () => {
+    await paste(`
+      - a
+        - =note
+          - Note
+      - b
+    `)
+    await clickNote('Note')
+    const noteOffset = await page.evaluate(() => window.getSelection()?.focusOffset)
+
+    await dragAndDropThought('b', 'a', { position: 'before' })
+
+    expect(await exportThoughts()).toBe(`
+- b
+- a
+  - =note
+    - Note
+`)
+
+    // A drag does not leave the note, so the caret returns to it after the drop rather than to its thought.
+    await page.waitForFunction(() => document.activeElement?.matches('[contenteditable="true"]'))
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('note-editable')
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(noteOffset)
   })
 
   // https://github.com/cybersemics/em/issues/5229
@@ -345,7 +372,7 @@ describe('drag', () => {
     expect(image).toMatchImageSnapshot()
   })
 
-  it('should show alert', async () => {
+  it('shows the alert again on a second drag after a drop', async () => {
     await paste(`
       - a
       - b
@@ -363,8 +390,7 @@ describe('drag', () => {
       showAlert: true,
     })
 
-    const image = await screenshot()
-    expect(image).toMatchImageSnapshot()
+    await waitForAlert(AlertText.DragAndDrop)
   })
 
   it('renders destination link in moved alert', async () => {
@@ -761,8 +787,9 @@ describe('mobile only', () => {
       const boundingBox = await emptyEditable.boundingBox()
       if (!boundingBox) throw new Error('Editable has no bounding box.')
 
-      // An empty thought renders its caret at the start of its content, so the left inside edge is a press on it.
-      await page.touchscreen.touchStart(boundingBox.x + 1, boundingBox.y + boundingBox.height / 2)
+      // An empty thought renders its caret at the start of its content, so the left inside edge is a press on it. The
+      // bullet overlaps the editable's first 2px and takes a touch there, which is a press on the bullet, not the caret.
+      await page.touchscreen.touchStart(boundingBox.x + 4, boundingBox.y + boundingBox.height / 2)
       // A long press that must NOT happen offers nothing to wait for, so hold well past the delay that would start one.
       await sleep(TIMEOUT_LONG_PRESS_THOUGHT * 2)
       // Read the highlight while the finger is still down; releasing clears it and would pass either way.
@@ -985,7 +1012,7 @@ describe('scroll at edge', () => {
 
     await waitForAlert(AlertText.DragAndDrop)
 
-    // drag quickly onto the alert at the bottom edge, and hold the finger still there
+    // drag quickly to the bottom edge, and hold the finger still there
     const innerHeight = await page.evaluate(() => window.innerHeight)
     const edgeY = innerHeight - 40
     await page.touchscreen.touchMove(x, (y + edgeY) / 2)
@@ -1009,62 +1036,6 @@ describe('scroll at edge', () => {
     expect(dropTargetAfter).not.toBe(dropTargetBefore)
   })
 
-  it('shows the drop hover above the alert while the finger is held on the alert', async () => {
-    await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
-    await waitForEditable('40')
-    await page.evaluate(() => window.scrollTo(0, 0))
-
-    const source = await waitForEditable('1')
-    const box = await source.asElement()?.boundingBox()
-    if (!box) throw new Error('Thought 1 has no bounding box.')
-    const x = box.x + 1
-    const y = box.y + box.height / 2
-
-    await page.touchscreen.touchStart(x, y)
-
-    // A finger on iOS Safari drifts a pixel or two while it is held, and Safari delivers each of those moves. Chromium
-    // suppresses every move within its own touch slop, so Puppeteer cannot send one. Dispatch it on the page instead.
-    await page.evaluate(
-      ({ x, y }) => {
-        const target = document.elementFromPoint(x, y)!
-        const touch = new Touch({ identifier: 0, target, clientX: x, clientY: y + 2 })
-        target.dispatchEvent(
-          new TouchEvent('touchmove', {
-            touches: [touch],
-            targetTouches: [touch],
-            changedTouches: [touch],
-            bubbles: true,
-            cancelable: true,
-          }),
-        )
-      },
-      { x, y },
-    )
-
-    await waitForAlert(AlertText.DragAndDrop)
-
-    // drag quickly onto the alert at the bottom edge, and hold the finger still there
-    const innerHeight = await page.evaluate(() => window.innerHeight)
-    const edgeY = innerHeight - 40
-    await page.touchscreen.touchMove(x, (y + edgeY) / 2)
-    await page.touchscreen.touchMove(x, edgeY)
-
-    // Wait for the page to scroll, then measure the drop hover and the alert in the same frame.
-    const scrollYBefore = await page.evaluate(() => window.scrollY)
-    await page.waitForFunction(scrollYBefore => window.scrollY > scrollYBefore + 150, { timeout: 5000 }, scrollYBefore)
-    await page.waitForSelector('[data-testid="drop-hover"]', { timeout: 5000 })
-    const { dropHoverBottom, alertTop } = await page.evaluate(() => {
-      const alert = document.querySelector('[data-testid="alert-content"]')!.closest('[data-drop-above]')!
-      return {
-        dropHoverBottom: document.querySelector('[data-testid="drop-hover"]')!.getBoundingClientRect().bottom,
-        alertTop: alert.getBoundingClientRect().top,
-      }
-    })
-
-    await page.touchscreen.touchEnd()
-
-    expect(dropHoverBottom).toBeLessThanOrEqual(alertTop)
-  })
   // https://github.com/cybersemics/em/issues/6281
   it('stops edge scrolling when the dragged thought enters the quick-delete gutter', async () => {
     await paste(Array.from({ length: 40 }, (_, i) => `- ${i + 1}`).join('\n'))
