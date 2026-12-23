@@ -2,6 +2,8 @@ import { screen } from '@testing-library/dom'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
+import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
@@ -39,7 +41,7 @@ describe('delete', () => {
       })
 
       const popupValue = await screen.findByTestId('alert-content')!
-      expect(popupValue.textContent).toBe('Permanently deleted test')
+      expect(popupValue.textContent).toBe('Deleted "test"')
     })
   })
 
@@ -49,7 +51,365 @@ describe('delete', () => {
 
     executeCommand(deleteCommand, { store })
 
-    expect(store.getState().alert?.value).toBe('Permanently deleted empty thought')
+    expect(store.getState().alert?.value).toBe('Deleted empty thought')
+  })
+
+  // https://github.com/cybersemics/em/issues/3533
+  describe('alert', () => {
+    it('names the deleted thought', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+            - b
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a"')
+    })
+
+    it('counts all subthoughts of the deleted thought', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+              - d
+            - e
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a" and 3 subthoughts.')
+    })
+
+    it('uses the singular for one subthought', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a" and 1 subthought.')
+    })
+
+    it('does not count hidden subthoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - hello
+              - b
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a" and 1 subthought.')
+    })
+
+    it('counts attributes when hidden thoughts are shown', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - hello
+              - b
+          `,
+        }),
+        toggleHiddenThoughts(),
+        setCursor(['a']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a" and 3 subthoughts.')
+    })
+
+    it('quotes only the text of a deleted note', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - hello
+          `,
+        }),
+        setCursor(['a', '=note']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted note "hello"')
+    })
+
+    it('is the same when activated by gesture', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+              - d
+            - e
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'gesture' })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a" and 3 subthoughts.')
+    })
+
+    it('is the same when a single thought is selected', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+              - d
+            - e
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted "a" and 3 subthoughts.')
+    })
+
+    it('counts the thoughts when several thoughts are selected', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+            - b
+            - c
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts.')
+    })
+
+    it('counts the subthoughts of all selected thoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+            - d
+              - e
+            - f
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['d']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 3 subthoughts.')
+    })
+
+    it('does not count hidden subthoughts of the selected thoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - hello
+            - b
+              - c
+            - d
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 1 subthought.')
+    })
+
+    it('counts a selected subthought of a selected thought only once', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+              - d
+            - e
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['a', 'b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 2 subthoughts.')
+    })
+
+    it('does not count a selected read-only thought or its subthoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+              - b
+            - c
+              - d
+            - e
+            - f
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['c']),
+        addMulticursor(['e']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe(
+        'Deleted 2 thoughts and 1 subthought. "a" is read-only and cannot be deleted.',
+      )
+    })
+
+    it('names both thoughts when one is deleted and the other is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+            - b
+              - c
+            - d
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe(
+        'Deleted "b" and 1 subthought. "a" is read-only and cannot be deleted.',
+      )
+    })
+
+    it('alerts rather than raising an error when the thought is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('"a" is read-only and cannot be deleted.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('counts the read-only thoughts when all selected thoughts are read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+            - b
+              - =readonly
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('2 thoughts are read-only and cannot be deleted.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('ends the first sentence when the deleted thought has no subthoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+            - b
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted "b". "a" is read-only and cannot be deleted.')
+    })
+
+    it('names a context and counts its subthoughts in the context view', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - m
+            - b
+              - m
+                - x
+          `,
+        }),
+        setCursor(['a', 'm']),
+        toggleContextView(),
+        setCursor(['a', 'm', 'b']),
+      ])
+
+      executeCommand(deleteCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted "m" and 1 subthought from b.')
+    })
   })
 
   describe('multicursor', () => {

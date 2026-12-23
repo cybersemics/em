@@ -20,7 +20,7 @@ interface Command {
   /** A readable, internal unique id. */
   id: CommandId
 
-  /** Executes the command. When activated by a keyboard shortcut and the command defines an array of keyboard shortcuts, `keyboardIndex` is the index of the shortcut that was pressed within that array. When the command is executed again by repeat, it is the index that was recorded with it. */
+  /** Executes the command. When activated by a keyboard shortcut and the command defines an array of keyboard shortcuts, `keyboardIndex` is the index of the shortcut that was pressed within that array. When the command is executed again by repeat, it is the index that was recorded with it. Returns false if the command alerted that it could not act on the cursor, so that the invocation does not count as a success. */
   exec: (
     dispatch: Dispatch,
     getState: () => State,
@@ -32,7 +32,7 @@ interface Command {
       type: CommandType
       keyboardIndex?: number
     },
-  ) => void | Promise<void>
+  ) => void | false | Promise<void>
 
   /** Short label. */
   label: string
@@ -47,8 +47,8 @@ interface Command {
     | {
         /** Optional override for executing the command for multiple cursors. */
         execMulticursor?: (cursors: Path[], dispatch: Dispatch, getState: () => State) => void | Promise<void>
-        /** A callback that is invoked when the command finishes executing for all filtered multicursors. */
-        onComplete?: (filteredCursors: Path[], dispatch: Dispatch, getState: () => State) => void
+        /** A callback that is invoked when the command finishes executing for all filtered multicursors. The state from before the command executed is passed as statePrev, since the thoughts may no longer exist. */
+        onComplete?: (filteredCursors: Path[], dispatch: Dispatch, getState: () => State, statePrev: State) => void
         /** Prevent the cursor from being set back at the end of the command execution. */
         preventSetCursor?: boolean
         /** Reverse the order of the cursors before executing the command. */

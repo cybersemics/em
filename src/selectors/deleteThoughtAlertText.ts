@@ -1,10 +1,12 @@
+import pluralize from 'pluralize'
 import Path from '../@types/Path'
 import State from '../@types/State'
 import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
-import { anyChild } from './getChildren'
+import { anyChild, isVisible } from './getChildren'
+import getDescendantThoughtIds from './getDescendantThoughtIds'
 import getThoughtById from './getThoughtById'
 import isContextViewActive from './isContextViewActive'
 import lastThoughtsFromContextChain from './lastThoughtsFromContextChain'
@@ -17,7 +19,7 @@ const deleteThoughtAlertText = (
   {
     archive,
   }: {
-    /** If true, returns `Archived "a"` instead of `Permanently deleted a`. */
+    /** If true, returns `Archived "a"` instead of `Deleted "a"`, and does not count subthoughts. */
     archive?: boolean
   } = {},
 ): string => {
@@ -29,16 +31,23 @@ const deleteThoughtAlertText = (
   const child = anyChild(state, head(simplePath))
   const context = showContexts ? ' from ' + ellipsize(headValue(state, path) ?? 'MISSING_THOUGHT') : ''
 
-  if (archive) {
-    const isNote = thought?.value === '=note'
-    const value = ellipsize(isNote ? child?.value : thought?.value)
-    const label = isNote ? (value ? `note "${value}"` : 'empty note') : `"${value || 'Empty thought'}"`
-    return `Archived ${label}${context}`
-  }
+  const isNote = thought?.value === '=note'
+  const value = ellipsize(isNote ? child?.value : thought?.value)
+  const emptyLabel = isNote ? 'empty note' : archive ? '"Empty thought"' : 'empty thought'
+  const label = value ? `${isNote ? 'note ' : ''}"${value}"` : emptyLabel
 
-  const value = thought && ellipsize(thought.value === '=note' ? 'note ' + child?.value || '' : thought.value)
+  if (archive) return `Archived ${label}${context}`
 
-  return `Permanently deleted ${value || 'empty thought'}${context}`
+  // Count only the subthoughts that the user can see. The child of a note is its text, which the label already includes.
+  const numSubthoughts = isNote
+    ? 0
+    : getDescendantThoughtIds(state, head(simplePath), {
+        filterFunction: child => state.showHiddenThoughts || isVisible(state, child),
+      }).length
+
+  return numSubthoughts > 0
+    ? `Deleted ${label} and ${pluralize('subthought', numSubthoughts, true)}${context}.`
+    : `Deleted ${label}${context}`
 }
 
 export default deleteThoughtAlertText
