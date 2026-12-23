@@ -99,12 +99,32 @@ describe('MultiGesture', () => {
       ).toBe('ldl')
     })
 
+    // https://github.com/cybersemics/em/pull/6628
+    it('reads an Archive whose last ← turns sharply but stays near the diagonal as ←↓←', () => {
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:254,430 109:244,425 130:238,425 141:228,425 158:217,425 174:206,425 191:197,426 208:188,428 224:181,432 241:174,437 258:169,442 275:166,448 291:163,454 308:162,462 324:161,470 341:161,478 358:161,487 374:161,495 391:161,504 408:161,512 425:160,520 441:159,528 458:158,536 475:156,542 491:153,548 508:149,553 525:144,558 541:139,563 558:134,568 575:129,572 591:125,576 608:120,580 625:117,584 641:114,586 658:112,588 674:110,588 691:110,589 708:109,589 758:109,589',
+        ),
+      ).toBe('ldl')
+    })
+
     it('reads an Outdent whose → briefly dips past the diagonal as ←→←', () => {
       // The → stroke dips 53° below horizontal for 15px before it levels out, which is too short to be a turn.
       expect(
         recognizeGestureTrace(
           multiGesture,
           '0:300,400 0:285,400 0:270,400 0:255,400 0:270,400 0:285,400 0:294,412 0:309,412 0:324,412 0:309,412 0:294,412 0:279,412',
+        ),
+      ).toBe('lrl')
+    })
+
+    it('reads an Outdent whose → bends sharply to just past the diagonal as ←→←', () => {
+      // The → stroke starts level and then bends to 47° below horizontal for 62px.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:300,400 0:285,400 0:270,400 0:255,400 0:270,400 0:285,400 0:299,415 0:313,430 0:327,445 0:312,445 0:297,445 0:282,445',
         ),
       ).toBe('lrl')
     })
@@ -117,6 +137,14 @@ describe('MultiGesture', () => {
           multiGesture,
           '0:200,400 0:215,400 0:230,400 0:230,412 0:218,421 0:209,433 0:197,442 0:188,454 0:176,463 0:167,475',
         ),
+      ).toBe('rd')
+    })
+
+    // https://github.com/cybersemics/em/issues/1983
+    it('reads a ↓ that drifts just past the diagonal without a sharp turn as a single ↓', () => {
+      // The ↓ begins 53° below horizontal and settles at 43°, a turn of only 10°.
+      expect(
+        recognizeGestureTrace(multiGesture, '0:200,400 0:215,400 0:230,400 0:221,412 0:206,426 0:191,440 0:176,454'),
       ).toBe('rd')
     })
 

@@ -100,6 +100,9 @@ const dirToRad = {
 
 type BiasType = keyof typeof dirToRad
 
+/** How far the finger must turn from the direction of the last swipe for the turn to be sharp rather than a drift (in radians). */
+const SHARP_TURN = Math.PI * (5 / 36)
+
 /** Width of the strips along the left and right edges of the screen where a touch can start Mobile Safari's swipe-back and swipe-forward gestures (in pixels). */
 const SWIPE_NAVIGATION_EDGE = 20
 
@@ -133,6 +136,9 @@ const SwipeNavigationEdge = ({ side }: { side: 'left' | 'right' }) => (
   />
 )
 
+/** Returns the angle from one point to another in radians, from -π to π (clockwise starting due right). */
+const angleTo = (p1: Point, p2: Point): number => Math.atan2(p2.y - p1.y, p2.x - p1.x)
+
 /** Return the closest gesture based on the angle between two points. See: https://github.com/cybersemics/em/issues/1379. */
 const gesture = (p1: Point, p2: Point, minDistanceSquared: number, bias: BiasType = 'NoBias'): Direction | null => {
   // Instead of calculating the actual distance, calculate distance squared.
@@ -140,8 +146,7 @@ const gesture = (p1: Point, p2: Point, minDistanceSquared: number, bias: BiasTyp
   const distanceSquared = Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2)
   if (distanceSquared < minDistanceSquared) return null
 
-  // Math.atan2 returns 0 to 180deg as 0 to π, and 180 to 360deg as -π to 0 (clockwise starting due right)
-  const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x)
+  const angle = angleTo(p1, p2)
   return angle >= dirToRad[bias].NW && angle < dirToRad[bias].NE
     ? 'u'
     : angle >= dirToRad[bias].NE && angle < dirToRad[bias].SE
@@ -160,6 +165,8 @@ class MultiGesture extends React.Component<MultiGestureProps> {
   currentStart: Point | null = null
   /** Where the finger began to lean off the axis of the last swipe, or null if it is following it. */
   leanStart: Point | null = null
+  /** Where the last swipe in the sequence began, or null before the first swipe. */
+  swipeStart: Point | null = null
   leftHanded = false
   minDistanceSquared = 0
   multitouch = false
@@ -642,15 +649,23 @@ class MultiGesture extends React.Component<MultiGestureProps> {
 
     // The bias alone would never recognize a turn drawn as a slant, such as an Archive whose last ← slants downward
     // (#6616). Measure from where the finger began to lean off the last swipe, and accept a turn once it has leaned for
-    // twice the minimum distance. The slight bias keeps a swipe that wavers around the diagonal from turning (#1983).
+    // twice the minimum distance. The slight bias keeps a swipe that wavers around the diagonal from turning (#1983). A
+    // sharp turn out of a ↑ or ↓ is not a waver, so it only has to pass the diagonal. A sharp turn out of a ← or → keeps
+    // the margin, since an Outdent whose → bends down would otherwise be read as an Archive.
     this.leanStart = nearest === last ? null : (this.leanStart ?? this.currentStart)
+    // comparing cosines avoids having to wrap the difference between the angles
+    const isSharpTurn =
+      isLastVertical &&
+      this.leanStart &&
+      this.swipeStart &&
+      Math.cos(angleTo(this.leanStart, point) - angleTo(this.swipeStart, this.leanStart)) <= Math.cos(SHARP_TURN)
     const leaned =
       this.leanStart &&
       gesture(
         this.leanStart,
         point,
         this.minDistanceSquared * 4,
-        isLastVertical ? 'SlightVerticalBias' : 'SlightHorizontalBias',
+        isSharpTurn ? 'NoBias' : isLastVertical ? 'SlightVerticalBias' : 'SlightHorizontalBias',
       )
 
     const g = biased === last && leaned ? leaned : biased
@@ -659,6 +674,7 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     this.currentStart = point
 
     if (g !== last) {
+      this.swipeStart = this.leanStart
       this.leanStart = null
       // append the gesture to the sequence and call the onGesture handler
       this.sequence += g
@@ -702,6 +718,7 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     this.abandon = false
     this.currentStart = null
     this.leanStart = null
+    this.swipeStart = null
     this.scrollYStart = null
     this.disableScroll = false
     this.blockScrollStart = null
