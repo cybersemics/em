@@ -81,7 +81,7 @@ const exec: Command['exec'] = (dispatch, getState) => {
   } else if (state.cursorCleared) {
     dispatch(deleteEmptyThought)
   } else if (canExecuteOutdent(state)) {
-    dispatch(outdent())
+    dispatch(outdent({ undoLabel: 'Outdent' }))
   } else {
     dispatch(deleteEmptyThought)
   }

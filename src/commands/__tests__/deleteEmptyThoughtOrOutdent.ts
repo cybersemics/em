@@ -2,6 +2,7 @@ import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newSubthoughtActionCreator as newSubthought } from '../../actions/newSubthought'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
@@ -115,6 +116,50 @@ it('do not outdent thought with siblings', () => {
       - cd`
 
   expect(exported).toEqual(expectedOutput)
+})
+
+// Backspace runs one of three operations, and the undo alert names the one that ran rather than the command (#6389).
+describe('undo alert', () => {
+  it('names merging a thought into its previous sibling', () => {
+    store.dispatch([
+      importText({
+        text: `
+        - aaa
+        - bbb`,
+      }),
+      setCursor(['bbb']),
+    ])
+
+    executeCommand(deleteEmptyThoughtOrOutdent, { store })
+    store.dispatch(undo())
+
+    expect(store.getState().alert?.value).toBe('Undo: Merge Thoughts')
+  })
+
+  it('names deleting an empty thought', () => {
+    store.dispatch([newThought({ value: 'aaa' }), newThought({ value: '' })])
+
+    executeCommand(deleteEmptyThoughtOrOutdent, { store })
+    store.dispatch(undo())
+
+    expect(store.getState().alert?.value).toBe('Undo: Delete Thought')
+  })
+
+  it('names outdenting an only child', () => {
+    store.dispatch([
+      importText({
+        text: `
+        - aaa
+          - bbb`,
+      }),
+      setCursor(['aaa', 'bbb']),
+    ])
+
+    executeCommand(deleteEmptyThoughtOrOutdent, { store })
+    store.dispatch(undo())
+
+    expect(store.getState().alert?.value).toBe('Undo: Outdent')
+  })
 })
 
 describe('multicursor', () => {

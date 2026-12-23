@@ -20,6 +20,8 @@ import parentOf from '../util/parentOf'
 export interface outdentPayload {
   /** The caret offset within the cursor thought, read from the document before the move. Null when the caret is not in the thought's text, in which case state.cursorOffset is used instead. */
   selectionOffset?: number | null
+  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  undoLabel?: string
 }
 
 /** Decreases the indent level of the given thought, moving it to its parent. */
@@ -70,12 +72,14 @@ const outdent = (state: State, { selectionOffset }: outdentPayload = {}): State 
  * Action-creator for outdent. Reads the caret offset from the document, which the reducer cannot do itself without
  * reaching outside of state. It must be read before the move, since moveThought re-renders the editable.
  */
-export const outdentActionCreator = (): Thunk => (dispatch, getState) => {
-  const { cursor } = getState()
-  const selectionOffset =
-    cursor && selection.isOnEditable(head(cursor)) && selection.isText() ? (selection.offset() ?? 0) : null
-  dispatch({ type: 'outdent', selectionOffset })
-}
+export const outdentActionCreator =
+  ({ undoLabel }: Pick<outdentPayload, 'undoLabel'> = {}): Thunk =>
+  (dispatch, getState) => {
+    const { cursor } = getState()
+    const selectionOffset =
+      cursor && selection.isOnEditable(head(cursor)) && selection.isText() ? (selection.offset() ?? 0) : null
+    dispatch({ type: 'outdent', selectionOffset, undoLabel })
+  }
 
 export default outdent
 
