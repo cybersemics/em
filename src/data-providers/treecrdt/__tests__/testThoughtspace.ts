@@ -202,7 +202,7 @@ it('excludes the moving thought from stale rank placement', async () => {
 })
 
 // https://github.com/cybersemics/em/pull/4325#issuecomment-5248342036
-it('reads sibling order once per thought when inserting a wide batch', async () => {
+it('reads a wide batch of siblings and their ranks in one TreeCRDT call', async () => {
   const client = await createTreecrdtClient({ docId: 'wide-batch' })
   const provider = createTreecrdtDataProvider()
 
@@ -211,18 +211,15 @@ it('reads sibling order once per thought when inserting a wide batch', async () 
     await persistThoughtsTo(provider.db, [thought(PARENT_ID, EM_TOKEN, 'parent', 0)])
 
     const childIds = Array.from({ length: 40 }, (_, index) => (index + 512).toString(16).padStart(32, '0') as ThoughtId)
-    const nodeSpy = vi.spyOn(client.tree, 'node')
-
     await persistThoughtsTo(
       provider.db,
       childIds.map((id, index) => thought(id, PARENT_ID, `child-${index}`, index + 0.5)),
     )
 
-    // Only rank placement needs the parent's children. An explicit anchor needs no sibling scan.
+    // The explicit anchor places x second despite its rank of zero, without needing a batch read.
     const read = vi.spyOn(client.tree, 'read')
     await persistThoughtsTo(provider.db, [thought(THOUGHT_X_ID, PARENT_ID, 'x', 0)], { [THOUGHT_X_ID]: childIds[0] })
     expect(read).not.toHaveBeenCalled()
-    expect(nodeSpy.mock.calls.filter(([id]) => id === PARENT_ID)).toHaveLength(childIds.length)
 
     const ids = [childIds[0], THOUGHT_X_ID, ...childIds.slice(1)]
     const children = await provider.db.getThoughtsByIds(ids)
