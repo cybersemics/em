@@ -29,7 +29,7 @@ describe('archive', () => {
       expect(store.getState().alert?.value).toBe('Archived "a"')
     })
 
-    it('names an empty thought as empty thought', () => {
+    it('names an empty thought as "Empty thought"', () => {
       store.dispatch([
         importText({
           text: `
@@ -42,7 +42,7 @@ describe('archive', () => {
 
       executeCommand(archiveCommand, { store })
 
-      expect(store.getState().alert?.value).toBe('Archived empty thought')
+      expect(store.getState().alert?.value).toBe('Archived "Empty thought"')
     })
 
     it('quotes only the text of an archived note', () => {

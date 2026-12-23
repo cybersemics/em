@@ -14,6 +14,7 @@ import { longPressActionCreator as longPress } from '../actions/longPress'
 import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } from '../actions/setIsMulticursorExecuting'
 import { toggleAttributeActionCreator as toggleAttribute } from '../actions/toggleAttribute'
 import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '../constants'
+import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import getThoughtById from '../selectors/getThoughtById'
 import store from '../stores/app'
 import dndRef from '../util/dndRef'
@@ -21,12 +22,15 @@ import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
 import head from '../util/head'
 
-/** Delete the thought on drop. */
+/** Archives the thoughts on drop, or removes them from favorites if they were dragged from there. */
 const drop = (state: State, items: DragThoughtItem[]) => {
+  const isFavorites = items[0].zone === DragThoughtZone.Favorites
+  const thoughts = pluralize('thought', items.length, true)
+  const label = isFavorites ? `Removed ${thoughts} from favorites` : `Archived ${thoughts}`
+
   // Set multicursor executing to true if there are multiple thoughts being dropped
   if (items.length > 1) {
-    const undoLabel = `Removed ${pluralize('thought', items.length, true)}${items[0].zone === DragThoughtZone.Favorites ? ' from favorites' : ''}`
-    store.dispatch(setIsMulticursorExecuting({ value: true, undoLabel }))
+    store.dispatch(setIsMulticursorExecuting({ value: true, undoLabel: label }))
   }
 
   items.forEach(({ simplePath, path, zone }) => {
@@ -55,27 +59,37 @@ const drop = (state: State, items: DragThoughtItem[]) => {
     store.dispatch(setIsMulticursorExecuting({ value: false }))
   }
 
+  // archiveThought permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
+  const stateNew = store.getState()
+  const isDeleted = !isFavorites && !items.some(({ simplePath }) => getThoughtById(stateNew, head(simplePath)))
+
   store.dispatch([
     longPress({ value: LongPressState.Inactive }),
-    // alert for multiple deleted thoughts will override the previous individual alert
+    // Always alert, since the hover alert does not clear on its own. This overrides the alerts of the individual thoughts.
     alert(
-      `Removed ${pluralize('thought', items.length, true)}${items[0].zone === DragThoughtZone.Favorites ? ' from favorites' : ''}`,
+      isDeleted
+        ? `Deleted ${thoughts}.`
+        : !isFavorites && items.length === 1
+          ? deleteThoughtAlertText(state, items[0].simplePath, { archive: true })
+          : label,
     ),
   ])
 }
 
-/** Show an alert on hover that notifies the user the thought will be copied if dropped on the icon. */
+/** Generates the alert shown on hover, which tells the user what will happen if the thoughts are dropped on the gutter. */
 const hoverMessage = (state: State, zone: DragThoughtZone | null) => {
   const length = state.draggingThoughts.length
   if (length === 0) return ''
 
-  const action = zone === DragThoughtZone.Thoughts ? 'delete' : 'remove'
+  const isArchive = zone === DragThoughtZone.Thoughts
+  const action = isArchive ? 'archive' : 'remove'
   const suffix = zone === DragThoughtZone.Favorites ? ' from favorites' : ''
 
   if (length === 1) {
     const value = getThoughtById(state, head(state.draggingThoughts[0]))?.value
     if (value === undefined) return ''
-    return `Drop to ${action} ${value ? ellipsize(value) : 'empty thought'}${suffix}`
+    const label = isArchive ? `"${ellipsize(value) || 'Empty thought'}"` : value ? ellipsize(value) : 'empty thought'
+    return `Drop to ${action} ${label}${suffix}`
   }
 
   return `Drop to ${action} ${length} thoughts${suffix}`
@@ -92,7 +106,7 @@ const dropCollect = (monitor: DropTargetMonitor) => {
   }
 }
 
-/** An invisible panel at the right edge of the screen during drag-and-drop that allows for quick delete. */
+/** An invisible panel at the right edge of the screen during drag-and-drop that allows for quick archive. */
 const DropGutter: FC = () => {
   const [{ isHovering, zone }, dropTarget] = useDrop({
     accept: [DragAndDropType.Thought, NativeTypes.FILE],
@@ -140,6 +154,7 @@ const DropGutter: FC = () => {
     <div className={css({ position: 'fixed', right: 0, top: 0, bottom: 0, zIndex: 'popup' })}>
       <div
         ref={dndRef(dropTarget)}
+        data-testid='drop-gutter'
         className={css({
           zIndex: 'stack',
           height: '100%',
