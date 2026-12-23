@@ -186,7 +186,8 @@ it('a fork within a branch is offered once that branch is chosen', () => {
   expect(redoOptionValues()).toEqual(['c', 'b'])
 
   const optionB = redoOptions(store.getState()).find(option => option.value === 'b')!
-  store.dispatch(redo({ branch: optionB.branch }))
+  // Redo restores b, and then the cursor move after it, which leads to the fork
+  store.dispatch([redo({ branch: optionB.branch }), redo()])
 
   expect(redoOptionValues()).toEqual(['x', 'b2'])
 })
