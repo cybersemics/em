@@ -13,18 +13,12 @@ import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
-import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
-
-/** Generates the alert text for read-only thoughts that cannot be deleted. Names a single thought and counts several. */
-const readOnlyAlertText = (values: string[]) =>
-  values.length === 1
-    ? `"${ellipsize(values[0])}" is read-only and cannot be deleted.`
-    : `${values.length} thoughts are read-only and cannot be deleted.`
+import readOnlyAlertText from '../util/readOnlyAlertText'
 
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState, e, { type }) => {
@@ -42,7 +36,7 @@ const exec: Command['exec'] = (dispatch, getState, e, { type }) => {
     dispatch(alert(`The "${isEM(cursor) ? 'em' : 'home'} context" cannot be deleted.`))
     return false
   } else if (findDescendant(state, head(cursor), '=readonly')) {
-    dispatch(alert(readOnlyAlertText([value])))
+    dispatch(alert(readOnlyAlertText([value], 'deleted')))
     return false
   } else {
     // only activate haptics on gesture, since mobile also executes the delete command when hitting backspace on the keyboard
@@ -109,7 +103,7 @@ const deleteCommand = {
       if (readOnlyValues.length === 0) {
         if (deletedText) dispatch(alert(deletedText))
       } else {
-        const readOnlyText = readOnlyAlertText(readOnlyValues)
+        const readOnlyText = readOnlyAlertText(readOnlyValues, 'deleted')
         // deleteThoughtAlertText only ends in a period when it counts subthoughts.
         dispatch(alert(deletedText ? `${deletedText.replace(/\.$/, '')}. ${readOnlyText}` : readOnlyText))
       }

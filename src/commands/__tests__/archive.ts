@@ -117,6 +117,105 @@ describe('archive', () => {
 
       expect(store.getState().alert?.value).toBe('Deleted 2 thoughts.')
     })
+
+    it('alerts rather than raising an error when the thought is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - n
+              - =readonly
+          `,
+        }),
+        setCursor(['n']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('"n" is read-only and cannot be archived.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('names both thoughts when one is archived and the other is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - n
+              - =readonly
+            - o
+          `,
+        }),
+        setCursor(['n']),
+        addMulticursor(['n']),
+        addMulticursor(['o']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Archived "o". "n" is read-only and cannot be archived.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('counts only the archived thoughts when another selected thought is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - n
+              - =readonly
+            - o
+            - p
+          `,
+        }),
+        setCursor(['n']),
+        addMulticursor(['n']),
+        addMulticursor(['o']),
+        addMulticursor(['p']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Archived 2 thoughts. "n" is read-only and cannot be archived.')
+    })
+
+    it('counts the read-only thoughts when all selected thoughts are read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - n
+              - =readonly
+            - o
+              - =readonly
+          `,
+        }),
+        setCursor(['n']),
+        addMulticursor(['n']),
+        addMulticursor(['o']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('2 thoughts are read-only and cannot be archived.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('does not say archived when the only thought that is not read-only is permanently deleted', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - n
+              - =readonly
+            - =archive
+              - x
+          `,
+        }),
+        setCursor(['n']),
+        addMulticursor(['n']),
+        addMulticursor(['=archive', 'x']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Deleted 1 thought. "n" is read-only and cannot be archived.')
+    })
   })
 
   describe('multicursor', () => {
