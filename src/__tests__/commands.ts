@@ -364,6 +364,24 @@ describe('handleGestureEnd alert', () => {
     expect(store.getState().alert?.value).toBe('Archived "b"')
   })
 
+  it('replace the gesture label when Archive deletes an empty thought', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - ${'' /* prevent trim_trailing_whitespace */}
+        `,
+      }),
+      setCursor(['']),
+    ])
+
+    // Archive
+    handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert?.value).toBe('Deleted empty thought')
+  })
+
   it('dismiss the gesture label of a previous command on Cursor Back', async () => {
     store.dispatch([
       importText({

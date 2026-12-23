@@ -120,6 +120,15 @@ describe('alert', () => {
     expect(store.getState().alert?.value).toBe('Archived "Empty thought" and 1 subthought.')
   })
 
+  it('says that an empty thought without subthoughts was deleted', async () => {
+    await dispatch(importText({ text: `- a\n- ${''}` }))
+
+    await dragToDropGutter([['']])
+    drop()
+
+    expect(store.getState().alert?.value).toBe('Deleted empty thought')
+  })
+
   it('does not say archived when an already archived thought is permanently deleted', async () => {
     await dispatch(importText({ text: '- a\n- =archive\n  - x' }))
 

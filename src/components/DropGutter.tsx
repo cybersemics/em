@@ -78,13 +78,14 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
         state,
         items.map(({ simplePath }) => head(simplePath)),
       )
+  const isEmptyThought = items.length === 1 && getThoughtById(state, head(items[0].simplePath))?.value === ''
   const affectedText =
     items.length === 0
       ? null
-      : isDeleted
-        ? `Deleted ${thoughts}${subthoughts}.`
-        : !isFavorites && items.length === 1
-          ? deleteThoughtAlertText(state, items[0].simplePath, { archive: true })
+      : !isFavorites && items.length === 1 && (!isDeleted || isEmptyThought)
+        ? deleteThoughtAlertText(state, items[0].simplePath, { archive: !isDeleted })
+        : isDeleted
+          ? `Deleted ${thoughts}${subthoughts}.`
           : `${label}${subthoughts}${subthoughts ? '.' : ''}`
   const readOnlyText =
     readOnly.length > 0

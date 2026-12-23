@@ -4,10 +4,11 @@ import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
-import { DELETE_VIBRATE_DURATION, HOME_PATH } from '../constants'
+import { DELETE_VIBRATE_DURATION, HOME_PATH, Settings } from '../constants'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
+import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
@@ -49,6 +50,17 @@ const exec: Command['exec'] = (dispatch, getState) => {
 
       // archive the thought
       dispatch(archiveThought({ path: state.cursor ?? undefined }))
+
+      // archiveThought permanently deletes an empty thought without alerting.
+      // As in the delete command, only show the alert for an empty thought in training mode.
+      const thought = getThoughtById(state, head(simplifyPath(state, cursor)))
+      if (
+        thought?.value === '' &&
+        !getThoughtById(getState(), thought.id) &&
+        !getUserSetting(state, Settings.experienceMode)
+      ) {
+        dispatch(alert(deleteThoughtAlertText(state, cursor)))
+      }
     }
   }
 }
@@ -86,8 +98,13 @@ const archiveCommand = {
       // Archive permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
       const isArchived = affected.some(path => getThoughtById(state, head(path)))
 
-      // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection. archiveThought does not alert when it permanently deletes the thought.
-      if (filteredCursors.length === 1 && (readOnly.length === 1 || isArchived)) return
+      const isEmptyThoughtDeleted =
+        !isArchived &&
+        affected.length === 1 &&
+        getThoughtById(statePrev, head(simplifyPath(statePrev, affected[0])))?.value === ''
+
+      // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection. exec does not alert when it permanently deletes a thought that is not empty.
+      if (filteredCursors.length === 1 && (readOnly.length === 1 || isArchived || isEmptyThoughtDeleted)) return
 
       const thoughts = pluralize('thought', affected.length, true)
       const subthoughts = subthoughtsAlertText(
@@ -97,10 +114,10 @@ const archiveCommand = {
       const affectedText =
         affected.length === 0
           ? null
-          : !isArchived
-            ? `Deleted ${thoughts}${subthoughts}.`
-            : affected.length === 1
-              ? deleteThoughtAlertText(statePrev, affected[0], { archive: true })
+          : affected.length === 1 && (isArchived || isEmptyThoughtDeleted)
+            ? deleteThoughtAlertText(statePrev, affected[0], { archive: isArchived })
+            : !isArchived
+              ? `Deleted ${thoughts}${subthoughts}.`
               : `Archived ${thoughts}${subthoughts}${subthoughts ? '.' : ''}`
 
       // Only one alert is shown at a time, so combine what was archived with what could not be. Overrides the alerts from exec.
@@ -111,7 +128,7 @@ const archiveCommand = {
           readOnly.map(path => getThoughtById(statePrev, head(path))?.value ?? ''),
           'archived',
         )
-        // The text ends in a period only when the thoughts were deleted or it counts subthoughts.
+        // The text ends in a period only when it counts deleted thoughts or subthoughts.
         dispatch(alert(affectedText ? `${affectedText.replace(/\.$/, '')}. ${readOnlyText}` : readOnlyText))
       }
     },

@@ -1,7 +1,9 @@
+import { alertActionCreator as alert } from '../../actions/alert'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
+import { toggleUserSettingActionCreator as toggleUserSetting } from '../../actions/toggleUserSetting'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
-import { HOME_TOKEN } from '../../constants'
+import { HOME_TOKEN, Settings } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
@@ -44,6 +46,77 @@ describe('archive', () => {
       executeCommand(archiveCommand, { store })
 
       expect(store.getState().alert?.value).toBe('Archived "Empty thought" and 1 subthought.')
+    })
+
+    it('says that an empty thought without subthoughts was deleted', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+            - ${'' /* prevent trim_trailing_whitespace */}
+          `,
+        }),
+        setCursor(['']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store, type: 'toolbar' })
+
+      expect(store.getState().alert?.value).toBe('Deleted empty thought')
+    })
+
+    it('says that an empty thought was deleted when it is the only selected thought', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+            - ${'' /* prevent trim_trailing_whitespace */}
+          `,
+        }),
+        setCursor(['']),
+        addMulticursor(['']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted empty thought')
+    })
+
+    it('does not alert when an empty thought is deleted and training mode is off', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+            - ${'' /* prevent trim_trailing_whitespace */}
+          `,
+        }),
+        // initStore does not clear the alert of the previous test
+        alert(null),
+        toggleUserSetting({ key: Settings.experienceMode, value: true }),
+        setCursor(['']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store, type: 'toolbar' })
+
+      expect(store.getState().alert).toBeNull()
+    })
+
+    it('says that an empty thought was deleted when the other selected thought is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - ${'' /* prevent trim_trailing_whitespace */}
+            - n
+              - =readonly
+          `,
+        }),
+        setCursor(['']),
+        addMulticursor(['']),
+        addMulticursor(['n']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted empty thought. "n" is read-only and cannot be archived.')
     })
 
     it('quotes only the text of an archived note', () => {
