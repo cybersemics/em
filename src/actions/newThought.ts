@@ -246,7 +246,10 @@ export const newThoughtActionCreator =
     // cancel if tutorial has just started
     if (tutorial && tutorialStep === TUTORIAL_STEP_START) return
 
-    if (!preventSetCursor && isTouch) {
+    // Do not focus while a command executes on each selected thought. If several thoughts are created, they end up
+    // selected rather than edited, and on iOS the focus would open the keyboard with nothing to close it again (#6629).
+    // If only one is created, the command focuses once it is known (see selectNewCursors in commands.ts).
+    if (!preventSetCursor && isTouch && !state.isMulticursorExecuting) {
       asyncFocus()
     }
 

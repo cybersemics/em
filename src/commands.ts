@@ -33,6 +33,7 @@ import * as commandsObject from './commands/index'
 import openMobileCommandUniverseCommand from './commands/openMobileCommandUniverse'
 import FavoritesIcon from './components/icons/FavoritesIcon'
 import { AlertType, COMMAND_PALETTE_TIMEOUT, HOME_PATH, HOME_TOKEN, LongPressState, Settings, noop } from './constants'
+import asyncFocus from './device/asyncFocus'
 import * as selection from './device/selection'
 import testFlags from './e2e/testFlags'
 import documentSort from './selectors/documentSort'
@@ -621,6 +622,12 @@ export const executeCommandWithMulticursor = (
 
         // Restore multicursors, or select the thoughts created by commands that opt into selectNewCursors.
         if (multicursor.selectNewCursors) {
+          // newThought does not focus while the multicursor loop executes, so focus here if there is a single new thought
+          // to edit. This is still within the touch event, as iOS requires.
+          if (newCursors.length === 1) {
+            asyncFocus()
+          }
+
           // Setting the cursor to each selected thought emptied the multicursors, so the thoughts that were created can
           // simply be selected. A single new thought is not a selection, so clear it and end as the command does without a
           // multiselect, with the caret in the new thought.
