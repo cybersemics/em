@@ -5,6 +5,7 @@ import Path from '../../@types/Path'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { keyboardOpenActionCreator as keyboardOpen } from '../../actions/keyboardOpen'
 import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
+import * as selection from '../../device/selection'
 import contextToPath from '../../selectors/contextToPath'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
@@ -20,14 +21,15 @@ vi.mock('../../browser', async importOriginal => {
   return { ...actual, isTouch: true, isSafari: () => true }
 })
 
-// Place the caret in the middle of the text it is in. JSDOM does no layout, so it has no rect of its own.
-vi.mock('../../device/selection', async importOriginal => {
-  const actual = await importOriginal<typeof import('../../device/selection')>()
-  return { ...actual, getBoundingClientRect: () => new DOMRect(40, 20, 0, 16) }
-})
-
 /** Renders the positioned faux caret of the TreeNode at the given path and returns it once its effect has run. */
 const renderPositionedCaret = async (path: Path) => {
+  // Place the caret in the middle of some text. JSDOM does no layout, so its rect is all zeros (see setupTests), which
+  // is enough for the faux caret to be shown, though not where.
+  const element = document.createElement('div')
+  element.textContent = 'text'
+  document.body.append(element)
+  selection.restore({ node: element.firstChild!, offset: 2 })
+
   const wrapperElement = document.createElement('div')
   render(
     createElement(Provider, {
@@ -36,6 +38,7 @@ const renderPositionedCaret = async (path: Path) => {
     }),
   )
   await act(vi.runOnlyPendingTimersAsync)
+  element.remove()
   return screen.getByText('|')
 }
 
