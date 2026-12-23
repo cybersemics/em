@@ -10,6 +10,8 @@ import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import resolveNotePath from '../selectors/resolveNotePath'
+import simplifyPath from '../selectors/simplifyPath'
+import subthoughtsAlertText from '../selectors/subthoughtsAlertText'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -87,14 +89,19 @@ const archiveCommand = {
       // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection. archiveThought does not alert when it permanently deletes the thought.
       if (filteredCursors.length === 1 && (readOnly.length === 1 || isArchived)) return
 
+      const thoughts = pluralize('thought', affected.length, true)
+      const subthoughts = subthoughtsAlertText(
+        statePrev,
+        affected.map(path => head(simplifyPath(statePrev, path))),
+      )
       const affectedText =
         affected.length === 0
           ? null
           : !isArchived
-            ? `Deleted ${pluralize('thought', affected.length, true)}.`
+            ? `Deleted ${thoughts}${subthoughts}.`
             : affected.length === 1
               ? deleteThoughtAlertText(statePrev, affected[0], { archive: true })
-              : `Archived ${pluralize('thought', affected.length, true)}`
+              : `Archived ${thoughts}${subthoughts}${subthoughts ? '.' : ''}`
 
       // Only one alert is shown at a time, so combine what was archived with what could not be. Overrides the alerts from exec.
       if (readOnly.length === 0) {
@@ -104,7 +111,7 @@ const archiveCommand = {
           readOnly.map(path => getThoughtById(statePrev, head(path))?.value ?? ''),
           'archived',
         )
-        // Only the text for deleted thoughts ends in a period.
+        // The text ends in a period only when the thoughts were deleted or it counts subthoughts.
         dispatch(alert(affectedText ? `${affectedText.replace(/\.$/, '')}. ${readOnlyText}` : readOnlyText))
       }
     },

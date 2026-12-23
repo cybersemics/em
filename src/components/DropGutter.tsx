@@ -18,6 +18,7 @@ import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '.
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
+import subthoughtsAlertText from '../selectors/subthoughtsAlertText'
 import store from '../stores/app'
 import dndRef from '../util/dndRef'
 import ellipsize from '../util/ellipsize'
@@ -71,14 +72,20 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
   const stateNew = store.getState()
   const isDeleted = !isFavorites && !items.some(({ simplePath }) => getThoughtById(stateNew, head(simplePath)))
 
+  const subthoughts = isFavorites
+    ? ''
+    : subthoughtsAlertText(
+        state,
+        items.map(({ simplePath }) => head(simplePath)),
+      )
   const affectedText =
     items.length === 0
       ? null
       : isDeleted
-        ? `Deleted ${thoughts}.`
+        ? `Deleted ${thoughts}${subthoughts}.`
         : !isFavorites && items.length === 1
           ? deleteThoughtAlertText(state, items[0].simplePath, { archive: true })
-          : label
+          : `${label}${subthoughts}${subthoughts ? '.' : ''}`
   const readOnlyText =
     readOnly.length > 0
       ? readOnlyAlertText(
@@ -90,7 +97,7 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
   store.dispatch([
     longPress({ value: LongPressState.Inactive }),
     // Always alert, since the hover alert does not clear on its own. This overrides the alerts of the individual thoughts.
-    // Only the text for deleted thoughts ends in a period.
+    // The text for archived thoughts ends in a period only when it counts subthoughts.
     alert(
       affectedText && readOnlyText
         ? `${affectedText.replace(/\.$/, '')}. ${readOnlyText}`

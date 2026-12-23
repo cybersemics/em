@@ -90,6 +90,26 @@ describe('alert', () => {
     expect(store.getState().alert?.value).toBe('Undo: Archived 2 Thoughts')
   })
 
+  it('counts the subthoughts of a single thought', async () => {
+    await dispatch(importText({ text: '- a\n  - b\n    - c\n- d' }))
+
+    await dragToDropGutter([['a']])
+    expect(store.getState().alert?.value).toBe('Drop to archive "a"')
+
+    drop()
+    expect(store.getState().alert?.value).toBe('Archived "a" and 2 subthoughts.')
+  })
+
+  it('counts the subthoughts of several thoughts', async () => {
+    await dispatch(importText({ text: '- a\n  - b\n    - c\n- d\n  - e\n- f' }))
+
+    await dragToDropGutter([['a'], ['d']])
+    expect(store.getState().alert?.value).toBe('Drop to archive 2 thoughts')
+
+    drop()
+    expect(store.getState().alert?.value).toBe('Archived 2 thoughts and 3 subthoughts.')
+  })
+
   it('names an empty thought as "Empty thought"', async () => {
     await dispatch(importText({ text: `- ${''}\n  - a\n- b` }))
 
@@ -97,7 +117,7 @@ describe('alert', () => {
     expect(store.getState().alert?.value).toBe('Drop to archive "Empty thought"')
 
     drop()
-    expect(store.getState().alert?.value).toBe('Archived "Empty thought"')
+    expect(store.getState().alert?.value).toBe('Archived "Empty thought" and 1 subthought.')
   })
 
   it('does not say archived when an already archived thought is permanently deleted', async () => {
@@ -148,6 +168,17 @@ describe('read-only', () => {
 
     await dispatch(undo())
     expect(store.getState().alert?.value).toBe('Undo: Archived 2 Thoughts')
+  })
+
+  it('leaves out the subthoughts of a read-only thought', async () => {
+    await dispatch(importText({ text: '- n\n  - =readonly\n  - x\n- o\n  - p' }))
+
+    await dragToDropGutter([['n'], ['o']])
+    drop()
+
+    expect(store.getState().alert?.value).toBe(
+      'Archived "o" and 1 subthought. "n" is read-only and cannot be archived.',
+    )
   })
 
   it('does not say archived when the only thought that is not read-only is permanently deleted', async () => {

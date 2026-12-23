@@ -7,12 +7,11 @@ import Icon from '../components/icons/DeleteIcon'
 import { DELETE_VIBRATE_DURATION, Settings } from '../constants'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
-import { isVisible } from '../selectors/getChildren'
-import getDescendantThoughtIds from '../selectors/getDescendantThoughtIds'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import simplifyPath from '../selectors/simplifyPath'
+import subthoughtsAlertText from '../selectors/subthoughtsAlertText'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -79,19 +78,10 @@ const deleteCommand = {
         .filter(path => findDescendant(statePrev, head(path), '=readonly'))
         .map(path => getThoughtById(statePrev, head(simplifyPath(statePrev, path)))?.value ?? '')
 
-      const deletedIds = deleted.map(path => head(simplifyPath(statePrev, path)))
-      // Count only the subthoughts that the user can see, as in deleteThoughtAlertText. A selected thought may be a subthought of another selected thought, so count each one once.
-      const subthoughtIds = _.difference(
-        _.uniq(
-          deletedIds.flatMap(id =>
-            getDescendantThoughtIds(statePrev, id, {
-              filterFunction: child => statePrev.showHiddenThoughts || isVisible(statePrev, child),
-            }),
-          ),
-        ),
-        deletedIds,
+      const subthoughts = subthoughtsAlertText(
+        statePrev,
+        deleted.map(path => head(simplifyPath(statePrev, path))),
       )
-      const subthoughts = subthoughtIds.length ? ` and ${pluralize('subthought', subthoughtIds.length, true)}` : ''
       const deletedText =
         deleted.length === 1
           ? deleteThoughtAlertText(statePrev, deleted[0])
