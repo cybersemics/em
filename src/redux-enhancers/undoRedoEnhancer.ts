@@ -708,7 +708,13 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       // Note focus intentionally does not dispatch on every caret movement. For the first note edit after focus,
       // infer the pre-edit caret so the inverse patch can restore it instead of leaving the caret at the end.
       const noteOffsetBeforeEdit = getNoteOffsetBeforeEdit(action)
-      const stateBeforeAction = noteOffsetBeforeEdit == null ? state : { ...state, noteOffset: noteOffsetBeforeEdit }
+      const undoCursorOffset = (action as UnknownAction).undoCursorOffset
+      const stateBeforeAction =
+        typeof undoCursorOffset === 'number'
+          ? { ...state, cursorOffset: undoCursorOffset }
+          : noteOffsetBeforeEdit == null
+            ? state
+            : { ...state, noteOffset: noteOffsetBeforeEdit }
       const undoPatch = diffState(newState as Index, stateBeforeAction)
       return undoPatch.length
         ? {
