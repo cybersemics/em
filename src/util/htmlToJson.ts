@@ -18,16 +18,79 @@ const getAttribute = (key: string, node: Element) => {
 /** Returns true if the text node is only whitespace. */
 const isEmpty = (node: Text) => /^\s*$/g.test(node.content)
 
-/** Removes empty nodes and comments from himalaya's JSON output. */
+/** Returns true if the node is a comment or an ignored tag, which are not imported. */
+const isIgnored = (node: HimalayaNode): boolean =>
+  node.type === 'comment' || (node.type === 'element' && IGNORED_TAGS.includes(node.tagName))
+
+/** Returns true if the node is inline content: text, or a formatting tag. The same test groups the content that handleFormattingTags merges into one thought. */
+const isInline = (node: HimalayaNode): boolean => node.type === 'text' || isFormattingTag(node)
+
+/** Returns true if the node is a <br> tag. */
+const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
+
+/** Returns the text of a node and its descendants, treating line breaks as spaces. */
+const textContent = (node: HimalayaNode): string => {
+  if (node.type === 'text') return node.content
+  if (isBr(node)) return ' '
+  return node.type === 'element' ? node.children.map(textContent).join('') : ''
+}
+
+/**
+ * Removes comments and ignored tags from inline content, and joins the text nodes that they separated. Whitespace-only
+ * text is collapsed to one space as the browser displays it, or removed where the text before it is empty or already
+ * ends in whitespace. Remove leading whitespace from the next text node if a separator is already present.
+ *
+ * @param textBefore The text that comes before the nodes in the same run, when they are the children of a formatting tag.
+ */
+const cleanInline = (nodes: HimalayaNode[], textBefore = ''): HimalayaNode[] =>
+  nodes
+    .filter(node => !isIgnored(node))
+    .reduce<HimalayaNode[]>((accum, node) => {
+      const last = _.last(accum)
+      const previous = _.findLast(accum, node => !!textContent(node))
+      const before = previous ? textContent(previous) : textBefore
+
+      if (node.type === 'text') {
+        const text = isEmpty(node) ? (before ? ' ' : '') : node.content
+        const content = /\s$/.test(before) ? text.trimStart() : text
+        return !content
+          ? accum
+          : last?.type === 'text'
+            ? [...accum.slice(0, -1), { ...last, content: last.content + content }]
+            : [...accum, { ...node, content }]
+      }
+
+      if (node.type !== 'element') return [...accum, node]
+
+      const children = cleanInline(node.children, before)
+      // A formatting tag that held only redundant whitespace is removed with it.
+      return node.children.length > 0 && children.length === 0 ? accum : [...accum, { ...node, children }]
+    }, [])
+
+/**
+ * Removes empty nodes and comments from himalaya's JSON output. Consecutive inline nodes form a run of text, which
+ * becomes a thought. Whitespace inside a run separates words, as in <b>a</b> <i>b</i> or the <span> </span> that
+ * Chrome copies between words, so it is kept (#6450). A run that is only whitespace, such as the indentation between
+ * <li>s, is markup formatting and is removed.
+ */
 const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
-  const filteredNodes = nodes.filter(
-    node => node.type !== 'comment' && (node.type === 'text' ? !isEmpty(node) : !IGNORED_TAGS.includes(node.tagName)),
-  )
-  return filteredNodes.map(node =>
-    node.type === 'element' && node.children.length > 0
-      ? { ...node, children: removeEmptyNodesAndComments(node.children) }
-      : node,
-  )
+  const runs = nodes
+    .filter(node => !isIgnored(node))
+    .reduce<HimalayaNode[][]>((accum, node) => {
+      const run = accum[accum.length - 1]
+      if (run && isInline(node) && isInline(run[run.length - 1])) run.push(node)
+      else accum.push([node])
+      return accum
+    }, [])
+
+  return runs.flatMap(run => {
+    if (!isInline(run[0])) {
+      const node = run[0] as Element
+      return [node.children.length > 0 ? { ...node, children: removeEmptyNodesAndComments(node.children) } : node]
+    }
+    const inline = cleanInline(run)
+    return inline.map(textContent).join('').trim() ? inline : []
+  })
 }
 
 /** Retrieve content of Text element, optionally wrapped in a tag, and return Block. */
@@ -35,9 +98,6 @@ const textNodeToBlock = (node: Text): Block => ({
   scope: node.content.trim(),
   children: [],
 })
-
-/** Returns true if the node is a <br> tag. */
-const isBr = (node: HimalayaNode): boolean => node.type === 'element' && node.tagName === 'br'
 
 /** Returns true if the node is a WorkFlowy note. */
 const isWorkflowyNote = (node: HimalayaNode) => node.type === 'element' && getAttribute('aria-label', node) === 'note'
@@ -191,10 +251,8 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
     nodes.forEach((node, i) => {
       const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
-      const parentNodes = (node as Element).children as Element[]
-      const text = parentNodes
-        .map(el => el.children.map(child => (child as Text).content?.trim() ?? '').join(' '))
-        .join(' ')
+      const text = textContent(node)
+        .replace(/\s+/g, ' ')
         // TODO: There must be a better place to remove bullet chars
         .replace(REGEX_PLAINTEXT_BULLET, '')
         .trim()
