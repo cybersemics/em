@@ -4,32 +4,32 @@ name: Fork Approval
 # pull_request_target. GitHub's "require approval for outside collaborators" setting does NOT cover
 # pull_request_target, so without this a fork's code runs unapproved. Callers add it as a job and
 # make their real job `needs` it, proceeding when it succeeded or was skipped. See docs/testing.md
-# § Fork pull requests and § Pull request diff scan.
+# § Fork pull requests and § New packages.
 #
 # A pull_request_target caller resolves this file from the base branch, like the caller itself, so a
-# pull request cannot edit its own gate. The scanner and its rules are checked out from the base
-# branch for the same reason.
+# pull request cannot edit its own gate. The package check is checked out from the base branch for
+# the same reason, and the trusted-author list is a repository variable, outside any pull request.
 on:
   workflow_call:
 
 jobs:
-  # Reads what the pull request adds, statically, for code that sends secrets off the runner (#6611).
-  # Every pull request is scanned, whoever wrote it: author_association says nothing about a diff.
-  # The pull request's files are only read, never run, and this job holds no secret.
-  scan:
-    name: Scan PR diff
+  # Finds packages the pull request adds: their install scripts run with secrets, and their code is
+  # not in the diff to review. Every pull request is checked, whoever wrote it. The pull request's
+  # files are only read, never run, and this job holds no secret.
+  packages:
+    name: Check for new packages
     if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
-      flagged: ${{ steps.scan.outputs.flagged }}
+      found: ${{ steps.check.outputs.found }}
     steps:
-      - name: Check out the scanner from the base branch
+      - name: Check out the package check from the base branch
         uses: actions/checkout@v6
         with:
           path: base
-          sparse-checkout: .github/pr-scan
+          sparse-checkout: .github/package-check
           persist-credentials: false
 
       - name: Check out the pull request (read, never run)
@@ -37,7 +37,7 @@ jobs:
         with:
           path: pr
           ref: ${{ github.event.pull_request.head.sha }}
-          # Full history to find the merge base, without file contents until semgrep reads them.
+          # Full history to find the merge base, without file contents until the check reads them.
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -45,36 +45,35 @@ jobs:
           # in this job executes it.
           allow-unsafe-pr-checkout: true
 
-      - name: Install semgrep
-        run: pipx install semgrep==1.190.0
-
-      - name: Scan
-        id: scan
+      - name: Check
+        id: check
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        # Exit 1 is findings: the approve job then holds the run for a maintainer. Any other failure
-        # fails this job, which fails the gate, so the caller's real job does not run.
+        # Exit 1 is new packages: the approve job then holds the run for a maintainer. Any other
+        # failure fails this job, which fails the gate, so the caller's real job does not run.
         run: |
           set +e
-          node base/.github/pr-scan/scan.mjs pr "$BASE_SHA"
+          node base/.github/package-check/check.mjs pr "$BASE_SHA"
           code=$?
-          if [ $code = 1 ]; then echo flagged=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ $code = 1 ]; then echo found=true >> "$GITHUB_OUTPUT"; exit 0; fi
           exit $code
 
   approve:
     name: Approve fork PR
-    needs: scan
+    needs: packages
     # Waits for a maintainer when either:
-    #   - the scan flagged the diff, whoever the author; or
-    #   - the pull request is from a fork whose author is new to the repo. Anyone whose work a
-    #     maintainer has already merged (CONTRIBUTOR), and anyone with repository access (OWNER,
-    #     MEMBER, COLLABORATOR), runs at once — the same line GitHub's own fork-approval policy draws
-    #     for pull_request runs here. A deleted fork has no head repository, so it counts as a fork.
-    # A failed scan skips this job but fails the gate as a whole.
+    #   - the pull request adds a package, whoever the author; or
+    #   - the pull request is from a fork and its author has no repository access (OWNER, MEMBER,
+    #     COLLABORATOR) and is not on the TRUSTED_FORK_AUTHORS repository variable, a JSON array of
+    #     GitHub logins that a maintainer adds a contributor to once their work has earned it. A
+    #     deleted fork has no head repository, so it counts as a fork.
+    # A failed check skips this job but fails the gate as a whole.
     if: >-
-      !cancelled() && github.event_name == 'pull_request_target' && needs.scan.result == 'success' && (
-        needs.scan.outputs.flagged == 'true' ||
-        (github.event.pull_request.head.repo.full_name != github.repository && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.pull_request.author_association))
+      !cancelled() && github.event_name == 'pull_request_target' && needs.packages.result == 'success' && (
+        needs.packages.outputs.found == 'true' ||
+        (github.event.pull_request.head.repo.full_name != github.repository &&
+          !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) &&
+          !contains(fromJSON(vars.TRUSTED_FORK_AUTHORS || '[]'), github.event.pull_request.user.login))
       )
     runs-on: ubuntu-latest
     environment: fork-pr

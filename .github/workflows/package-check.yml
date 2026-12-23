@@ -1,0 +1,33 @@
+name: Package Check Tests
+
+# Runs .github/package-check/test.mjs, the end-to-end cases for the new-package check Fork Approval
+# runs before any pull request's code gets secrets: each new or off-registry package must be found,
+# and each ordinary change, version bumps included, must pass. Nothing else exercises the check
+# until a real pull request trips or slips past it. See docs/testing.md § New packages.
+#
+# `paths` means a non-matching PR reports no check at all, so this workflow must never be made a
+# required status check on main (see § Path filtering in docs/testing.md).
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/package-check/**
+      - .github/workflows/package-check.yml
+  pull_request:
+    paths:
+      - .github/package-check/**
+      - .github/workflows/package-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Package Check Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: node .github/package-check/test.mjs
