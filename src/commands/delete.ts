@@ -65,9 +65,14 @@ const deleteCommand = {
     reverse: true,
     clearMulticursor: true,
     onComplete(filteredCursors, dispatch, getState, statePrev) {
-      // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection.
-      if (filteredCursors.length > 1) {
-        const deletedIds = filteredCursors.map(path => head(simplifyPath(statePrev, path)))
+      const state = getState()
+      // A thought that could not be deleted, such as a read-only thought, still exists.
+      const deletedIds = filteredCursors
+        .map(path => head(simplifyPath(statePrev, path)))
+        .filter(id => !getThoughtById(state, id))
+
+      // Keep the alert from exec when a single thought is deleted, so that it is the same as without a selection.
+      if (deletedIds.length > 1) {
         // Count only the subthoughts that the user can see, as in deleteThoughtAlertText. A selected thought may be a subthought of another selected thought, so count each one once.
         const subthoughtIds = _.difference(
           _.uniq(

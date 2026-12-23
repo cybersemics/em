@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/dom'
 import { act } from 'react'
+import { alertActionCreator as alert } from '../../actions/alert'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
@@ -282,6 +283,73 @@ describe('delete', () => {
       executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
 
       expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 2 subthoughts.')
+    })
+
+    it('does not count a selected read-only thought or its subthoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+              - b
+            - c
+              - d
+            - e
+            - f
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['c']),
+        addMulticursor(['e']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 1 subthought.')
+    })
+
+    it('names the deleted thought when the other selected thought is read-only', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+            - b
+              - c
+            - d
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted "b" and 1 subthought.')
+    })
+
+    it('does not say deleted when all selected thoughts are read-only', () => {
+      store.dispatch([
+        // initStore does not clear the alert of the previous test
+        alert(null),
+        importText({
+          text: `
+            - a
+              - =readonly
+            - b
+              - =readonly
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBeUndefined()
     })
 
     it('names a context and counts its subthoughts in the context view', () => {
