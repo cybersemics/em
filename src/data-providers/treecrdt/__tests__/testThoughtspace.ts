@@ -148,10 +148,12 @@ it('keys an attribute under its new parent and drops the key once it is renamed'
   ])
 
   await persistThoughts([thought(PIN_ID, OTHER_PARENT_ID, '=pin', 0)], { [PIN_ID]: null })
-  expect((await treecrdtThoughtspace.getThoughtById(OTHER_PARENT_ID))?.childrenMap['=pin']).toBe(PIN_ID)
+  const [oldParent, newParent] = await treecrdtThoughtspace.getThoughtsByIds([PARENT_ID, OTHER_PARENT_ID])
+  expect(oldParent?.childrenMap).toEqual({ '=pin': PIN_DUPLICATE_ID, [FALSE_ID]: FALSE_ID })
+  expect(newParent?.childrenMap).toEqual({ '=pin': PIN_ID })
 
   await persistThoughts([thought(PIN_ID, OTHER_PARENT_ID, 'pin', 0)])
-  expect((await treecrdtThoughtspace.getThoughtById(OTHER_PARENT_ID))?.childrenMap['=pin']).toBeUndefined()
+  expect((await treecrdtThoughtspace.getThoughtById(OTHER_PARENT_ID))?.childrenMap).toEqual({ [PIN_ID]: PIN_ID })
 })
 
 it('falls back to rank placement when explicit afterId is stale', async () => {
@@ -209,16 +211,23 @@ it('reads sibling order once per thought when inserting a wide batch', async () 
     await persistThoughtsTo(provider.db, [thought(PARENT_ID, EM_TOKEN, 'parent', 0)])
 
     const childIds = Array.from({ length: 40 }, (_, index) => (index + 512).toString(16).padStart(32, '0') as ThoughtId)
-    const read = vi.spyOn(client.tree, 'read')
+    const nodeSpy = vi.spyOn(client.tree, 'node')
 
     await persistThoughtsTo(
       provider.db,
       childIds.map((id, index) => thought(id, PARENT_ID, `child-${index}`, index + 0.5)),
     )
 
-    expect(read).toHaveBeenCalledTimes(childIds.length)
-    const children = await client.tree.node(PARENT_ID).children()
-    expect(children.map(child => child.id)).toEqual(childIds)
+    // Only rank placement needs the parent's children. An explicit anchor needs no sibling scan.
+    const read = vi.spyOn(client.tree, 'read')
+    await persistThoughtsTo(provider.db, [thought(THOUGHT_X_ID, PARENT_ID, 'x', 0)], { [THOUGHT_X_ID]: childIds[0] })
+    expect(read).not.toHaveBeenCalled()
+    expect(nodeSpy.mock.calls.filter(([id]) => id === PARENT_ID)).toHaveLength(childIds.length)
+
+    const ids = [childIds[0], THOUGHT_X_ID, ...childIds.slice(1)]
+    const children = await provider.db.getThoughtsByIds(ids)
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(children).toMatchObject(ids.map((id, rank) => ({ id, rank })))
   } finally {
     await client.drop()
   }

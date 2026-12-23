@@ -137,7 +137,8 @@ export async function refreshThoughtsFromMaterializationChanges(
   }
 
   const thoughts: Index<Thought | undefined> = {}
-  /** Batch each set of newly discovered ids, including missing rows only once per refresh. */
+
+  /** Reads each id at most once as we discover parents and their children. */
   const readThoughts = async (ids: Iterable<ThoughtId>) => {
     const missing = [...new Set(ids)].filter(id => !(id in thoughts))
     if (missing.length === 0) return
@@ -146,13 +147,11 @@ export async function refreshThoughtsFromMaterializationChanges(
   }
   await readThoughts(touched)
 
-  const thoughtIndexUpdates: Index<Thought> = {}
   const lexemeIndexUpdates: Index<Lexeme | null> = {}
 
   for (const id of touched) {
     const thought = thoughts[id]
     if (!thought) continue
-    thoughtIndexUpdates[thought.id] = thought
     orderParents.add(thought.parentId)
     const previous = snapshot.thoughtIndex[id]
     if (previous && previous.value !== thought.value) {
@@ -165,28 +164,23 @@ export async function refreshThoughtsFromMaterializationChanges(
   // projection from the authoritative TreeCRDT child order without exposing TreeCRDT's internal order keys.
   // TODO: Remove when read-side selectors consume provider-backed sibling order instead of rank projection.
   await readThoughts(orderParents)
-  await readThoughts([...orderParents].flatMap(id => Object.values(thoughts[id]?.childrenMap ?? {})))
-  for (const parentId of orderParents) {
-    const parent = thoughts[parentId]
-    if (!parent) continue
-    thoughtIndexUpdates[parent.id] = parent
-    for (const [rank, childId] of Object.values(parent.childrenMap).entries()) {
-      const child = thoughts[childId]
-      if (child) thoughtIndexUpdates[child.id] = { ...child, rank }
+  const siblingGroups = [...orderParents].map(id => Object.values(thoughts[id]?.childrenMap ?? {}))
+  await readThoughts(siblingGroups.flat())
+  for (const siblings of siblingGroups) {
+    for (const [rank, id] of siblings.entries()) {
+      const child = thoughts[id]
+      if (child && child.rank !== rank) thoughts[id] = { ...child, rank }
     }
   }
 
   for (const id of deleted) {
-    delete thoughtIndexUpdates[id]
-  }
-
-  for (const id of deleted) {
+    delete thoughts[id]
     await removeLexemeContext(lexemeIndexUpdates, snapshot, db, snapshot.thoughtIndex[id])
   }
 
   return {
     deletedIds: [...deleted],
-    thoughts: Object.values(thoughtIndexUpdates),
+    thoughts: Object.values(thoughts).filter(thought => thought !== undefined),
     lexemeIndexUpdates,
   }
 }

@@ -38,9 +38,9 @@ Thoughts that are known to exist but haven't been loaded yet are flagged with `p
 
 The client surface em uses:
 
-- `client.tree.read` — reads the requested nodes' payloads, parents, sibling positions and ordered children from one materialized state. Child payloads are optional.
+- `client.tree.read` — reads the requested nodes' payloads, parents, sibling positions and ordered children from one materialized state. Child payloads are optional. Writes use targeted node lookups to check the payload, parent and placement.
 - `client.local` — local write ops minted for a replica id: `insert`, `move`, `delete`, `payload`. Each returns an `Operation`.
-- `client.runner` — raw SQLite access, used for em's own derived tables.
+- `client.runner` — raw SQLite access for the local Lexeme table.
 - `client.onMaterialized` — subscription fired after ops are materialized into SQLite.
 - `client.drop()` — closes the client and deletes the OPFS database file.
 
@@ -66,7 +66,7 @@ Each node carries a payload: a JSON-encoded `ThoughtPayload` ([`payload.ts`](../
 
 ### Reading a thought
 
-`getThoughtById` and `getThoughtsByIds` read the requested nodes in one `client.tree.read` call, including their children's payloads:
+`getThoughtById` and `getThoughtsByIds` use one `client.tree.read` call per batch. They include direct child payloads to identify attributes.
 
 - `value` / `created` / `lastUpdated` / `updatedBy` / `archived` come from the decoded payload.
 - `parentId` is the tree parent, falling back to `ROOT_PARENT_ID` when the tree reports none.
@@ -80,7 +80,7 @@ Each node carries a payload: a JSON-encoded `ThoughtPayload` ([`payload.ts`](../
 `updateThoughtsForClient` applies one push-queue batch:
 
 1. **Lexemes first.** Each entry in `lexemeIndexUpdates` is upserted into `em_lexemes`, or deleted when `null`.
-2. **Upserts.** Before writing each thought, one `tree.read` gets the thought, its destination parent and any sibling its placement names. For a thought that doesn't exist yet, a `client.local.insert` with a resolved placement (see below); for one that does, a `client.local.move` when the parent or the order changed, and a `client.local.payload` when any payload field actually changed. Redundant payload writes are skipped so no-op edits don't mint operations.
+2. **Upserts.** For a thought that doesn't exist yet, a `client.local.insert` with a resolved placement (see below); for one that does, a `client.local.move` when the parent or the order changed, and a `client.local.payload` when any payload field actually changed. Redundant payload writes are skipped so no-op edits don't mint operations.
 3. **Deletions.** Each `null` entry in `thoughtIndexUpdates` becomes a `client.local.delete`. Deletions run after upserts so that moves out of a deleted parent's subtree are included in its delete's `knownState`.
 
 The function returns the `readonly Operation[]` it minted. That array is what the runtime forwards to remote sync.

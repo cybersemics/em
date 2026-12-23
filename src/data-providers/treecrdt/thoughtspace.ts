@@ -1,5 +1,4 @@
 import type { Operation } from '@treecrdt/interface'
-import type { TreecrdtReadNode, TreecrdtReadResult } from '@treecrdt/interface/engine'
 import type { TreecrdtClient } from '@treecrdt/wa-sqlite'
 import type Index from '../../@types/IndexType'
 import type Thought from '../../@types/Thought'
@@ -94,9 +93,15 @@ const treeParentId = (id: ThoughtId): ThoughtId => (id === ROOT_PARENT_ID ? GLOB
  * This is the compatibility bridge while the app still treats rank as canonical display order.
  * TODO: Remove when create/import/newThought paths pass explicit placement and selectors read provider-backed order.
  */
-const getRankPlacement = (parent: TreecrdtReadNode | null, thoughtId: ThoughtId, rank: number): TreecrdtPlacement => {
-  const afterId = (parent?.children ?? []).reduce<ThoughtId | undefined>(
-    (previousId, child, index) => (child.id !== thoughtId && index < rank ? (child.id as ThoughtId) : previousId),
+const getRankPlacement = async (
+  client: TreecrdtClient,
+  parentId: ThoughtId,
+  thoughtId: ThoughtId,
+  rank: number,
+): Promise<TreecrdtPlacement> => {
+  const childIds = (await client.tree.node(parentId).children()).map(child => child.id)
+  const afterId = childIds.reduce<ThoughtId | undefined>(
+    (previousId, childId, index) => (childId !== thoughtId && index < rank ? (childId as ThoughtId) : previousId),
     undefined,
   )
 
@@ -104,28 +109,28 @@ const getRankPlacement = (parent: TreecrdtReadNode | null, thoughtId: ThoughtId,
 }
 
 /** Resolves caller-provided TreeCRDT placement, falling back to rank when old callers or stale siblings omit it. */
-const getTreecrdtPlacement = (
-  nodes: TreecrdtReadResult['nodes'],
+const getTreecrdtPlacement = async (
+  client: TreecrdtClient,
   thoughtId: ThoughtId,
   thought: Thought,
   movePlacements?: Index<ThoughtId | null>,
   options?: { requireExplicit?: boolean },
-): TreecrdtPlacement => {
+): Promise<TreecrdtPlacement> => {
   const parentId = treeParentId(thought.parentId)
 
   if (!movePlacements || !Object.prototype.hasOwnProperty.call(movePlacements, thoughtId)) {
     if (options?.requireExplicit) {
       throw new Error(`TreeCRDT move for ${thoughtId} requires explicit placement.`)
     }
-    return getRankPlacement(nodes[parentId], thoughtId, thought.rank)
+    return getRankPlacement(client, parentId, thoughtId, thought.rank)
   }
 
   const afterId = movePlacements[thoughtId]
   if (afterId == null) return { type: 'first' }
   if (afterId === thoughtId) throw new Error(`TreeCRDT move for ${thoughtId} cannot be placed after itself.`)
 
-  if (nodes[afterId]?.parent !== parentId) {
-    return getRankPlacement(nodes[parentId], thoughtId, thought.rank)
+  if ((await client.tree.node(afterId).parent())?.id !== parentId) {
+    return getRankPlacement(client, parentId, thoughtId, thought.rank)
   }
 
   return { type: 'after', after: afterId }
@@ -168,15 +173,11 @@ const updateThoughtsForClient = async (
       ...(thought.archived !== undefined && { archived: thought.archived }),
     })
 
+    const node = await client.tree.get(thoughtId)
     const parentId = treeParentId(thought.parentId)
-    const afterId = movePlacements?.[thoughtId]
-    // One read before each write, so a thought placed by rank sees the siblings written before it. The comparison
-    // below reads only the thought's own fields, so it needs no child payloads.
-    const { nodes } = await client.tree.read([thoughtId, parentId, ...(afterId ? [afterId] : [])])
 
-    const node = nodes[thoughtId]
     if (!node) {
-      const placement = getTreecrdtPlacement(nodes, thoughtId, thought, movePlacements)
+      const placement = await getTreecrdtPlacement(client, thoughtId, thought, movePlacements)
       ops.push(
         await client.local.insert(
           replicaId,
@@ -188,13 +189,14 @@ const updateThoughtsForClient = async (
         ),
       )
     } else {
-      if (!node.payload) continue
-      const existing = decodeThoughtPayload(node.payload)
+      const payload = await node.payload()
+      if (!payload) continue
+      const existing = decodeThoughtPayload(payload)
 
-      const parentChanged = (node.parent ?? ROOT_PARENT_ID) !== thought.parentId
+      const parentChanged = ((await node.parent())?.id ?? ROOT_PARENT_ID) !== thought.parentId
       const orderChanged = thoughtId in (movePlacements || {})
       if (parentChanged || orderChanged) {
-        const placement = getTreecrdtPlacement(nodes, thoughtId, thought, movePlacements, {
+        const placement = await getTreecrdtPlacement(client, thoughtId, thought, movePlacements, {
           requireExplicit: true,
         })
         ops.push(await client.local.move(replicaId, thoughtId, parentId, placement, createTreecrdtLocalWriteOptions()))
