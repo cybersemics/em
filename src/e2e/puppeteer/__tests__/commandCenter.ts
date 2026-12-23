@@ -10,10 +10,12 @@ import clickToolbar from '../helpers/clickToolbar'
 import closeKeyboard from '../helpers/closeKeyboard'
 import deviceEmulation from '../helpers/deviceEmulation'
 import gesture from '../helpers/gesture'
+import getPixels from '../helpers/getPixels'
 import keyboard from '../helpers/keyboard'
 import longPressThought from '../helpers/longPressThought'
 import paste from '../helpers/paste'
 import waitForAlert from '../helpers/waitForAlert'
+import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
 import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCommandCenterClosed from '../helpers/waitForCommandCenterClosed'
 import waitForCommandCenterOpen from '../helpers/waitForCommandCenterOpen'
@@ -308,5 +310,38 @@ describe('command center', () => {
     expect(await page.$('[aria-label="note-editable"]:focus')).toBeNull()
     expect(await page.$$('[aria-label="bullet"][data-highlighted="true"]')).toHaveLength(1)
     await waitForCommandCenterOpen()
+  })
+
+  // https://github.com/cybersemics/em/issues/6587
+  it('does not black out its glow behind an alert in landscape', async () => {
+    await page.setViewport({ width: 852, height: 393, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+    await paste('- a')
+    await clickThought('a')
+
+    await gesture(openCommandCenterCommand)
+    await waitForCommandCenterOpen()
+    await click('[data-testid="command-center-panel"] [aria-label="Favorite"]')
+    await waitForAlert('Added')
+    await waitForBackgroundImage('.notification__glow')
+    // wait for the alert to finish fading in
+    await waitUntil(() => {
+      const wrapper = document.querySelector('[data-notification-opacity-wrapper]')
+      return !!wrapper && getComputedStyle(wrapper).opacity === '1'
+    })
+
+    /** The brightness of each pixel, from 0 to 255. */
+    const brightness = (pixels: number[][]) => pixels.map(([r, g, b]) => (r + g + b) / 3)
+    /** The average of a list of numbers. */
+    const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+
+    // The left margin of the screen is empty beside the alert's text, where its dark backdrop is, and below it.
+    const besideAlert = average(brightness(await getPixels({ x: 2, y: 38, width: 10, height: 10 })))
+    const belowAlert = average(brightness(await getPixels({ x: 2, y: 80, width: 10, height: 10 })))
+    expect(belowAlert).toBeGreaterThan(20)
+    expect(besideAlert).toBeGreaterThan(belowAlert * 0.7)
+
+    // The start of the menu button, which the alert covers, extends to the left of the alert's text.
+    const menuButton = brightness(await getPixels({ x: 14, y: 12, width: 8, height: 26 }))
+    expect(Math.max(...menuButton) - Math.min(...menuButton)).toBeLessThan(40)
   })
 })

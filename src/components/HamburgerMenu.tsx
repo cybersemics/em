@@ -4,6 +4,7 @@ import { css } from '../../styled-system/css'
 import Index from '../@types/IndexType'
 import { toggleSidebarActionCreator as toggleSidebar } from '../actions/toggleSidebar'
 import { isAndroid, isSafari, isTouch } from '../browser'
+import useBehindSheetGlow from '../hooks/useBehindSheetGlow'
 import usePositionFixed from '../hooks/usePositionFixed'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
 import fastClick from '../util/fastClick'
@@ -58,6 +59,7 @@ const HamburgerMenu = () => {
   const distractionFreeTyping = distractionFreeTypingStore.useState()
   const dispatch = useDispatch()
   const fontSize = useSelector(state => state.fontSize)
+  const behindSheetGlow = useBehindSheetGlow()
   const positionFixedStyles = usePositionFixed()
 
   const width = fontSize * 1.3
@@ -68,7 +70,8 @@ const HamburgerMenu = () => {
       <div
         aria-label='menu'
         className={css({
-          zIndex: 'hamburgerMenu',
+          // Beneath the glow of a bottom sheet with the rest of the toolbar, so that an alert's lowered backdrop still covers it.
+          zIndex: behindSheetGlow ? 'hamburgerMenuLowered' : 'hamburgerMenu',
           userSelect: 'none',
           cursor: 'pointer',
           /* prevent long press to select */
