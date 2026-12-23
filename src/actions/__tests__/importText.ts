@@ -1195,3 +1195,34 @@ describe('single-line paste into a thought', () => {
     expect(getThoughtById(stateNew, child)!.value).toBe('<font color="#00d26a">aaa bbb eeeccc</font>')
   })
 })
+
+// https://github.com/cybersemics/em/issues/6375
+it('import each paragraph within a formatting tag as its own thought with the formatting', () => {
+  const text = '<ul><li><b><p>a</p><p>b</p></b></li><li>c</li></ul>'
+
+  const exported = importExport(text, 'text/html')
+
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li><b>a</b></li>
+      <li><b>b</b></li>
+      <li>c</li>
+    </ul>
+  </li>
+</ul>`)
+})
+
+// https://github.com/cybersemics/em/issues/6375
+it('import a WorkFlowy note after a paragraph as a child of its thought', () => {
+  const text = '<ul><li><div>a</div><br><span aria-label="note">n</span></li><li>b</li></ul>'
+
+  const exported = importExport(text)
+
+  expect(exported).toBe(`
+- a
+  - =note
+    - n
+- b
+`)
+})

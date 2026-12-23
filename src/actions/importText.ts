@@ -7,7 +7,7 @@ import Timestamp from '../@types/Timestamp'
 import editThought from '../actions/editThought'
 import setCursor from '../actions/setCursor'
 import updateThoughts from '../actions/updateThoughts'
-import { EXTERNAL_FORMATTING_TAGS } from '../constants'
+import { EXTERNAL_FORMATTING_TAGS, SEPARATING_TAGS } from '../constants'
 import { clientId } from '../data-providers/thoughtspaceSession'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import { anyChild, findAnyChild, getAllChildren } from '../selectors/getChildren'
@@ -40,10 +40,6 @@ import uncategorize from './uncategorize'
 // a list item tag
 const REGEX_LIST_ITEM = /<li(?:\s|>)/gim
 
-/** Elements that separate the text on either side of them, so their text must not run into that of their siblings when they are unwrapped. */
-const SEPARATING_ELEMENTS =
-  'address, article, aside, blockquote, br, dd, div, dl, dt, figcaption, figure, footer, h1, h2, h3, h4, h5, h6, header, hr, li, ol, p, pre, section, table, td, th, tr, ul'
-
 /** Returns the descendants of a node in document order. */
 const descendants = (node: Node): Node[] => [...node.childNodes].flatMap(child => [child, ...descendants(child)])
 
@@ -63,7 +59,7 @@ const sanitizeExternalHtml = (html: string): string => {
   descendants(fragment)
     .filter(node => node.nodeType === Node.COMMENT_NODE)
     .forEach(comment => comment.parentNode?.removeChild(comment))
-  fragment.querySelectorAll(SEPARATING_ELEMENTS).forEach(element => element.after(' '))
+  fragment.querySelectorAll(SEPARATING_TAGS.join(', ')).forEach(element => element.after(' '))
   // <s> and <del> are kept as <strike>, the strikethrough tag that em supports
   fragment.querySelectorAll('s, del').forEach(element => {
     const strike = document.createElement('strike')
