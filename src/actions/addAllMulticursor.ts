@@ -1,15 +1,15 @@
 import _ from 'lodash'
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
-import getSiblingPaths from '../selectors/getSiblingPaths'
+import getSelectionSiblingPaths from '../selectors/getSelectionSiblingPaths'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import reducerFlow from '../util/reducerFlow'
 import addMulticursor from './addMulticursor'
 
-/** Adds all siblings of the current cursor (or all root thoughts) to the multicursor set. */
+/** Adds all siblings of the selected thoughts to the multicursor set, or all siblings of the cursor (or all root thoughts) if no thoughts are selected. */
 const addAllMulticursor = (state: State): State => {
-  // All siblings share a depth, so clear other depths once for the entire selection.
-  const addMulticursorSteps = getSiblingPaths(state).map((path, index) =>
+  // All paths share a depth, so clear other depths once for the entire selection.
+  const addMulticursorSteps = getSelectionSiblingPaths(state).map((path, index) =>
     addMulticursor({ path, clearOtherDepths: index === 0 }),
   )
 

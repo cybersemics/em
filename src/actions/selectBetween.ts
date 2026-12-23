@@ -29,26 +29,27 @@ const selectBetween = (state: State, payload?: { path?: Path }): State => {
     return alert(state, { value: 'Select Between requires at least two selected thoughts.' })
   }
 
-  const cursorSiblingPaths = getSiblingPaths(state, path ?? cursor)
-  const cursorSiblingIndex = new Map(cursorSiblingPaths.map((path, i) => [hashPath(path), i]))
+  // The cursor can be on a different level than the selected thoughts, so only use it when no thoughts are selected.
+  const siblingPaths = getSiblingPaths(state, path ?? multicursorPaths.at(0) ?? cursor)
+  const siblingIndex = new Map(siblingPaths.map((path, i) => [hashPath(path), i]))
 
   // verify that all selected paths are at the same level
-  if (endpointPaths.length > 0 && !endpointPaths.every(path => cursorSiblingIndex.has(hashPath(path)))) {
+  if (endpointPaths.length > 0 && !endpointPaths.every(path => siblingIndex.has(hashPath(path)))) {
     return alert(state, { value: 'Select Between only works when the selected thoughts are at the same level.' })
   }
 
-  const multicursorPathsSorted = sortBy(endpointPaths, path => cursorSiblingIndex.get(hashPath(path)) ?? -1)
+  const multicursorPathsSorted = sortBy(endpointPaths, path => siblingIndex.get(hashPath(path)) ?? -1)
 
-  // find the first and last selected paths, defaulting to the first and last cursor siblings
-  const firstPath = multicursorPathsSorted.at(0) ?? cursorSiblingPaths.at(0)
-  const lastPath = multicursorPathsSorted.at(-1) ?? cursorSiblingPaths.at(-1)
+  // find the first and last selected paths, defaulting to the first and last siblings of the cursor
+  const firstPath = multicursorPathsSorted.at(0) ?? siblingPaths.at(0)
+  const lastPath = multicursorPathsSorted.at(-1) ?? siblingPaths.at(-1)
 
   if (!firstPath || !lastPath) {
     return alert(state, { value: 'Select Between requires two selected thoughts.' })
   }
 
-  const firstIndex = cursorSiblingIndex.get(hashPath(firstPath))
-  const lastIndex = cursorSiblingIndex.get(hashPath(lastPath))
+  const firstIndex = siblingIndex.get(hashPath(firstPath))
+  const lastIndex = siblingIndex.get(hashPath(lastPath))
 
   if (firstIndex === undefined || lastIndex === undefined) {
     return alert(state, { value: 'Select Between only works when the selected thoughts are at the same level.' })
@@ -58,7 +59,7 @@ const selectBetween = (state: State, payload?: { path?: Path }): State => {
   const endIndex = Math.max(firstIndex, lastIndex)
 
   // add every path between the first and last selected paths to the multicursor
-  const pathsToAdd = cursorSiblingPaths.slice(startIndex, endIndex + 1)
+  const pathsToAdd = siblingPaths.slice(startIndex, endIndex + 1)
   // Endpoint adjustment replaces only the active range, preserving independent selections and committed ranges.
   const committedMulticursors = path
     ? Object.fromEntries(Object.entries(state.multicursors).filter(([key]) => !state.multicursorRange[key]))

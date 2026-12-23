@@ -5,6 +5,7 @@ import newThought from '../../actions/newThought'
 import toggleContextView from '../../actions/toggleContextView'
 import contextToPath from '../../selectors/contextToPath'
 import addMulticursorAtFirstMatch from '../../test-helpers/addMulticursorAtFirstMatch'
+import prettyPath from '../../test-helpers/prettyPath'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
 import hashPath from '../../util/hashPath'
 import initialState from '../../util/initialState'
@@ -218,5 +219,50 @@ describe('addAllMulticursor', () => {
       [hashPath(r)]: r,
       [hashPath(s)]: s,
     })
+  })
+
+  // https://github.com/cybersemics/em/issues/6412
+  it('selects the siblings of the selected thought when the cursor is on a different level', () => {
+    const text = `
+      - a
+      - b
+      - c
+        - d
+        - f
+    `
+
+    const stateNew = reducerFlow([
+      importText({ text }),
+      setCursor(['c', 'd']),
+      addMulticursorAtFirstMatch(['c']),
+      addAllMulticursor,
+    ])(initialState())
+
+    const selected = Object.values(stateNew.multicursors).map(path => prettyPath(stateNew, path))
+    expect(selected.sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('selects the siblings of every selected thought when they have different parents', () => {
+    const text = `
+      - x
+        - a
+        - b
+      - y
+        - c
+        - d
+      - z
+        - e
+    `
+
+    const stateNew = reducerFlow([
+      importText({ text }),
+      setCursor(['x', 'a']),
+      addMulticursorAtFirstMatch(['x', 'a']),
+      addMulticursorAtFirstMatch(['y', 'c']),
+      addAllMulticursor,
+    ])(initialState())
+
+    const selected = Object.values(stateNew.multicursors).map(path => prettyPath(stateNew, path))
+    expect(selected.sort()).toEqual(['x/a', 'x/b', 'y/c', 'y/d'])
   })
 })
