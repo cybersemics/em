@@ -186,6 +186,21 @@ it('redoes a note edit that was undone after the cursor left the note', async ()
 })
 
 // https://github.com/cybersemics/em/issues/6574
+it('restores the caret within the thought when Add Note is undone', async () => {
+  await newThought('alpha')
+  await press('Home')
+  await press('ArrowRight')
+  expect(await getCaretOffset()).toBe(1)
+
+  await press('n', { meta: true, alt: true })
+  await waitForNoteFocus()
+
+  await press('z', { meta: true })
+  await waitForNoteText(null)
+  expect(await getCaretOffset()).toBe(1)
+})
+
+// https://github.com/cybersemics/em/issues/6574
 it('returns the caret to the note when Add Note is redone', async () => {
   await paste(`- a`)
   await clickThought('a')
