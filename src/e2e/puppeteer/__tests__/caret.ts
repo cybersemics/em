@@ -10,6 +10,7 @@ import clickToolbar from '../helpers/clickToolbar'
 import closeKeyboard from '../helpers/closeKeyboard'
 import deviceEmulation from '../helpers/deviceEmulation'
 import dismissAlert from '../helpers/dismissAlert'
+import doubleTapWord from '../helpers/doubleTapWord'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
 import getEditingText from '../helpers/getEditingText'
@@ -621,5 +622,24 @@ describe('mobile only', () => {
       () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
     )
     expect(activeLabel).toMatch(/^editable-/)
+  })
+})
+
+describe('Android', () => {
+  deviceEmulation.useForSuite(KnownDevices['Pixel 5'])
+
+  // https://github.com/cybersemics/em/issues/6581
+  it('double tapping a word in the thought being edited selects the word', async () => {
+    await paste(`
+      - Lorem ipsum dolor sit amet
+    `)
+
+    const thought = await waitForEditable('Lorem ipsum dolor sit amet')
+    await clickThought('Lorem ipsum dolor sit amet')
+    await clickThought('Lorem ipsum dolor sit amet')
+
+    await doubleTapWord(thought, 'dolor')
+
+    expect(await getSelection().toString()).toBe('dolor')
   })
 })

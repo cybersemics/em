@@ -58,7 +58,7 @@ describe('bullet alignment', () => {
       await waitForSelector('[data-testid="bullet-cursor-overlay"]')
 
       await clickToolbar('Table View')
-      await clickToolbar('Context View')
+      await clickToolbar('Open Portal')
       await waitForSelector('::-p-text(This thought is not found in any other contexts.)')
       await waitForSelector('[aria-label="bullet"] [data-bullet="parent"]')
       await waitForBrowserSettled()

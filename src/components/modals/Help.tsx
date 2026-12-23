@@ -198,7 +198,7 @@ const About = () => {
       {' '}
       <div className={css({ fontSize: 'sm', marginTop: '2em', fontStyle: 'italic', opacity: 0.7 })}>
         <div>
-          Context View icon by{' '}
+          Portal icon by{' '}
           <a href='https://thenounproject.com/travisavery/collection/connection-power/?i=2184164'>Travis Avery</a> from
           the <a href='https://thenounproject.com'>Noun Project</a>
         </div>
