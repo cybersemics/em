@@ -6,6 +6,7 @@ import PinIcon from '../components/icons/PinIcon'
 import getRootPath from '../selectors/getRootPath'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
+import selectedPaths from '../selectors/selectedPaths'
 import simplifyPath from '../selectors/simplifyPath'
 import head from '../util/head'
 
@@ -23,8 +24,12 @@ const pinCommand = {
     return !!state.cursor || hasMulticursor(state)
   },
   multicursor: {
-    onComplete(filteredCursors, dispatch) {
-      dispatch(alert(`Pinned ${pluralize('thought', filteredCursors.length, true)}.`))
+    toggle: true,
+    onComplete(filteredCursors, dispatch, getState) {
+      const state = getState()
+      // toggle guarantees that every thought was toggled in the same direction, so the first one is representative
+      const pinned = isPinned(state, head(simplifyPath(state, filteredCursors[0])))
+      dispatch(alert(`${pinned ? 'Pinned' : 'Unpinned'} ${pluralize('thought', filteredCursors.length, true)}.`))
     },
   },
   exec: (dispatch, getState, e, { type }) => {
@@ -41,10 +46,12 @@ const pinCommand = {
 
     dispatch(pin())
   },
+  // When multiple thoughts are selected, the command is only active if it is active on all of them, i.e. when executing it would unpin them.
   isActive: state => {
-    const { cursor } = state
-    const path = cursor ? simplifyPath(state, cursor) : getRootPath(state)
-    return !!isPinned(state, head(path))
+    const paths = selectedPaths(state)
+    return (paths.length > 0 ? paths.map(path => simplifyPath(state, path)) : [getRootPath(state)]).every(
+      path => !!isPinned(state, head(path)),
+    )
   },
 } satisfies Command
 
