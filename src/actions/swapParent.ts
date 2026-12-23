@@ -32,7 +32,7 @@ const swapParent = (state: State): State => {
     isContextViewActive(state, rootedParentOf(state, parentOf(cursor))) ||
     isContextViewActive(state, cursor)
   ) {
-    return alert(state, { value: 'Swap Parent cannot be performed in the context view.' })
+    return alert(state, { value: 'Swap Parent cannot be performed in a portal.' })
   }
 
   // Get the parent path directly from the cursor

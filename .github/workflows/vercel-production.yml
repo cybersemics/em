@@ -72,5 +72,9 @@ jobs:
           VERCEL_EXPERIMENTAL_BACKENDS: ${{ matrix.project == 'em-ai' && '1' || '0' }}
         run: vercel build --prod --token="$VERCEL_TOKEN"
 
+      - name: Generate em build manifest
+        if: matrix.project == 'em'
+        run: node scripts/test-shell-manifest.mjs .vercel/output/static
+
       - name: Deploy
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

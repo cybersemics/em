@@ -5,7 +5,9 @@ import { css } from '../../styled-system/css'
 import ActionType from '../@types/ActionType'
 import TreeThoughtPositioned from '../@types/TreeThoughtPositioned'
 import testFlags from '../e2e/testFlags'
+import useDelayedAutofocus from '../hooks/useDelayedAutofocus'
 import useFauxCaretNodeProvider from '../hooks/useFauxCaretCssVars'
+import useFreshCallback from '../hooks/useFreshCallback'
 import isContextViewActive from '../selectors/isContextViewActive'
 import scrollTopStore from '../stores/scrollTopStore'
 import isDescendantPath from '../util/isDescendantPath'
@@ -34,6 +36,7 @@ const TreeNode = ({
   prevChild,
   showContexts,
   isLastVisible,
+  measuredHidden,
   simplePath,
   singleLineHeightWithCliff,
   style,
@@ -58,6 +61,8 @@ const TreeNode = ({
 }: TreeThoughtPositioned & {
   thoughtKey: string
   index: number
+  /** A hidden row must contribute its measured size before dropping its DOM. */
+  measuredHidden?: boolean
   viewportHeight: number
   /** The hidden space and overscan added to the bottom of the viewport for list virtualization. */
   viewportBottomOffset: number
@@ -124,7 +129,7 @@ const TreeNode = ({
 
   const onResize: OnResize = useCallback(props => setSize({ ...props, cliff }), [cliff, setSize])
 
-  // VirtualThought releases the size when it unmounts, but the width is kept until the thought leaves the tree. A virtualized thought's TreeNode stays mounted, so this only runs once the thought is gone. See useSizeTracking.
+  // Keep the width until the thought leaves the tree. See useSizeTracking.
   useEffect(() => () => removeWidth(thoughtKey), [removeWidth, thoughtKey])
 
   // The scrollTop and viewport height at which this thought was last re-rendered after being virtualized. See the guard below.
@@ -151,12 +156,29 @@ const TreeNode = ({
     wasBelowViewport.current = isBelowViewport
   }, [isBelowViewport, viewportHeight])
 
+  // Preserve measured heights through autofocus. Only release a row on viewport eviction or removal.
+  const releaseSize = useFreshCallback(
+    () => onResize({ height: null, width: null, id: thoughtId, isVisible: true, key: thoughtKey }),
+    [onResize, thoughtId, thoughtKey],
+  )
+  useEffect(() => (isBelowViewport ? undefined : releaseSize), [isBelowViewport, releaseSize])
+
+  // Once the fade ends, omit hidden rows so WebKit doesn't restyle their
+  // placeholders on every elastic scroll frame. Keep drop targets during a drag.
+  const delayedAutofocus = useDelayedAutofocus(autofocus)
+  const hiddenByAutofocus =
+    measuredHidden &&
+    autofocus === 'hide' &&
+    delayedAutofocus === 'hide' &&
+    !dragInProgress &&
+    thoughtId !== cursorUncleId
+
   const completeExit = transitionGroupsProps.in === false ? transitionGroupsProps.onExited : undefined
 
   // Without a mounted fade node, there is no transition to finish the exit.
   useEffect(() => {
     if (!fadeThoughtRef.current) completeExit?.()
-  }, [isBelowViewport, completeExit])
+  }, [isBelowViewport, hiddenByAutofocus, completeExit])
 
   // List Virtualization
   // Do not render thoughts that are below the viewport.
@@ -164,7 +186,7 @@ const TreeNode = ({
   // Render virtualized thoughts with their estimated height so that document height is relatively stable.
   // Perform this check here instead of in virtualThoughtsPositioned since it changes with the scroll position (though currently `heights` will change as new thoughts are rendered, causing virtualThoughtsPositioned to re-render anyway).
   // Use the stable estimated height (singleLineHeightWithCliff) rather than the measured height. Otherwise the cutoff depends on whether the thought is currently mounted: a thought at the fold mounts with the estimate, measures a (smaller) height, flips the cutoff to unmount, which removes its measured size and restores the estimate, re-mounting it. That feedback loop runs entirely within passive effects and triggers "Maximum update depth exceeded" (React error #185). See: https://github.com/cybersemics/em/issues/4270.
-  if (isBelowViewport) {
+  if (isBelowViewport || hiddenByAutofocus) {
     return null
   }
 

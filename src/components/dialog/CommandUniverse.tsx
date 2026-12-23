@@ -1,11 +1,10 @@
-import { AnimatePresence, MotionValue, motion, usePresence } from 'motion/react'
+import { AnimatePresence, MotionValue, motion } from 'motion/react'
 import {
   ComponentProps,
   ComponentRef,
   KeyboardEvent as ReactKeyboardEvent,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
@@ -27,11 +26,11 @@ import commandUniverseSearchSortStore from '../../stores/commandUniverseSearchSo
 import durations from '../../util/durations'
 import CommandUniverseHeader from '../CommandUniverse/CommandUniverseHeader'
 import CommandUniversePageRouter from '../CommandUniverse/CommandUniversePageRouter'
-import commandUniverseMotion from '../CommandUniverse/commandUniverseMotion'
 import CommandUniverseList from '../CommandUniverseList'
 import CommandUniverseSearch from '../CommandUniverseSearch'
 import CommandUniverseSortButton from '../CommandUniverseSortButton'
 import Kbd from '../Kbd'
+import RowGlow from '../RowGlow'
 import ScaleFadeTransition from '../ScaleFadeTransition'
 import CommandUniverseGlassBackdrop from './CommandUniverseGlassBackdrop'
 import Dialog from './Dialog'
@@ -91,123 +90,13 @@ const CommandUniverseFooter = ({ canGoBack, canGoDeeper }: { canGoBack: boolean;
   )
 }
 
-/** The light for one focused row. Each focused row gets its own, so two exist while the light crossfades from one row to the next. */
-const RowGlow = ({ row, isActive }: { row: HTMLLIElement; isActive: boolean }) => {
+/** The light for the focused row of a command, at half strength when the command cannot run. */
+const CommandRowGlow = ({ row, isActive }: { row: HTMLLIElement; isActive: boolean }) => {
   const commandId = row.getAttribute('data-cu-command-id') as CommandId | null
   // commandById finds only registered commands, so a row for a command stubbed by testFlags.stubCommands resolves to nothing. A stub has no canExecute, so it is never disabled.
   const command = commandId ? commandById(commandId) : undefined
   const disabled = useSelector(state => (command ? !isExecutable(state, command) : false))
-  const [isPresent, safeToRemove] = usePresence()
-  const glowRef = useRef<HTMLDivElement>(null)
-
-  // Places the light on the row's left edge, at its middle, and keeps it there as the list scrolls or resizes. Placed from script rather than with CSS anchor positioning: Safari did not move an anchored light when the list scrolled, so it stayed where the row had been instead of scrolling away with it.
-  useLayoutEffect(() => {
-    const glow = glowRef.current
-    if (!glow) return
-    const scroller = row.closest('[data-dialog-scroll="true"]')
-    const list = row.closest('[role="listbox"]')
-    /**
-     * Moves the light to the row, measured against the light's containing block from layout offsets. Offsets ignore
-     * transforms, so the light keeps to the row's resting place while the page holding the row zooms in or out, and is
-     * not scaled along by the glass's open animation either.
-     */
-    const place = () => {
-      const box = glow.offsetParent
-      let x = 0
-      let y = 0
-      let el: Element | null = row
-      while (el instanceof HTMLElement && el !== box) {
-        x += el.offsetLeft
-        y += el.offsetTop
-        el = el.offsetParent
-        // Offsets are measured from inside the next offset parent's border.
-        if (el instanceof HTMLElement && el !== box) {
-          x += el.clientLeft
-          y += el.clientTop
-        }
-      }
-      if (!row.isConnected || !(box instanceof HTMLElement) || el !== box) {
-        // The search filtered the row away while its light was still fading out: hide the light above the clip box rather than leave it where the row was.
-        glow.style.transform = 'translateY(-100vh)'
-        return
-      }
-      // Offsets do not include scrolling, so take off the list's scroll.
-      for (let node = row.parentElement; node && node !== box; node = node.parentElement) {
-        x -= node.scrollLeft
-        y -= node.scrollTop
-      }
-      glow.style.transform = `translate(${x}px, ${y + row.offsetHeight / 2}px)`
-    }
-    place()
-    scroller?.addEventListener('scroll', place, { passive: true })
-    window.addEventListener('resize', place)
-    // Rows above this one change height or are filtered away as the search changes.
-    const observer = new ResizeObserver(place)
-    observer.observe(row)
-    if (list) observer.observe(list)
-    return () => {
-      scroller?.removeEventListener('scroll', place)
-      window.removeEventListener('resize', place)
-      observer.disconnect()
-    }
-  }, [row])
-
-  // Removes the light once it has faded out of a row the focus has left. The timer covers a fade that never ends, such as when the light is not displayed. It allows twice the fade, since the fade's clock starts only when the browser renders the next frame.
-  useEffect(() => {
-    if (isPresent) return
-    const timer = setTimeout(safeToRemove, durations.get('fast') * 2)
-    return () => clearTimeout(timer)
-  }, [isPresent, safeToRemove])
-
-  return (
-    <div
-      ref={glowRef}
-      // Crossfade: fades in when the row gains the focus and out in place once it has moved on. The two fades overlap, so the light crossfades between rows instead of sliding.
-      // A CSS transition rather than a Motion animation, so the light runs on the same clock as the row's own focus transitions: the Activate pill, the shortcut chip and the title. Motion dates an animation from when JavaScript asked for it, while a CSS transition starts when the browser renders the change. After a slow frame, the light would be well into its fade before the Activate pill had started its own.
-      onTransitionEnd={e => {
-        if (!isPresent && e.target === e.currentTarget) safeToRemove()
-      }}
-      className={css({
-        transition: 'opacity {durations.fast} ease-out',
-        opacity: isPresent ? 1 : 0,
-        _starting: { opacity: 0 },
-        position: 'absolute',
-        // Moved onto the row by the transform set above.
-        top: 0,
-        left: 0,
-      })}
-    >
-      <motion.img
-        src='/img/dialog/dialog-selection.avif'
-        alt=''
-        draggable={false}
-        // Active and disabled state, and the zoom away: half strength for a command that cannot run, and fading out while growing when a detail page opens.
-        initial={false}
-        animate={{ opacity: isActive ? (disabled ? 0.5 : 1) : 0, scale: isActive ? 1 : 1.2 }}
-        transition={{
-          opacity: { duration: isActive ? commandUniverseMotion.duration : 0.22 },
-          scale: { ...commandUniverseMotion, duration: isActive ? 0 : commandUniverseMotion.duration },
-        }}
-        className={css({
-          position: 'absolute',
-          // Tuned by eye: with the -50% translate below, the image's center sits 0.2rem above the row's middle, and its left edge 3.3rem left of the row's, which lines its brightest part up with the row.
-          top: '-0.2rem',
-          left: '-3.3rem',
-          width: 'auto',
-          height: '13.8rem', // the glow's size, tuned by eye; its width follows the image's aspect ratio
-          maxWidth: 'none',
-          pointerEvents: 'none',
-          userSelect: 'none',
-          filter: disabled ? 'grayscale(0.5)' : 'none',
-          transformOrigin: '10% 50%', // grows out from the light source when the glow zooms away
-          willChange: 'transform',
-          // Fades the image's own left edge, which falls inside the clip box, so it does not end in a hard line.
-          maskImage: 'linear-gradient(to right, transparent 0%, black 8%)',
-        })}
-        style={{ translateY: '-50%' }}
-      />
-    </div>
-  )
+  return <RowGlow row={row} isActive={isActive} disabled={disabled} />
 }
 
 /** The clip box that holds the light for the focused row. It gives the light room to spill past the glass, carries the screen blend and the soft edge fades, fades with the dialog as it opens and closes, and hosts the crossfade between rows. */
@@ -244,7 +133,7 @@ const SelectionGlow = ({
       style={{ opacity: surfaceOpacity }}
     >
       <AnimatePresence>
-        {row && <RowGlow key={row.getAttribute('data-cu-command-id')} row={row} isActive={isActive} />}
+        {row && <CommandRowGlow key={row.getAttribute('data-cu-command-id')} row={row} isActive={isActive} />}
       </AnimatePresence>
     </motion.div>
   )
