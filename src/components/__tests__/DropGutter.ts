@@ -10,8 +10,9 @@ import DragThoughtZone from '../../@types/DragThoughtZone'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { longPressActionCreator as longPress } from '../../actions/longPress'
 import { undoActionCreator as undo } from '../../actions/undo'
-import { LongPressState } from '../../constants'
+import { HOME_TOKEN, LongPressState } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
+import exportContext from '../../selectors/exportContext'
 import simplifyPath from '../../selectors/simplifyPath'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
@@ -116,5 +117,72 @@ describe('alert', () => {
 
     drop()
     expect(store.getState().alert?.value).toBe('Removed 1 thought from favorites')
+  })
+})
+
+describe('read-only', () => {
+  it('archives only the thought that is not read-only', async () => {
+    await dispatch(importText({ text: '- a\n- n\n  - =readonly\n- o' }))
+
+    await dragToDropGutter([['n'], ['o']])
+    expect(store.getState().alert?.value).toBe('Drop to archive "o"')
+
+    drop()
+    expect(store.getState().alert?.value).toBe('Archived "o". "n" is read-only and cannot be archived.')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - =archive
+    - o
+  - a
+  - n
+    - =readonly`)
+  })
+
+  it('counts only the archived thoughts, and undo names the same action', async () => {
+    await dispatch(importText({ text: '- a\n- b\n- n\n  - =readonly\n- p\n  - =readonly' }))
+
+    await dragToDropGutter([['a'], ['b'], ['n'], ['p']])
+    expect(store.getState().alert?.value).toBe('Drop to archive 2 thoughts')
+
+    drop()
+    expect(store.getState().alert?.value).toBe('Archived 2 thoughts. 2 thoughts are read-only and cannot be archived.')
+
+    await dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: Archived 2 Thoughts')
+  })
+
+  it('does not say archived when the only thought that is not read-only is permanently deleted', async () => {
+    await dispatch(importText({ text: '- n\n  - =readonly\n- =archive\n  - x' }))
+
+    await dragToDropGutter([['n'], ['=archive', 'x']])
+    drop()
+
+    expect(store.getState().alert?.value).toBe('Deleted 1 thought. "n" is read-only and cannot be archived.')
+  })
+
+  it('does not archive anything when all of the thoughts are read-only', async () => {
+    await dispatch(importText({ text: '- n\n  - =readonly\n- p\n  - =readonly' }))
+
+    await dragToDropGutter([['n'], ['p']])
+    expect(store.getState().alert?.value).toBe('2 thoughts are read-only and cannot be archived.')
+
+    drop()
+    expect(store.getState().alert?.value).toBe('2 thoughts are read-only and cannot be archived.')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - n
+    - =readonly
+  - p
+    - =readonly`)
+  })
+
+  it('still removes a read-only thought from favorites', async () => {
+    await dispatch(importText({ text: '- n\n  - =readonly\n  - =favorite\n    - true' }))
+
+    await dragToDropGutter([['n']], DragThoughtZone.Favorites)
+    drop()
+
+    expect(store.getState().alert?.value).toBe('Removed 1 thought from favorites')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - n
+    - =readonly`)
   })
 })
