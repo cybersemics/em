@@ -10,7 +10,7 @@ import type { DataProvider } from '../../DataProvider'
 import type { ThoughtspaceMaterializationSnapshot } from '../../thoughtspace'
 
 /** Data-provider operations needed to persist materialized TreeCRDT changes. */
-export type MaterializationStore = Pick<DataProvider, 'getLexemeById' | 'getThoughtById' | 'updateThoughts'>
+export type MaterializationStore = Pick<DataProvider, 'getLexemeById' | 'getThoughtsByIds' | 'updateThoughts'>
 
 export type MaterializationThoughtRefresh = {
   /** Thought ids removed from the tree. */
@@ -87,28 +87,6 @@ const removeLexemeContext = async (
         }
 }
 
-/** Applies TreeCRDT sibling order to em's temporary rank projection for one parent. */
-const addTreeOrderRankProjection = async (
-  updates: Index<Thought>,
-  db: MaterializationStore,
-  parentId: ThoughtId,
-): Promise<void> => {
-  const parent = await db.getThoughtById(parentId)
-  if (!parent) return
-
-  updates[parent.id] = parent
-
-  const orderedChildIds = Object.values(parent.childrenMap || {})
-  for (const [rank, childId] of orderedChildIds.entries()) {
-    const child = await db.getThoughtById(childId)
-    if (!child) continue
-    updates[child.id] = {
-      ...child,
-      rank,
-    }
-  }
-}
-
 /** Collects affected ids from materialization changes, loads fresh thoughts + lexemes from the provider. */
 export async function refreshThoughtsFromMaterializationChanges(
   changes: Change[],
@@ -158,14 +136,22 @@ export async function refreshThoughtsFromMaterializationChanges(
     touched.delete(id)
   }
 
-  const thoughts: Thought[] = []
-  const thoughtIndexUpdates: Index<Thought> = {}
+  const thoughts: Index<Thought | undefined> = {}
+
+  /** Reads each id at most once as we discover parents and their children. */
+  const readThoughts = async (ids: Iterable<ThoughtId>) => {
+    const missing = [...new Set(ids)].filter(id => !(id in thoughts))
+    if (missing.length === 0) return
+    const rows = await db.getThoughtsByIds(missing)
+    missing.forEach((id, i) => (thoughts[id] = rows[i]))
+  }
+  await readThoughts(touched)
+
   const lexemeIndexUpdates: Index<Lexeme | null> = {}
 
   for (const id of touched) {
-    const thought = await db.getThoughtById(id)
+    const thought = thoughts[id]
     if (!thought) continue
-    thoughtIndexUpdates[thought.id] = thought
     orderParents.add(thought.parentId)
     const previous = snapshot.thoughtIndex[id]
     if (previous && previous.value !== thought.value) {
@@ -177,23 +163,24 @@ export async function refreshThoughtsFromMaterializationChanges(
   // Current em selectors still sort by numeric rank. For remote/order-only TreeCRDT changes, derive a local rank
   // projection from the authoritative TreeCRDT child order without exposing TreeCRDT's internal order keys.
   // TODO: Remove when read-side selectors consume provider-backed sibling order instead of rank projection.
-  for (const parentId of orderParents) {
-    await addTreeOrderRankProjection(thoughtIndexUpdates, db, parentId)
+  await readThoughts(orderParents)
+  const siblingGroups = [...orderParents].map(id => Object.values(thoughts[id]?.childrenMap ?? {}))
+  await readThoughts(siblingGroups.flat())
+  for (const siblings of siblingGroups) {
+    for (const [rank, id] of siblings.entries()) {
+      const child = thoughts[id]
+      if (child && child.rank !== rank) thoughts[id] = { ...child, rank }
+    }
   }
 
   for (const id of deleted) {
-    delete thoughtIndexUpdates[id]
-  }
-
-  thoughts.push(...Object.values(thoughtIndexUpdates))
-
-  for (const id of deleted) {
+    delete thoughts[id]
     await removeLexemeContext(lexemeIndexUpdates, snapshot, db, snapshot.thoughtIndex[id])
   }
 
   return {
     deletedIds: [...deleted],
-    thoughts,
+    thoughts: Object.values(thoughts).filter(thought => thought !== undefined),
     lexemeIndexUpdates,
   }
 }
