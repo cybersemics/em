@@ -450,7 +450,7 @@ const createCommandMetadata = (
   keyboardIndex: keyboardIndex ?? keyboardIndexOf(command, type, event),
 })
 
-/** Execute a single command. Defaults to global store and keyboard shortcuts. Use `executeCommandWithMulticursor` to execute a command with multicursor mode. Returns false if there is nothing to repeat or the command cannot execute. */
+/** Execute a single command. Defaults to global store and keyboard shortcuts. Use `executeCommandWithMulticursor` to execute a command with multicursor mode. Returns false if there is nothing to repeat, the command cannot execute, or its exec returned false. */
 export const executeCommand = (
   commandArg: Command,
   {
@@ -495,6 +495,7 @@ export const executeCommand = (
       if (result instanceof Promise) {
         return result.then(() => recordLastCommand(command, metadata, commandStore.getState()))
       }
+      if (result === false) return false
       recordLastCommand(command, metadata, commandStore.getState())
     }),
   )

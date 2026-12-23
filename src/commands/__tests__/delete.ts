@@ -1,6 +1,5 @@
 import { screen } from '@testing-library/dom'
 import { act } from 'react'
-import { alertActionCreator as alert } from '../../actions/alert'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
@@ -306,10 +305,12 @@ describe('delete', () => {
 
       executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
 
-      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 1 subthought.')
+      expect(store.getState().alert?.value).toBe(
+        'Deleted 2 thoughts and 1 subthought. "a" is read-only and cannot be deleted.',
+      )
     })
 
-    it('names the deleted thought when the other selected thought is read-only', () => {
+    it('names both thoughts when one is deleted and the other is read-only', () => {
       store.dispatch([
         importText({
           text: `
@@ -327,13 +328,30 @@ describe('delete', () => {
 
       executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
 
-      expect(store.getState().alert?.value).toBe('Deleted "b" and 1 subthought.')
+      expect(store.getState().alert?.value).toBe(
+        'Deleted "b" and 1 subthought. "a" is read-only and cannot be deleted.',
+      )
     })
 
-    it('does not say deleted when all selected thoughts are read-only', () => {
+    it('alerts rather than raising an error when the thought is read-only', () => {
       store.dispatch([
-        // initStore does not clear the alert of the previous test
-        alert(null),
+        importText({
+          text: `
+            - a
+              - =readonly
+          `,
+        }),
+        setCursor(['a']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('"a" is read-only and cannot be deleted.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('counts the read-only thoughts when all selected thoughts are read-only', () => {
+      store.dispatch([
         importText({
           text: `
             - a
@@ -349,7 +367,27 @@ describe('delete', () => {
 
       executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
 
-      expect(store.getState().alert?.value).toBeUndefined()
+      expect(store.getState().alert?.value).toBe('2 thoughts are read-only and cannot be deleted.')
+      expect(store.getState().error).toBeNull()
+    })
+
+    it('ends the first sentence when the deleted thought has no subthoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+            - b
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted "b". "a" is read-only and cannot be deleted.')
     })
 
     it('names a context and counts its subthoughts in the context view', () => {
