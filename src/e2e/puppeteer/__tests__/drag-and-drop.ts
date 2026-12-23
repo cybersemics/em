@@ -1059,7 +1059,7 @@ describe('scroll at edge', () => {
       await page.waitForFunction(start => scrollY >= start + 35, {}, start)
 
       await finger.move(xGutter, edgeY)
-      await waitForAlert('Drop to delete 3')
+      await waitForAlert('Drop to archive "3"')
       await finger.move(xGutter, height / 2)
 
       const scrolled = await page.evaluate(async () => {
