@@ -4,6 +4,7 @@ import { commandEmitter, executeCommandWithMulticursor } from '../../commands'
 import store from '../../stores/app'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import archiveCommand from '../archive'
 import deleteCommand from '../delete'
 import toggleDone from '../toggleDone'
 
@@ -60,5 +61,12 @@ it('does not report deleting a read-only thought', () => {
   store.dispatch([importText({ text: '- a\n  - =readonly' }), setCursor(['a'])])
   const report = vi.spyOn(commandEmitter, 'trigger')
   executeCommandWithMulticursor(deleteCommand, { store, type: 'gesture' })
+  expect(report).not.toHaveBeenCalled()
+})
+
+it('does not report archiving a read-only thought', () => {
+  store.dispatch([importText({ text: '- a\n  - =readonly' }), setCursor(['a'])])
+  const report = vi.spyOn(commandEmitter, 'trigger')
+  executeCommandWithMulticursor(archiveCommand, { store, type: 'gesture' })
   expect(report).not.toHaveBeenCalled()
 })

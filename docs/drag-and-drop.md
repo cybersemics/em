@@ -212,10 +212,10 @@ When [`useDragHold`](../src/hooks/useDragHold.ts) recognizes a hold, the favorit
 
 When a thought is dropped on the gutter:
 
-- If dragged from the main thoughts area (`zone: Thoughts`), the thought is archived via [`archiveThought`](../src/actions/archiveThought.ts) with a haptic vibration of `DELETE_VIBRATE_DURATION` (80 ms).
+- If dragged from the main thoughts area (`zone: Thoughts`), the thought is archived via [`archiveThought`](../src/actions/archiveThought.ts) with a haptic vibration of `DELETE_VIBRATE_DURATION` (80 ms). A thought with `=readonly` is skipped. `canDrag` prevents it from being dragged itself, but it can be part of a multiselect that is dragged by another thought.
 - If dragged from favorites (`zone: Favorites`), the `=favorite` attribute is toggled off via `toggleAttribute`.
 
-When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to archive "cat""*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *"Empty thought"* when archiving, and *empty thought* when removing from favorites. After the drop, the alert says what happened: *"Archived "cat""* for one thought, *"Archived 2 thoughts"* for several, or *"Removed 1 thought from favorites"*. If `archiveThought` permanently deleted every dropped thought, such as one that was already archived, the alert says *"Deleted 1 thought."* instead.
+When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to archive "cat""*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *"Empty thought"* when archiving, and *empty thought* when removing from favorites. After the drop, the alert says what happened: *"Archived "cat""* for one thought, *"Archived 2 thoughts"* for several, or *"Removed 1 thought from favorites"*. When the archived thoughts have subthoughts, it counts them at all levels, e.g. *"Archived "cat" and 2 subthoughts."* If `archiveThought` permanently deleted every dropped thought, such as one that was already archived, the alert says *"Deleted 1 thought."* instead, or *"Deleted empty thought"* for a single empty thought. Read-only thoughts are left out of the count in both alerts, and the alert after the drop adds that they were not archived: *"Archived "o". "n" is read-only and cannot be archived."*
 
 The previous `QuickDropIcon` / `DeleteDrop` / `CopyOneDrop` / `ExportDrop` icon stack has been removed; only the archive gutter remains.
 

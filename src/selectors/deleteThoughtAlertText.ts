@@ -1,16 +1,15 @@
-import pluralize from 'pluralize'
 import Path from '../@types/Path'
 import State from '../@types/State'
 import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
-import { anyChild, isVisible } from './getChildren'
-import getDescendantThoughtIds from './getDescendantThoughtIds'
+import { anyChild } from './getChildren'
 import getThoughtById from './getThoughtById'
 import isContextViewActive from './isContextViewActive'
 import lastThoughtsFromContextChain from './lastThoughtsFromContextChain'
 import splitChain from './splitChain'
+import subthoughtsAlertText from './subthoughtsAlertText'
 
 /** Generates the alert text for deleting or achiving a thought. Handles empty thought, note, and context view. */
 const deleteThoughtAlertText = (
@@ -19,7 +18,7 @@ const deleteThoughtAlertText = (
   {
     archive,
   }: {
-    /** If true, returns `Archived "a"` instead of `Deleted "a"`, and does not count subthoughts. */
+    /** If true, returns `Archived "a"` instead of `Deleted "a"`. */
     archive?: boolean
   } = {},
 ): string => {
@@ -36,18 +35,9 @@ const deleteThoughtAlertText = (
   const emptyLabel = isNote ? 'empty note' : archive ? '"Empty thought"' : 'empty thought'
   const label = value ? `${isNote ? 'note ' : ''}"${value}"` : emptyLabel
 
-  if (archive) return `Archived ${label}${context}`
+  const subthoughts = subthoughtsAlertText(state, [head(simplePath)])
 
-  // Count only the subthoughts that the user can see. The child of a note is its text, which the label already includes.
-  const numSubthoughts = isNote
-    ? 0
-    : getDescendantThoughtIds(state, head(simplePath), {
-        filterFunction: child => state.showHiddenThoughts || isVisible(state, child),
-      }).length
-
-  return numSubthoughts > 0
-    ? `Deleted ${label} and ${pluralize('subthought', numSubthoughts, true)}${context}.`
-    : `Deleted ${label}${context}`
+  return `${archive ? 'Archived' : 'Deleted'} ${label}${subthoughts}${context}${subthoughts ? '.' : ''}`
 }
 
 export default deleteThoughtAlertText
