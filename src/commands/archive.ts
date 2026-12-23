@@ -73,7 +73,17 @@ const archiveCommand = {
     preventSetCursor: true,
     clearMulticursor: true,
     onComplete(filteredCursors, dispatch, getState) {
-      dispatch(alert(`Deleted ${pluralize('thought', filteredCursors.length, true)}.`))
+      const state = getState()
+      // Archive permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
+      const isArchived = filteredCursors.some(path => getThoughtById(state, head(path)))
+      const thoughts = pluralize('thought', filteredCursors.length, true)
+
+      if (!isArchived) {
+        dispatch(alert(`Deleted ${thoughts}.`))
+      } else if (filteredCursors.length > 1) {
+        dispatch(alert(`Archived ${thoughts}`))
+      }
+      // Otherwise keep the alert from archiveThought, which names the single archived thought.
     },
   },
   svg: ArchiveIcon,
