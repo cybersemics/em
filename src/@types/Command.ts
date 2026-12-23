@@ -47,8 +47,8 @@ interface Command {
     | {
         /** Optional override for executing the command for multiple cursors. */
         execMulticursor?: (cursors: Path[], dispatch: Dispatch, getState: () => State) => void | Promise<void>
-        /** A callback that is invoked when the command finishes executing for all filtered multicursors. */
-        onComplete?: (filteredCursors: Path[], dispatch: Dispatch, getState: () => State) => void
+        /** A callback that is invoked when the command finishes executing for all filtered multicursors. The state from before the command executed is passed as statePrev, since the thoughts may no longer exist. */
+        onComplete?: (filteredCursors: Path[], dispatch: Dispatch, getState: () => State, statePrev: State) => void
         /** Prevent the cursor from being set back at the end of the command execution. */
         preventSetCursor?: boolean
         /** Reverse the order of the cursors before executing the command. */

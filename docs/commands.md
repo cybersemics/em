@@ -275,7 +275,7 @@ On touch, the cursor is parked outside the selection for as long as more than on
 | Option | Meaning |
 |---|---|
 | `execMulticursor(cursors, dispatch, getState)` | Custom replacement for the per-cursor loop. The supplied dispatch retains command attribution through nested thunks and asynchronous work. |
-| `onComplete(filteredCursors, dispatch, getState)` | Callback after the loop finishes. |
+| `onComplete(filteredCursors, dispatch, getState, statePrev)` | Callback after the loop finishes. `statePrev` is the state from before the loop, for reading thoughts that the command deleted. |
 | `preventSetCursor` | Don't restore the cursor at the end. |
 | `reverse` | Iterate cursors in reverse document order (matters for ops like move). |
 | `clearMulticursor` | Clear the multicursor selection after execution. |

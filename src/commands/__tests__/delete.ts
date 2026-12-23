@@ -219,6 +219,71 @@ describe('delete', () => {
       expect(store.getState().alert?.value).toBe('Deleted 2 thoughts.')
     })
 
+    it('counts the subthoughts of all selected thoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+            - d
+              - e
+            - f
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['d']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 3 subthoughts.')
+    })
+
+    it('does not count hidden subthoughts of the selected thoughts', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - hello
+            - b
+              - c
+            - d
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 1 subthought.')
+    })
+
+    it('counts a selected subthought of a selected thought only once', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - b
+                - c
+              - d
+            - e
+          `,
+        }),
+        setCursor(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['a', 'b']),
+      ])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 2 subthoughts.')
+    })
+
     it('names a context and counts its subthoughts in the context view', () => {
       store.dispatch([
         importText({

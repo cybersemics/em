@@ -684,7 +684,7 @@ export const executeCommandWithMulticursor = (
           }
         }
 
-        multicursor.onComplete?.(execPaths, dispatch, commandStore.getState)
+        multicursor.onComplete?.(execPaths, dispatch, commandStore.getState, state)
 
         // The cleared state is preserved while the cursor is set to each selected thought (see setCursor), so reset it now
         // that the command has completed, just as setCursor resets it when a command moves the cursor off a single cleared

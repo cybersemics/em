@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import pluralize from 'pluralize'
 import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
@@ -7,6 +8,8 @@ import Icon from '../components/icons/DeleteIcon'
 import { DELETE_VIBRATE_DURATION, Settings } from '../constants'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
+import { isVisible } from '../selectors/getChildren'
+import getDescendantThoughtIds from '../selectors/getDescendantThoughtIds'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
@@ -61,10 +64,23 @@ const deleteCommand = {
     preventSetCursor: true,
     reverse: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch) {
+    onComplete(filteredCursors, dispatch, getState, statePrev) {
       // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection.
       if (filteredCursors.length > 1) {
-        dispatch(alert(`Deleted ${pluralize('thought', filteredCursors.length, true)}.`))
+        const deletedIds = filteredCursors.map(path => head(simplifyPath(statePrev, path)))
+        // Count only the subthoughts that the user can see, as in deleteThoughtAlertText. A selected thought may be a subthought of another selected thought, so count each one once.
+        const subthoughtIds = _.difference(
+          _.uniq(
+            deletedIds.flatMap(id =>
+              getDescendantThoughtIds(statePrev, id, {
+                filterFunction: child => statePrev.showHiddenThoughts || isVisible(statePrev, child),
+              }),
+            ),
+          ),
+          deletedIds,
+        )
+        const subthoughts = subthoughtIds.length ? ` and ${pluralize('subthought', subthoughtIds.length, true)}` : ''
+        dispatch(alert(`Deleted ${pluralize('thought', deletedIds.length, true)}${subthoughts}.`))
       }
     },
   },
