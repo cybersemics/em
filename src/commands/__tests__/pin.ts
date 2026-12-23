@@ -177,7 +177,8 @@ describe('multicursor', () => {
     - i`)
   })
 
-  it('toggles pin state for multiple thoughts', async () => {
+  // https://github.com/cybersemics/em/issues/6653
+  it('pins only the thoughts that are not pinned when some of the selected thoughts are pinned', () => {
     store.dispatch([
       importText({
         text: `
@@ -205,6 +206,7 @@ describe('multicursor', () => {
     const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
     expect(exported).toBe(`- ${HOME_TOKEN}
   - a
+    - =pin
     - b
     - c
   - d
@@ -212,8 +214,10 @@ describe('multicursor', () => {
       - =pin
     - f
   - g
+    - =pin
     - h
     - i`)
+    expect(store.getState().alert?.value).toBe('Pinned 1 thought.')
   })
 
   it('pins thoughts at different levels', async () => {
@@ -249,23 +253,23 @@ describe('multicursor', () => {
   - f`)
   })
 
-  it('toggles pin state for thoughts with mixed initial states', async () => {
+  // https://github.com/cybersemics/em/issues/6653
+  it('unpins all of the selected thoughts when they are all pinned', () => {
     store.dispatch([
       importText({
         text: `
             - a
               - =pin
+                - true
               - b
             - c
               - =pin
-            - d
-              - e
+              - d
           `,
       }),
       setCursor(['a']),
       addMulticursor(['a']),
       addMulticursor(['c']),
-      addMulticursor(['d', 'e']),
     ])
 
     executeCommandWithMulticursor(pinCommand, { store })
@@ -275,9 +279,47 @@ describe('multicursor', () => {
   - a
     - b
   - c
-  - d
-    - e
-      - =pin`)
+    - d`)
+    expect(store.getState().alert?.value).toBe('Unpinned 2 thoughts.')
+  })
+
+  it('is not active when the cursor is pinned but another selected thought is not', () => {
+    store.dispatch([
+      importText({
+        text: `
+            - a
+              - =pin
+              - b
+            - c
+              - d
+          `,
+      }),
+      setCursor(['a']),
+      addMulticursor(['a']),
+      addMulticursor(['c']),
+    ])
+
+    expect(pinCommand.isActive(store.getState())).toBe(false)
+  })
+
+  it('is active when all of the selected thoughts are pinned', () => {
+    store.dispatch([
+      importText({
+        text: `
+            - a
+              - =pin
+              - b
+            - c
+              - =pin
+              - d
+          `,
+      }),
+      setCursor(['a']),
+      addMulticursor(['a']),
+      addMulticursor(['c']),
+    ])
+
+    expect(pinCommand.isActive(store.getState())).toBe(true)
   })
 
   it('handles nested thoughts correctly', async () => {
