@@ -720,6 +720,10 @@ https://github.com/user-attachments/assets/690450bb-30a2-4858-aa44-132a38498ebb
 
 Selects all thoughts at the current level and clears selections at other depths. May reduce wrist strain.
 
+When thoughts are selected, the current level is the level of the selected thoughts, even if the cursor is at a different
+depth: the siblings of every selected thought are selected, under each of their parents
+([`getSelectionSiblingPaths`](../src/selectors/getSelectionSiblingPaths.ts)). Otherwise it is the level of the cursor.
+
 When all thoughts at the current level are already selected, it becomes Deselect All and clears the selection instead,
 on every platform. This includes a selection that is being edited with Clear Thought
 ([Multi edit mode](cursor-and-caret.md#multi-edit-mode)): the other thoughts are deselected and the cursor thought stays
@@ -729,8 +733,8 @@ in edit mode.
 
 ### Select Between
 
-Selects all sibling thoughts between two selected endpoints. On desktop, Command/Ctrl-click an unselected thought to
-set the fixed anchor, then Shift-click an endpoint. Subsequent Shift-clicks adjust the endpoint, replacing only the
+Selects all sibling thoughts between two selected endpoints, wherever the cursor is. On desktop, Command/Ctrl-click an
+unselected thought to set the fixed anchor, then Shift-click an endpoint. Subsequent Shift-clicks adjust the endpoint, replacing only the
 active range while preserving separately selected or previously committed ranges. With no active multiselect,
 Shift-click selects the clicked thought and establishes it as the anchor. If the anchor is deselected, the last
 remaining selected thought becomes the next anchor.

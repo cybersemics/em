@@ -33,7 +33,7 @@ describe('isAllSelected', () => {
     expect(isAllSelected(state)).toBe(true)
   })
 
-  it('returns false when only child thoughts are selected in a context view', () => {
+  it('returns false when only some child thoughts are selected in a context view', () => {
     const state = reducerFlow([
       importText({ text }),
       setCursor(['a', 'm']),
@@ -41,9 +41,21 @@ describe('isAllSelected', () => {
       setCursor(['a', 'm', 'a']),
       addMulticursor(['a', 'm', 'a', 'x']),
       addMulticursor(['a', 'm', 'a', 'y']),
-      addMulticursor(['a', 'm', 'a', 'z']),
     ])(initialState())
 
     expect(isAllSelected(state)).toBe(false)
+  })
+
+  // https://github.com/cybersemics/em/issues/6412
+  it('returns true when all siblings of the selected thoughts are selected and the cursor is on their parent', () => {
+    const state = reducerFlow([
+      importText({ text }),
+      setCursor(['a', 'm']),
+      addMulticursor(['a', 'm', 'x']),
+      addMulticursor(['a', 'm', 'y']),
+      addMulticursor(['a', 'm', 'z']),
+    ])(initialState())
+
+    expect(isAllSelected(state)).toBe(true)
   })
 })

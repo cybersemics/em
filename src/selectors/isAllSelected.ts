@@ -1,10 +1,10 @@
 import State from '../@types/State'
 import hashPath from '../util/hashPath'
-import getSiblingPaths from './getSiblingPaths'
+import getSelectionSiblingPaths from './getSelectionSiblingPaths'
 
-/** Returns true if the cursor and all its siblings are selected in the multicursor. */
+/** Returns true if every thought that Select All would select is already selected, and nothing else is. */
 const isAllSelected = (state: State): boolean => {
-  const siblingPathHashes = getSiblingPaths(state).map(hashPath)
+  const siblingPathHashes = getSelectionSiblingPaths(state).map(hashPath)
   const multicursorHashSet = new Set(Object.values(state.multicursors).map(hashPath))
   return (
     siblingPathHashes.length === multicursorHashSet.size &&
