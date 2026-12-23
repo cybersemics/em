@@ -33,7 +33,8 @@ const deleteThoughtAlertText = (
 
   const isNote = thought?.value === '=note'
   const value = ellipsize(isNote ? child?.value : thought?.value)
-  const label = value ? `${isNote ? 'note ' : ''}"${value}"` : `empty ${isNote ? 'note' : 'thought'}`
+  const emptyLabel = isNote ? 'empty note' : archive ? '"Empty thought"' : 'empty thought'
+  const label = value ? `${isNote ? 'note ' : ''}"${value}"` : emptyLabel
 
   if (archive) return `Archived ${label}${context}`
 

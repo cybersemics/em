@@ -74,7 +74,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **DragCanceled / DragHold / DragInProgress / Inactive** — Values of [`LongPressState`](../src/constants.ts), the state machine for the drag/long-press subsystem. See [drag-and-drop.md → State machine](drag-and-drop.md#state-machine-statelongpress).
 
-**DropChild / DropEnd / DropCliff / DropUncle / DropGutter** — Drop-target components for, respectively: dropping into an empty/collapsed thought, the end of a list, intermediate cliff levels, before the next hidden uncle, and the right-edge quick-delete panel. See [drag-and-drop.md](drag-and-drop.md).
+**DropChild / DropEnd / DropCliff / DropUncle / DropGutter** — Drop-target components for, respectively: dropping into an empty/collapsed thought, the end of a list, intermediate cliff levels, before the next hidden uncle, and the right-edge quick-archive panel. See [drag-and-drop.md](drag-and-drop.md).
 
 **DropThoughtZone** — `ThoughtDrop` (insert *before* the target) or `SubthoughtsDrop` (insert *as a child*). The semantic distinction every drop target reports.
 
@@ -156,7 +156,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 ## Q
 
-**quick drop** — Right-edge invisible 2em-wide drop panel mounted only while a drag is in progress, used for quick-delete. Implemented by `DropGutter` / `QuickDropController`. See [drag-and-drop.md](drag-and-drop.md).
+**quick drop** — Right-edge invisible 2em-wide drop panel mounted only while a drag is in progress, used for quick-archive. Implemented by `DropGutter` / `QuickDropController`. See [drag-and-drop.md](drag-and-drop.md).
 
 ## R
 
