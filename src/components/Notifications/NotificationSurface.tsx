@@ -1,10 +1,12 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { cx } from '../../../styled-system/css'
+import { useSelector } from 'react-redux'
+import { css, cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
 import { NOTIFICATION_EASING } from '../../constants'
 import usePositionFixed from '../../hooks/usePositionFixed'
 import useSwipeToClear from '../../hooks/useSwipeToClear'
+import isSheetOpen from '../../selectors/isSheetOpen'
 import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
 
@@ -53,7 +55,9 @@ interface NotificationSurfaceProps {
   dimmed?: boolean
   /**
    * A dark shape the consumer draws in the scrim's layer, beneath the glow, for an anchor whose scrim has no shape of
-   * its own. It fades and dims with the scrim. It must not take pointer events.
+   * its own. It fades and dims with the scrim. It must not take pointer events. While a bottom sheet is open it is drawn
+   * beneath the sheet instead, so that the sheet's glow covers it rather than being blacked out by it. It is rendered
+   * twice to crossfade between the two, so it must not have an id or hold state. Top anchors only.
    */
   backdrop?: ReactNode
   /**
@@ -80,6 +84,7 @@ const NotificationSurface = ({
   children,
 }: NotificationSurfaceProps) => {
   const positionFixedStyles = usePositionFixed()
+  const sheetOpen = useSelector(isSheetOpen)
   const isTopAnchor = anchor === 'top' || anchor === 'top-left'
   const visibilityOpacity = useMotionValue(0)
 
@@ -151,49 +156,73 @@ const NotificationSurface = ({
 
   if (!mounted) return null
 
-  return (
-    <div
-      className={slots.container}
-      style={
-        // Use usePositionFixed when alerts are anchored to the top of the screen, to make sure those notifications stay pinned top to the screens as the user scrolls in Mobile Safari.
-        isTopAnchor
-          ? {
-              ...positionFixedStyles,
-              // Top-anchored content already includes the safe-area inset in its padding.
-              top: `calc(${positionFixedStyles.top} - env(safe-area-inset-top))`,
-            }
-          : undefined
+  // Use usePositionFixed when alerts are anchored to the top of the screen, to make sure those notifications stay pinned top to the screens as the user scrolls in Mobile Safari.
+  const topAnchorStyles = isTopAnchor
+    ? {
+        ...positionFixedStyles,
+        // Top-anchored content already includes the safe-area inset in its padding.
+        top: `calc(${positionFixedStyles.top} - env(safe-area-inset-top))`,
       }
-    >
-      {/* ProgressiveBlur keeps its own opacity so Safari can animate backdrop-filter correctly. */}
-      <div data-notification-blur=''>
-        <div data-notification-blur-mobile=''>
-          <ProgressiveBlur direction={blurDirection} maxBlur={24} layers={3} opacity={dimmedOpacity} />
+    : undefined
+
+  return (
+    <>
+      {/* The backdrop beneath an open sheet. It has to be outside the container, which is a stacking context above the sheet. It appears at once when a sheet opens and stays until the sheet has closed, so what is behind the text stays covered while the backdrop above fades. */}
+      {backdrop && (
+        <motion.div
+          className={css({ left: 0, pointerEvents: 'none', zIndex: 'notificationBackdropLowered' })}
+          style={{ ...topAnchorStyles, opacity: dimmedOpacity }}
+        >
+          <div
+            className={css({
+              opacity: sheetOpen ? 1 : 0,
+              transition: sheetOpen ? undefined : 'opacity 0s linear {durations.commandCenter}',
+            })}
+          >
+            {backdrop}
+          </div>
+        </motion.div>
+      )}
+      <div className={slots.container} style={topAnchorStyles}>
+        {/* ProgressiveBlur keeps its own opacity so Safari can animate backdrop-filter correctly. */}
+        <div data-notification-blur=''>
+          <div data-notification-blur-mobile=''>
+            <ProgressiveBlur direction={blurDirection} maxBlur={24} layers={3} opacity={dimmedOpacity} />
+          </div>
+          <div data-notification-blur-desktop=''>
+            <ProgressiveBlur
+              direction={blurDirection}
+              maxBlur={24}
+              layers={3}
+              opacity={dimmedOpacity}
+              mask='var(--notification-blur-feather)'
+            />
+          </div>
+          <motion.div data-notification-gradient='' style={{ opacity: dimmedOpacity }}>
+            {backdrop && (
+              <div
+                className={css({
+                  opacity: sheetOpen ? 0 : 1,
+                  transition: 'opacity {durations.commandCenter} ease',
+                })}
+              >
+                {backdrop}
+              </div>
+            )}
+          </motion.div>
         </div>
-        <div data-notification-blur-desktop=''>
-          <ProgressiveBlur
-            direction={blurDirection}
-            maxBlur={24}
-            layers={3}
-            opacity={dimmedOpacity}
-            mask='var(--notification-blur-feather)'
-          />
-        </div>
-        <motion.div data-notification-gradient='' style={{ opacity: dimmedOpacity }}>
-          {backdrop}
+        <motion.div data-notification-opacity-wrapper='' style={{ opacity }}>
+          <motion.div className={cx(slots.glow, glowClassName)} style={{ opacity: dimOpacity }} />
+          <div
+            className={slots.content}
+            style={{ pointerEvents: isVisible && !pointerEventsPassThrough ? 'auto' : 'none' }}
+            {...(swipeToDismiss ? touchHandlers : {})}
+          >
+            {shownChildren.current}
+          </div>
         </motion.div>
       </div>
-      <motion.div data-notification-opacity-wrapper='' style={{ opacity }}>
-        <motion.div className={cx(slots.glow, glowClassName)} style={{ opacity: dimOpacity }} />
-        <div
-          className={slots.content}
-          style={{ pointerEvents: isVisible && !pointerEventsPassThrough ? 'auto' : 'none' }}
-          {...(swipeToDismiss ? touchHandlers : {})}
-        >
-          {shownChildren.current}
-        </div>
-      </motion.div>
-    </div>
+    </>
   )
 }
 

@@ -5,6 +5,7 @@ import Index from '../@types/IndexType'
 import { toggleSidebarActionCreator as toggleSidebar } from '../actions/toggleSidebar'
 import { isAndroid, isSafari, isTouch } from '../browser'
 import usePositionFixed from '../hooks/usePositionFixed'
+import isSheetOpen from '../selectors/isSheetOpen'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
 import fastClick from '../util/fastClick'
 import FadeTransition from './FadeTransition'
@@ -58,6 +59,7 @@ const HamburgerMenu = () => {
   const distractionFreeTyping = distractionFreeTypingStore.useState()
   const dispatch = useDispatch()
   const fontSize = useSelector(state => state.fontSize)
+  const sheetOpen = useSelector(isSheetOpen)
   const positionFixedStyles = usePositionFixed()
 
   const width = fontSize * 1.3
@@ -68,7 +70,10 @@ const HamburgerMenu = () => {
       <div
         aria-label='menu'
         className={css({
-          zIndex: 'hamburgerMenu',
+          // Beneath an open bottom sheet with the rest of the toolbar, so that an alert's lowered backdrop still covers it.
+          zIndex: sheetOpen ? 'hamburgerMenuLowered' : 'hamburgerMenu',
+          // Rises only once the sheet has closed, by when the alert's own backdrop has faded back in over it.
+          transition: sheetOpen ? undefined : 'z-index 0s linear {durations.commandCenter}',
           userSelect: 'none',
           cursor: 'pointer',
           /* prevent long press to select */
