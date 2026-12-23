@@ -1,10 +1,15 @@
 import { KnownDevices } from 'puppeteer'
 import { ElementHandle } from 'puppeteer'
 import { JSHandle } from 'puppeteer'
+import { AlertText } from '../../../constants'
 import click from '../helpers/click'
 import clickThought from '../helpers/clickThought'
+import command from '../helpers/command'
 import deviceEmulation from '../helpers/deviceEmulation'
+import dismissAlert from '../helpers/dismissAlert'
+import findFavoriteItem from '../helpers/findFavoriteItem'
 import getEditable from '../helpers/getEditable'
+import openSidebar from '../helpers/openSidebar'
 import paste from '../helpers/paste'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
@@ -130,5 +135,37 @@ describe('DropGutter: mobile only', () => {
     // Assert that other thoughts still exist
     expect(await isThoughtInDOM('b')).toBe(true)
     expect(await isThoughtInDOM('c')).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/6624
+  it('should name removing a favorite in the undo and redo alerts', async () => {
+    await paste('- a')
+
+    await clickThought('a')
+    await click('[aria-label="Add to Favorites"]')
+    await waitForAlert('Added "a" to favorites')
+    await dismissAlert()
+
+    await openSidebar()
+    const boundingBox = await (await findFavoriteItem('a')).asElement()?.boundingBox()
+    const viewport = page.viewport()
+    if (!boundingBox || !viewport) throw new Error('Favorite "a" not found.')
+
+    // long press the favorite and drag it to the DropGutter
+    const x = boundingBox.x + boundingBox.width / 2
+    const y = boundingBox.y + boundingBox.height / 2
+    await page.touchscreen.touchStart(x, y)
+    await waitForAlert(AlertText.ReorderFavorites)
+    await page.touchscreen.touchMove((x + viewport.width) / 2, y)
+    await page.touchscreen.touchMove(viewport.width - 16, y)
+    await waitForAlert('Drop to remove')
+    await page.touchscreen.touchEnd()
+    await waitForAlert('Removed 1 thought from favorites')
+
+    await command('undo')
+    await waitForAlert('Undo: Remove from Favorites')
+
+    await command('redo')
+    await waitForAlert('Redo: Remove from Favorites')
   })
 })

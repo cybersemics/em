@@ -43,7 +43,7 @@ const setBulletStyle = (state: State, { simplePath, value }: { simplePath: Simpl
 export const setBulletStyleActionCreator =
   (payload: Parameters<typeof setBulletStyle>[1]): Thunk =>
   dispatch =>
-    dispatch({ type: 'setBulletStyle', ...payload })
+    dispatch({ type: 'setBulletStyle', ...payload, undoLabel: 'Bullet Style' })
 
 export default _.curryRight(setBulletStyle, 2)
 

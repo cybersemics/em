@@ -16,10 +16,12 @@ interface CursorDown {
 interface NewThought {
   type: 'newThought'
   insertNewSubthought: boolean
+  undoLabel: string
 }
 
 interface Indent {
   type: 'indent'
+  undoLabel: string
 }
 
 const moveCursorForward = {
@@ -58,9 +60,9 @@ const moveCursorForward = {
           ? // if column 2 exists, move cursor to column 2
             { type: 'cursorDown' }
           : // otherwise, create a new subthought
-            { type: 'newThought', insertNewSubthought: true }
+            { type: 'newThought', insertNewSubthought: true, undoLabel: 'New Subthought' }
         : // normal indent
-          { type: 'indent' },
+          { type: 'indent', undoLabel: 'Indent' },
     )
   },
 } satisfies Command

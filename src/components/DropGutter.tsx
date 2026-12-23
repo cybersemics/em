@@ -39,7 +39,12 @@ const drop = (state: State, items: DragThoughtItem[]) => {
     if (zone === DragThoughtZone.Favorites) {
       haptics.light()
       store.dispatch([
-        toggleAttribute({ path: simplePath, values: ['=favorite', 'true'] }),
+        toggleAttribute({
+          path: simplePath,
+          values: ['=favorite', 'true'],
+          // when several favorites are dropped, setIsMulticursorExecuting names the step instead
+          ...(items.length === 1 ? { undoLabel: 'Remove from Favorites' } : null),
+        }),
         alert(`Removed ${ellipsize(value)} from favorites`),
       ])
     } else if (zone === DragThoughtZone.Thoughts) {

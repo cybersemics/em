@@ -123,6 +123,7 @@ export const formatLetterCaseActionCreator =
             setDescendant({
               path,
               values: [newValue],
+              undoLabel: 'Letter Case',
             }),
           ]
         : [
@@ -132,6 +133,7 @@ export const formatLetterCaseActionCreator =
               newValue,
               path: simplifyPath(state, path),
               force: !(restoreSynchronously && isCursorThought),
+              undoLabel: 'Letter Case',
             }),
           ]
     })
@@ -140,7 +142,7 @@ export const formatLetterCaseActionCreator =
     // executeCommandWithMulticursor does for multicursor commands. Otherwise each selected thought would have to be
     // undone individually (#4842).
     dispatch([
-      isMulticursor ? setIsMulticursorExecuting({ value: true, undoLabel: 'letterCase' }) : null,
+      isMulticursor ? setIsMulticursorExecuting({ value: true, undoLabel: 'Letter Case' }) : null,
 
       ...editActions,
 

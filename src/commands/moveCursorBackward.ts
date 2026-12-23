@@ -34,7 +34,7 @@ const moveCursorBackward = {
     const grandparentId = head(rootedParentOf(state, parentOf(path)))
     const isTable = attributeEquals(state, grandparentId, '=view', 'Table')
 
-    dispatch(isTable ? cursorBack() : outdent())
+    dispatch(isTable ? cursorBack() : outdent({ undoLabel: 'Outdent' }))
   },
 } satisfies Command
 

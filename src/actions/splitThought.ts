@@ -19,12 +19,19 @@ import reducerFlow from '../util/reducerFlow'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
 
+interface splitThoughtPayload {
+  path?: Path
+  splitResult: SplitResult
+  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  undoLabel?: string
+}
+
 /** Splits a thought into two thoughts.
  *
  * @param path     The path of the thought to split. Defaults to cursor.
  * @param offset   The index within the thought at which to split. Defaults to the browser selection offset.
  */
-const splitThought = (state: State, { path, splitResult }: { path?: Path; splitResult: SplitResult }) => {
+const splitThought = (state: State, { path, splitResult }: splitThoughtPayload) => {
   path = path || (state.cursor as Path)
 
   const simplePath = simplifyPath(state, path)
