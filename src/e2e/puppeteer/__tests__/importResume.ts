@@ -156,3 +156,29 @@ it('resumes a paste interrupted after its first thought into the thought it was 
 ${outline(values)}
 `)
 })
+
+// https://github.com/cybersemics/em/issues/6499
+it('resumes the children of a thought into it when an earlier sibling has the same value', async () => {
+  const children = Array.from({ length: 10 }, (_, i) => `u${i + 1}`)
+
+  await press('Enter')
+  await waitForEditable('')
+
+  // Refresh partway through the children of the second a, once both a's and u1 to u3 are imported.
+  const paused = await pauseImportAfter(5)
+  await setClipboard({ text: `- a\n- a\n${outline(children, 1)}` })
+  await press('Insert', { shift: true })
+  await paused()
+
+  // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
+  await refresh({ immediate: true })
+  await waitForAlert('Importing from clipboard', { timeout: 20000 })
+  // The cursor is set on the first thought the resumed import creates, which shows the rest as they are imported.
+  await waitForEditable('u10', { timeout: 30000 })
+
+  expect(await exportThoughts()).toBe(`
+- a
+- a
+${outline(children, 1)}
+`)
+})

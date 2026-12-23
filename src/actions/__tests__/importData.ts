@@ -768,6 +768,50 @@ it.skip('does not import a thought again when an import is resumed from before i
 `)
 })
 
+// https://github.com/cybersemics/em/issues/6499
+// A resumed import does not import the thoughts of a previous session again, so it needs their Paths to import their
+// remaining descendants into them. Walking down by value would take the first a.
+it('resumes the children of a thought into it when an earlier sibling has the same value', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+  const setItem = vi.spyOn(localStorage, 'setItem')
+
+  const text = `
+- a
+- a
+  - u1
+  - u2`
+
+  // Import both a's, then resume the import from the manifest as it was recorded once the second a was imported, as if
+  // it had been interrupted before u1. Reload from storage first, as a refresh does.
+  store.dispatch(
+    importFiles({
+      path: HOME_PATH,
+      files: [{ lastModified: 0, name: 'test', size: 0, text: async () => '- a\n- a' }],
+    }),
+  )
+  await vi.runOnlyPendingTimersAsync()
+  const manifest = setItem.mock.calls
+    .filter(([key]) => key === 'resume-imports')
+    .flatMap(([, value]) => Object.values(JSON.parse(value) as Record<string, ResumeImport>))
+    .find(resumeImport => resumeImport.thoughtsImported === 2)!
+  store.dispatch(clear())
+  await store.dispatch(pull([HOME_TOKEN], { maxDepth: 1 }))
+  store.dispatch(importFiles({ resume: [{ ...manifest, text }] }))
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(removeHome(exported)).toBe(`
+- a
+- a
+  - u1
+  - u2
+`)
+})
+
 // https://github.com/cybersemics/em/issues/2712
 // The cursor is set on the first imported thought that is not a metaprogramming attribute. Duplicates are not merged,
 // so when it duplicates an existing sibling, the cursor belongs on the imported thought, not on the existing one.
