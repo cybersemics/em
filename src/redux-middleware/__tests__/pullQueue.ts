@@ -208,8 +208,12 @@ it.skip('keeps only the outside lexeme occurrence after deleting a branch with a
   // Evict the inner occurrence the same way freeThoughts does.
   await dispatch(deleteThought({ pathParent: [inside.parentId], thoughtId: inside.id, local: false, remote: false }))
   expect(getThoughtById(store.getState(), inside.id)).toBeUndefined()
+  expect(getContexts(store.getState(), 'plum')).toIncludeSameMembers([inside.id, outside.id])
 
   await dispatch(deleteThoughtAtFirstMatchActionCreator(['branch']))
+  await act(waitForThoughtspaceIdle)
+  expect(getContexts(store.getState(), 'plum')).toEqual([outside.id])
+
   await refreshTestApp()
 
   expect((await getLexeme(db, 'plum'))?.contexts).toEqual([outside.id])
