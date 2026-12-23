@@ -17,11 +17,16 @@ import createId from '../util/createId'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 
+interface toggleAttributePayload {
+  path: Path | null
+  value?: string
+  values?: string[]
+  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  undoLabel?: string
+}
+
 /** Toggles the given attribute value. If the attribute value exists, deletes the entire attribute. If value is not specified, toggles the attribute itself. */
-const toggleAttribute = (
-  state: State,
-  { path, value, values }: { path: Path | null; value?: string; values?: string[] },
-): State => {
+const toggleAttribute = (state: State, { path, value, values }: toggleAttributePayload): State => {
   // normalize values if user passed single value
   const _values = values || [value!]
   if (!path || (!value && (!values || values.length === 0))) return state

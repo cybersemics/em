@@ -193,10 +193,12 @@ export const formatSelectionActionCreator =
   (command: FormatCommand, color?: ColorToken): Thunk =>
   (dispatch, getState) => {
     const state = getState()
+    // The other formatting commands are named by their own labels.
+    const undoLabel = command === 'foreColor' || command === 'backColor' ? 'Text Color' : undefined
 
     // Multicursor: the reducer colors every selected thought, and there is no browser selection to read.
     if (hasMulticursor(state) && (command === 'foreColor' || command === 'backColor')) {
-      dispatch({ type: 'formatSelection', command, color, undoLabel: 'textColor' })
+      dispatch({ type: 'formatSelection', command, color, undoLabel })
 
       // The edits change neither the cursor nor the multicursors, so updateUrlHistoryMiddleware does not detect them,
       // and a held format changes no thought value at all. Update the command state directly, otherwise the swatch of
@@ -221,7 +223,7 @@ export const formatSelectionActionCreator =
 
     // An empty thought has no selection to read, and the reducer holds the formatting rather than changing the value.
     if (value.length === 0) {
-      dispatch({ type: 'formatSelection', command, color })
+      dispatch({ type: 'formatSelection', command, color, undoLabel })
       updateCommandState(getState())
       return
     }
@@ -268,6 +270,7 @@ export const formatSelectionActionCreator =
       range,
       cursorOffset: offsets?.end,
       noteOffset,
+      undoLabel,
     })
 
     // Update the toolbar command state when formatting a sub-range (the whole-thought state is derived from the caret).
