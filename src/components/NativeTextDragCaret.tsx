@@ -9,6 +9,7 @@ import * as selection from '../device/selection'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import thoughtToPath from '../selectors/thoughtToPath'
+import commandEmitter from '../stores/commandEmitter'
 import enclosingColorElement from '../util/enclosingColorElement'
 import isFormattingElement from '../util/isFormattingElement'
 import removeEmptyFormatting from '../util/removeEmptyFormatting'
@@ -230,6 +231,9 @@ const useNativeTextDrag = () => {
         selection.setRange(source.editable, source)
         return
       }
+
+      // Save a pending edit first, otherwise it would be saved over the moved text.
+      commandEmitter.trigger('command')
 
       dispatch((dispatch, getState) => {
         const state = getState()

@@ -41,13 +41,13 @@ import getChildren from './selectors/getChildren'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
+import isContextViewActive from './selectors/isContextViewActive'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isUndoEnabled from './selectors/isUndoEnabled'
 import splitChain from './selectors/splitChain'
 import thoughtToPath from './selectors/thoughtToPath'
 import store from './stores/app'
 import commandEmitter from './stores/commandEmitter'
-import editingValueStore from './stores/editingValueStore'
 import gestureStore from './stores/gestureStore'
 import heldKeysStore from './stores/heldKeysStore'
 import ministore from './stores/ministore'
@@ -59,6 +59,7 @@ import haptics from './util/haptics'
 import head from './util/head'
 import isAttribute from './util/isAttribute'
 import isCommandKey from './util/isCommandKey'
+import isSpaceToIndent from './util/isSpaceToIndent'
 import keyValueBy from './util/keyValueBy'
 import parentOf from './util/parentOf'
 import saveDebugLog from './util/saveDebugLog'
@@ -1016,9 +1017,8 @@ export const handleNativeHistory = (type: 'undo' | 'redo') => {
  * the thought's note, where the space belongs to the note (#5969). */
 export const beforeInput = (e: InputEvent) => {
   const keyCommandId = keyCommandIdStore.getState().id
-  // editingValueStore holds the cursor thought's value even when the caret is in its note, so space-to-indent is excluded under noteFocus and the space is inserted into the note (#5969).
-  const isSpaceToIndent = editingValueStore.getState() === '' && !store.getState().noteFocus
-  if (keyCommandId === 'newThought' || (keyCommandId === 'indent' && isSpaceToIndent)) {
+  const spaceIndents = isSpaceToIndent(store.getState())
+  if (keyCommandId === 'newThought' || (keyCommandId === 'indent' && spaceIndents)) {
     e.preventDefault()
     return
   }
@@ -1028,7 +1028,7 @@ export const beforeInput = (e: InputEvent) => {
   // and indent the empty thought instead of letting the literal space get inserted (#4178). Non-empty
   // thoughts and other input types (paste, IME composition) are excluded, so typing a space mid-word is
   // unaffected; desktop/iOS reach indent via their keyDown-matched path and short-circuit above.
-  if (e.inputType === 'insertText' && e.data === ' ' && isSpaceToIndent) {
+  if (e.inputType === 'insertText' && e.data === ' ' && spaceIndents) {
     e.preventDefault()
     store.dispatch(indent())
   }
@@ -1083,6 +1083,21 @@ export const keyDown = (e: KeyboardEvent) => {
   // here rather than in indent's exec: executeCommandWithMulticursor sets the cursor on each selected thought before
   // exec runs, which clears noteFocus, so the empty thought would be indented and the space dropped (#5969).
   if (command.id === 'indent' && state.noteFocus) return
+
+  // While a thought is edited with its context view open, the edit is held until a command executes (see Editable), so do
+  // not announce a key press that the command leaves to the browser: Space and Backspace within the text, and the arrow
+  // keys that move the caret within the thought. Otherwise every word would be saved as a rename.
+  if (
+    isContextViewActive(state, state.cursor) &&
+    !hasMulticursor(state) &&
+    selection.isThought() &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !command.preventDefault &&
+    (command.id === 'indent' ? !isSpaceToIndent(state) : !!command.canExecute && !command.canExecute(state))
+  )
+    return
 
   // execute the command
   commandEmitter.trigger('command', command)

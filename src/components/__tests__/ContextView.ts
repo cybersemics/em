@@ -8,12 +8,22 @@ import {
 } from '@testing-library/dom'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
+import { alertActionCreator as alert } from '../../actions/alert'
+import { editThoughtActionCreator as editThought } from '../../actions/editThought'
+import generateEmoji from '../../actions/generateEmoji'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { undoActionCreator } from '../../actions/undo'
-import { HOME_TOKEN } from '../../constants'
+import { executeCommand } from '../../commands'
+import clearThoughtCommand from '../../commands/clearThought'
+import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
+import * as selection from '../../device/selection'
+import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
+import simplifyPath from '../../selectors/simplifyPath'
 import store from '../../stores/app'
+import distractionFreeTypingStore from '../../stores/distractionFreeTypingStore'
+import editingValueStore from '../../stores/editingValueStore'
 import freeThoughtsThresholdStore from '../../stores/freeThoughtsThresholdStore'
 import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
@@ -606,94 +616,678 @@ describe.skip('editing', () => {
   })
 })
 
-it('editing a thought with its context view open renames every thought that shares its Lexeme when editing ends, and a single undo restores them', async () => {
-  await dispatch([
-    importText({
-      text: `
-        - Animals
-          - Bird
-        - Zoo
-          - birds
-        - Symbols
-          - 🕊️ Bird
-        - Exclamations
-          - Bird!
-      `,
-    }),
-    setCursor(['Animals', 'Bird']),
-    toggleContextView(),
-  ])
+describe('renaming a thought with its context view open', () => {
+  it('leaves the superscript and the contexts unchanged while typing, then renames every thought that shares the Lexeme when editing ends', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+    await act(vi.runAllTimersAsync)
+    expect(screen.getAllByRole('superscript')[0].textContent).toBe('2')
+    // Animals, Bird, its two contexts, and Zoo
+    expect(screen.getAllByLabelText('tree-node')).toHaveLength(5)
 
-  const editable = (await findThoughtByText('Bird'))!
-  editable.innerHTML = 'Dove'
-  fireEvent.input(editable, { bubbles: true })
-  await act(vi.runAllTimersAsync)
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Do'
+    fireEvent.input(editable, { bubbles: true })
+    await act(vi.runAllTimersAsync)
 
-  // the other thoughts are not renamed while editing
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- birds')
-
-  await act(async () => fireEvent.focusOut(editable))
-
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
-  - Animals
-    - Dove
-  - Zoo
-    - doves
-  - Symbols
-    - 🕊️ Dove
-  - Exclamations
-    - Dove!`)
-  expect(screen.getByTestId('alert-content').textContent).toBe('Renamed 4 thoughts to Dove.')
-
-  await dispatch(undoActionCreator())
-
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+    expect(screen.getAllByRole('superscript')[0].textContent).toBe('2')
+    expect(screen.getAllByLabelText('tree-node')).toHaveLength(5)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
     - Bird
   - Zoo
-    - birds
-  - Symbols
-    - 🕊️ Bird
-  - Exclamations
-    - Bird!`)
-})
+    - birds`)
 
-it('a single undo restores the edited thought even when its first edit could merge with an earlier edit of the same thought', async () => {
-  await dispatch([
-    importText({
-      text: `
-        - Animals
-          - Bird
-        - Zoo
-          - birds
-      `,
-    }),
-    setCursor(['Animals', 'Bird']),
-    toggleContextView(),
-  ])
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => fireEvent.focusOut(editable))
+    await act(vi.runOnlyPendingTimersAsync)
 
-  // a punctuation-only edit renames nothing, and leaves a longer edit at the top of the undo history
-  const bird = (await findThoughtByText('Bird'))!
-  bird.innerHTML = 'Bird!'
-  fireEvent.input(bird, { bubbles: true })
-  await act(vi.runAllTimersAsync)
-  await act(async () => fireEvent.focusOut(bird))
-
-  // the next longer edit of the same thought would merge into that patch
-  bird.innerHTML = 'Birdy!'
-  fireEvent.input(bird, { bubbles: true })
-  await act(vi.runAllTimersAsync)
-  await act(async () => fireEvent.focusOut(bird))
-
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- birdies')
-
-  await dispatch(undoActionCreator())
-
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
-    - Bird!
+    - Dove
+  - Zoo
+    - doves`)
+    expect(screen.getAllByRole('superscript')[0].textContent).toBe('2')
+    expect(screen.getAllByLabelText('tree-node')).toHaveLength(5)
+  })
+
+  it('is a single undo step, separate from an earlier edit of the same thought', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    // each value extends the previous one, which would merge the edits outside of the context view
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Birdy'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => fireEvent.focusOut(editable))
+    editable.innerHTML = 'Birdy nest'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => fireEvent.focusOut(editable))
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Birdy nest
+  - Zoo
+    - birdy nests`)
+
+    await dispatch(undoActionCreator())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Birdy
+  - Zoo
+    - birdies`)
+
+    await dispatch(undoActionCreator())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
   - Zoo
     - birds`)
+  })
+
+  it('renames when a command executes, before the command', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+
+    await click('[data-testid="toolbar-icon"][aria-label="Bold"]')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - **Dove**
+  - Zoo
+    - doves`)
+  })
+
+  it('does not rename on the keys that type, delete or move the caret within the thought', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    const user = userEvent.setup({ delay: null })
+    // focusing sets the cursor, which moves the caret, so place the caret afterwards
+    await act(async () => editable.focus())
+    selection.set(editable, { offset: 'Bird'.length })
+
+    await user.keyboard(' of{Backspace}{ArrowLeft}')
+    await act(vi.runAllTimersAsync)
+
+    expect(editable.textContent).toBe('Bird o')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
+  - Zoo
+    - birds`)
+
+    await act(async () => fireEvent.focusOut(editable))
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird o
+  - Zoo
+    - bird os`)
+  })
+
+  it('keeps the formatting of a cleared thought that is typed and pasted into', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - <b>Bird</b>
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', '<b>Bird</b>']),
+      toggleContextView(),
+    ])
+
+    const editable = [...document.querySelectorAll<HTMLElement>('[data-editable]')].find(
+      editable => editable.innerHTML === '<b>Bird</b>',
+    )!
+    await act(async () => editable.focus())
+    await act(async () => executeCommand(clearThoughtCommand))
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // the formatting is rendered on the first character, so the browser types the next characters inside of it
+    editable.innerHTML = 'B'
+    fireEvent.input(editable, { bubbles: true })
+    expect(editable.innerHTML).toBe('<b>B</b>')
+    editable.innerHTML = '<b>Blue</b>'
+    fireEvent.input(editable, { bubbles: true })
+    expect(editingValueStore.getState()).toBe('<b>Blue</b>')
+    selection.set(editable, { offset: 'Blue'.length })
+    expect(selection.offsetThought()).toBe('Blue'.length)
+
+    await act(async () => {
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'jay' : '') },
+      })
+    })
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<b>Blue</b>jay')
+    expect(exportContext(store.getState(), ['Zoo'], 'text/plain')).toBe(`- Zoo
+  - bluejays`)
+  })
+
+  it('moves from the end of a name that is still being typed to the next table column', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - =view
+              - Table
+            - Bird
+              - Robin
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    const user = userEvent.setup({ delay: null })
+    await act(async () => editable.focus())
+    selection.set(editable, { offset: 'Bird'.length })
+
+    await user.keyboard('song{ArrowRight}')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(store.getState().cursor).toHaveLength(3)
+    expect(exportContext(store.getState(), ['Zoo'], 'text/plain')).toBe(`- Zoo
+  - birdsongs`)
+  })
+
+  it('imports only the inserted text when a clipboard app inserts into a name that is still being typed', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    editable.innerHTML = 'Birdsong'
+    fireEvent.input(editable, { bubbles: true })
+
+    // the clipboard app appends the text to the existing content and replaces newlines with divs
+    editable.innerHTML = 'Birdsong- x<div>- y</div>'
+    fireEvent.input(editable, { bubbles: true })
+    await act(vi.runAllTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Birdsong
+  - Zoo
+    - birdsongs`)
+    // thoughts that are imported into a thought whose context view is open become new contexts of it
+    expect(exportContext(store.getState(), [ABSOLUTE_TOKEN], 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}
+  - x
+    - Birdsong
+  - y
+    - Birdsong`)
+  })
+
+  it('keeps the live value when another action is dispatched while typing', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+    await dispatch(alert('test'))
+
+    expect(editingValueStore.getState()).toBe('Dove')
+  })
+
+  it('hides the toolbar while typing rather than when editing ends', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Birds of prey'
+    fireEvent.input(editable, { bubbles: true })
+    await act(vi.runAllTimersAsync)
+    expect(distractionFreeTypingStore.getState()).toBe(true)
+
+    fireEvent.mouseMove(document.body)
+    await act(async () => fireEvent.focusOut(editable))
+    await act(vi.runAllTimersAsync)
+    expect(distractionFreeTypingStore.getState()).toBe(false)
+  })
+
+  it('renames nothing when the thought is edited back to its original value', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+    editable.innerHTML = 'Bird'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
+  - Zoo
+    - birds`)
+  })
+
+  it('renames once when text is pasted into the thought after typing', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    const user = userEvent.setup({ delay: null })
+    // focusing sets the cursor, which moves the caret, so place the caret afterwards
+    await act(async () => editable.focus())
+    selection.set(editable, { offset: 'Bird'.length })
+
+    await user.keyboard('s')
+    await act(async () => {
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'ong' : '') },
+      })
+    })
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Birdsong
+  - Zoo
+    - birdsongs`)
+
+    await dispatch(undoActionCreator())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
+  - Zoo
+    - birds`)
+  })
+
+  it('renames when the text of the thought is deleted and a new name is pasted', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+
+    editable.innerHTML = ''
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => {
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'Dove' : '') },
+      })
+    })
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dove
+  - Zoo
+    - doves`)
+  })
+
+  it('keeps the text typed into a cleared thought when more text is pasted', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+
+    await act(async () => executeCommand(clearThoughtCommand))
+    await act(vi.runOnlyPendingTimersAsync)
+    const user = userEvent.setup({ delay: null })
+    await user.keyboard('Blue')
+    expect(editable.textContent).toBe('Blue')
+    await act(async () => {
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'bird' : '') },
+      })
+    })
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bluebird
+  - Zoo
+    - bluebirds`)
+  })
+
+  it('does not save a held edit over a value that is generated in the meantime', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    editable.innerHTML = 'Birdsong'
+    fireEvent.input(editable, { bubbles: true })
+
+    // Generate Thought edits the thought when its response arrives, without executing a command
+    await dispatch((dispatch, getState) => {
+      const state = getState()
+      dispatch(
+        editThought({ force: true, oldValue: 'Bird', newValue: 'Generated', path: simplifyPath(state, state.cursor!) }),
+      )
+    })
+    expect(editable.innerHTML).toBe('Generated')
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Generated
+  - Zoo
+    - birds`)
+  })
+
+  it('keeps a held edit that is made while an emoji is generated', async () => {
+    vi.stubEnv('VITE_AI_URL', 'http://test-ai')
+    /** Responds to the pending request. */
+    let respond: (response: unknown) => void = () => {}
+    const fetchSpy = vi.spyOn(global, 'fetch').mockReturnValue(
+      new Promise(resolve => {
+        respond = resolve as typeof respond
+      }),
+    )
+
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    await dispatch((dispatch, getState) => {
+      dispatch(generateEmoji([getState().cursor!]))
+    })
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => respond({ ok: true, status: 200, json: async () => ({ emojis: [Array(10).fill('🐦')] }) }))
+    expect(editable.innerHTML).toBe('Dove')
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dove
+  - Zoo
+    - doves`)
+
+    fetchSpy.mockRestore()
+    vi.unstubAllEnvs()
+  })
+
+  it('does not save a half-typed name when an emoji is generated for another thought', async () => {
+    vi.stubEnv('VITE_AI_URL', 'http://test-ai')
+    /** Responds to the pending request. */
+    let respond: (response: unknown) => void = () => {}
+    const fetchSpy = vi.spyOn(global, 'fetch').mockReturnValue(
+      new Promise(resolve => {
+        respond = resolve as typeof respond
+      }),
+    )
+
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+          - Pets
+            - Dog
+          - Stone
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    await dispatch((dispatch, getState) => {
+      dispatch(generateEmoji([contextToPath(getState(), ['Stone'])!]))
+    })
+    editable.innerHTML = 'Dog'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => respond({ ok: true, status: 200, json: async () => ({ emojis: [Array(10).fill('🐦')] }) }))
+    editable.innerHTML = 'Dogwood'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dogwood
+  - Zoo
+    - dogwoods
+  - Pets
+    - Dog
+  - 🐦 Stone`)
+
+    fetchSpy.mockRestore()
+    vi.unstubAllEnvs()
+  })
+
+  it('saves a held edit and warns the user when the page is closed', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    /** Closes the page. Returns true if the user is asked to confirm. */
+    const close = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    expect(close()).toBe(false)
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+
+    await act(async () => {
+      expect(close()).toBe(true)
+    })
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dove
+  - Zoo
+    - doves`)
+    expect(close()).toBe(false)
+  })
+
+  it('renames before multiline text is pasted below the thought', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => {
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'x\ny' : '') },
+      })
+    })
+    await act(vi.runAllTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- doves')
+  })
+
+  it('edits only the thought itself when the context view that is open is that of another thought', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+        `,
+      }),
+      setCursor(['Zoo', 'birds']),
+      toggleContextView(),
+      setCursor(['Animals', 'Bird']),
+    ])
+
+    const editable = (await findThoughtByText('Bird'))!
+    editable.innerHTML = 'Dove'
+    fireEvent.input(editable, { bubbles: true })
+    await act(vi.runAllTimersAsync)
+    await act(async () => fireEvent.focusOut(editable))
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dove
+  - Zoo
+    - birds`)
+  })
 })
 
 it('the toolbar button reads Open Portal while the portal is closed and Close Portal while it is open', async () => {

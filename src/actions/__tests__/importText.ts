@@ -1113,6 +1113,20 @@ describe('single-line paste into a thought', () => {
     expect(getThoughtById(stateNew, thoughtId)!.value).toBe('<b>stone</b>')
   })
 
+  it('removes the Lexeme of a cleared thought when text is pasted into it', () => {
+    const stateNew = reducerFlow([
+      newThought('a'),
+      state => cursorCleared(state, { value: true }),
+      // the editable of a cleared thought is empty
+      importTextAtFirstMatch({ at: ['a'], text: 'b', rawDestValue: '' }),
+    ])(initialState())
+
+    expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - b`)
+    expect(getLexeme(stateNew, 'a')).toBeUndefined()
+    expect(getLexeme(stateNew, 'b')?.contexts).toHaveLength(1)
+  })
+
   it('replaces the whole value when the thought is cleared', () => {
     const stateNew = reducerFlow([
       newThought({ value: 'one <b>two</b> three' }),

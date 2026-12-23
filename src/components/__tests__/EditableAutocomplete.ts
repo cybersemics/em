@@ -5,6 +5,7 @@ import { Provider } from 'react-redux'
 import SimplePath from '../../@types/SimplePath'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { keyboardOpenActionCreator as keyboardOpen } from '../../actions/keyboardOpen'
+import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { executeCommandWithMulticursor } from '../../commands'
 import clearThoughtCommand from '../../commands/clearThought'
 import { HOME_TOKEN } from '../../constants'
@@ -73,6 +74,93 @@ it('keeps the space that commits an iOS autocorrect in the editable (#4828)', as
   const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
   expect(exported).toEqual(`- ${HOME_TOKEN}
   - All`)
+})
+
+it('does not end the renaming of a thought in the context view on an iOS autocorrect', async () => {
+  await dispatch([
+    importText({ text: '- a\n  - Adfcat\n- b\n  - Adfcat' }),
+    setCursor(['a', 'Adfcat']),
+    toggleContextView(),
+  ])
+
+  const simplePath = contextToPath(store.getState(), ['a', 'Adfcat']) as SimplePath
+  const { container } = render(
+    createElement(Provider, {
+      store,
+      children: createElement(Editable, {
+        isEditing: true,
+        isVisible: true,
+        path: simplePath,
+        rank: 0,
+        simplePath,
+      }),
+    }),
+  )
+  const editable = container.querySelector('[data-editable]') as HTMLElement
+  act(() => {
+    editable.focus()
+  })
+
+  // the space is within the text, so it is not trimmed
+  editable.innerHTML = 'Allcat'
+  selection.set(editable, { offset: 'All'.length })
+  fireEvent.input(editable, { inputType: 'insertReplacementText' })
+  editable.innerHTML = 'All cat'
+  selection.set(editable, { offset: 'All '.length })
+  fireEvent.input(editable, { inputType: 'insertText', data: ' ' })
+  // the focus retarget blurs and refocuses the editable on the next animation frame
+  await act(vi.runAllTimersAsync)
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - Adfcat
+  - b
+    - Adfcat`)
+
+  await act(async () => fireEvent.focusOut(editable))
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - All cat
+  - b
+    - All cat`)
+})
+
+it('keeps the caret after a character that is typed before the focus retarget that follows an iOS autocorrect', async () => {
+  await dispatch([importText({ text: '- Adf' }), setCursor(['Adf'])])
+
+  const simplePath = contextToPath(store.getState(), ['Adf']) as SimplePath
+  const { container } = render(
+    createElement(Provider, {
+      store,
+      children: createElement(Editable, {
+        isEditing: true,
+        isVisible: true,
+        path: simplePath,
+        rank: 0,
+        simplePath,
+      }),
+    }),
+  )
+  const editable = container.querySelector('[data-editable]') as HTMLElement
+  act(() => {
+    editable.focus()
+  })
+
+  editable.innerHTML = 'All'
+  selection.set(editable, { offset: 'All'.length })
+  fireEvent.input(editable, { inputType: 'insertReplacementText' })
+  editable.innerHTML = 'All '
+  selection.set(editable, { offset: 'All '.length })
+  fireEvent.input(editable, { inputType: 'insertText', data: ' ' })
+
+  // the next character arrives before the animation frame in which the focus is retargeted
+  editable.innerHTML = 'All b'
+  selection.set(editable, { offset: 'All b'.length })
+  fireEvent.input(editable, { inputType: 'insertText', data: 'b' })
+  await act(vi.runAllTimersAsync)
+
+  expect(selection.offsetThought()).toBe('All b'.length)
 })
 
 // https://github.com/cybersemics/em/pull/4692

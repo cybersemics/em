@@ -1,6 +1,11 @@
 import Command from '../@types/Command'
+import { thoughtspaceRuntime } from '../data-providers/thoughtspace'
+import sleep from '../util/sleep'
 
-/** Reloads the app, as Command/Ctrl + R reloads a browser tab, which the desktop app otherwise has no way to do short of quitting it. Like a browser reload, it warns first while thoughts are still being saved (see onBeforeUnload in initEvents). */
+/** The longest that a reload waits for thoughts to be saved, in milliseconds, so that a stuck write cannot block it. */
+const SAVE_TIMEOUT = 1000
+
+/** Reloads the app, as Command/Ctrl + R reloads a browser tab, which the desktop app otherwise has no way to do short of quitting it. It first waits for thoughts to be saved, including an edit that was pending when the command was executed. */
 const reloadCommand = {
   id: 'reload',
   label: 'Reload' as const,
@@ -12,7 +17,12 @@ const reloadCommand = {
   allowExecuteFromModal: true,
   // Reloading belongs to the app shell rather than to em's commands, so neither Help nor the Command Universe lists it.
   hideFromHelp: true,
-  exec: () => window.location.reload(),
+  exec: () => {
+    Promise.race([thoughtspaceRuntime.waitForIdle(), sleep(SAVE_TIMEOUT)])
+      // reload even if thoughts could not be saved
+      .catch(err => console.error('Thoughts could not be saved before reloading', err))
+      .then(() => window.location.reload())
+  },
 } satisfies Command
 
 export default reloadCommand

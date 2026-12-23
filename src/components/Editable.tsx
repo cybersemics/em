@@ -165,6 +165,42 @@ const cursorOffsetInitializedStore = ministore(false)
 // catch the synthesized click and short enough that the next tap of a double tap is never mistaken for one.
 const TAP_CLICK_TIMEOUT = 100
 
+/** Creates a function that throttles like _.throttle without a leading call, and that can also hold a call until it is flushed, however long that takes. There is at most one pending call, either throttled or held. */
+const throttleWithHold = <T extends unknown[]>(f: (...args: T) => void, wait: number) => {
+  const throttled = _.throttle(f, wait, { leading: false })
+  let held: T | null = null
+
+  return Object.assign(
+    (...args: T) => {
+      held = null
+      throttled(...args)
+    },
+    {
+      /** Replaces the pending call with one that waits for flush. */
+      hold: (...args: T) => {
+        throttled.cancel()
+        held = args
+      },
+      /** Makes the pending call now, if there is one. */
+      flush: () => {
+        throttled.flush()
+        const args = held
+        held = null
+        if (args) f(...args)
+      },
+      /** Makes the pending call now if it is throttled. A held call keeps waiting for flush. */
+      flushThrottled: () => {
+        throttled.flush()
+      },
+      /** Drops the pending call. */
+      cancel: () => {
+        throttled.cancel()
+        held = null
+      },
+    },
+  )
+}
+
 /**
  * An editable thought with throttled editing.
  * Use rank instead of headRank(simplePath) as it will be different for context view.
@@ -253,13 +289,6 @@ const Editable = ({
   const multiEditing = caretRectStore.useSelector(caretRect => caretRect.x !== null)
   // store the old value so that we have a transcendental head when it is changed
   const oldValueRef = useRef(value)
-  // The value before the first edit since the thought was last blurred, and the length of the undo history at that
-  // point. When editing ends with the context view open, every thought that shares the old value's Lexeme is renamed.
-  const editSessionRef = useRef<{ value: string; undoPatchCount: number } | null>(null)
-  // thoughtChangeHandler is called through a throttle that was created on the first render, so it reads the latest path
-  // from a ref
-  const pathRef = useRef(path)
-  pathRef.current = path
   const generatingCaretRef = useRef<{ start: number; end: number } | null>(null)
   const nullRef = useRef<HTMLInputElement>(null)
   const contentRef = editableRef || nullRef
@@ -374,7 +403,7 @@ const Editable = ({
   )
 
   /**
-   * Dispatches editThought and has tutorial logic.
+   * Dispatches editThought, or renameLexeme if the context view is open, and has tutorial logic.
    * Debounced from onChangeHandler.
    * Since variables inside this function won't get updated between re-render so passing latest context, rank etc as params.
    */
@@ -383,41 +412,39 @@ const Editable = ({
     {
       force,
       rank,
+      rename,
       simplePath,
       cursorOffset,
-    }: { force?: boolean; rank: number; simplePath: SimplePath; cursorOffset?: number },
+    }: {
+      force?: boolean
+      rank: number
+      /** Rename every thought that shares the Lexeme rather than editing this thought alone. */
+      rename?: boolean
+      simplePath: SimplePath
+      cursorOffset?: number
+    },
   ) => {
     // Note: Don't update innerHTML of contentEditable here. Since thoughtChangeHandler may be debounced, it may cause contentEditable to be out of sync.
     invalidStateError(null)
 
     const oldValue = oldValueRef.current
 
-    // The first edit of a session in an open context view starts its own undo patch, so that the rename on blur can fold
-    // every edit of the session into its undo step. Otherwise the first edit could merge into an older patch, e.g. a
-    // contiguous edit of the previous thought, and a single undo of the rename would leave it applied.
-    const isFirstEditInContextView =
-      !editSessionRef.current &&
-      dispatch((dispatch, getState) => {
-        const state = getState()
-        editSessionRef.current = { value: oldValue, undoPatchCount: state.undoPatches.length }
-        return isContextViewActive(state, pathRef.current)
-      })
-
     // Log the value transition at the point the edit is committed to Redux. Correlates with the 'change' branch that queued it.
     debugLog.log('edit', { oldValue, newValue, rank })
 
     dispatch(
-      editThought({
-        oldValue,
-        newValue,
-        path: simplePath,
-        // Set cursorOffset so that it is included in the undo patch.
-        // Otherwise, the selection offset will not be restored correctly on undo/redo.
-        // This will have no effect on useEditMode, which does not subscribe to state.cursorOffset reactively.
-        cursorOffset: cursorOffset ?? selection.offsetThought() ?? undefined,
-        force,
-        ...(isFirstEditInContextView ? { preventMerge: true } : null),
-      }),
+      rename
+        ? renameLexeme({ cursorOffset, newValue, path: simplePath })
+        : editThought({
+            oldValue,
+            newValue,
+            path: simplePath,
+            // Set cursorOffset so that it is included in the undo patch.
+            // Otherwise, the selection offset will not be restored correctly on undo/redo.
+            // This will have no effect on useEditMode, which does not subscribe to state.cursorOffset reactively.
+            cursorOffset: cursorOffset ?? selection.offsetThought() ?? undefined,
+            force,
+          }),
     )
 
     if (isDivider(newValue)) {
@@ -447,11 +474,20 @@ const Editable = ({
       }
     })
 
-    onEdit?.({ path, oldValue, newValue })
+    // a rename was reported on each change while it was held
+    if (!rename) onEdit?.({ path, oldValue, newValue })
   }
 
   // using useRef hook to store throttled function so that it can persist even between component re-renders, so that throttle.flush method can be used properly
-  const throttledChangeRef = useRef(_.throttle(thoughtChangeHandler, EDIT_THROTTLE, { leading: false }))
+  const throttledChangeRef = useRef(throttleWithHold(thoughtChangeHandler, EDIT_THROTTLE))
+
+  // A forced change, such as a generated value, replaces the text that was typed. ContentEditable has already rendered it,
+  // since the effects of a child run first, so drop a pending edit that would otherwise be saved over it.
+  useEffect(() => {
+    if (contentRef.current && unwrapGeneratingEmoji(contentRef.current.innerHTML) === value) {
+      throttledChangeRef.current.cancel()
+    }
+  }, [contentRef, value])
 
   useEditMode({ contentRef, isEditing, path, style })
 
@@ -527,10 +563,15 @@ const Editable = ({
 
       const savedCharOffset = selection.offsetThought() ?? selection.offset() ?? 0
 
-      // Queue and flush the change with the browser-applied value to ensure it's captured before the editable blurs.
-      oldValueRef.current = editable.textContent || ''
-      throttledChangeRef.current(oldValueRef.current, { rank, simplePath })
-      throttledChangeRef.current.flush()
+      dispatch((dispatch, getState) => {
+        // An edit in an open context view is held by onChangeHandler until editing ends, which this momentary blur does not do.
+        if (isContextViewActive(getState(), path)) return
+
+        // Queue and flush the change with the browser-applied value to ensure it's captured before the editable blurs.
+        oldValueRef.current = editable.textContent || ''
+        throttledChangeRef.current(oldValueRef.current, { rank, simplePath })
+        throttledChangeRef.current.flush()
+      })
 
       // The editThought re-render that lands before the deferred callback cannot invalidate savedCharOffset:
       // ContentEditable sets allowInnerHTMLChange to false during editing, so the DOM is not reset until blur.
@@ -539,10 +580,14 @@ const Editable = ({
         // anyway: selection.set on a detached node is the one real hazard of firing late.
         if (!editable.isConnected) return
 
+        // The next characters may have been typed before this frame, so restore the caret to where it is now rather than
+        // to where the space left it, which would insert the rest of the word before them.
+        const charOffset = selection.offsetFromNode(editable) ?? savedCharOffset
+
         // Log each retarget step around the native focus/selection calls so a freeze can be pinned to the exact call
         // that stopped returning (the last 'retarget' entry before the log goes silent is the culprit). `deferred`
         // distinguishes these entries from pre-#4607-fix logs, where the retarget ran synchronously in the input event.
-        debugLog.log('retarget', { step: 'asyncFocus', savedOffset: savedCharOffset, deferred: true })
+        debugLog.log('retarget', { step: 'asyncFocus', savedOffset: charOffset, deferred: true })
         // asyncFocus dispatches blur synchronously, and focus returns to the editable a few lines below, so the user
         // is still typing. Suppress the blur handlers that resync the editable to the value in Redux, which by now
         // has been trimmed by onChangeHandler: they would swallow the space that committed the autocomplete (#4828).
@@ -552,12 +597,12 @@ const Editable = ({
         asyncFocus({ force: true })
         editableSyncStore.update({ suppressBlurSync: false })
 
-        debugLog.log('retarget', { step: 'preventAutoscroll', savedOffset: savedCharOffset })
+        debugLog.log('retarget', { step: 'preventAutoscroll', savedOffset: charOffset })
         preventAutoscroll(editable)
         editable.focus({ preventScroll: true })
-        // Restore the selection offset captured when insertText(' ') arrived.
-        debugLog.log('retarget', { step: 'selection.set', savedOffset: savedCharOffset })
-        selection.set(editable, { offset: savedCharOffset })
+        // Restore the selection offset, which the blur cleared.
+        debugLog.log('retarget', { step: 'selection.set', savedOffset: charOffset })
+        selection.set(editable, { offset: charOffset })
         preventAutoscrollEnd(editable)
       })
 
@@ -627,7 +672,7 @@ const Editable = ({
       editable.removeEventListener('blur', onEditableBlur)
       document.removeEventListener('selectionchange', onSelectionChange)
     }
-  }, [contentRef, rank, simplePath])
+  }, [contentRef, dispatch, path, rank, simplePath])
 
   useEffect(() => {
     // if there is a multicursor, blur the contentRef
@@ -648,12 +693,16 @@ const Editable = ({
 
       // make sure to get updated state
 
-      // NOTE: When Subthought components are re-rendered on edit, change is called with identical old and new values (?) causing an infinite loop
-      const oldValue = oldValueRef.current
       const incomingValue = unwrapGeneratingEmoji(e.target.value)
 
       // Using a clipboard app such as Paste for iOS or the built-in clipboard viewer on Android directly modifies the innerHTML and triggers an onChange event on the contenteditable.
       const isClipboardInsert = /<div>(?!<br>)/.test(incomingValue)
+
+      // The inserted text is what follows the old value, so save a pending edit first.
+      if (isClipboardInsert) throttledChangeRef.current.flush()
+
+      // NOTE: When Subthought components are re-rendered on edit, change is called with identical old and new values (?) causing an infinite loop
+      const oldValue = oldValueRef.current
 
       if (isClipboardInsert) {
         // When inserting plain text, the clipboard app replaces newlines with divs. This results in a mixed format that looks like HTML, but it actually plain text with meaningful whitespace.
@@ -692,8 +741,10 @@ const Editable = ({
         // A cleared thought is handled first, but only when it has a value whose tags can be re-applied — an empty
         // thought that is also cleared has none, so it falls through to the formatting held for it.
         const pendingFormatValue = getThoughtById(state, head(simplePath))?.pendingFormat
+        // A thought stays cleared while its edit is held (see below), so do not wrap text that already has the formatting.
+        const outerTags = oldValue.match(/^(?:<[^>]+>)*/)![0]
         const wrappedValue =
-          state.cursorCleared && oldValue.length > 0
+          state.cursorCleared && oldValue.length > 0 && !(outerTags && incomingValue.startsWith(outerTags))
             ? applyOuterTags(incomingValue, oldValue)
             : pendingFormatValue && oldValue.length === 0 && incomingValue.length > 0
               ? applyOuterTags(incomingValue, pendingFormatValue)
@@ -715,6 +766,7 @@ const Editable = ({
           5. onChangeHandler short circuits since throttledChangeRef has not resolved and newValue === oldValue
           6. editingValueStore must be updated, otherwise it will retain the stale value aa
       */
+        const liveValuePrev = editingValueStore.getState()
         editingValueStore.update(newValue)
 
         const cursorOffset = selection.offsetThought()
@@ -820,6 +872,34 @@ const Editable = ({
           contentRef.current.innerHTML = newValue
         }
 
+        // While the context view is open, the thought is being renamed. Hold the edit until editing ends or a command
+        // executes, so that the superscript and the contexts, which come from the value in Redux, are unchanged while
+        // typing, and every thought that shares the Lexeme is renamed at once. Until then only editingValueStore has the
+        // live value. An edited multiselection is excluded, since its edits are mirrored on every keystroke below.
+        if (isContextViewActive(state, path) && !isMulticursorPath(state, path)) {
+          debugLog.log('change', {
+            branch: 'held',
+            isClipboardInsert,
+            oldValue,
+            newValue,
+            cursorOffset: cursorOffsetWithEmojiSpace,
+          })
+          // Nothing re-renders the editable while the edit is held, so render formatting or an emoji space that was added
+          // here, otherwise the rest of the typing and any pasted text would not have it.
+          if (contentRef.current && (wrappedValue !== incomingValue || emojiSpaceAdded)) {
+            contentRef.current.innerHTML = newValue
+            selection.set(contentRef.current, { offset: cursorOffsetWithEmojiSpace ?? 0 })
+          }
+          throttledChangeRef.current.hold(newValue, {
+            rank,
+            rename: true,
+            simplePath,
+            cursorOffset: cursorOffsetWithEmojiSpace,
+          })
+          onEdit?.({ path, oldValue: liveValuePrev ?? oldValue, newValue })
+          return
+        }
+
         // When multiple thoughts are cleared together (clearThought on a multiselection), mirror the edit to the other
         // selected thoughts. This is done here rather than in the throttled thoughtChangeHandler so that the mirrored
         // thoughts stay in sync with the thought being typed into keystroke by keystroke. Each thought's current value
@@ -897,14 +977,12 @@ const Editable = ({
   )
 
   /** Imports text that is pasted onto the thought. */
-  const onPaste = useOnPaste({ contentRef, simplePath })
+  const onPaste = useOnPaste({ cancelPendingEdit: throttledChangeRef.current.cancel, contentRef, simplePath })
   const onCopy = useOnCopy({ thoughtId })
   const onCut = useOnCut()
   /** Flushes edits and updates certain state variables on blur. */
   const onBlur: FocusEventHandler<HTMLElement> = useCallback(
     e => {
-      throttledChangeRef.current.flush()
-
       // The iOS autocomplete focus retarget blurs to the asyncFocus dummy input and refocuses this same editable
       // within the same frame, so its momentary blur does not end editing. Its relatedTarget is a bare input rather
       // than an editable, so the check below cannot recognize it; the suppressBlurSync flag the retarget sets is what
@@ -915,6 +993,8 @@ const Editable = ({
       // re-render of the editable (e.g. undoing the autocorrect) leaves the caret at the beginning of the thought
       // (#4692).
       if (editableSyncStore.getState().suppressBlurSync) return
+
+      throttledChangeRef.current.flush()
 
       // update the ContentEditable if the new scrubbed value is different (i.e. stripped, space after emoji added, etc)
       // they may intentionally become out of sync during editing if the value is modified programmatically (such as trim) in order to avoid reseting the caret while the user is still editing
@@ -930,21 +1010,6 @@ const Editable = ({
         contentRef.current.innerHTML = contentRef.current.hasAttribute('data-generating')
           ? wrapGeneratingEmoji(oldValueRef.current)
           : oldValueRef.current
-      }
-
-      // Editing of the thought ends here, even when the focus moves to another thought, so the other thoughts that
-      // share its Lexeme are renamed now if its context view is open, rather than on every keystroke.
-      const editSession = editSessionRef.current
-      editSessionRef.current = null
-      if (editSession) {
-        dispatch(
-          renameLexeme({
-            path,
-            oldValue: editSession.value,
-            newValue: oldValueRef.current,
-            undoPatchCount: editSession.undoPatchCount,
-          }),
-        )
       }
 
       // if we know that the focus is changing to another editable or note then do not set editing to false
@@ -1316,13 +1381,15 @@ const Editable = ({
       onCopy={onCopy}
       onCut={e => {
         // flush the last edit, otherwise if cut occurs in quick succession the new value can be overwritten by the throttled change
-        throttledChangeRef.current?.flush()
+        // a held edit is replaced by the change that the cut makes
+        throttledChangeRef.current.flushThrottled()
 
         onCut(e)
       }}
       onPaste={e => {
         // flush the last edit, otherwise if paste occurs in quick succession the pasted value can be overwritten by the throttled change
-        throttledChangeRef.current?.flush()
+        // a held edit is dropped after the paste instead (see useOnPaste)
+        throttledChangeRef.current.flushThrottled()
 
         onPaste(e)
       }}

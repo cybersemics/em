@@ -6,6 +6,7 @@ import attributeEquals from '../selectors/attributeEquals'
 import { firstVisibleChild } from '../selectors/getChildren'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import editingValueStore from '../stores/editingValueStore'
 import heldKeysStore from '../stores/heldKeysStore'
 import head from '../util/head'
 import headValue from '../util/headValue'
@@ -29,7 +30,8 @@ const cursorForwardTableCommand = {
 
     // only when the caret is collapsed at the end of the thought
     if (!selection.isThought() || !selection.isCollapsed()) return false
-    const value = headValue(state, cursor)
+    // use the live value, since an edit that is still pending is not in Redux yet
+    const value = editingValueStore.getState() ?? headValue(state, cursor)
     if (selection.offsetThought() !== (value?.length ?? 0)) return false
 
     // only when there is a column-two child to move into

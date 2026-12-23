@@ -24,6 +24,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import pathExists from '../selectors/pathExists'
 import store from '../stores/app'
 import { updateCaretRect } from '../stores/caretRectStore'
+import commandEmitter from '../stores/commandEmitter'
 import { updateCommandState } from '../stores/commandStateStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
 import ministore from '../stores/ministore'
@@ -179,13 +180,20 @@ const scrollAtEdge = (() => {
   return { start, stop }
 })()
 
-/** Warns on close if saving is in progress. */
+/** Saves a pending edit, and warns on close if saving is in progress. */
 const onBeforeUnload = (e: BeforeUnloadEvent) => {
+  // The page unloads without a blur, which is otherwise what saves an edit that is held (see Editable). The page may be
+  // gone before the edit is written to the database, so warn the user, who can stay on the page to let it finish.
+  const { thoughts } = store.getState()
+  commandEmitter.trigger('command')
+  const isEditSaving = store.getState().thoughts !== thoughts
+
   const syncStatus = syncStatusStore.getState()
   if (
-    syncStatus.savingProgress < 1 &&
-    // do not warn user if importing, since it is resumable
-    store.getState().alert?.alertType !== AlertType.ImportFile
+    isEditSaving ||
+    (syncStatus.savingProgress < 1 &&
+      // do not warn user if importing, since it is resumable
+      store.getState().alert?.alertType !== AlertType.ImportFile)
   ) {
     // Note: Showing confirmation dialog can vary between browsers.
     // See: https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event

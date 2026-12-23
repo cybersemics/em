@@ -1,12 +1,10 @@
+import SimplePath from '../../@types/SimplePath'
 import { alertActionCreator as alert } from '../../actions/alert'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { redoActionCreator } from '../../actions/redo'
 import { renameLexemeActionCreator as renameLexeme } from '../../actions/renameLexeme'
-import { toggleAttributeActionCreator as toggleAttribute } from '../../actions/toggleAttribute'
-import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { HOME_TOKEN } from '../../constants'
-import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import { editThoughtByContextActionCreator as editThought } from '../../test-helpers/editThoughtByContext'
@@ -15,22 +13,9 @@ import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helper
 
 beforeEach(initStore)
 
-/** Edits the cursor thought from oldValue to newValue through the given intermediate values, as typing does, and then ends editing, which is when the Editable dispatches renameLexeme. */
-const editAndBlur = (context: string[], values: string[]) => {
-  const undoPatchCount = store.getState().undoPatches.length
-  values.reduce<string[]>((context, value) => {
-    store.dispatch(editThought(context, value))
-    return [...context.slice(0, -1), value]
-  }, context)
-  store.dispatch(
-    renameLexeme({
-      path: store.getState().cursor!,
-      oldValue: context.at(-1)!,
-      newValue: values.at(-1)!,
-      undoPatchCount,
-    }),
-  )
-}
+/** Renames the cursor thought. */
+const rename = (newValue: string) =>
+  store.dispatch(renameLexeme({ newValue, path: store.getState().cursor as SimplePath }))
 
 const birds = `
   - Animals
@@ -44,9 +29,9 @@ const birds = `
 `
 
 it('renames every thought that shares the Lexeme, keeping each one’s plurality, emoji and punctuation', () => {
-  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
+  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-  editAndBlur(['Animals', 'Bird'], ['Dove'])
+  rename('Dove')
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -60,11 +45,10 @@ it('renames every thought that shares the Lexeme, keeping each one’s plurality
   expect(store.getState().alert?.value).toBe('Renamed 4 thoughts to Dove.')
 })
 
-it('a single undo restores every renamed thought, including the edits typed into the edited thought', () => {
-  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
+it('a single undo restores every renamed thought', () => {
+  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-  // deleting and typing are separate undo steps on their own
-  editAndBlur(['Animals', 'Bird'], ['B', 'Dove'])
+  rename('Dove')
 
   store.dispatch(undo())
 
@@ -80,9 +64,9 @@ it('a single undo restores every renamed thought, including the edits typed into
 })
 
 it('an edit after the rename is a separate undo step', () => {
-  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
+  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-  editAndBlur(['Animals', 'Bird'], ['Dove'])
+  rename('Dove')
   store.dispatch(editThought(['Animals', 'Dove'], 'Doves'))
 
   store.dispatch(undo())
@@ -111,10 +95,9 @@ it('keeps the letter case of each variation where it differs from the edited tho
       `,
     }),
     setCursor(['a', 'cat']),
-    toggleContextView(),
   ])
 
-  editAndBlur(['a', 'cat'], ['dog'])
+  rename('dog')
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a
@@ -125,29 +108,11 @@ it('keeps the letter case of each variation where it differs from the edited tho
     - Dog`)
 })
 
-it('only the edited thought changes when its context view is closed', () => {
+it('does not rename other thoughts when only the punctuation of the edited thought changes', () => {
   // the alert is not reset between tests
   store.dispatch([alert(null), importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-  editAndBlur(['Animals', 'Bird'], ['Dove'])
-
-  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
-  - Animals
-    - Dove
-  - Zoo
-    - birds
-  - Symbols
-    - 🕊️ Bird
-  - Exclamations
-    - Bird!`)
-  expect(store.getState().alert).toBeFalsy()
-})
-
-it('does not rename other thoughts when only the punctuation of the edited thought changes', () => {
-  // the alert is not reset between tests
-  store.dispatch([alert(null), importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
-
-  editAndBlur(['Animals', 'Bird'], ['Bird?'])
+  rename('Bird?')
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -208,6 +173,13 @@ describe('variations', () => {
       expected: ['Dove'],
     },
     { description: 'irregular plural', oldValue: 'mouse', newValue: 'rat', others: ['mice'], expected: ['rats'] },
+    {
+      description: 'plural that would be a different Lexeme',
+      oldValue: 'Bird',
+      newValue: 'Blue titmouse',
+      others: ['birds'],
+      expected: ['blue titmouse'],
+    },
     { description: 'diacritics', oldValue: 'cafe', newValue: 'bar', others: ['Café'], expected: ['Bar'] },
     {
       description: 'hyphenation',
@@ -230,10 +202,9 @@ describe('variations', () => {
         text: [`- a`, `  - ${oldValue}`, ...others.flatMap((other, i) => [`- b${i}`, `  - ${other}`])].join('\n'),
       }),
       setCursor(['a', oldValue]),
-      toggleContextView(),
     ])
 
-    editAndBlur(['a', oldValue], [newValue])
+    rename(newValue)
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(
       [
@@ -251,9 +222,9 @@ describe('variations', () => {
 
 describe('scope', () => {
   it('a case-only edit renames the other exact copies without editing the edited thought twice', () => {
-    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
+    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-    editAndBlur(['Animals', 'Bird'], ['bird'])
+    rename('bird')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -267,15 +238,20 @@ describe('scope', () => {
     expect(store.getState().alert?.value).toBe('Renamed 3 thoughts to bird.')
   })
 
-  it.each([
-    { description: 'reverted to the original value before editing ended', values: ['Dove', 'Bird'] },
-    { description: 'cleared', values: [''] },
-  ])('does nothing when the thought is $description', ({ values }) => {
-    store.dispatch([alert(null), importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
+  it('edits only the edited thought when it is cleared', () => {
+    store.dispatch([alert(null), importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-    editAndBlur(['Animals', 'Bird'], values)
+    rename('')
 
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- 🕊️ Bird')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - 
+  - Zoo
+    - birds
+  - Symbols
+    - 🕊️ Bird
+  - Exclamations
+    - Bird!`)
     expect(store.getState().alert).toBeFalsy()
   })
 
@@ -291,39 +267,12 @@ describe('scope', () => {
         `,
       }),
       setCursor(['a', '=pin']),
-      toggleContextView(),
     ])
 
-    editAndBlur(['a', '=pin'], ['=pinned'])
+    rename('=pinned')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain(`  - b
     - =pin`)
-    expect(store.getState().alert).toBeFalsy()
-  })
-
-  it('does nothing when the context view of a different thought is open', () => {
-    store.dispatch([
-      alert(null),
-      importText({ text: birds }),
-      setCursor(['Zoo', 'birds']),
-      toggleContextView(),
-      setCursor(['Animals', 'Bird']),
-    ])
-
-    editAndBlur(['Animals', 'Bird'], ['Dove'])
-
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- birds')
-    expect(store.getState().alert).toBeFalsy()
-  })
-
-  it('does nothing when the context view is closed before editing ends', () => {
-    store.dispatch([alert(null), importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
-    const undoPatchCount = store.getState().undoPatches.length
-    store.dispatch([editThought(['Animals', 'Bird'], 'Dove'), toggleContextView()])
-
-    store.dispatch(renameLexeme({ path: store.getState().cursor!, oldValue: 'Bird', newValue: 'Dove', undoPatchCount }))
-
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- birds')
     expect(store.getState().alert).toBeFalsy()
   })
 
@@ -341,10 +290,9 @@ describe('scope', () => {
         `,
       }),
       setCursor(['Animals', 'Bird']),
-      toggleContextView(),
     ])
 
-    editAndBlur(['Animals', 'Bird'], ['Dove'])
+    rename('Dove')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -372,10 +320,9 @@ describe('scope', () => {
         `,
       }),
       setCursor(['Animals', 'Bird']),
-      toggleContextView(),
     ])
 
-    editAndBlur(['Animals', 'Bird'], ['Dove'])
+    rename('Dove')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -389,13 +336,9 @@ describe('scope', () => {
   })
 
   it('renames a thought into a Lexeme that already exists elsewhere', () => {
-    store.dispatch([
-      importText({ text: `${birds}\n- Garden\n  - Dove` }),
-      setCursor(['Animals', 'Bird']),
-      toggleContextView(),
-    ])
+    store.dispatch([importText({ text: `${birds}\n- Garden\n  - Dove` }), setCursor(['Animals', 'Bird'])])
 
-    editAndBlur(['Animals', 'Bird'], ['Dove'])
+    rename('Dove')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain(`  - Zoo
     - doves`)
@@ -415,10 +358,9 @@ describe('scope', () => {
         `,
       }),
       setCursor(['Animals', 'Bird']),
-      toggleContextView(),
     ])
 
-    editAndBlur(['Animals', 'Bird'], ['Dove'])
+    rename('Dove')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - Animals
@@ -430,35 +372,9 @@ describe('scope', () => {
 })
 
 describe('undo history', () => {
-  it('the rename is its own undo step when something other than editing happened while editing', () => {
-    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
-    const undoPatchCount = store.getState().undoPatches.length
-    store.dispatch(editThought(['Animals', 'Bird'], 'Dove'))
-    // pin Zoo while editing
-    store.dispatch((dispatch, getState) =>
-      dispatch(toggleAttribute({ path: contextToPath(getState(), ['Zoo'])!, values: ['=pin'] })),
-    )
-    store.dispatch(
-      renameLexeme({
-        path: store.getState().cursor!,
-        oldValue: 'Bird',
-        newValue: 'Dove',
-        undoPatchCount,
-      }),
-    )
-
-    store.dispatch(undo())
-
-    const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
-    expect(exported).toContain('- birds')
-    expect(exported).toContain('- Dove')
-    expect(exported).toContain(`  - Zoo
-    - =pin`)
-  })
-
   it('redo renames every thought again', () => {
-    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
-    editAndBlur(['Animals', 'Bird'], ['B', 'Dove'])
+    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
+    rename('Dove')
 
     store.dispatch([undo(), redoActionCreator()])
 
@@ -474,9 +390,9 @@ describe('undo history', () => {
   })
 
   it('a second rename is a separate undo step', () => {
-    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
-    editAndBlur(['Animals', 'Bird'], ['Dove'])
-    editAndBlur(['Animals', 'Dove'], ['Wren'])
+    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
+    rename('Dove')
+    rename('Wren')
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('- 🕊️ Wren')
 
@@ -495,9 +411,9 @@ describe('undo history', () => {
 })
 
 it('does not copy formatting tags inside the new value into the other thoughts', () => {
-  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), toggleContextView()])
+  store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird'])])
 
-  editAndBlur(['Animals', 'Bird'], ['<b>Do</b>ve'])
+  rename('<b>Do</b>ve')
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<li>doves</li>')
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain(`  - Exclamations
@@ -515,11 +431,10 @@ it('treats a character entity at the start or end of a value as part of its punc
       `,
     }),
     setCursor(['Animals', 'Bird']),
-    toggleContextView(),
   ])
 
   // the value as it is stored when the user types "<Dove>"
-  editAndBlur(['Animals', 'Bird'], ['&lt;Dove&gt;'])
+  rename('&lt;Dove&gt;')
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain(`  - Zoo
     - doves`)

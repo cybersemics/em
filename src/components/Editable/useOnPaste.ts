@@ -10,9 +10,12 @@ import strip from '../../util/strip'
 
 /** Returns an onPaste handler that parses and inserts the pasted text or thoughts at the cursor. Handles plaintext and HTML, inline and nested paste. */
 const useOnPaste = ({
+  cancelPendingEdit,
   contentRef,
   simplePath,
 }: {
+  /** Drops the edit that has not been saved yet. */
+  cancelPendingEdit: () => void
   contentRef: React.RefObject<HTMLInputElement | null>
   simplePath: SimplePath
 }) => {
@@ -61,9 +64,14 @@ const useOnPaste = ({
             isEmText,
           }),
         )
+
+        // An edit that is held while the context view is open must not be saved over text pasted within the thought, which
+        // was inserted into the live value and so already includes the edit. Multiline text clears the selection before it
+        // is imported, so in that case the edit has already been saved on blur.
+        cancelPendingEdit()
       }
     },
-    [simplePath, contentRef, dispatch],
+    [cancelPendingEdit, simplePath, contentRef, dispatch],
   )
 }
 

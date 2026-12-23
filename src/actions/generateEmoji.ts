@@ -4,6 +4,7 @@ import Thought from '../@types/Thought'
 import Thunk from '../@types/Thunk'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import commandEmitter from '../stores/commandEmitter'
 import generatedEmojiStore from '../stores/generatedEmojiStore'
 import equalPath from '../util/equalPath'
 import head from '../util/head'
@@ -170,6 +171,13 @@ const generateEmoji =
       }
     } catch {
       dispatch(error({ value: 'Failed to generate emoji' }))
+    }
+
+    // Save a pending edit of a requested thought, so that an edit made while inference was in flight is noticed below. An
+    // edit of any other thought is left alone, since a rename must not be saved halfway (see Editable).
+    const { cursor } = getState()
+    if (cursor && requests.some(({ thought }) => thought.id === head(cursor))) {
+      commandEmitter.trigger('command')
     }
 
     requests.forEach((request, index) => {

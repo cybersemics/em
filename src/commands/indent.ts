@@ -4,8 +4,8 @@ import { isTouch } from '../browser'
 import IndentIcon from '../components/icons/IndentIcon'
 import prevSibling from '../selectors/prevSibling'
 import selectedPaths from '../selectors/selectedPaths'
-import editingValueStore from '../stores/editingValueStore'
 import isDocumentEditable from '../util/isDocumentEditable'
+import isSpaceToIndent from '../util/isSpaceToIndent'
 import moveCursorForward from './moveCursorForward'
 
 const indentCommand = {
@@ -36,7 +36,7 @@ const indentCommand = {
     // Allow space-to-indent on empty thought.
     // Otherwise bail and allow default browser behavior (inserting a space).
     // A space typed in a note never reaches exec, since keyDown rejects it before the multicursor traversal (#5969).
-    if (type === 'keyboard' && editingValueStore.getState() !== '') return
+    if (type === 'keyboard' && !isSpaceToIndent(getState())) return
 
     // Default browser behavior allows for autocapitalization on mobile, so cannot be prevented.
     // Instead, beforeinput is prevented in the keyDown handler in commands.ts to prevent the space character from being inserted.
