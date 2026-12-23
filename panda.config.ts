@@ -559,8 +559,8 @@ export default defineConfig({
             'modal',
             'commandCenter',
             'commandCenterBlur',
-            // While a bottom sheet is open, the alert's dark backdrop drops beneath the sheet so that the sheet's glow
-            // covers it, and the hamburger menu drops beneath the backdrop so that it stays hidden behind the alert.
+            // While the glow of a bottom sheet is on screen, the alert's dark backdrop drops beneath the sheet so that
+            // the glow covers it, and the hamburger menu drops beneath the backdrop so that it stays hidden behind the alert.
             'notificationBackdropLowered',
             'hamburgerMenuLowered',
             'footer',

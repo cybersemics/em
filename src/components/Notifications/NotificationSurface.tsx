@@ -1,12 +1,11 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { useSelector } from 'react-redux'
 import { css, cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
 import { NOTIFICATION_EASING } from '../../constants'
+import useBehindSheetGlow from '../../hooks/useBehindSheetGlow'
 import usePositionFixed from '../../hooks/usePositionFixed'
 import useSwipeToClear from '../../hooks/useSwipeToClear'
-import isSheetOpen from '../../selectors/isSheetOpen'
 import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
 
@@ -55,9 +54,9 @@ interface NotificationSurfaceProps {
   dimmed?: boolean
   /**
    * A dark shape the consumer draws in the scrim's layer, beneath the glow, for an anchor whose scrim has no shape of
-   * its own. It fades and dims with the scrim. It must not take pointer events. While a bottom sheet is open it is drawn
-   * beneath the sheet instead, so that the sheet's glow covers it rather than being blacked out by it. It is rendered
-   * twice to crossfade between the two, so it must not have an id or hold state. Top anchors only.
+   * its own. It fades and dims with the scrim. It must not take pointer events. While the glow of a bottom
+   * sheet is on screen it is drawn beneath the glow instead, rather than blacking it out. It is remounted when it moves,
+   * so it must not hold state. Top anchors only.
    */
   backdrop?: ReactNode
   /**
@@ -84,7 +83,7 @@ const NotificationSurface = ({
   children,
 }: NotificationSurfaceProps) => {
   const positionFixedStyles = usePositionFixed()
-  const sheetOpen = useSelector(isSheetOpen)
+  const behindSheetGlow = useBehindSheetGlow()
   const isTopAnchor = anchor === 'top' || anchor === 'top-left'
   const visibilityOpacity = useMotionValue(0)
 
@@ -167,20 +166,14 @@ const NotificationSurface = ({
 
   return (
     <>
-      {/* The backdrop beneath an open sheet. It has to be outside the container, which is a stacking context above the sheet. It appears at once when a sheet opens and stays until the sheet has closed, so what is behind the text stays covered while the backdrop above fades. */}
-      {backdrop && (
+      {/* The backdrop beneath a sheet's glow. It has to be outside the container, which is a stacking context above the sheet. It moves in a single step, which cannot be seen, since it happens as the glow appears or once it has gone. */}
+      {backdrop && behindSheetGlow && (
         <motion.div
+          data-testid='notification-backdrop-behind-glow'
           className={css({ left: 0, pointerEvents: 'none', zIndex: 'notificationBackdropLowered' })}
           style={{ ...topAnchorStyles, opacity: dimmedOpacity }}
         >
-          <div
-            className={css({
-              opacity: sheetOpen ? 1 : 0,
-              transition: sheetOpen ? undefined : 'opacity 0s linear {durations.commandCenter}',
-            })}
-          >
-            {backdrop}
-          </div>
+          {backdrop}
         </motion.div>
       )}
       <div className={slots.container} style={topAnchorStyles}>
@@ -199,16 +192,7 @@ const NotificationSurface = ({
             />
           </div>
           <motion.div data-notification-gradient='' style={{ opacity: dimmedOpacity }}>
-            {backdrop && (
-              <div
-                className={css({
-                  opacity: sheetOpen ? 0 : 1,
-                  transition: 'opacity {durations.commandCenter} ease',
-                })}
-              >
-                {backdrop}
-              </div>
-            )}
+            {!behindSheetGlow && backdrop}
           </motion.div>
         </div>
         <motion.div data-notification-opacity-wrapper='' style={{ opacity }}>
