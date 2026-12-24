@@ -15,6 +15,7 @@ import rootedParentOf from '../selectors/rootedParentOf'
 import calculateCursorOverlayRadius from '../util/calculateCursorOverlayRadius'
 import equalThoughtRanked from '../util/equalThoughtRanked'
 import head from '../util/head'
+import isAttribute from '../util/isAttribute'
 import isRoot from '../util/isRoot'
 import parentOf from '../util/parentOf'
 import BulletPositioner from './BulletPositioner'
@@ -170,8 +171,9 @@ export default function BulletCursorOverlay({
       {showContexts && !isRoot(simplePath) && (
         <div
           className={css({
-            /* Tighten up the space between the context-breadcrumbs and the thought (similar to the space above a note). */
-            marginBottom: '-0.21675rem',
+            /* Tighten up the space between the context-breadcrumbs and the thought (similar to the space above a note).
+              An attribute has an opaque background that would cover the bottom of the breadcrumbs if they overlapped, so leave a gap instead. */
+            marginBottom: isAttribute(value) ? '0.125rem' : '-0.21675rem',
             /* Use padding-top instead of margin-top to ensure this gets included in the dynamic height of each thought.
             Otherwise the accumulated y value will not be correct. */
             paddingTop: '0.4335rem',
