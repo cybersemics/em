@@ -6,6 +6,7 @@ import { cursorDownActionCreator as cursorDown } from '../../actions/cursorDown'
 import { editThoughtActionCreator as editThoughtRaw } from '../../actions/editThought'
 import { formatLetterCaseActionCreator as formatLetterCase } from '../../actions/formatLetterCase'
 import { formatSelectionActionCreator as formatSelection } from '../../actions/formatSelection'
+import importData from '../../actions/importData'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { indentActionCreator as indent } from '../../actions/indent'
 import { moveThoughtDownActionCreator as moveThoughtDown } from '../../actions/moveThoughtDown'
@@ -14,7 +15,7 @@ import { redoActionCreator as redo } from '../../actions/redo'
 import { setNoteFocusActionCreator as setNoteFocus } from '../../actions/setNoteFocus'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { undoActionCreator as undo } from '../../actions/undo'
-import { executeCommandWithMulticursor } from '../../commands'
+import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import moveThoughtDownCommand from '../../commands/moveThoughtDown'
 import { HOME_TOKEN } from '../../constants'
 import db from '../../data-providers/thoughtspace'
@@ -33,6 +34,7 @@ import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 import archiveCommand from '../archive'
+import categorizeCommand from '../categorize'
 import deleteCommand from '../delete'
 import indentCommand from '../indent'
 import moveCursorForward from '../moveCursorForward'
@@ -292,7 +294,9 @@ describe('undo', () => {
 
     const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
 
-    expect(exported).toEqual(`- ${HOME_TOKEN}`)
+    // the import does not give the new thought its value, so the new thought is kept
+    expect(exported).toEqual(`- ${HOME_TOKEN}
+  - ${''}`)
   })
 
   it('cursor should restore to same thought if the thought has been edited after undo', () => {
@@ -807,7 +811,7 @@ describe('grouping', () => {
     expect(exportedAfterSecondUndo).toEqual(expectedOutputAfterSecondUndo)
   })
 
-  it('newThought action should be grouped with the succeeding patch', () => {
+  it('newThought action should be grouped with the edit that types its value', () => {
     store.dispatch([
       importText({
         text: `
@@ -829,6 +833,62 @@ describe('grouping', () => {
   - c`
 
     expect(exported).toEqual(expectedOutput)
+  })
+
+  // https://github.com/cybersemics/em/issues/6648
+  it('undoing a command after a paste should not remove the last pasted thought', async () => {
+    store.dispatch(newThought({}))
+    store.dispatch(
+      importData({
+        path: contextToPath(store.getState(), [''])!,
+        text: '- one two three\n- four five six',
+      }),
+    )
+    await vi.runAllTimersAsync()
+
+    executeCommand(categorizeCommand, { store })
+    store.dispatch(undo())
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - one two three
+  - four five six`)
+  })
+
+  it('undoing an edit after a paste should not remove the last pasted thought', async () => {
+    store.dispatch(newThought({}))
+    store.dispatch(
+      importData({
+        path: contextToPath(store.getState(), [''])!,
+        text: '- one two three\n- four five six',
+      }),
+    )
+    await vi.runAllTimersAsync()
+
+    store.dispatch([editThought(['one two three'], 'one two three!'), undo()])
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - one two three
+  - four five six`)
+  })
+
+  it('newThought action should be grouped with the paste that gives it its value', () => {
+    store.dispatch(newThought({}))
+    store.dispatch(importData({ path: contextToPath(store.getState(), [''])!, text: 'hello' }))
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - hello`)
+
+    store.dispatch(undo())
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}`)
+  })
+
+  it('a new thought and the command that follows it should be redone as separate steps', () => {
+    store.dispatch(newThought({ value: 'a' }))
+    executeCommand(categorizeCommand, { store })
+    store.dispatch([undo(), undo(), redo()])
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a`)
   })
 
   it('formatting edits should not be grouped with newThought on undo', () => {

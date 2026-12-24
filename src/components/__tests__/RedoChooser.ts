@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { MotionGlobalConfig, processFrame, time } from 'motion/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { indentActionCreator as indent } from '../../actions/indent'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { isMac } from '../../browser'
@@ -190,14 +189,8 @@ it('a second click on an option while the chooser slides away redoes nothing mor
     undo(),
   ])
   act(() => vi.advanceTimersByTime(60_000))
-  // the newest branch, which is the redo history itself, takes two Redos: c and d, then the indent of d under c
-  await dispatch([
-    newThought({ value: 'c', insertNewSubthought: true }),
-    newThought({ value: 'd' }),
-    indent(),
-    undo(),
-    undo(),
-  ])
+  // the newest branch, which is the redo history itself, takes two Redos: c, then d
+  await dispatch([newThought({ value: 'c', insertNewSubthought: true }), newThought({ value: 'd' }), undo(), undo()])
   await pressRedo()
 
   const [newest] = await screen.findAllByRole('option')
@@ -209,8 +202,7 @@ it('a second click on an option while the chooser slides away redoes nothing mor
 
   expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - a
-    - c
-    - d`)
+    - c`)
 })
 
 // On iOS, a drag down from the top of the list scrolled the thoughts behind the sheet instead of closing it, since Safari ignores the pan-down touch-action that hands the drag to the sheet. A move the list cannot scroll is kept from the page.
@@ -367,7 +359,7 @@ it('reads a branch that leaves an empty thought with a descendant as the row sho
     // an empty sibling of a, with a child x
     newThought({ value: '' }),
     newThought({ value: 'x', insertNewSubthought: true }),
-    // a single Undo takes back both new thoughts
+    undo(),
     undo(),
   ])
   act(() => vi.advanceTimersByTime(60_000))

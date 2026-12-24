@@ -407,7 +407,7 @@ const cursorOffsetAtEnd = (state: State): State => ({
 })
 
 /**
- * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows a newThought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
+ * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows the newThought that created the edited thought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
  */
 const undoReducer = (
   state: State,
@@ -461,7 +461,7 @@ const undoReducer = (
 }
 
 /**
- * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action or a newThought, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
+ * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action, or a newThought followed by a navigation action or an edit of the new thought, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
  */
 const redoReducer = (
   state: State,
