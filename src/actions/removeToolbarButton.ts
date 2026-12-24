@@ -38,6 +38,7 @@ export const removeToolbarButtonActionCreator =
       deleteThought({
         thoughtId: fromThoughtId,
         pathParent: userCommandsPath,
+        undoLabel: 'Customize Toolbar',
       }),
     ])
   }

@@ -16,6 +16,8 @@ interface setDescendantPayload {
   path: Path
   value?: string
   values?: string[]
+  /** Merges the action that follows into the same undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  mergeNext?: boolean
   /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
   undoLabel?: string
 }

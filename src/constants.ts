@@ -190,6 +190,9 @@ export const MAX_EXPAND_DEPTH = 10
 /** The “3 em” minimum content width for a thought node. */
 export const MIN_CONTENT_WIDTH_EM = 3
 
+/** The arrow that indicates each sort direction, as shown in the Sort Picker. */
+export const SORT_DIRECTION_ARROWS = { Asc: '↓', Desc: '↑' } as const
+
 // command ids of default buttons that appear in the toolbar
 // otherwise read from Settings thought
 export const TOOLBAR_DEFAULT_COMMANDS: CommandId[] = [

@@ -224,6 +224,7 @@ export const newThoughtActionCreator =
     insertBefore,
     insertNewSubthought,
     preventSetCursor,
+    undoLabel,
     value = '',
   }: {
     at?: Path
@@ -233,6 +234,8 @@ export const newThoughtActionCreator =
     insertNewSubthought?: boolean
     preventSetCursor?: boolean
     preventSplit?: boolean
+    /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+    undoLabel?: string
     value?: string
   }): Thunk =>
   (dispatch, getState) => {
@@ -257,6 +260,7 @@ export const newThoughtActionCreator =
       insertBefore,
       insertNewSubthought,
       preventSetCursor,
+      undoLabel,
       value,
     })
   }

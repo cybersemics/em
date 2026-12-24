@@ -171,11 +171,9 @@ const BulletPositioner = forwardRef<SVGSVGElement, PropsWithChildren<BulletPosit
           const shouldCollapse = isExpanded && children.length > 0
           const pathParent = path.length > 1 ? parentOf(path) : null
           const parentChildren = pathParent ? getChildren(state, head(pathParent)) : null
-          // if thought is not expanded, set the cursor on the thought
-          // if thought is expanded, collapse it by moving the cursor to its parent
-          dispatch([
-            // set pin false on expanded only child
-            ...(isExpanded &&
+          // whether the thought would remain expanded after the cursor moves to its parent
+          const isExpandedWithoutCursor =
+            isExpanded &&
             (!pathParent ||
               parentChildren?.length === 1 ||
               findDescendant(state, pathParent && head(pathParent), ['=children', '=pin', 'true']) ||
@@ -187,8 +185,26 @@ const BulletPositioner = forwardRef<SVGSVGElement, PropsWithChildren<BulletPosit
                   (accum, id) => accum ?? isPinned(state, findDescendant(state, id, '=descendants')),
                   null,
                 ))
-              ? [setDescendant({ path: simplePath, values: ['=pin', 'false'] })]
-              : [deleteAttribute({ path: simplePath, value: '=pin' })]),
+          const pinId = findDescendant(state, head(simplePath), '=pin')
+
+          // if thought is not expanded, set the cursor on the thought
+          // if thought is expanded, collapse it by moving the cursor to its parent
+          dispatch([
+            // The pin and the cursor move are a single undo step (mergeNext). Otherwise Redo would restore the pin alone, and the thought would stay expanded by a cursor that is still on it or its descendant.
+            // Only dispatch a pin that changes something, since the cursor move would be merged into the previous undo step if there were no pin to merge with.
+            isExpandedWithoutCursor
+              ? isPinned(state, head(simplePath)) !== false
+                ? // set pin false on expanded only child
+                  setDescendant({
+                    path: simplePath,
+                    values: ['=pin', 'false'],
+                    undoLabel: 'Pin Closed',
+                    mergeNext: true,
+                  })
+                : null
+              : pinId
+                ? deleteAttribute({ path: simplePath, value: '=pin', undoLabel: 'Unpin', mergeNext: true })
+                : null,
             // move cursor
             setCursor({ path: shouldCollapse ? pathParent : path, preserveMulticursor: true }),
           ])

@@ -8,8 +8,15 @@ import { registerActionMetadata } from '../util/actionMetadata.registry'
 import createThought from './createThought'
 import toggleAttribute from './toggleAttribute'
 
+interface settingsPayload {
+  key: string
+  value: string
+  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  undoLabel?: string
+}
+
 /** Sets a setting thought. */
-const settings = (state: State, { key, value }: { key: string; value: string }) => {
+const settings = (state: State, { key, value }: settingsPayload) => {
   const emContext = [SETTINGS_VALUE, key, value]
   const exists = !!findDescendant(state, EM_TOKEN, emContext)
   if (exists) return state
