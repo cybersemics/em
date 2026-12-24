@@ -109,6 +109,17 @@ describe('MultiGesture', () => {
       ).toBe('ldl')
     })
 
+    // https://github.com/cybersemics/em/pull/6628
+    it('reads an Archive whose slanted ↓ turns just sharply enough into a last ← near the diagonal as ←↓←', () => {
+      // The ↓ stroke is drawn 64° below horizontal and the last ← 42° below horizontal, a turn of 22°.
+      expect(
+        recognizeGestureTrace(
+          multiGesture,
+          '0:300,300 0:285,300 0:270,300 0:255,300 0:248,314 0:241,328 0:234,342 0:227,356 0:216,366 0:205,376 0:194,386 0:183,396',
+        ),
+      ).toBe('ldl')
+    })
+
     it('reads an Outdent whose → briefly dips past the diagonal as ←→←', () => {
       // The → stroke dips 53° below horizontal for 15px before it levels out, which is too short to be a turn.
       expect(

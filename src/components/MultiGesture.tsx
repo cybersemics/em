@@ -101,7 +101,7 @@ const dirToRad = {
 type BiasType = keyof typeof dirToRad
 
 /** How far the finger must turn from the direction of the last swipe for the turn to be sharp rather than a drift (in radians). */
-const SHARP_TURN = Math.PI * (5 / 36)
+const SHARP_TURN = Math.PI / 9
 
 /** Width of the strips along the left and right edges of the screen where a touch can start Mobile Safari's swipe-back and swipe-forward gestures (in pixels). */
 const SWIPE_NAVIGATION_EDGE = 20
