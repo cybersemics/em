@@ -41,7 +41,8 @@ const Toggle: FC<{ expand?: boolean; title?: string } & PropsWithChildren> = ({ 
 
 /** A fallback component for a global error boundary that the main App component is wrapped in. */
 const ErrorFallback: FC<FallbackProps> = ({ error }) => (
-  <div className={css({ margin: 50 })}>
+  // Let the error be copied, though the rest of the page cannot be selected on mobile.
+  <div className={css({ margin: 50, userSelect: 'text' })}>
     <p>Oops, there was an error.</p>
     <div className={css({ fontSize: 14 })}>
       {!!error && <pre className={invalidOptionRecipe()}>{getErrorMessage(error) || 'Error'}</pre>}

@@ -22,24 +22,35 @@ const gestureZonePoint = { clientX: 100, clientY: 400 }
 /** A second point offset from the first, also within the gesture zone. */
 const secondFingerPoint = { clientX: 140, clientY: 440 }
 
-/** Dispatches a synthetic touch event on document.body with the given touch points. */
-const dispatchTouch = (type: 'touchstart' | 'touchmove', touches: TouchPoint[]): Event => {
+/** A point within the scroll zone, which is the rightmost 192px of the viewport. */
+const scrollZonePoint = { clientX: 950, clientY: 400 }
+
+/** Dispatches a synthetic touch event with the given touch points, on document.body by default. */
+const dispatchTouch = (
+  type: 'touchstart' | 'touchmove',
+  touches: TouchPoint[],
+  target: Element = document.body,
+): Event => {
   const event = new Event(type, { bubbles: true, cancelable: true })
   // jsdom does not construct TouchEvent.touches, so attach the touch list directly. MultiGesture only
   // reads touches.length and touches[0].clientX/clientY.
   Object.defineProperty(event, 'touches', { value: touches })
-  document.body.dispatchEvent(event)
+  target.dispatchEvent(event)
   return event
 }
 
 /** Dispatches a synthetic touchend with every finger up. */
-const dispatchTouchEnd = (changedTouches: TouchPoint[] = []) => {
-  const touchend = new Event('touchend', { bubbles: true })
+const dispatchTouchEnd = (
+  changedTouches: TouchPoint[] = [gestureZonePoint],
+  target: Element = document.body,
+): Event => {
+  const touchend = new Event('touchend', { bubbles: true, cancelable: true })
   // jsdom does not construct TouchEvent.changedTouches or touches, which the touchend listener reads. An empty
   // touches list means every finger is up.
   Object.defineProperty(touchend, 'changedTouches', { value: changedTouches })
   Object.defineProperty(touchend, 'touches', { value: [] })
-  document.body.dispatchEvent(touchend)
+  target.dispatchEvent(touchend)
+  return touchend
 }
 
 /**
@@ -137,6 +148,130 @@ describe('MultiGesture', () => {
       dispatchTouch('touchmove', [edgePoint])
       dispatchTouchEnd([edgePoint])
 
+      expect(onClick).not.toHaveBeenCalled()
+    })
+  })
+
+  // https://github.com/cybersemics/em/issues/6657
+  describe('taps', () => {
+    const onClick = vi.fn()
+
+    /** Adds an element that touches can land on, which cannot be selected unless selectable is set. */
+    const addElement = ({ selectable }: { selectable?: boolean } = {}) => {
+      const element = document.createElement('div')
+      element.style.setProperty('-webkit-user-select', selectable ? 'text' : 'none')
+      element.addEventListener('click', onClick)
+      document.body.appendChild(element)
+      return element
+    }
+
+    beforeEach(() => {
+      // MouseEvent requires the jsdom Window as its view. Vitest aliases window to the Node global.
+      vi.stubGlobal('window', jsdom.window)
+      // jsdom has no layout or hit testing.
+      Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [] })
+      onClick.mockClear()
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(document, 'elementsFromPoint')
+      document.body.replaceChildren()
+    })
+
+    it.each([
+      ['gesture zone', gestureZonePoint],
+      ['scroll zone', scrollZonePoint],
+    ])('replaces the click of a tap in the %s, so that iOS does not count a double tap', (_zone, point) => {
+      const element = addElement()
+      const touchstart = dispatchTouch('touchstart', [point], element)
+      const touchend = dispatchTouchEnd([point], element)
+
+      // left alone so that the touch can scroll
+      expect(touchstart.defaultPrevented).toBe(false)
+      expect(touchend.defaultPrevented).toBe(true)
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes the focus from the thought being edited, as a tap does, unless a mousedown handler prevents it', () => {
+      const element = addElement()
+      const input = document.createElement('input')
+      document.body.appendChild(input)
+
+      input.focus()
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+      dispatchTouchEnd([gestureZonePoint], element)
+      expect(document.activeElement).toBe(document.body)
+
+      input.focus()
+      element.addEventListener('mousedown', e => e.preventDefault())
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+      dispatchTouchEnd([gestureZonePoint], element)
+      expect(document.activeElement).toBe(input)
+    })
+
+    it('leaves a tap alone beside or over an editable, which Safari would focus', () => {
+      const element = addElement()
+      const editable = document.createElement('div')
+      editable.setAttribute('contenteditable', 'true')
+      // the editable starts 3px to the right of the tap
+      Object.defineProperty(document, 'elementsFromPoint', {
+        configurable: true,
+        value: (x: number) => (x > gestureZonePoint.clientX + 3 ? [element, editable] : [element]),
+      })
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+      const touchend = dispatchTouchEnd([gestureZonePoint], element)
+
+      expect(touchend.defaultPrevented).toBe(false)
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('replaces the click of a tap beside a thought that is close to the text of the thought below', () => {
+      const element = addElement()
+      element.setAttribute('aria-label', 'thought-container')
+      const rowBelow = document.createElement('div')
+      rowBelow.setAttribute('aria-label', 'thought-container')
+      const editable = document.createElement('div')
+      editable.setAttribute('contenteditable', 'true')
+      rowBelow.appendChild(editable)
+      // the thought below starts 3px below the tap
+      Object.defineProperty(document, 'elementsFromPoint', {
+        configurable: true,
+        value: (_x: number, y: number) => (y > gestureZonePoint.clientY + 3 ? [editable, rowBelow] : [element]),
+      })
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+      const touchend = dispatchTouchEnd([gestureZonePoint], element)
+
+      expect(touchend.defaultPrevented).toBe(true)
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves a tap alone where text can be selected, so that a double tap selects a word', () => {
+      const element = addElement({ selectable: true })
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+      const touchend = dispatchTouchEnd([gestureZonePoint], element)
+
+      expect(touchend.defaultPrevented).toBe(false)
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('does not click at the end of a gesture', () => {
+      const element = addElement()
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+      dispatchTouch('touchmove', [secondFingerPoint], element)
+      const touchend = dispatchTouchEnd([secondFingerPoint], element)
+
+      expect(touchend.defaultPrevented).toBe(false)
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('does not click when the tap only stops the page from scrolling', () => {
+      const element = addElement()
+      window.dispatchEvent(new Event('scroll'))
+      dispatchTouch('touchstart', [scrollZonePoint], element)
+      const touchend = dispatchTouchEnd([scrollZonePoint], element)
+
+      expect(touchend.defaultPrevented).toBe(true)
       expect(onClick).not.toHaveBeenCalled()
     })
   })

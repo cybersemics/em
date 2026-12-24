@@ -1,10 +1,11 @@
+import _ from 'lodash'
 import React, { PropsWithChildren } from 'react'
 import { GestureResponderEvent, PanResponder, PanResponderInstance, View, ViewStyle } from 'react-native'
 import { css } from '../../styled-system/css'
 import Direction from '../@types/Direction'
 import Gesture from '../@types/Gesture'
 import { isCapacitor, isSafari, isTouch } from '../browser'
-import { noop } from '../constants'
+import { TIMEOUT_LONG_PRESS_THOUGHT, noop } from '../constants'
 import { caretRectViewport } from '../device/selection'
 import getSafeAreaBottom from '../device/virtual-keyboard/getSafeAreaBottom'
 import testFlags from '../e2e/testFlags'
@@ -94,8 +95,38 @@ const SWIPE_NAVIGATION_EDGE = 20
 /** Mobile Safari navigates back or forward when a swipe starts at the left or right edge of the screen. The app's webview does not. */
 const hasSwipeNavigation = isTouch && isSafari() && !isCapacitor()
 
-/** How far a touch at an edge can move and still count as a tap on the element beneath it (in pixels). */
+/** How far a touch can move and still count as a tap (in pixels). */
 const TAP_TOLERANCE = 10
+
+/** How recently the page must have scrolled for a touch to be one that stops it rather than a tap (in milliseconds). */
+const SCROLL_STOP_INTERVAL = 100
+
+/** How far beside a control a tap is still left to Safari, which may give it to the control (in pixels). */
+const TAP_TARGET_RADIUS = 5
+
+/** Matches the controls that Safari may give a tap to when it lands beside them or on something that covers them. The content wrapper has the role of a button but is the empty space itself. */
+const TAP_TARGET_SELECTOR =
+  '[contenteditable], input, textarea, a, button, [aria-label="bullet"], [role="button"]:not(#content-wrapper)'
+
+/** Returns true if a tap at a point is on empty space, with no control under it, even a covered one, and none just beside it. The text of another thought does not count as beside it. Rows are so close together that the space beside a short thought is always near the text of the thoughts above and below. */
+const isEmptySpace = ({ x, y }: Point) => {
+  const rowSelector = '[aria-label="thought-container"]'
+  const row = document.elementsFromPoint(x, y)[0]?.closest(rowSelector)
+  return (
+    !document.elementsFromPoint(x, y).some(el => el.matches(TAP_TARGET_SELECTOR)) &&
+    [
+      [-TAP_TARGET_RADIUS, 0],
+      [TAP_TARGET_RADIUS, 0],
+      [0, -TAP_TARGET_RADIUS],
+      [0, TAP_TARGET_RADIUS],
+    ].every(([dx, dy]) =>
+      document.elementsFromPoint(x + dx, y + dy).every(el => {
+        const controlRow = el.matches(TAP_TARGET_SELECTOR) ? el.closest(rowSelector) : undefined
+        return controlRow === undefined || (controlRow !== null && controlRow !== row)
+      }),
+    )
+  )
+}
 
 /** Renders a strip along one edge of the screen that disables Mobile Safari's swipe navigation from that edge. See the MultiGesture constructor. */
 const SwipeNavigationEdge = ({ side }: { side: 'left' | 'right' }) => (
@@ -199,23 +230,53 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     // which closes on a click near its right edge (see SidebarDrawer). A tap on a strip is therefore replayed when it
     // lifts, as a click at the same point on the element beneath the strip, so that handlers which read the click's
     // position see where the finger was.
-    if (hasSwipeNavigation) {
-      // the element beneath an edge touch and where the touch started, while that touch is down
-      let edgeTap: { beneath: Element; x: number; y: number } | null = null
+    //
+    // The touchend of a tap on empty space is cancelled and replayed too. iOS takes a touch that starts right after a tap
+    // as a double tap, and if it is held, as when a gesture is drawn with it, raises the text magnifier over the gesture,
+    // even where no text can be selected (#6657). Cancelling the touchend keeps iOS from counting the first tap.
+    // Cancelling the touchstart of the second touch instead does not always prevent the magnifier, since iOS may not
+    // deliver a touch that follows closely, and would keep it from scrolling in the scroll zone. A tap at or near a control
+    // is left to Safari, which finds the control even when the tap lands beside it or on something that covers it, such
+    // as the faux caret over a note. A replayed tap would go to the element under the finger.
+    if (isTouch && isSafari()) {
+      // the element beneath an edge touch, while that touch is down
+      let beneathEdge: Element | null = null
+      // where and when the touch that is down started, or null once it has moved too far to be a tap
+      let tapStart: (Point & { time: number }) | null = null
+      // when the page last scrolled
+      let lastScroll = -Infinity
+      // whether the touch that is down landed while the page was scrolling, and so only stops it
+      let stopsScroll = false
+
+      window.addEventListener(
+        'scroll',
+        e => {
+          lastScroll = e.timeStamp
+        },
+        { passive: true },
+      )
+
+      /** Dispatches a mouse event that the browser would have if the touch had not been cancelled. Returns false if a handler prevents its default. */
+      const replayMouseEvent = (type: 'mousedown' | 'mouseup' | 'click', target: Element, { x, y }: Point) =>
+        target.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }),
+        )
 
       document.addEventListener(
         'touchstart',
         e => {
-          edgeTap = null
+          beneathEdge = null
+          tapStart = null
           if (e.touches.length !== 1) return
           const { clientX: x, clientY: y } = e.touches[0]
-          if (x >= SWIPE_NAVIGATION_EDGE && x <= window.innerWidth - SWIPE_NAVIGATION_EDGE) return
+          tapStart = { x, y, time: e.timeStamp }
+          stopsScroll = e.timeStamp - lastScroll <= SCROLL_STOP_INTERVAL
+          if (!hasSwipeNavigation || (x >= SWIPE_NAVIGATION_EDGE && x <= window.innerWidth - SWIPE_NAVIGATION_EDGE))
+            return
           e.preventDefault()
           // the touch lands on a strip, so look past it for the element the user meant to touch
-          const beneath = document.elementsFromPoint(x, y).find(el => !el.hasAttribute('data-swipe-navigation-edge'))
-          if (beneath) {
-            edgeTap = { beneath, x, y }
-          }
+          beneathEdge =
+            document.elementsFromPoint(x, y).find(el => !el.hasAttribute('data-swipe-navigation-edge')) ?? null
         },
         { capture: true, passive: false },
       )
@@ -223,11 +284,11 @@ class MultiGesture extends React.Component<MultiGestureProps> {
       document.addEventListener(
         'touchmove',
         e => {
-          if (!edgeTap) return
+          if (!tapStart) return
           const { clientX, clientY } = e.touches[0]
           // Once a touch moves beyond the tap tolerance, returning to the start cannot make it a tap.
-          if (Math.abs(clientX - edgeTap.x) > TAP_TOLERANCE || Math.abs(clientY - edgeTap.y) > TAP_TOLERANCE) {
-            edgeTap = null
+          if (Math.abs(clientX - tapStart.x) > TAP_TOLERANCE || Math.abs(clientY - tapStart.y) > TAP_TOLERANCE) {
+            tapStart = null
           }
         },
         { capture: true, passive: true },
@@ -236,23 +297,63 @@ class MultiGesture extends React.Component<MultiGestureProps> {
       document.addEventListener(
         'touchend',
         e => {
-          if (!edgeTap) return
-          const { beneath, x, y } = edgeTap
-          edgeTap = null
+          const start = tapStart
+          tapStart = null
+          if (!start) return
           const touch = e.changedTouches[0]
           // a touch that moved is a swipe or a scroll, not a tap
-          if (Math.abs(touch.clientX - x) > TAP_TOLERANCE || Math.abs(touch.clientY - y) > TAP_TOLERANCE) return
-          beneath.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }),
+          if (Math.abs(touch.clientX - start.x) > TAP_TOLERANCE || Math.abs(touch.clientY - start.y) > TAP_TOLERANCE)
+            return
+
+          if (beneathEdge) {
+            replayMouseEvent('click', beneathEdge, start)
+            return
+          }
+
+          const target = e.target
+          if (
+            !e.cancelable ||
+            !(target instanceof Element) ||
+            // iOS does not count a long press as a tap
+            e.timeStamp - start.time >= TIMEOUT_LONG_PRESS_THOUGHT ||
+            this.props.shouldCancelGesture?.(start.x, start.y) ||
+            // text that is not in a control but can be selected, such as an error message
+            getComputedStyle(target).getPropertyValue('-webkit-user-select') !== 'none' ||
+            !isEmptySpace(start)
           )
+            return
+
+          e.preventDefault()
+
+          // iOS does not click when a touch stops the page from scrolling
+          if (stopsScroll) return
+
+          // The browser clicks after every touchend handler has run, so wait for the event to reach the window. The
+          // timeout covers a handler that stops it on the way.
+          const replayTap = _.once(() => {
+            window.removeEventListener('touchend', replayTap)
+            // Unless it is prevented, a mousedown takes the focus from the thought being edited, which closes the keyboard.
+            // A dispatched one does not.
+            if (
+              replayMouseEvent('mousedown', target, start) &&
+              document.activeElement instanceof HTMLElement &&
+              !document.activeElement.contains(target)
+            ) {
+              document.activeElement.blur()
+            }
+            replayMouseEvent('mouseup', target, start)
+            replayMouseEvent('click', target, start)
+          })
+          window.addEventListener('touchend', replayTap)
+          setTimeout(replayTap)
         },
-        true,
+        { capture: true, passive: false },
       )
 
       document.addEventListener(
         'touchcancel',
         () => {
-          edgeTap = null
+          tapStart = null
         },
         true,
       )
