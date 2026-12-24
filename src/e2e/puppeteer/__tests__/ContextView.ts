@@ -80,3 +80,33 @@ it('home breadcrumb is not covered by the background of =archive', async () => {
   // the cursor highlight reserves the same space for the breadcrumbs, so it stays centered on the bullet
   expect(Math.abs(bulletCenter - highlightCenter)).toBeLessThan(2)
 })
+
+it('cursor highlight below =archive is not covered by the background of =archive', async () => {
+  await paste(`
+    - a
+      - x
+    - =archive
+      - a
+        - b
+  `)
+  await clickThought('a')
+  await command('toggleContextView')
+  await clickThought('=archive')
+  await clickThought('b')
+  await waitForCursor('b')
+  await waitForBrowserSettled()
+
+  const { archiveBottom, highlightTop } = await page.evaluate(() => {
+    // the thought has the same bounds as the annotation that paints the background
+    const archive = [...document.querySelectorAll('[data-editable]')].find(el => el.innerHTML === '=archive')
+    const highlight = document.querySelector('[data-testid="bullet-cursor-overlay"]')
+    if (!archive || !highlight) throw new Error('=archive or cursor highlight not found.')
+
+    return {
+      archiveBottom: archive.getBoundingClientRect().bottom,
+      highlightTop: highlight.getBoundingClientRect().top,
+    }
+  })
+
+  expect(highlightTop).toBeGreaterThanOrEqual(archiveBottom)
+})

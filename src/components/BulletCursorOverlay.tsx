@@ -173,12 +173,14 @@ export default function BulletCursorOverlay({
           className={css({
             /* Tighten up the space between the context-breadcrumbs and the thought (similar to the space above a note).
               An attribute has an opaque background that would cover the bottom of the breadcrumbs if they overlapped, so leave a gap instead. */
-            marginBottom: isAttribute(value) ? '0.125rem' : '-0.21675rem',
+            marginBottom: isAttribute(value) ? '0.375rem' : '-0.21675rem',
             /* Use padding-top instead of margin-top to ensure this gets included in the dynamic height of each thought.
             Otherwise the accumulated y value will not be correct. */
-            paddingTop: '0.4335rem',
+            paddingTop: isAttribute(value) ? '0.8955rem' : '0.4335rem',
             marginLeft: 'calc(1.1271rem - 14.5px)',
-            marginTop: '0.462rem',
+            /* The margin is not included in the height, so the next thought is positioned that much closer.
+              The background of an attribute would then cover the top of the next thought's cursor highlight, so an attribute has the same space as padding instead. */
+            marginTop: isAttribute(value) ? undefined : '0.462rem',
           })}
         >
           <ContextBreadcrumbs hidden path={contextBreadcrumbsAncestors} />
