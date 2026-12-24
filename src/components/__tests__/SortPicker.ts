@@ -3,9 +3,12 @@ import { fireEvent } from '@testing-library/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { redoActionCreator as redo } from '../../actions/redo'
+import { undoActionCreator as undo } from '../../actions/undo'
 import store from '../../stores/app'
 import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import dispatch from '../../test-helpers/dispatch'
 import { editThoughtByContextActionCreator as editThoughtByContext } from '../../test-helpers/editThoughtByContext'
 import getDescendantsOfContext from '../../test-helpers/queries/getDescendantsOfContext'
 import getThoughtByContext from '../../test-helpers/queries/getThoughtByContext'
@@ -695,4 +698,59 @@ it('home: Note Desc with mixed thoughts', async () => {
 
   const thoughts = screen.getAllByLabelText('thought-container')
   expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d3', 'a2', 'c1', 'b'])
+})
+
+// https://github.com/cybersemics/em/issues/4609
+describe('undo and redo alerts', () => {
+  it.each(['Alphabetical', 'Created', 'Updated', 'Note'])('names the %s sort and its direction', async type => {
+    await dispatch([importText({ text: '- b\n- a' }), setCursor(['a'])])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // ascending
+    await click('[data-testid="toolbar-icon"][aria-label="Sort Picker"]')
+    await click(`[aria-label="sort options"] [aria-label="${type}"]`)
+    await act(vi.runOnlyPendingTimersAsync)
+
+    // descending
+    await click('[data-testid="toolbar-icon"][aria-label="Sort Picker"]')
+    await click(`[aria-label="sort options"] [aria-label="${type}"]`)
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await dispatch(undo())
+    expect(screen.getByTestId('alert-content').textContent).toBe(`Undo: Sort by ${type} ↑`)
+
+    await dispatch(undo())
+    expect(screen.getByTestId('alert-content').textContent).toBe(`Undo: Sort by ${type} ↓`)
+
+    await dispatch(redo())
+    expect(screen.getByTestId('alert-content').textContent).toBe(`Redo: Sort by ${type} ↓`)
+
+    await dispatch(redo())
+    expect(screen.getByTestId('alert-content').textContent).toBe(`Redo: Sort by ${type} ↑`)
+  })
+
+  it('names turning sorting off', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - =sort
+            - Alphabetical
+          - a
+          - b
+        `,
+      }),
+      setCursor(['a']),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await click('[data-testid="toolbar-icon"][aria-label="Sort Picker"]')
+    await click('[aria-label="sort options"] [aria-label="None"]')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await dispatch(undo())
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Sort Manually')
+
+    await dispatch(redo())
+    expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Sort Manually')
+  })
 })

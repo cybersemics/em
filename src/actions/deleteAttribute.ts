@@ -10,11 +10,18 @@ import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 
+interface deleteAttributePayload {
+  path: Path | null
+  value?: string
+  values?: string[]
+  /** Merges the action that follows into the same undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  mergeNext?: boolean
+  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  undoLabel?: string
+}
+
 /** Deletes an attribute. */
-const deleteAttribute = (
-  state: State,
-  { path, value, values }: { path: Path | null; value?: string; values?: string[] },
-): State => {
+const deleteAttribute = (state: State, { path, value, values }: deleteAttributePayload): State => {
   // normalize values if user passed single value
   const _values = values || [value!]
 

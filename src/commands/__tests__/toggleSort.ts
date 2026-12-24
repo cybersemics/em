@@ -4,7 +4,9 @@ import SimplePath from '../../@types/SimplePath'
 import { editThoughtActionCreator as editThought } from '../../actions/editThought'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { redoActionCreator as redo } from '../../actions/redo'
 import { toggleSortActionCreator } from '../../actions/toggleSort'
+import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_PATH, HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
@@ -918,5 +920,52 @@ describe('multicursor', () => {
       [hashPath(b)]: b,
       [hashPath(c)]: c,
     })
+  })
+})
+
+// https://github.com/cybersemics/em/issues/4609
+describe('undo and redo alerts', () => {
+  beforeEach(initStore)
+
+  it('names each sort that the command cycles through', () => {
+    store.dispatch([importText({ text: '- b\n- a' }), setCursor(['a'])])
+    executeCommand(toggleSortCommand, { store })
+    executeCommand(toggleSortCommand, { store })
+    executeCommand(toggleSortCommand, { store })
+
+    store.dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: Sort Manually')
+
+    store.dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: Sort by Alphabetical ↑')
+
+    store.dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: Sort by Alphabetical ↓')
+
+    store.dispatch(redo())
+    expect(store.getState().alert?.value).toBe('Redo: Sort by Alphabetical ↓')
+  })
+
+  it('names the command when several contexts are sorted, since they may be sorted differently', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - =sort
+              - Alphabetical
+                - Asc
+            - a
+          - y
+            - b
+        `,
+      }),
+      setCursor(['x', 'a']),
+      addMulticursor(['x', 'a']),
+      addMulticursor(['y', 'b']),
+    ])
+    executeCommandWithMulticursor(toggleSortCommand, { store })
+
+    store.dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: Sort')
   })
 })

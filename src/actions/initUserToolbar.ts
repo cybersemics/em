@@ -2,7 +2,6 @@
 import Path from '../@types/Path'
 import Thunk from '../@types/Thunk'
 import { deleteThoughtActionCreator as deleteThought } from '../actions/deleteThought'
-import { importTextActionCreator as importText } from '../actions/importText'
 import { EM_TOKEN, TOOLBAR_DEFAULT_COMMANDS } from '../constants'
 import findDescendant from '../selectors/findDescendant'
 
@@ -20,10 +19,15 @@ export const initUserToolbarActionCreator =
     const userToolbarThoughtId = findDescendant(state, settingsId, 'Toolbar')
     dispatch([
       force && userToolbarThoughtId
-        ? deleteThought({ thoughtId: userToolbarThoughtId, pathParent: [EM_TOKEN, settingsId] as Path })
+        ? deleteThought({
+            thoughtId: userToolbarThoughtId,
+            pathParent: [EM_TOKEN, settingsId] as Path,
+            undoLabel: 'Customize Toolbar',
+          })
         : null,
       force || !userToolbarThoughtId
-        ? importText({
+        ? {
+            type: 'importText',
             path: [EM_TOKEN],
             text: `
           - Settings
@@ -31,7 +35,8 @@ export const initUserToolbarActionCreator =
 ${TOOLBAR_DEFAULT_COMMANDS.map(commandId => '              - ' + commandId).join('\n')}
         `,
             preventSetCursor: true,
-          })
+            undoLabel: 'Customize Toolbar',
+          }
         : null,
     ])
   }

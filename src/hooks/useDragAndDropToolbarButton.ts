@@ -61,6 +61,7 @@ const drop = (commandId: CommandId, monitor: DropTargetMonitor) => {
             at: toPath,
             insertBefore: true,
             preventSetCursor: true,
+            undoLabel: 'Customize Toolbar',
           }),
         )
       } else {
@@ -71,6 +72,7 @@ const drop = (commandId: CommandId, monitor: DropTargetMonitor) => {
             oldPath: fromPath,
             newPath: fromPath,
             newRank: getRankBefore(state, toPath),
+            undoLabel: 'Customize Toolbar',
           }),
         )
       }

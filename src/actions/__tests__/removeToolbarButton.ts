@@ -5,7 +5,11 @@ import { getChildrenRanked } from '../../selectors/getChildren'
 import store from '../../stores/app'
 import initStore from '../../test-helpers/initStore'
 import { importTextActionCreator as importText } from '../importText'
+import { initUserToolbarActionCreator as initUserToolbar } from '../initUserToolbar'
+import { newThoughtActionCreator as newThought } from '../newThought'
+import { redoActionCreator as redo } from '../redo'
 import { removeToolbarButtonActionCreator as removeToolbarButton } from '../removeToolbarButton'
+import { undoActionCreator as undo } from '../undo'
 
 beforeEach(initStore)
 
@@ -76,4 +80,38 @@ it('leave the user toolbar unchanged when the command is not on it', () => {
   store.dispatch(removeToolbarButton('bold'))
 
   expect(toolbarCommandIds()).toEqual(['undo', 'redo', 'indent'])
+})
+
+// https://github.com/cybersemics/em/issues/4609
+it('names removing a button in the undo and redo alerts', () => {
+  store.dispatch(
+    importText({
+      path: [EM_TOKEN, findDescendant(store.getState(), EM_TOKEN, ['Settings'])!] as Path,
+      text: `
+        - Toolbar
+          - undo
+          - redo
+          - indent
+      `,
+      preventSetCursor: true,
+    }),
+  )
+  store.dispatch(removeToolbarButton('redo'))
+
+  store.dispatch(undo())
+  expect(store.getState().alert?.value).toBe('Undo: Customize Toolbar')
+
+  store.dispatch(redo())
+  expect(store.getState().alert?.value).toBe('Redo: Customize Toolbar')
+})
+
+// https://github.com/cybersemics/em/issues/4609
+it('names creating and resetting the user toolbar in the undo alerts', () => {
+  store.dispatch([newThought({ value: 'a' }), initUserToolbar(), initUserToolbar({ force: true })])
+
+  store.dispatch(undo())
+  expect(store.getState().alert?.value).toBe('Undo: Customize Toolbar')
+
+  store.dispatch(undo())
+  expect(store.getState().alert?.value).toBe('Undo: Customize Toolbar')
 })
