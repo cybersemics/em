@@ -299,6 +299,9 @@ const globalCss = defineGlobalStyles({
   },
   /* Disables pull-to-refresh but allows overscroll glow effects. */
   body: { overscrollBehaviorY: 'contain', color: 'fg', backgroundColor: 'bg' },
+  // On iOS, a double tap or long press on something that cannot be selected selects the page around it instead, so disabling selection on the Content alone lets a gesture drawn right after a tap raise the magnifier and select the scroll zone (#6657). Disable it on the whole page, and enable it only where the user edits or copies text: here for form fields, in the [contenteditable] rule below, and in the components that show text worth copying.
+  'body[data-device=mobile]': { userSelect: 'none' },
+  'input, textarea': { userSelect: 'text' },
   // In the dark theme, matches the caret to the Android app's native selection handles, which the Android theme tints with selectionHandle (android/app/src/main/res/values/styles.xml). On iOS, caret-color also tints the selection handles and selection highlight.
   // Set on the body rather than on the editable so that the hideCaret animation on the LayoutTree can still hide the caret through inheritance.
   'body[data-device=mobile][data-color-mode=dark]': { caretColor: 'selectionHandle' },
