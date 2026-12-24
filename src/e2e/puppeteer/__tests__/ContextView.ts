@@ -6,6 +6,7 @@ import refresh from '../helpers/refresh'
 import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForSelector from '../helpers/waitForSelector'
 import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
 
@@ -56,7 +57,7 @@ it('home breadcrumb is not covered by the background of =archive', async () => {
   const { homeIconBottom, thoughtTop, bulletCenter, highlightCenter } = await page.evaluate(() => {
     const context = document.querySelector('[aria-label="child"][data-editing=true]')
     const homeIcon = context?.querySelector('[aria-label="context-breadcrumbs"] [aria-label="logo"] path')
-    // the thought has the same bounds as the annotation that paints the background
+    // the thought has the same top and bottom as the annotation that paints the background
     const thought = context?.querySelector('[data-editable]')
     const glyph = context?.querySelector('[data-bullet="parent"]')
     const highlight = document.querySelector('[data-testid="bullet-cursor-overlay"]')
@@ -97,7 +98,7 @@ it('cursor highlight below =archive is not covered by the background of =archive
   await waitForBrowserSettled()
 
   const { archiveBottom, highlightTop } = await page.evaluate(() => {
-    // the thought has the same bounds as the annotation that paints the background
+    // the thought has the same top and bottom as the annotation that paints the background
     const archive = [...document.querySelectorAll('[data-editable]')].find(el => el.innerHTML === '=archive')
     const highlight = document.querySelector('[data-testid="bullet-cursor-overlay"]')
     if (!archive || !highlight) throw new Error('=archive or cursor highlight not found.')
@@ -109,4 +110,37 @@ it('cursor highlight below =archive is not covered by the background of =archive
   })
 
   expect(highlightTop).toBeGreaterThanOrEqual(archiveBottom)
+})
+
+it('background of =archive does not touch the cursor highlight on its bullet', async () => {
+  // Chrome only renders the annotation that paints the background when it has a superscript, so =archive needs a second context
+  await paste(`
+    - a
+      - x
+    - =archive
+      - a
+        - b
+    - c
+      - =archive
+        - d
+  `)
+  await clickThought('a')
+  await command('toggleContextView')
+  await clickThought('=archive')
+  await waitForCursor('=archive')
+  await waitForSelector('[data-editing=true] [aria-label="thought-annotation"]')
+  await waitForBrowserSettled()
+
+  const { backgroundLeft, highlightRight } = await page.evaluate(() => {
+    const annotation = document.querySelector('[data-editing=true] [aria-label="thought-annotation"] > div')
+    const highlight = document.querySelector('[data-testid="bullet-cursor-overlay"]')
+    if (!annotation || !highlight) throw new Error('Annotation or cursor highlight not found.')
+
+    return {
+      backgroundLeft: annotation.getBoundingClientRect().left,
+      highlightRight: highlight.getBoundingClientRect().right,
+    }
+  })
+
+  expect(backgroundLeft - highlightRight).toBeGreaterThan(2)
 })

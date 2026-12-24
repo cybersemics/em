@@ -61,10 +61,15 @@ const ThoughtAnnotationWrapper: FC<
               ...(value &&
                 isAttribute(value) && {
                   backgroundColor: 'thoughtAnnotation',
+                  // Keep the background clear of the bullet's cursor highlight, which reaches the left edge of the annotation.
+                  // Move half of the editable's left padding to its left margin, where the background is not painted, so that the text does not move.
+                  marginLeft: 'calc(1em - 18px + 0.1665em)',
+                  paddingLeft: '0.1665em',
                   fontFamily: 'monospace',
                 }),
               display: 'inline-block',
-              maxWidth: '100%',
+              // subtract the margin added to an attribute so that it wraps at the same width as the editable
+              maxWidth: value && isAttribute(value) ? 'calc(100% - 0.1665em)' : '100%',
               boxSizing: 'border-box',
               // editableRecipe makes the text selectable, which would undo the wrapper's userSelect. On iOS, a quick flick
               // with the magnifier otherwise moved the selection into the next thought's line start faux caret, outside
