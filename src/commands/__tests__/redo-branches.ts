@@ -291,8 +291,8 @@ it('a thought that the branch moves under its top-most thought counts as a desce
   ])
   vi.advanceTimersByTime(60_000)
   // p and q are created as siblings, then q is indented under p, as when the user types them and taps Indent
-  // two undos reach the fork, since undoing the indent also undoes the newThought before it
-  store.dispatch([newThought({ value: 'p' }), newThought({ value: 'q' }), indent(), undo(), undo()])
+  // three undos reach the fork: the indent, q, and p
+  store.dispatch([newThought({ value: 'p' }), newThought({ value: 'q' }), indent(), undo(), undo(), undo()])
 
   expect(
     redoOptions(store.getState()).map(({ value, others, descendants }) => ({ value, others, descendants })),
