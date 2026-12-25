@@ -1,41 +1,29 @@
 import type { PayloadSchema, TreecrdtClient } from '@treecrdt/wa-sqlite'
 import type Lexeme from '../../@types/Lexeme'
 import type ThoughtId from '../../@types/ThoughtId'
-import { GLOBAL_ROOT_TOKEN } from '../../constants'
 import hashThought from '../../util/hashThought'
-import { SYSTEM_ROOT_THOUGHT_IDS } from './systemThoughtIds'
 
 const favoritesKey = hashThought('=favorite')
 const pageSize = 512
-const nonRoot = `node NOT IN (${[GLOBAL_ROOT_TOKEN, ...SYSTEM_ROOT_THOUGHT_IDS].map(id => `X'${id}'`).join(', ')})`
-const unhashed = `em_value_hash IS NULL AND em_value IS NOT NULL AND ${nonRoot}`
-
-/** Projects both new winning payloads and rows materialized before em installed its schema. */
-const project = (payload: string) => `
-  em_value = json_extract(CAST(${payload} AS TEXT), '$.value'),
-  em_created = json_extract(CAST(${payload} AS TEXT), '$.created'),
-  em_last_updated = json_extract(CAST(${payload} AS TEXT), '$.lastUpdated'),
-  em_updated_by = json_extract(CAST(${payload} AS TEXT), '$.updatedBy'),
-  em_value_hash = unhex(json_extract(CAST(${payload} AS TEXT), '$.valueHash'))`
 
 const payloadSchema: PayloadSchema = {
   id: 'em-thought',
   setupSql: `
-    DROP TRIGGER IF EXISTS tree_nodes_reachability;
-    DROP INDEX IF EXISTS em_lexeme;
-    ALTER TABLE tree_nodes ADD COLUMN em_value TEXT;
     ALTER TABLE tree_nodes ADD COLUMN em_created INTEGER;
     ALTER TABLE tree_nodes ADD COLUMN em_last_updated INTEGER;
     ALTER TABLE tree_nodes ADD COLUMN em_updated_by TEXT;
     ALTER TABLE tree_nodes ADD COLUMN em_value_hash BLOB;
-    UPDATE tree_nodes SET ${project('p.payload')} FROM tree_payload p WHERE tree_nodes.node = p.node;
     CREATE INDEX em_lexeme ON tree_nodes(em_value_hash, node) WHERE em_value_hash IS NOT NULL;
-    CREATE INDEX em_unhashed_values ON tree_nodes(em_value) WHERE ${unhashed};
-    CREATE TABLE IF NOT EXISTS em_favorites_order (id INTEGER PRIMARY KEY CHECK (id = 1), contexts TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS em_lexemes (id TEXT PRIMARY KEY NOT NULL, payload_json TEXT NOT NULL);
-    INSERT OR IGNORE INTO em_favorites_order SELECT 1, payload_json->'contexts' FROM em_lexemes WHERE id = '${favoritesKey}';
+    CREATE TABLE em_favorites_order (id INTEGER PRIMARY KEY CHECK (id = 1), contexts TEXT NOT NULL);
   `,
-  projectionSql: `UPDATE tree_nodes SET ${project('?2')} WHERE node = ?1`,
+  projectionSql: `
+    UPDATE tree_nodes SET
+      em_created = json_extract(CAST(?2 AS TEXT), '$.created'),
+      em_last_updated = json_extract(CAST(?2 AS TEXT), '$.lastUpdated'),
+      em_updated_by = json_extract(CAST(?2 AS TEXT), '$.updatedBy'),
+      em_value_hash = unhex(json_extract(CAST(?2 AS TEXT), '$.valueHash'))
+    WHERE node = ?1
+  `,
 }
 
 // Start each walk at an indexed match. A deleted or missing ancestor ends the path before the global root.
@@ -56,7 +44,6 @@ const occurrencePage = `
 type Page = {
   seq: number
   favorites: ThoughtId[] | null
-  unhashed: string[]
   rows: (Lexeme & { key: string })[]
 }
 
@@ -75,7 +62,6 @@ async function getLexemesByIds(client: TreecrdtClient, keys: string[]): Promise<
         FROM json_each(?1) request
       )
       SELECT json_object('seq', (SELECT head_seq FROM tree_meta),
-        'unhashed', (SELECT json_group_array(em_value) FROM (SELECT DISTINCT em_value FROM tree_nodes WHERE ${unhashed} LIMIT ${pageSize})),
         'favorites', (SELECT json(contexts) FROM em_favorites_order WHERE id = 1 AND ?2),
         'rows', json_group_array(json_object(
           'key', pages.key, 'contexts', json(pages.contexts), 'created', t.em_created,
@@ -84,15 +70,7 @@ async function getLexemesByIds(client: TreecrdtClient, keys: string[]): Promise<
       [JSON.stringify(requests), Number(keys.includes(favoritesKey))],
     )
     const page = JSON.parse(text!) as Page
-    if (page.unhashed.length) {
-      // Older peers omit valueHash. Match the current value again so a concurrent edit keeps its own projection.
-      await client.runner.run(
-        `UPDATE tree_nodes SET em_value_hash = unhex(h.value->>1) FROM json_each(?1) h
-         WHERE ${unhashed} AND em_value = h.value->>0`,
-        [JSON.stringify(page.unhashed.map(value => [value, hashThought(value)]))],
-      )
-    }
-    if (page.unhashed.length || (seq !== undefined && seq !== page.seq)) {
+    if (seq !== undefined && seq !== page.seq) {
       lexemes.clear()
       requests = firstPage
       seq = undefined

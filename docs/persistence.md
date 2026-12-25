@@ -62,7 +62,7 @@ Each node carries a payload: a JSON-encoded `ThoughtPayload` ([`payload.ts`](../
 
 ### Derived tables
 
-em supplies its payload schema whenever it opens a TreeCRDT client. TreeCRDT binds the projection before replaying pending operations and updates the projected value, hash, timestamps and author on `tree_nodes` whenever the winning payload changes. A cleared payload clears the projection. On the first open, em projects existing payloads and imports the saved Favorites order. When an older payload lacks `valueHash`, em hashes its projected value in batches with the same `hashThought` function used for new edits.
+em supplies its payload schema whenever it opens a TreeCRDT client. TreeCRDT binds the projection before replaying pending operations and updates the projected value hash, timestamps and author on `tree_nodes` whenever the winning payload changes. A cleared payload clears the projection. Lexeme lookups include only payloads with a value hash.
 
 - **`em_lexeme`** indexes every projected value hash and node ID. Moves and tombstone changes preserve the index entries. A lookup skips tombstoned matches and follows the remaining candidates’ parent links in SQLite. An occurrence contributes only if the chain reaches the global root through live nodes. Reads wait for materialization, collect IDs in node order across pages, and restart if the materialization changes between pages. The first live occurrence supplies the Lexeme's timestamps and author. Context View uses the cached IDs to pull the thoughts and ancestors it needs for breadcrumb sorting.
 - **`em_favorites_order`** stores the local drag order of Favorites. Membership still comes from the lexeme index. New members without a recorded position follow the ordered entries.

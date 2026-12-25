@@ -301,7 +301,13 @@ it('resumes from its cursor after an interrupted index update', async () => {
     const close = await createTreecrdtDataProvider().bindClient(client, replicaId)
     await close()
     // A commit that no provider indexed: the state the app leaves when it stops before the index update.
-    const payload = encodeThoughtPayload({ value: '=pin', created: 1, lastUpdated: 1, updatedBy: 'test' })
+    const payload = encodeThoughtPayload({
+      value: '=pin',
+      valueHash: hashThought('=pin'),
+      created: 1,
+      lastUpdated: 1,
+      updatedBy: 'test',
+    })
     await client.local.insert(replicaId, EM_TOKEN, PIN_ID, { type: 'last' }, payload)
 
     const reopened = createTreecrdtDataProvider()
