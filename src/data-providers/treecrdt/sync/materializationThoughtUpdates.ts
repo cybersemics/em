@@ -116,8 +116,9 @@ export async function refreshThoughtsFromMaterializationChanges(
 
   thoughts.push(...Object.values(thoughtIndexUpdates))
 
-  // An ancestor move can change the membership of descendants absent from the event.
-  // An unloaded occurrence can also change value without a previous payload in the cache.
+  // TODO: Track affected lexeme hashes during materialization so we fetch and update only those keys.
+  // Include both hashes when an unloaded thought is renamed, and hashes of descendants whose reachability
+  // changes when a subtree is moved, deleted, or restored. The event alone does not identify all of them.
   const keys = [
     ...new Set([
       ...Object.keys(snapshot.lexemeIndex),
