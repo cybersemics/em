@@ -1,14 +1,21 @@
+import { within } from '@testing-library/dom'
 import { act } from 'react'
 import Context from '../../@types/Context'
 import Thought from '../../@types/Thought'
 import { clearActionCreator as clear } from '../../actions/clear'
+import { closeModalActionCreator as closeModal } from '../../actions/closeModal'
+import { deleteThoughtWithCursorActionCreator as deleteThoughtWithCursor } from '../../actions/deleteThoughtWithCursor'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { undoActionCreator as undo } from '../../actions/undo'
 import { HOME_TOKEN } from '../../constants'
 import type { DataProvider } from '../../data-providers/DataProvider'
 import getContext from '../../data-providers/data-helpers/getContext'
+import getLexeme from '../../data-providers/data-helpers/getLexeme'
 import getThoughtByIdFromDB from '../../data-providers/data-helpers/getThoughtById'
 import db from '../../data-providers/thoughtspace'
+import getContexts from '../../selectors/getContexts'
+import getThoughtById from '../../selectors/getThoughtById'
 import store from '../../stores/app'
 import contextToThought from '../../test-helpers/contextToThought'
 import createTestApp, { cleanupTestApp, refreshTestApp } from '../../test-helpers/createTestApp'
@@ -17,7 +24,9 @@ import dispatch from '../../test-helpers/dispatch'
 import { editThoughtByContextActionCreator as editThought } from '../../test-helpers/editThoughtByContext'
 import getAllChildrenByContext from '../../test-helpers/getAllChildrenByContext'
 import { moveThoughtAtFirstMatchActionCreator } from '../../test-helpers/moveThoughtAtFirstMatch'
+import getThoughtByContext from '../../test-helpers/queries/getThoughtByContext'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 
 /*
   Note: sinon js fake timer is used to overcome some shortcomings we have with jest's fake timer.
@@ -296,4 +305,49 @@ it('edit thought with buffered descendants', async () => {
   await matchContextsChildren(db, ['k!', 'b', 'c'], [{ value: 'd' }])
   await matchContextsChildren(db, ['k!', 'b', 'c', 'd'], [{ value: 'e' }])
   await matchContextsChildren(db, ['k!', 'b', 'c', 'd', 'e'], [])
+})
+
+// https://github.com/cybersemics/em/pull/6409
+it.skip('restores the visible context count when undoing deletion of a branch with an unloaded occurrence', async () => {
+  await dispatch(
+    importText({
+      text: `
+        - plum
+        - branch
+          - a
+            - b
+              - c
+                - d
+                  - plum
+            - other child of a
+          - other child of branch
+        - tail`,
+    }),
+  )
+  const state = store.getState()
+  const outside = contextToThought(state, ['plum'])!
+  const inside = contextToThought(state, ['branch', 'a', 'b', 'c', 'd', 'plum'])!
+  const branch = contextToThought(state, ['branch'])!
+  const expectedIds = [outside.id, inside.id]
+
+  await refreshTestApp()
+  await dispatch([closeModal(), setCursor(['branch'])])
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(getThoughtById(store.getState(), inside.id)).toBeUndefined()
+  expect(getContexts(store.getState(), 'plum')).toIncludeSameMembers(expectedIds)
+  expect(within(getThoughtByContext(['plum'])).getByRole('superscript')).toHaveTextContent('2')
+
+  await dispatch(deleteThoughtWithCursor())
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(getThoughtById(store.getState(), branch.id)).toBeUndefined()
+
+  await dispatch(undo())
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(getThoughtById(store.getState(), branch.id)?.value).toBe('branch')
+  expect((await getLexeme(db, 'plum'))?.contexts).toIncludeSameMembers(expectedIds)
+  expect.soft(getContexts(store.getState(), 'plum')).toIncludeSameMembers(expectedIds)
+  expect(within(getThoughtByContext(['plum'])).queryByRole('superscript')?.textContent).toBe('2')
 })
