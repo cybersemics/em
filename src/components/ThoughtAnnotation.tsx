@@ -252,6 +252,7 @@ const ThoughtAnnotationContainer = React.memo(
           },
           {
             maxSize: 1,
+            profileName: 'numContexts',
             transformArgs: ([state, value]) => [
               getContexts(state, value),
               state.showHiddenThoughts,
