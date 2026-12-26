@@ -220,6 +220,7 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
 
     // reset internal pullQueue when clear action is dispatched
     if (isAction(action) && action.type === 'clear') {
+      db.clearLexemeCache?.()
       updatePullQueueDebounced.cancel()
       flushPullQueueThrottled.cancel()
       pullQueue = initialPullQueue()

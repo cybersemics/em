@@ -1,7 +1,10 @@
+import type { Change } from '@treecrdt/interface/engine'
 import type { PayloadSchema, TreecrdtClient } from '@treecrdt/wa-sqlite'
 import type Lexeme from '../../@types/Lexeme'
 import type ThoughtId from '../../@types/ThoughtId'
+import { GLOBAL_ROOT_TOKEN } from '../../constants'
 import hashThought from '../../util/hashThought'
+import { decodeThoughtPayload } from './payload'
 
 const favoritesKey = hashThought('=favorite')
 const pageSize = 512
@@ -26,70 +29,207 @@ const payloadSchema: PayloadSchema = {
   `,
 }
 
-// Start each walk at an indexed match. A deleted or missing ancestor ends the path before the global root.
-const occurrencePage = `
-  SELECT occurrence.node FROM tree_nodes occurrence
-  WHERE occurrence.tombstone = 0 AND occurrence.em_value_hash = unhex(request.value->>0)
-    AND occurrence.node > unhex(request.value->>1)
-    AND EXISTS (
-      WITH RECURSIVE ancestors(node, parent) AS (
-        SELECT occurrence.node, occurrence.parent
-        UNION ALL
-        SELECT p.node, p.parent FROM ancestors a JOIN tree_nodes p ON p.node = a.parent WHERE p.tombstone = 0
+// Page by candidate ID so a page entirely below a deleted ancestor still advances.
+// Multiple occurrences and lexemes can share the same parent chain. UNION visits each ancestor
+// once per page. A missing or tombstoned parent has no outgoing edge in the result.
+const readPage = `
+  WITH RECURSIVE pages AS MATERIALIZED (
+    SELECT request.value->>0 AS key, (
+      SELECT json_group_array(json_array(lower(hex(node)), lower(hex(parent)), em_created, em_last_updated, em_updated_by))
+      FROM (
+        SELECT node, parent, em_created, em_last_updated, em_updated_by FROM tree_nodes
+        WHERE em_value_hash = unhex(request.value->>0) AND tombstone = 0 AND node > unhex(request.value->>1)
+        ORDER BY node LIMIT ${pageSize}
       )
-      SELECT 1 FROM ancestors WHERE node = zeroblob(16)
-    )
-  ORDER BY occurrence.node LIMIT ${pageSize}`
+    ) AS matches FROM json_each(?1) request
+  ), ancestors(node) AS (
+    SELECT unhex(m.value->>1) FROM pages, json_each(pages.matches) m
+    UNION
+    SELECT t.parent FROM ancestors a JOIN tree_nodes t ON t.node = a.node
+    WHERE t.tombstone = 0 AND t.parent IS NOT NULL
+  )
+  SELECT json_object('seq', (SELECT head_seq FROM tree_meta),
+    'favorites', (SELECT json(contexts) FROM em_favorites_order WHERE id = 1 AND ?2),
+    'parents', (SELECT json_group_object(lower(hex(t.node)),lower(hex(t.parent)))
+      FROM ancestors a JOIN tree_nodes t ON t.node = a.node WHERE t.tombstone = 0),
+    'rows', json_group_array(json_array(key, json(matches)))) FROM pages`
+
+type Match = [
+  id: ThoughtId,
+  parent: string,
+  created: Lexeme['created'],
+  lastUpdated: Lexeme['lastUpdated'],
+  updatedBy: string,
+]
 
 type Page = {
   seq: number
   favorites: ThoughtId[] | null
-  rows: (Lexeme & { key: string })[]
+  parents: Record<string, string>
+  rows: [key: string, matches: Match[]][]
 }
 
-/** Reads complete lexemes from a single materialization, in the requested key order. */
-async function getLexemesByIds(client: TreecrdtClient, keys: string[]): Promise<(Lexeme | undefined)[]> {
-  if (keys.length === 0) return []
-  await client.runner.run('SELECT treecrdt_ensure_materialized()')
-  const firstPage = [...new Set(keys)].map(key => [key, ''])
-  let requests = firstPage
+type Dependencies = { matches: Set<string>; ancestors: Map<string, boolean> }
+
+/** Records each shared path once per key, including the first blocker that can restore the path. */
+const reachesRoot = (parent: string, parents: Page['parents'], known: Map<string, boolean>): boolean => {
+  const path: string[] = []
+  let id = parent
+  while (id && id !== GLOBAL_ROOT_TOKEN && !known.has(id)) {
+    // Tentatively mark it blocked so even a malformed cycle terminates.
+    known.set(id, false)
+    path.push(id)
+    id = parents[id]
+  }
+  const live = id === GLOBAL_ROOT_TOKEN ? parents[id] !== undefined : known.get(id) === true
+  if (live) {
+    for (const ancestor of path) known.set(ancestor, true)
+  }
+  return live
+}
+
+/** Reads all candidate pages from one materialization before replacing any paths. */
+const collect = async (client: TreecrdtClient, keys: string[]) => {
+  let requests = [...new Set(keys)].map(key => [key, ''])
   let seq: number | undefined
-  const lexemes = new Map<string, Lexeme>()
+  const values = new Map<string, Lexeme>()
+  const collected = new Map<string, Dependencies>()
   while (requests.length) {
-    const text = await client.runner.getText(
-      `WITH pages AS MATERIALIZED (
-        SELECT request.value->>0 AS key, (SELECT json_group_array(lower(hex(node))) FROM (${occurrencePage})) AS contexts
-        FROM json_each(?1) request
-      )
-      SELECT json_object('seq', (SELECT head_seq FROM tree_meta),
-        'favorites', (SELECT json(contexts) FROM em_favorites_order WHERE id = 1 AND ?2),
-        'rows', json_group_array(json_object(
-          'key', pages.key, 'contexts', json(pages.contexts), 'created', t.em_created,
-          'lastUpdated', t.em_last_updated, 'updatedBy', t.em_updated_by
-        ))) FROM pages JOIN tree_nodes t ON t.node = unhex(pages.contexts->>0)`,
-      [JSON.stringify(requests), Number(keys.includes(favoritesKey))],
-    )
+    const text = await client.runner.getText(readPage, [JSON.stringify(requests), Number(keys.includes(favoritesKey))])
     const page = JSON.parse(text!) as Page
-    if (seq !== undefined && seq !== page.seq) {
-      lexemes.clear()
-      requests = firstPage
-      seq = undefined
-      continue
-    }
+    if (seq !== undefined && seq !== page.seq) return
     seq = page.seq
     requests = []
-    for (const { key, contexts, ...metadata } of page.rows) {
-      const existing = lexemes.get(key)
-      if (existing) existing.contexts.push(...contexts)
-      else lexemes.set(key, { ...metadata, contexts })
-      if (contexts.length === pageSize) requests.push([key, contexts[pageSize - 1]])
+    for (const [key, matches] of page.rows) {
+      const deps = collected.get(key) ?? { matches: new Set<string>(), ancestors: new Map<string, boolean>() }
+      collected.set(key, deps)
+      for (const [id, parent, created, lastUpdated, updatedBy] of matches) {
+        deps.matches.add(id)
+        if (!reachesRoot(parent, page.parents, deps.ancestors)) continue
+        const existing = values.get(key)
+        if (existing) existing.contexts.push(id)
+        else values.set(key, { created, lastUpdated, updatedBy, contexts: [id] })
+      }
+      if (matches.length === pageSize) requests.push([key, matches[pageSize - 1][0]])
     }
-    if (!requests.length && page.favorites && lexemes.has(favoritesKey)) {
+    if (!requests.length && page.favorites && values.has(favoritesKey)) {
       const rank = new Map(page.favorites.map((id, i) => [id, i]))
-      lexemes.get(favoritesKey)!.contexts.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity))
+      values.get(favoritesKey)!.contexts.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity))
     }
   }
-  return keys.map(key => lexemes.get(key))
+  return { values, collected }
 }
 
-export default { favoritesKey, getLexemesByIds, payloadSchema }
+/** Detects changes to the requested values or paths while a worker was reading them. */
+const intersects = (changed: Set<string>, collected: Map<string, Dependencies>): boolean => {
+  if (!changed.size) return false
+  for (const [key, deps] of collected) {
+    if (changed.has(key)) return true
+    for (const id of deps.matches) {
+      if (changed.has(id)) return true
+    }
+    for (const id of deps.ancestors.keys()) {
+      if (changed.has(id)) return true
+    }
+  }
+  return false
+}
+
+/** Tracks the occurrence and ancestor IDs that can change each requested lexeme on this client. */
+function createIndex(client: TreecrdtClient) {
+  const paths = new Map<string, Dependencies>()
+  const byOccurrence = new Map<string, string>()
+  const byAncestor = new Map<string, Set<string>>()
+  const reads = new Set<{ changed: Set<string>; evicted: Set<string> }>()
+
+  /** Removes the previous paths before installing a complete result or evicting a key. */
+  const unlink = (key: string) => {
+    const previous = paths.get(key)
+    if (!previous) return
+    paths.delete(key)
+    for (const id of previous.matches) {
+      if (byOccurrence.get(id) === key) byOccurrence.delete(id)
+    }
+    for (const id of previous.ancestors.keys()) {
+      const keys = byAncestor.get(id)!
+      keys.delete(key)
+      if (!keys.size) byAncestor.delete(id)
+    }
+  }
+
+  /** An outstanding query must not put an evicted key back in the index. */
+  const forget = (key: string) => {
+    for (const read of reads) read.evicted.add(key)
+    unlink(key)
+  }
+
+  /** A Redux reset can reuse this client without individually freeing its previous keys. */
+  const clear = () => {
+    reads.clear()
+    paths.clear()
+    byOccurrence.clear()
+    byAncestor.clear()
+  }
+
+  /** Captures the old dependencies synchronously, before any read of the new tree can replace them. */
+  const affectedKeys = (changes: readonly Change[]): Set<string> => {
+    const keys = new Set<string>()
+    for (const change of changes) {
+      if (change.kind === 'move' && change.parentBefore === change.parentAfter) continue
+      for (const read of reads) read.changed.add(change.node)
+      const oldKey = byOccurrence.get(change.node)
+      if (oldKey) keys.add(oldKey)
+      if (change.kind !== 'delete' && change.kind !== 'move' && change.payload) {
+        const key = decodeThoughtPayload(change.payload).valueHash
+        if (key) keys.add(key)
+      }
+      // A payload edit does not affect the reachability of anything below this node.
+      if (change.kind !== 'payload') {
+        byAncestor.get(change.node)?.forEach(key => keys.add(key))
+      }
+    }
+    for (const read of reads) keys.forEach(key => read.changed.add(key))
+    return keys
+  }
+
+  /** Reads complete lexemes in request order. Events can arrive while a worker returns a page. */
+  const getLexemesByIds = async (keys: string[]): Promise<(Lexeme | undefined)[]> => {
+    if (keys.length === 0) return []
+    const read = { changed: new Set<string>(), evicted: new Set<string>() }
+    reads.add(read)
+    try {
+      await client.runner.run('SELECT treecrdt_ensure_materialized()')
+      for (;;) {
+        read.changed.clear()
+        const result = await collect(client, keys)
+        if (!reads.has(read)) return keys.map(() => undefined)
+        if (!result) continue
+        const { values, collected } = result
+        // A moved subtree may already depend on an ancestor missing from the old reverse index.
+        // Retry if an event touched the query's hashes, occurrences or newly discovered paths.
+        if (intersects(read.changed, collected)) continue
+
+        // Replace dependencies even for a live-to-live move that left every context ID unchanged.
+        for (const [key, deps] of collected) {
+          if (read.evicted.has(key)) continue
+          unlink(key)
+          if (!deps.matches.size) continue
+          paths.set(key, deps)
+          deps.matches.forEach(id => byOccurrence.set(id, key))
+          for (const id of deps.ancestors.keys()) {
+            const dependents = byAncestor.get(id) ?? new Set<string>()
+            dependents.add(key)
+            byAncestor.set(id, dependents)
+          }
+        }
+        return keys.map(key => values.get(key))
+      }
+    } finally {
+      reads.delete(read)
+    }
+  }
+
+  return { affectedKeys, clear, forget, getLexemesByIds }
+}
+
+export default { createIndex, favoritesKey, payloadSchema }

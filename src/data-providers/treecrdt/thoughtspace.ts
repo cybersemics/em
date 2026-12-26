@@ -38,7 +38,13 @@ type TreecrdtClientIdentity = Readonly<{
 
 type TreecrdtClientDataProvider = Pick<
   DataProvider,
-  'getLexemeById' | 'getLexemesByIds' | 'getThoughtById' | 'getThoughtsByIds' | 'updateThoughts'
+  | 'getLexemeById'
+  | 'getLexemesByIds'
+  | 'clearLexemeCache'
+  | 'freeLexeme'
+  | 'getThoughtById'
+  | 'getThoughtsByIds'
+  | 'updateThoughts'
 >
 
 /** Creates the private provider-readiness state used by writes that race startup. */
@@ -164,7 +170,6 @@ const updateThoughtsForClient = async (
   { thoughtIndexUpdates, lexemeIndexUpdates, movePlacements }: Parameters<DataProvider['updateThoughts']>[0],
 ) => {
   const ops: Operation[] = []
-  let movedSubtree = false
 
   const updates: Index<Thought> = {}
   const deletes: ThoughtId[] = []
@@ -213,7 +218,6 @@ const updateThoughtsForClient = async (
 
       const parentChanged = existing.parentId !== thought.parentId
       const orderChanged = thoughtId in (movePlacements || {})
-      if (parentChanged) movedSubtree = true
       if (parentChanged || orderChanged) {
         const placement = await getTreecrdtPlacement(client, thoughtId, thought, movePlacements, {
           requireExplicit: true,
@@ -244,7 +248,7 @@ const updateThoughtsForClient = async (
       JSON.stringify(lexemeIndexUpdates[lexemes.favoritesKey]?.contexts ?? []),
     ])
   }
-  return { ops, refreshSubtrees: movedSubtree || deletes.length > 0 }
+  return ops
 }
 
 const ROOT_PAYLOAD = encodeThoughtPayload({
@@ -316,61 +320,77 @@ const initializeThoughtspaceStorage = async (client: TreecrdtClient, replicaId: 
 /** Creates a data provider whose operations are permanently bound to one TreeCRDT client. */
 const createClientDataProvider = (
   identity: TreecrdtClientIdentity,
+  index: ReturnType<typeof lexemes.createIndex>,
   bridge?: ThoughtspaceMaterializationBridge,
-): TreecrdtClientDataProvider => {
+) => {
   const { client } = identity
   const pendingKeys = new Set<string>()
   let refreshQueued = false
 
-  /** Refreshes optimistic lexemes from all live occurrences after local writes settle. */
-  const refreshLexemes = async () => {
-    try {
-      await waitForTreecrdtWriteBarrier()
-    } finally {
-      refreshQueued = false
-    }
-    const keys = [...pendingKeys]
-    pendingKeys.clear()
-    if (!bridge || !keys.length) return
-
-    const before = bridge.getSnapshot().lexemeIndex
-    const result = await lexemes.getLexemesByIds(client, keys)
+  /** Reads the affected keys and protects optimistic edits made while the worker was reading. */
+  const readUpdates = async (requested: Set<string>, before: Index<Lexeme>) => {
+    if (!bridge || !requested.size) return {}
+    const keys = [...requested]
+    const result = await index.getLexemesByIds(keys)
     const current = bridge.getSnapshot().lexemeIndex
     const changes: Index<Lexeme | null> = {}
     keys.forEach((key, i) => {
       const previous = before[key]
       const next = result[i]
-      // A newer optimistic edit owns its key until its own write settles.
       if (previous === current[key] && !_.isEqual(previous, next)) changes[key] = next ?? null
     })
-    if (Object.keys(changes).length) await bridge.apply({ thoughtIndex: {}, lexemeIndex: changes })
+    return changes
   }
 
-  return {
-    getLexemeById: async key => (await lexemes.getLexemesByIds(client, [key]))[0],
-    getLexemesByIds: keys => lexemes.getLexemesByIds(client, keys),
+  /** Coalesces explicit optimistic keys with dependencies of all changes in the write batch. */
+  const queueRefresh = (keys: Iterable<string>) => {
+    if (!bridge) return
+    for (const key of keys) pendingKeys.add(key)
+    if (!pendingKeys.size || refreshQueued) return
+    refreshQueued = true
+    void enqueueMaterializedThoughtsToStoreWork(async () => {
+      try {
+        await waitForTreecrdtWriteBarrier()
+      } finally {
+        refreshQueued = false
+      }
+      const requested = new Set(pendingKeys)
+      pendingKeys.clear()
+      try {
+        const changes = await readUpdates(requested, bridge.getSnapshot().lexemeIndex)
+        if (Object.keys(changes).length) await bridge.apply({ thoughtIndex: {}, lexemeIndex: changes })
+      } catch (error) {
+        requested.forEach(key => pendingKeys.add(key))
+        throw error
+      }
+    }).catch(err => console.error('TreeCRDT lexeme refresh failed', err))
+  }
+
+  const db: TreecrdtClientDataProvider = {
+    getLexemeById: async key => (await index.getLexemesByIds([key]))[0],
+    getLexemesByIds: index.getLexemesByIds,
+    clearLexemeCache: () => {
+      pendingKeys.clear()
+      index.clear()
+    },
+    freeLexeme: async key => {
+      pendingKeys.delete(key)
+      index.forget(key)
+    },
     getThoughtById: id => getThoughtByIdFromClient(client, id),
     getThoughtsByIds: async ids => {
       await waitForTestReplicationDelay()
       return Promise.all(ids.map(id => getThoughtByIdFromClient(client, id)))
     },
     updateThoughts: async updates => {
-      const { ops, refreshSubtrees } = await updateThoughtsForClient(identity, updates)
-      if (bridge && ops.length) {
-        for (const key of Object.keys(updates.lexemeIndexUpdates)) pendingKeys.add(key)
-        if (refreshSubtrees) {
-          for (const key of Object.keys(bridge.getSnapshot().lexemeIndex)) pendingKeys.add(key)
-        }
-        if (pendingKeys.size && !refreshQueued) {
-          refreshQueued = true
-          void enqueueMaterializedThoughtsToStoreWork(refreshLexemes).catch(err =>
-            console.error('TreeCRDT lexeme refresh failed', err),
-          )
-        }
+      const ops = await updateThoughtsForClient(identity, updates)
+      if (ops.length || lexemes.favoritesKey in updates.lexemeIndexUpdates) {
+        queueRefresh(Object.keys(updates.lexemeIndexUpdates))
       }
       return ops
     },
   }
+  return { db, queueRefresh, readUpdates }
 }
 
 /** Bump when an index is added or changes, so databases indexed by an older version are rebuilt once. */
@@ -412,7 +432,8 @@ const createTreecrdtDataProvider = () => {
     updateThoughts,
     // Freeing cache entries remains a no-op before initialization.
     freeThought: async _id => undefined,
-    freeLexeme: async _key => undefined,
+    clearLexemeCache: () => activeDb?.clearLexemeCache?.(),
+    freeLexeme: async key => activeDb?.freeLexeme(key),
   } satisfies Omit<DataProvider, 'clear'>
 
   /** Seeds the supplied client, creates its provider, and then releases queued startup writes. */
@@ -437,23 +458,41 @@ const createTreecrdtDataProvider = () => {
     )
     /** Resolves once every change materialized so far is indexed. A failed update is logged and retried, not thrown. */
     const indexed = () => indexes.settled().catch(err => console.error('TreeCRDT derived indexing failed', err))
-    const clientDb = createClientDataProvider({ client, replicaId }, materialization)
-    const materializationContext = materialization ? { bridge: materialization, db: clientDb, indexed } : null
+    const index = lexemes.createIndex(client)
+    const {
+      db: clientDb,
+      queueRefresh,
+      readUpdates,
+    } = createClientDataProvider({ client, replicaId }, index, materialization)
 
     const unsubscribeMaterialized = client.onMaterialized(event => {
       // Writes don't wait for the index, so every event queues a wait for it and waiting for idle includes the index.
       void enqueueMaterializedThoughtsToStoreWork(indexed)
-      // Local writes are already reflected optimistically. Other materialization uses the exact provider and client
-      // that created this subscription, even if the app later binds a new client.
-      if (isTreecrdtLocalMaterialization(event) || !materializationContext) return
-
-      void enqueueMaterializedThoughtsToStore(event, materializationContext).catch(err =>
-        console.error('TreeCRDT materialized UI sync failed', err),
-      )
+      // Optimistic edits cover loaded thoughts only. Both local and remote changes can alter
+      // occurrences below an unloaded ancestor, including an implicit restore during Undo.
+      const keys = index.affectedKeys(event.changes)
+      if (!materialization) return
+      if (isTreecrdtLocalMaterialization(event)) {
+        queueRefresh(keys)
+        return
+      }
+      void enqueueMaterializedThoughtsToStore(event, {
+        bridge: materialization,
+        db: clientDb,
+        indexed,
+        keys,
+        readUpdates,
+      }).catch(err => console.error('TreeCRDT materialized UI sync failed', err))
     })
 
     activeDb = clientDb
     providerReadiness.resolve(clientDb)
+    // A rebind can retain populated Redux entries that have never been read on this client.
+    // Skip initialState's empty root placeholders. Subsequent reads register their own dependencies.
+    if (materialization) {
+      const retained = materialization.getSnapshot().lexemeIndex
+      queueRefresh(Object.keys(retained).filter(key => retained[key].contexts.length))
+    }
     return async () => {
       unsubscribeMaterialized()
       await indexes.close()

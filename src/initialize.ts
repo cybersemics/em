@@ -99,6 +99,7 @@ const initializeInternal = async ({ storage }: InitializeOptions) => {
             lexemeIndexUpdates: lexemeIndex,
             local: false,
             remote: false,
+            fromMaterialization: true,
             repairCursor: true,
           }),
         )
