@@ -1,6 +1,5 @@
 import type { Change } from '@treecrdt/interface/engine'
 import type Index from '../../../@types/IndexType'
-import type Lexeme from '../../../@types/Lexeme'
 import type Thought from '../../../@types/Thought'
 import type ThoughtId from '../../../@types/ThoughtId'
 import { ABSOLUTE_TOKEN, EM_TOKEN, GLOBAL_ROOT_TOKEN, HOME_TOKEN, ROOT_PARENT_ID } from '../../../constants'
@@ -9,15 +8,15 @@ import type { DataProvider } from '../../DataProvider'
 import type { ThoughtspaceMaterializationSnapshot } from '../../thoughtspace'
 
 /** Data-provider operations needed to persist materialized TreeCRDT changes. */
-export type MaterializationStore = Pick<DataProvider, 'getLexemesByIds' | 'getThoughtById'>
+export type MaterializationStore = Pick<DataProvider, 'getThoughtById'>
 
 export type MaterializationThoughtRefresh = {
   /** Thought ids removed from the tree. */
   deletedIds: ThoughtId[]
   /** Thoughts to merge into app state after materialization. */
   thoughts: Thought[]
-  /** Lexeme rows for the refreshed thoughts' values. */
-  lexemeIndexUpdates: Index<Lexeme | null>
+  /** Keys required for previously unloaded thoughts. */
+  missingKeys: Set<string>
 }
 
 const ROOT_THOUGHT_IDS = new Set<string>([GLOBAL_ROOT_TOKEN, ROOT_PARENT_ID, HOME_TOKEN, EM_TOKEN, ABSOLUTE_TOKEN])
@@ -44,7 +43,7 @@ const addTreeOrderRankProjection = async (
   }
 }
 
-/** Collects affected ids from materialization changes, loads fresh thoughts + lexemes from the provider. */
+/** Loads affected thoughts and identifies any missing lexemes for the new thoughts. */
 export async function refreshThoughtsFromMaterializationChanges(
   changes: Change[],
   db: MaterializationStore,
@@ -116,21 +115,14 @@ export async function refreshThoughtsFromMaterializationChanges(
 
   thoughts.push(...Object.values(thoughtIndexUpdates))
 
-  // TODO: Track affected lexeme hashes during materialization so we fetch and update only those keys.
-  // Include both hashes when an unloaded thought is renamed, and hashes of descendants whose reachability
-  // changes when a subtree is moved, deleted, or restored. The event alone does not identify all of them.
-  const keys = [
-    ...new Set([
-      ...Object.keys(snapshot.lexemeIndex),
-      ...thoughts.filter(thought => !ROOT_THOUGHT_IDS.has(thought.id)).map(thought => hashThought(thought.value)),
-    ]),
-  ]
-  const lexemes = await db.getLexemesByIds(keys)
-  const lexemeIndexUpdates = Object.fromEntries(keys.map((key, i) => [key, lexemes[i] ?? null]))
-
-  return {
-    deletedIds: [...deleted],
-    thoughts,
-    lexemeIndexUpdates,
+  // The order projection can introduce previously unloaded siblings. Already cached keys
+  // are covered by the same path dependencies as local changes.
+  const missingKeys = new Set<string>()
+  for (const thought of thoughts) {
+    if (ROOT_THOUGHT_IDS.has(thought.id)) continue
+    const key = hashThought(thought.value)
+    if (!snapshot.lexemeIndex[key]) missingKeys.add(key)
   }
+
+  return { deletedIds: [...deleted], thoughts, missingKeys }
 }

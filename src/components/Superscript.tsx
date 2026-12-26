@@ -1,13 +1,10 @@
-import React, { FC, useEffect, useRef, useState } from 'react'
-import { shallowEqual, useSelector } from 'react-redux'
+import React, { FC } from 'react'
+import { useSelector } from 'react-redux'
 import Index from '../@types/IndexType'
 import SimplePath from '../@types/SimplePath'
-import ThoughtId from '../@types/ThoughtId'
-import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
-import store from '../stores/app'
+import getVisibleContexts from '../selectors/getVisibleContexts'
 import head from '../util/head'
-import isVisibleContext from '../util/isVisibleContext'
 import StaticSuperscript from './StaticSuperscript'
 
 interface SuperscriptProps {
@@ -18,37 +15,16 @@ interface SuperscriptProps {
   className?: string
 }
 
-const NO_CONTEXTS: ThoughtId[] = []
-
-/** Renders superscript if there are other contexts. Optionally pass thoughts (used by ContextBreadcrumbs) or simplePath (used by Subthought). */
+/** Shows the visible context count for a breadcrumb or thought link. */
 const Superscript: FC<SuperscriptProps> = ({ showSingle, simplePath, className }) => {
-  const [numContexts, setNumContexts] = useState(0)
-  const ref = useRef<HTMLElement>(null)
-
-  const showHiddenThoughts = useSelector(state => state.showHiddenThoughts)
-
-  const show = useSelector(state => {
-    const value = getThoughtById(state, head(simplePath))?.value || ''
-    const emptyThought = value.length === 0
-    return !emptyThought && numContexts! > (showSingle ? 0 : 1)
+  const numContexts = useSelector(state => {
+    const value = getThoughtById(state, head(simplePath))?.value
+    return value ? getVisibleContexts(state, value).length : 0
   })
-
-  const contexts = useSelector(state => (show ? getContexts(state, head(simplePath)) : NO_CONTEXTS), shallowEqual)
-
-  // delay filtering for performance
-  // recalculate when Lexeme contexts are loaded
-  // Note: This results in a total running time for all superscripts of O(totalNumberOfContexts * depth)
-  useEffect(() => {
-    window.requestAnimationFrame(() => {
-      if (!ref.current) return
-      setNumContexts(contexts.filter(id => isVisibleContext(store.getState(), id)).length)
-    })
-  }, [contexts, showHiddenThoughts])
 
   return (
     <StaticSuperscript
-      ref={ref}
-      show={!!(show && numContexts)}
+      show={numContexts > (showSingle ? 0 : 1)}
       n={numContexts}
       className={className}
       thoughtId={head(simplePath)}

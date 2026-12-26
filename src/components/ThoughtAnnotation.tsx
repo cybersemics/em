@@ -13,9 +13,10 @@ import attributeEquals from '../selectors/attributeEquals'
 import decodeThoughtsUrl from '../selectors/decodeThoughtsUrl'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, filterAllChildren } from '../selectors/getChildren'
-import getContexts from '../selectors/getContexts'
+import getLexeme from '../selectors/getLexeme'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
+import getVisibleContexts from '../selectors/getVisibleContexts'
 import rootedParentOf from '../selectors/rootedParentOf'
 import editingValueStore from '../stores/editingValueStore'
 import containsURL from '../util/containsURL'
@@ -24,7 +25,6 @@ import fastClick from '../util/fastClick'
 import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isEmail from '../util/isEmail'
-import isVisibleContext from '../util/isVisibleContext'
 import lastURL from '../util/lastURL'
 import parentOf from '../util/parentOf'
 import publishMode from '../util/publishMode'
@@ -218,7 +218,6 @@ const ThoughtAnnotationContainer = React.memo(
   }) => {
     // delay calculation of contexts for performance
     // recalculate after the component has mounted
-    // filtering on isNotArchive is very slow: O(totalNumberOfContexts * depth)
     const [calculateContexts, setCalculateContexts] = useState(false)
 
     const value: string | undefined = useSelector(state => {
@@ -243,23 +242,15 @@ const ThoughtAnnotationContainer = React.memo(
     // Walking loaded ancestors is only necessary when their tree or the occurrence list changes.
     const countVisible = useMemo(
       () =>
-        moize(
-          (state: State, value: string) => {
-            const contexts = getContexts(state, value)
-            return state.showHiddenThoughts
-              ? contexts.length
-              : contexts.filter(id => isVisibleContext(state, id)).length
-          },
-          {
-            maxSize: 1,
-            profileName: 'numContexts',
-            transformArgs: ([state, value]) => [
-              getContexts(state, value),
-              state.showHiddenThoughts,
-              state.thoughts.thoughtIndex,
-            ],
-          },
-        ),
+        moize((state: State, value: string) => getVisibleContexts(state, value).length, {
+          maxSize: 1,
+          profileName: 'numContexts',
+          transformArgs: ([state, value]) => [
+            getLexeme(state, value),
+            state.showHiddenThoughts,
+            state.thoughts.thoughtIndex,
+          ],
+        }),
       [],
     )
 

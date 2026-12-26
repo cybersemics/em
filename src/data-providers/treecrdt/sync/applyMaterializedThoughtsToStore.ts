@@ -1,6 +1,7 @@
 /* eslint-disable import/prefer-default-export -- bridge module */
 import type { MaterializationEvent } from '@treecrdt/interface/engine'
 import type Index from '../../../@types/IndexType'
+import type Lexeme from '../../../@types/Lexeme'
 import type Thought from '../../../@types/Thought'
 import type { ThoughtspaceMaterializationBridge } from '../../thoughtspace'
 import { waitForTreecrdtWriteBarrier } from '../writeBarrier'
@@ -11,6 +12,9 @@ import { type MaterializationStore, refreshThoughtsFromMaterializationChanges } 
 type MaterializationContext = Readonly<{
   bridge: ThoughtspaceMaterializationBridge
   db: MaterializationStore
+  /** Dependencies captured at event delivery, before queued reads replace their paths. */
+  keys: Set<string>
+  readUpdates: (keys: Set<string>, before: Index<Lexeme>) => Promise<Index<Lexeme | null>>
   /** Resolves once every change materialized so far is in the attribute index. */
   indexed: () => Promise<void>
 }>
@@ -21,7 +25,7 @@ type MaterializationContext = Readonly<{
  */
 export async function applyMaterializedThoughtsToStore(
   event: MaterializationEvent,
-  { bridge, db, indexed }: MaterializationContext,
+  { bridge, db, indexed, keys, readUpdates }: MaterializationContext,
 ): Promise<void> {
   if (event.changes.length === 0) return
 
@@ -34,12 +38,13 @@ export async function applyMaterializedThoughtsToStore(
   await indexed()
 
   const snapshot = bridge.getSnapshot()
-  const { deletedIds, thoughts, lexemeIndexUpdates } = await refreshThoughtsFromMaterializationChanges(
+  const { deletedIds, thoughts, missingKeys } = await refreshThoughtsFromMaterializationChanges(
     event.changes,
     db,
     snapshot,
   )
 
+  const lexemeIndexUpdates = await readUpdates(new Set([...keys, ...missingKeys]), snapshot.lexemeIndex)
   const thoughtIndexUpdates: Index<Thought | null> = {}
 
   for (const id of deletedIds) {
