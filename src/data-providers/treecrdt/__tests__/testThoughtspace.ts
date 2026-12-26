@@ -4,6 +4,7 @@ import type Timestamp from '../../../@types/Timestamp'
 import { EM_TOKEN, SETTINGS_TOKEN, SETTINGS_VALUE } from '../../../constants'
 import hashThought from '../../../util/hashThought'
 import type { DataProvider } from '../../DataProvider'
+import lexemes from '../lexemes'
 import { encodeThoughtPayload } from '../payload'
 import createTreecrdtThoughtspace from '../runtime'
 import createTreecrdtDataProvider, { createIndexedChildrenMap } from '../thoughtspace'
@@ -79,7 +80,7 @@ it('seeds fixed system thoughts in the TreeCRDT provider', async () => {
 })
 
 it('does not write seed operations again when binding a seeded client', async () => {
-  const client = await createTreecrdtClient({ docId: 'seeded-client' })
+  const client = await createTreecrdtClient({ docId: 'seeded-client', payloadSchema: lexemes.payloadSchema })
   const replicaId = new Uint8Array(32).fill(1)
   try {
     const close = await createTreecrdtDataProvider().bindClient(client, replicaId)
@@ -116,6 +117,33 @@ it('preserves requested order, duplicates, and missing entries when reading pers
     ['parent', 'missing', SETTINGS_VALUE, 'parent'].map(hashThought),
   )
   expect(lexemes.map(lexeme => lexeme?.contexts)).toEqual([[PARENT_ID], undefined, [SETTINGS_TOKEN], [PARENT_ID]])
+})
+
+it('returns only occurrences with a live path to the root and takes metadata from the first live occurrence', async () => {
+  await initTestThoughtspace()
+  await persistThoughts([
+    thought(PARENT_ID, EM_TOKEN, 'branch', 0),
+    thought(OTHER_PARENT_ID, PARENT_ID, 'nested', 0),
+    { ...thought(THOUGHT_A_ID, OTHER_PARENT_ID, 'Cats', 0), updatedBy: 'nested author' },
+    { ...thought(THOUGHT_B_ID, EM_TOKEN, 'cat', 1), updatedBy: 'surviving author' },
+  ])
+  const key = hashThought('cat')
+  await expect(treecrdtThoughtspace.getLexemeById(key)).resolves.toMatchObject({
+    contexts: [THOUGHT_A_ID, THOUGHT_B_ID],
+    updatedBy: 'nested author',
+  })
+
+  await treecrdtThoughtspace.updateThoughts({ thoughtIndexUpdates: { [PARENT_ID]: null }, lexemeIndexUpdates: {} })
+  await expect(treecrdtThoughtspace.getLexemeById(key)).resolves.toMatchObject({
+    contexts: [THOUGHT_B_ID],
+    updatedBy: 'surviving author',
+  })
+
+  await persistThoughts([thought(OTHER_PARENT_ID, EM_TOKEN, 'nested', 0)], { [OTHER_PARENT_ID]: null })
+  await expect(treecrdtThoughtspace.getLexemeById(key)).resolves.toMatchObject({
+    contexts: [THOUGHT_A_ID, THOUGHT_B_ID],
+    updatedBy: 'nested author',
+  })
 })
 
 it('does not delete persisted lexemes when freeing cache', async () => {
@@ -209,7 +237,7 @@ it('excludes the moving thought from stale rank placement', async () => {
 
 // https://github.com/cybersemics/em/pull/4325#issuecomment-5248342036
 it('reads sibling order once per thought when inserting a wide batch', async () => {
-  const client = await createTreecrdtClient({ docId: 'wide-batch' })
+  const client = await createTreecrdtClient({ docId: 'wide-batch', payloadSchema: lexemes.payloadSchema })
   const provider = createTreecrdtDataProvider()
 
   try {
@@ -267,18 +295,25 @@ it('keeps separately created thoughtspace instances isolated', async () => {
 })
 
 it('resumes from its cursor after an interrupted index update', async () => {
-  const client = await createTreecrdtClient({ docId: 'partial-index-update' })
+  const client = await createTreecrdtClient({ docId: 'partial-index-update', payloadSchema: lexemes.payloadSchema })
   const replicaId = new Uint8Array(32).fill(1)
   try {
     const close = await createTreecrdtDataProvider().bindClient(client, replicaId)
     await close()
     // A commit that no provider indexed: the state the app leaves when it stops before the index update.
-    const payload = encodeThoughtPayload({ value: '=pin', created: 1, lastUpdated: 1, updatedBy: 'test' })
+    const payload = encodeThoughtPayload({
+      value: '=pin',
+      valueHash: hashThought('=pin'),
+      created: 1,
+      lastUpdated: 1,
+      updatedBy: 'test',
+    })
     await client.local.insert(replicaId, EM_TOKEN, PIN_ID, { type: 'last' }, payload)
 
     const reopened = createTreecrdtDataProvider()
     const closeReopened = await reopened.bindClient(client, replicaId)
     expect((await reopened.db.getThoughtById(EM_TOKEN))?.childrenMap['=pin']).toBe(PIN_ID)
+    await expect(reopened.db.getLexemeById(hashThought('=pin'))).resolves.toMatchObject({ contexts: [PIN_ID] })
     await closeReopened()
   } finally {
     await client.drop()

@@ -1,83 +1,95 @@
-/* eslint-disable import/prefer-default-export */
-import type { TreecrdtClient } from '@treecrdt/wa-sqlite'
+import type { PayloadSchema, TreecrdtClient } from '@treecrdt/wa-sqlite'
 import type Lexeme from '../../@types/Lexeme'
+import type ThoughtId from '../../@types/ThoughtId'
+import hashThought from '../../util/hashThought'
 
-/** Application-owned lexeme rows in the same SQLite DB as TreeCRDT (not part of the CRDT tree). */
-const TABLE = 'em_lexemes'
-const schemaReady = new WeakSet<TreecrdtClient>()
+const favoritesKey = hashThought('=favorite')
+const pageSize = 512
 
-const DDL = `
-CREATE TABLE IF NOT EXISTS ${TABLE} (
-  id TEXT PRIMARY KEY NOT NULL,
-  payload_json TEXT NOT NULL
-);
-`
+const payloadSchema: PayloadSchema = {
+  id: 'em-thought',
+  setupSql: `
+    ALTER TABLE tree_nodes ADD COLUMN em_created INTEGER;
+    ALTER TABLE tree_nodes ADD COLUMN em_last_updated INTEGER;
+    ALTER TABLE tree_nodes ADD COLUMN em_updated_by TEXT;
+    ALTER TABLE tree_nodes ADD COLUMN em_value_hash BLOB;
+    CREATE INDEX em_lexeme ON tree_nodes(em_value_hash, node) WHERE em_value_hash IS NOT NULL;
+    CREATE TABLE em_favorites_order (id INTEGER PRIMARY KEY CHECK (id = 1), contexts TEXT NOT NULL);
+  `,
+  projectionSql: `
+    UPDATE tree_nodes SET
+      em_created = json_extract(CAST(?2 AS TEXT), '$.created'),
+      em_last_updated = json_extract(CAST(?2 AS TEXT), '$.lastUpdated'),
+      em_updated_by = json_extract(CAST(?2 AS TEXT), '$.updatedBy'),
+      em_value_hash = unhex(json_extract(CAST(?2 AS TEXT), '$.valueHash'))
+    WHERE node = ?1
+  `,
+}
 
-/**
- * Injects bound parameters into SQL for `runner.exec`, which does not accept bind args.
- * Only `?1` … `?n` placeholders are supported, in order.
- */
-function bindParams(sql: string, params: (string | number | null)[]): string {
-  let out = sql
-  for (let i = params.length - 1; i >= 0; i--) {
-    const p = params[i]
-    const lit = p === null ? 'NULL' : typeof p === 'number' ? String(p) : `'${String(p).replace(/'/g, "''")}'`
-    out = out.replace(new RegExp(`\\?${i + 1}\\b`, 'g'), lit)
+// Start each walk at an indexed match. A deleted or missing ancestor ends the path before the global root.
+const occurrencePage = `
+  SELECT occurrence.node FROM tree_nodes occurrence
+  WHERE occurrence.tombstone = 0 AND occurrence.em_value_hash = unhex(request.value->>0)
+    AND occurrence.node > unhex(request.value->>1)
+    AND EXISTS (
+      WITH RECURSIVE ancestors(node, parent) AS (
+        SELECT occurrence.node, occurrence.parent
+        UNION ALL
+        SELECT p.node, p.parent FROM ancestors a JOIN tree_nodes p ON p.node = a.parent WHERE p.tombstone = 0
+      )
+      SELECT 1 FROM ancestors WHERE node = zeroblob(16)
+    )
+  ORDER BY occurrence.node LIMIT ${pageSize}`
+
+type Page = {
+  seq: number
+  favorites: ThoughtId[] | null
+  rows: (Lexeme & { key: string })[]
+}
+
+/** Reads complete lexemes from a single materialization, in the requested key order. */
+async function getLexemesByIds(client: TreecrdtClient, keys: string[]): Promise<(Lexeme | undefined)[]> {
+  if (keys.length === 0) return []
+  await client.runner.run('SELECT treecrdt_ensure_materialized()')
+  const firstPage = [...new Set(keys)].map(key => [key, ''])
+  let requests = firstPage
+  let seq: number | undefined
+  const lexemes = new Map<string, Lexeme>()
+  while (requests.length) {
+    const text = await client.runner.getText(
+      `WITH pages AS MATERIALIZED (
+        SELECT request.value->>0 AS key, (SELECT json_group_array(lower(hex(node))) FROM (${occurrencePage})) AS contexts
+        FROM json_each(?1) request
+      )
+      SELECT json_object('seq', (SELECT head_seq FROM tree_meta),
+        'favorites', (SELECT json(contexts) FROM em_favorites_order WHERE id = 1 AND ?2),
+        'rows', json_group_array(json_object(
+          'key', pages.key, 'contexts', json(pages.contexts), 'created', t.em_created,
+          'lastUpdated', t.em_last_updated, 'updatedBy', t.em_updated_by
+        ))) FROM pages JOIN tree_nodes t ON t.node = unhex(pages.contexts->>0)`,
+      [JSON.stringify(requests), Number(keys.includes(favoritesKey))],
+    )
+    const page = JSON.parse(text!) as Page
+    if (seq !== undefined && seq !== page.seq) {
+      lexemes.clear()
+      requests = firstPage
+      seq = undefined
+      continue
+    }
+    seq = page.seq
+    requests = []
+    for (const { key, contexts, ...metadata } of page.rows) {
+      const existing = lexemes.get(key)
+      if (existing) existing.contexts.push(...contexts)
+      else lexemes.set(key, { ...metadata, contexts })
+      if (contexts.length === pageSize) requests.push([key, contexts[pageSize - 1]])
+    }
+    if (!requests.length && page.favorites && lexemes.has(favoritesKey)) {
+      const rank = new Map(page.favorites.map((id, i) => [id, i]))
+      lexemes.get(favoritesKey)!.contexts.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity))
+    }
   }
-  return out
+  return keys.map(key => lexemes.get(key))
 }
 
-/** Serializes a Lexeme to JSON for storage in `payload_json`. */
-function serializeLexeme(lexeme: Lexeme): string {
-  return JSON.stringify(lexeme)
-}
-
-/** Parses a stored `payload_json` string into a Lexeme. */
-function parseLexemeJson(text: string): Lexeme {
-  return JSON.parse(text) as Lexeme
-}
-
-/** Ensures the lexeme table exists. Safe to call on every init. */
-export async function ensureLexemesSchema(client: TreecrdtClient): Promise<void> {
-  if (schemaReady.has(client)) return
-  await client.runner.exec(DDL)
-  schemaReady.add(client)
-}
-
-/** Loads one lexeme by id (lexeme key / hash). */
-export async function getLexemeById(client: TreecrdtClient, id: string): Promise<Lexeme | undefined> {
-  await ensureLexemesSchema(client)
-  const text = await client.runner.getText(`SELECT payload_json FROM ${TABLE} WHERE id = ?1`, [id])
-  if (!text) return undefined
-  return parseLexemeJson(text)
-}
-
-/** Loads lexemes for the given ids; order matches `ids`. */
-export async function getLexemesByIds(client: TreecrdtClient, ids: string[]): Promise<(Lexeme | undefined)[]> {
-  if (ids.length === 0) return []
-  await ensureLexemesSchema(client)
-  const placeholders = ids.map(() => '?').join(',')
-  const sql = `SELECT json_group_array(json_object('id', id, 'lexeme', json(payload_json))) FROM ${TABLE} WHERE id IN (${placeholders})`
-  const text = await client.runner.getText(sql, ids)
-  if (!text) return ids.map(() => undefined)
-  const rows = JSON.parse(text) as ({ id: string; lexeme: Lexeme } | null)[]
-  const map = new Map<string, Lexeme>()
-  for (const row of rows) {
-    if (row && row.id) map.set(row.id, row.lexeme)
-  }
-  return ids.map(id => map.get(id))
-}
-
-/** Inserts or replaces a lexeme row. */
-export async function upsertLexeme(client: TreecrdtClient, id: string, lexeme: Lexeme): Promise<void> {
-  await ensureLexemesSchema(client)
-  const sql = `INSERT INTO ${TABLE} (id, payload_json) VALUES (?1, ?2)
-    ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json`
-  await client.runner.exec(bindParams(sql, [id, serializeLexeme(lexeme)]))
-}
-
-/** Deletes a lexeme row by id. */
-export async function deleteLexeme(client: TreecrdtClient, id: string): Promise<void> {
-  await ensureLexemesSchema(client)
-  await client.runner.exec(bindParams(`DELETE FROM ${TABLE} WHERE id = ?1`, [id]))
-}
+export default { favoritesKey, getLexemesByIds, payloadSchema }
