@@ -2,12 +2,14 @@ import { within } from '@testing-library/dom'
 import { act } from 'react'
 import Context from '../../@types/Context'
 import Thought from '../../@types/Thought'
+import { archiveThoughtActionCreator as archiveThought } from '../../actions/archiveThought'
 import { clearActionCreator as clear } from '../../actions/clear'
 import { closeModalActionCreator as closeModal } from '../../actions/closeModal'
 import { deleteThoughtWithCursorActionCreator as deleteThoughtWithCursor } from '../../actions/deleteThoughtWithCursor'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { redoActionCreator as redo } from '../../actions/redo'
+import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { HOME_TOKEN } from '../../constants'
 import type { DataProvider } from '../../data-providers/DataProvider'
@@ -16,6 +18,7 @@ import getLexeme from '../../data-providers/data-helpers/getLexeme'
 import getThoughtByIdFromDB from '../../data-providers/data-helpers/getThoughtById'
 import db from '../../data-providers/thoughtspace'
 import getContexts from '../../selectors/getContexts'
+import getContextsSortedAndRanked from '../../selectors/getContextsSortedAndRanked'
 import getThoughtById from '../../selectors/getThoughtById'
 import store from '../../stores/app'
 import contextToThought from '../../test-helpers/contextToThought'
@@ -367,4 +370,65 @@ it('restores the visible context count when undoing deletion of a branch with an
   expect(getContexts(store.getState(), 'plum')).toEqual([outside.id])
   expect(getContexts(store.getState(), 'c')).toEqual([])
   expect(within(getThoughtByContext(['plum'])).queryByRole('superscript')).toBeNull()
+})
+
+// https://github.com/cybersemics/em/pull/6667
+it.skip('hides archived occurrences outside the buffer from the count and portal across Undo, Redo and reload', async () => {
+  await dispatch(
+    importText({
+      text: `
+        - plum
+        - branch
+          - a
+            - b
+              - c
+                - d
+                  - plum
+            - other child of a
+          - other child of branch
+        - tail`,
+    }),
+  )
+  const outside = contextToThought(store.getState(), ['plum'])!
+  const inside = contextToThought(store.getState(), ['branch', 'a', 'b', 'c', 'd', 'plum'])!
+
+  await refreshTestApp()
+  await dispatch([closeModal(), setCursor(['branch'])])
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(getThoughtById(store.getState(), inside.id)).toBeUndefined()
+  expect(within(getThoughtByContext(['plum'])).getByRole('superscript')).toHaveTextContent('2')
+
+  await dispatch(archiveThought({}))
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(getContexts(store.getState(), 'plum')).toIncludeSameMembers([outside.id, inside.id])
+  expect(within(getThoughtByContext(['plum'])).queryByRole('superscript')).toBeNull()
+  expect(getContextsSortedAndRanked(store.getState(), 'plum').map(thought => thought.id)).toEqual([outside.id])
+
+  await dispatch(undo())
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(within(getThoughtByContext(['plum'])).getByRole('superscript')).toHaveTextContent('2')
+
+  await dispatch(redo())
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(within(getThoughtByContext(['plum'])).queryByRole('superscript')).toBeNull()
+
+  await refreshTestApp()
+  await dispatch(closeModal())
+  await act(vi.runAllTimersAsync)
+  await act(waitForThoughtspaceIdle)
+  expect(getThoughtById(store.getState(), inside.id)).toBeUndefined()
+  expect(within(getThoughtByContext(['plum'])).queryByRole('superscript')).toBeNull()
+  expect(getContextsSortedAndRanked(store.getState(), 'plum').map(thought => thought.id)).toEqual([outside.id])
+
+  await dispatch(toggleHiddenThoughts())
+  await act(vi.runAllTimersAsync)
+  expect(within(getThoughtByContext(['plum'])).getByRole('superscript')).toHaveTextContent('2')
+  expect(getContextsSortedAndRanked(store.getState(), 'plum').map(thought => thought.id)).toIncludeSameMembers([
+    outside.id,
+    inside.id,
+  ])
 })
