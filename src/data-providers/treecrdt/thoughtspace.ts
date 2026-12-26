@@ -458,7 +458,7 @@ const createTreecrdtDataProvider = () => {
     )
     /** Resolves once every change materialized so far is indexed. A failed update is logged and retried, not thrown. */
     const indexed = () => indexes.settled().catch(err => console.error('TreeCRDT derived indexing failed', err))
-    const index = lexemes.createIndex(client)
+    const index = lexemes.createIndex(client, indexes.settled)
     const {
       db: clientDb,
       queueRefresh,

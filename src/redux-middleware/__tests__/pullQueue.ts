@@ -373,7 +373,7 @@ it('restores the visible context count when undoing deletion of a branch with an
 })
 
 // https://github.com/cybersemics/em/pull/6667
-it.skip('hides archived occurrences outside the buffer from the count and portal across Undo, Redo and reload', async () => {
+it('hides archived occurrences outside the buffer from the count and portal across Undo, Redo and reload', async () => {
   await dispatch(
     importText({
       text: `

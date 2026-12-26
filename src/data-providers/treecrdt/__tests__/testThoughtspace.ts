@@ -465,3 +465,27 @@ it('retries a first lookup if its newly discovered ancestor is deleted during th
     }
   })
 })
+
+it('refreshes dependent visibility only when a rename changes whether the ancestor is an attribute', async () => {
+  await withLexemeCache(async ({ client, db, cache }) => {
+    const plum = hashThought('plum')
+    const pear = hashThought('pear')
+    for (const key of [plum, pear]) cache[key] = (await db.getLexemeById(key))!
+    const reads = vi.spyOn(client.runner, 'getText')
+
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, 'renamed', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(JSON.stringify(reads.mock.calls)).not.toContain(plum)
+
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, '=archive', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_Y_ID, THOUGHT_B_ID])
+    expect(cache[plum].hiddenContexts).toEqual({ [THOUGHT_Y_ID]: true })
+
+    // Formatted text hashes to the same key but is not an attribute.
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, '<b>=archive</b>', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].hiddenContexts).toBeUndefined()
+    expect(JSON.stringify(reads.mock.calls)).not.toContain(pear)
+  })
+})
