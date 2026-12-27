@@ -180,7 +180,7 @@
     "yallist": "^5.0.0"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.8",
+    "@babel/core": "^8.1.9",
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
     "@capacitor/cli": "^9.2.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
