@@ -2261,18 +2261,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@capacitor/android@npm:^9.2.0":
-  version: 9.2.0
-  resolution: "@capacitor/android@npm:9.2.0"
+"@capacitor/android@npm:^9.2.1":
+  version: 9.2.1
+  resolution: "@capacitor/android@npm:9.2.1"
   peerDependencies:
     "@capacitor/core": ^9.2.0
-  checksum: 10c0/2d1f6a8851fa5c28a532d62d2cbd5d3b1e9cec7977635c26248ad9694e0783e8c462bf267ab809900e85658b01e7f109f08988777c9479e37cbd4394b9794bf3
+  checksum: 10c0/6820e9c8771b5e686adf8b9a73c7b3cad3c6f3ea5be53635f71dde76e31a80e192f70ff57a6db8e46bc490d27429831c0ac736db6612e40f92fa94ecd622a26f
   languageName: node
   linkType: hard
 
-"@capacitor/cli@npm:^9.2.0":
-  version: 9.2.0
-  resolution: "@capacitor/cli@npm:9.2.0"
+"@capacitor/cli@npm:^9.2.1":
+  version: 9.2.1
+  resolution: "@capacitor/cli@npm:9.2.1"
   dependencies:
     "@ionic/cli-framework-output": "npm:^2.2.8"
     "@ionic/utils-subprocess": "npm:^3.0.1"
@@ -2283,7 +2283,7 @@ __metadata:
     env-paths: "npm:^2.2.0"
     fs-extra: "npm:^11.2.0"
     kleur: "npm:^4.1.5"
-    native-run: "npm:^2.0.3"
+    native-run: "npm:^2.1.0"
     open: "npm:^8.4.0"
     plist: "npm:^3.1.0"
     prompts: "npm:^2.4.2"
@@ -2296,34 +2296,34 @@ __metadata:
   bin:
     cap: bin/capacitor
     capacitor: bin/capacitor
-  checksum: 10c0/70756d091f626cedccbc3b31d560ba826e8361a9777cb3c8d20a6d79ed6e0290984f5d0dc61e97e3784fdd7543b488d65bb59492382a7007470a044cac7acd2a
+  checksum: 10c0/db98dcf976075d15bb6ba325aa01f250b6e0c302495ab4078462799e3adbef7b94606b6e5ccf4199cf1cb32bf5d83b4a8288f9eace4df9007581b8ae4dc1212a
   languageName: node
   linkType: hard
 
-"@capacitor/clipboard@npm:^9.0.2":
-  version: 9.0.2
-  resolution: "@capacitor/clipboard@npm:9.0.2"
+"@capacitor/clipboard@npm:^9.0.3":
+  version: 9.0.3
+  resolution: "@capacitor/clipboard@npm:9.0.3"
   peerDependencies:
     "@capacitor/core": ">=9.0.0"
-  checksum: 10c0/358a44cfa6004058a55427ccb78e209599f83fa57259647fcb2d0b99b2da217aafc8bea037bcd2e91b2a2c92c163aa8e1dff1a8d42cf861f8450989acf91c325
+  checksum: 10c0/00ac53f4b860a10d412f868100ac714ede6840cb30c6987d334185bb7d052426da03b98c30002a40e95852a2cc7bda8f1f5f1051f3ac7895f9e0c0ea7f9a4b9a
   languageName: node
   linkType: hard
 
-"@capacitor/core@npm:^9.2.0":
-  version: 9.2.0
-  resolution: "@capacitor/core@npm:9.2.0"
+"@capacitor/core@npm:^9.2.1":
+  version: 9.2.1
+  resolution: "@capacitor/core@npm:9.2.1"
   dependencies:
     tslib: "npm:^2.1.0"
-  checksum: 10c0/f8b3bc210f9ad87523a42bae198a1862fe397a8758a91e8a3bff51ad82f9dcf00c80f47be5001c75f4fadbf49fabe8e97d28ba6cd7978055d87b9bcd8a249b7e
+  checksum: 10c0/8e68368bebc70b997160c138b006ade2d657c0e980ecf49f7503a15e40615e75af7207638d29b6f9ccec9f38c1604c82a3928ef6223c359bc8a39795af27b19e
   languageName: node
   linkType: hard
 
-"@capacitor/device@npm:^9.0.2":
-  version: 9.0.2
-  resolution: "@capacitor/device@npm:9.0.2"
+"@capacitor/device@npm:^9.0.3":
+  version: 9.0.3
+  resolution: "@capacitor/device@npm:9.0.3"
   peerDependencies:
     "@capacitor/core": ">=9.0.0"
-  checksum: 10c0/a1053b0ea452e70ce2f5a6e5889eed0dc307eb55d318f2665efe335cf189c74f2f98e2bfac0e674c51f81e6d08486d9cf8af47dd9002fbefb1c6f3ed891bd524
+  checksum: 10c0/615f2d965fc734e5caaa54a9997fe3c10c886ac5f6bcaf85b9f80aa29a3419f62b49d3e64286ba98c820faef7eab50f96c914fde3bb26f7ce10f72dcfa360b43
   languageName: node
   linkType: hard
 
@@ -2350,12 +2350,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@capacitor/ios@npm:^9.2.0":
-  version: 9.2.0
-  resolution: "@capacitor/ios@npm:9.2.0"
+"@capacitor/ios@npm:^9.2.1":
+  version: 9.2.1
+  resolution: "@capacitor/ios@npm:9.2.1"
   peerDependencies:
     "@capacitor/core": ^9.2.0
-  checksum: 10c0/8aa5eb1ea3a826fb0a49d173acfcddaafa5c59d430f36049ff237527c29087e2c6cca51d9810eef9c4afa09bbbb2a262738f9fde4a46777314ed1752a0e9acad
+  checksum: 10c0/7812fbec0b2edbe378d3f039dc9c9e9feb68d4f0182782b7d6b665255b392a17bdf7e9d19e4f334fdd82d37794af9748d54a14157aecd2e574b6f3bbbc02eaea
   languageName: node
   linkType: hard
 
@@ -2368,21 +2368,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@capacitor/share@npm:^9.0.2":
-  version: 9.0.2
-  resolution: "@capacitor/share@npm:9.0.2"
+"@capacitor/share@npm:^9.0.3":
+  version: 9.0.3
+  resolution: "@capacitor/share@npm:9.0.3"
   peerDependencies:
     "@capacitor/core": ">=9.0.0"
-  checksum: 10c0/004227f3835178e60885037d53fe5eab45918880265acad804d443cdc7337b6a99b507897dac95f545b3b586542d50f54f1b5637cf33f6710d79509a52a85e30
+  checksum: 10c0/066e308b94b935ca316f94abf3baf7291456e28722c3498aed7d99a665fa01c9ed34a86ec398dd9f0aabd5a6045c8e279a0e3556bd6a0c956e0ac01e3b67ccda
   languageName: node
   linkType: hard
 
-"@capacitor/status-bar@npm:^9.0.2":
-  version: 9.0.2
-  resolution: "@capacitor/status-bar@npm:9.0.2"
+"@capacitor/status-bar@npm:^9.0.3":
+  version: 9.0.3
+  resolution: "@capacitor/status-bar@npm:9.0.3"
   peerDependencies:
     "@capacitor/core": ">=9.0.0"
-  checksum: 10c0/495f7fdaa4cfa35586d3a9c80e0c88ed534b7360873006fe9f87ba15437897a7808ba8391f33a82226ca7a027e107d0a4068d4ae78d12b3cf72aed55d3fdc4cd
+  checksum: 10c0/b82f1d0bcada3e671a4394d4a0b9f7d95f4b409bca7a198141188d418a28acf0f2b19c462110d4853f77fed798217eeb07816afd46db4662638a3a7822956536
   languageName: node
   linkType: hard
 
@@ -11678,16 +11678,16 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^8.1.9"
     "@babel/plugin-proposal-private-property-in-object": "npm:^7.21.11"
-    "@capacitor/android": "npm:^9.2.0"
-    "@capacitor/cli": "npm:^9.2.0"
-    "@capacitor/clipboard": "npm:^9.0.2"
-    "@capacitor/core": "npm:^9.2.0"
-    "@capacitor/device": "npm:^9.0.2"
+    "@capacitor/android": "npm:^9.2.1"
+    "@capacitor/cli": "npm:^9.2.1"
+    "@capacitor/clipboard": "npm:^9.0.3"
+    "@capacitor/core": "npm:^9.2.1"
+    "@capacitor/device": "npm:^9.0.3"
     "@capacitor/haptics": "npm:^9.0.0"
-    "@capacitor/ios": "npm:^9.2.0"
+    "@capacitor/ios": "npm:^9.2.1"
     "@capacitor/keyboard": "npm:^9.0.0"
-    "@capacitor/share": "npm:^9.0.2"
-    "@capacitor/status-bar": "npm:^9.0.2"
+    "@capacitor/share": "npm:^9.0.3"
+    "@capacitor/status-bar": "npm:^9.0.3"
     "@emotion/react": "npm:^11.14.0"
     "@emotion/styled": "npm:^11.14.1"
     "@eslint-community/eslint-plugin-eslint-comments": "npm:^4.8.1"
@@ -18036,9 +18036,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"native-run@npm:^2.0.3":
-  version: 2.0.3
-  resolution: "native-run@npm:2.0.3"
+"native-run@npm:^2.1.0":
+  version: 2.1.0
+  resolution: "native-run@npm:2.1.0"
   dependencies:
     "@ionic/utils-fs": "npm:^3.1.7"
     "@ionic/utils-terminal": "npm:^2.3.4"
@@ -18053,7 +18053,7 @@ __metadata:
     yauzl: "npm:^2.10.0"
   bin:
     native-run: bin/native-run
-  checksum: 10c0/ce7e4fccca1f3dce3a4c5c8ceca5ad84dde66eda5c912311990c7c4cf8bfade607d8ea4707349cbe309bba151e779dc1a1f8428b7ebbc114ada4e8f08d717d6b
+  checksum: 10c0/34b2cd2dd8cc72d5b0b87d3c5ed33bfbaabb8a253a0f2a5ea859c17bc1dc22e55874e517974389b5508e1ad0e5b799e87c9c057a218e9b72344fd08fabd68cf8
   languageName: node
   linkType: hard
 
@@ -23693,17 +23693,17 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "webview-background@workspace:packages/webview"
   dependencies:
-    "@capacitor/android": "npm:^9.2.0"
-    "@capacitor/core": "npm:^9.2.0"
+    "@capacitor/android": "npm:^9.2.1"
+    "@capacitor/core": "npm:^9.2.1"
     "@capacitor/docgen": "npm:^0.3.1"
-    "@capacitor/ios": "npm:^9.2.0"
+    "@capacitor/ios": "npm:^9.2.1"
     "@ionic/swiftlint-config": "npm:^2.0.0"
     rimraf: "npm:^6.1.3"
     rollup: "npm:^4.63.6"
     swiftlint: "npm:^2.0.0"
     typescript: "npm:7.0.2"
   peerDependencies:
-    "@capacitor/core": ^9.2.0
+    "@capacitor/core": ^9.2.1
   languageName: unknown
   linkType: soft
 
