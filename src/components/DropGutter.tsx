@@ -27,10 +27,8 @@ import head from '../util/head'
 /** Archives the thoughts on drop, or removes them from favorites if they were dragged from there. */
 const drop = (state: State, items: DragThoughtItem[]) => {
   const isFavorites = items[0].zone === DragThoughtZone.Favorites
-  const thoughts = pluralize('thought', items.length, true)
-  const label = isFavorites ? `Removed ${thoughts} from favorites` : `Archived ${thoughts}`
-  const { message } = isFavorites
-    ? { message: null }
+  const { label, message } = isFavorites
+    ? { label: `Removed ${pluralize('thought', items.length, true)} from favorites`, message: null }
     : archiveSelectionText(
         state,
         items.map(item => item.simplePath),
