@@ -1,14 +1,15 @@
-import pluralize from 'pluralize'
 import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
 import { errorActionCreator as error } from '../actions/error'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
 import { DELETE_VIBRATE_DURATION, HOME_PATH } from '../constants'
+import archiveSelectionText from '../selectors/archiveSelectionText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import resolveNotePath from '../selectors/resolveNotePath'
+import simplifyPath from '../selectors/simplifyPath'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
 import head from '../util/head'
@@ -72,18 +73,10 @@ const archiveCommand = {
   multicursor: {
     preventSetCursor: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch, getState) {
-      const state = getState()
-      // Archive permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
-      const isArchived = filteredCursors.some(path => getThoughtById(state, head(path)))
-      const thoughts = pluralize('thought', filteredCursors.length, true)
-
-      if (!isArchived) {
-        dispatch(alert(`Deleted ${thoughts}.`))
-      } else if (filteredCursors.length > 1) {
-        dispatch(alert(`Archived ${thoughts}`))
-      }
-      // Otherwise keep the alert from archiveThought, which names the single archived thought.
+    onComplete(filteredCursors, dispatch, _getState, initialState) {
+      const paths = filteredCursors.map(path => simplifyPath(initialState, path))
+      const { message } = archiveSelectionText(initialState, paths)
+      if (message) dispatch(alert(message))
     },
   },
   svg: ArchiveIcon,

@@ -215,7 +215,7 @@ When a thought is dropped on the gutter:
 - If dragged from the main thoughts area (`zone: Thoughts`), the thought is archived via [`archiveThought`](../src/actions/archiveThought.ts) with a haptic vibration of `DELETE_VIBRATE_DURATION` (80 ms).
 - If dragged from favorites (`zone: Favorites`), the `=favorite` attribute is toggled off via `toggleAttribute`.
 
-When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to archive "cat""*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *"Empty thought"* when archiving, and *empty thought* when removing from favorites. After the drop, the alert says what happened: *"Archived "cat""* for one thought, *"Archived 2 thoughts"* for several, or *"Removed 1 thought from favorites"*. If `archiveThought` permanently deleted every dropped thought, such as one that was already archived, the alert says *"Deleted 1 thought."* instead.
+When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to archive "cat""*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *"Empty thought"* when archiving, and *empty thought* when removing from favorites. After the drop, the alert says what happened: *"Archived "cat""* for one thought, *"Archived 2 thoughts"* for several, or *"Removed 1 thought from favorites"*. For an already archived thought, the alert says *Deleted 1 thought.* Mixed drops count archives and deletions separately in the confirmation. Merging into an existing archive entry counts as archiving.
 
 The previous `QuickDropIcon` / `DeleteDrop` / `CopyOneDrop` / `ExportDrop` icon stack has been removed; only the archive gutter remains.
 

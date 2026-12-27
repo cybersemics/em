@@ -14,6 +14,7 @@ import { longPressActionCreator as longPress } from '../actions/longPress'
 import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } from '../actions/setIsMulticursorExecuting'
 import { toggleAttributeActionCreator as toggleAttribute } from '../actions/toggleAttribute'
 import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '../constants'
+import archiveSelectionText from '../selectors/archiveSelectionText'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import getThoughtById from '../selectors/getThoughtById'
 import store from '../stores/app'
@@ -27,6 +28,12 @@ const drop = (state: State, items: DragThoughtItem[]) => {
   const isFavorites = items[0].zone === DragThoughtZone.Favorites
   const thoughts = pluralize('thought', items.length, true)
   const label = isFavorites ? `Removed ${thoughts} from favorites` : `Archived ${thoughts}`
+  const { message } = isFavorites
+    ? { message: null }
+    : archiveSelectionText(
+        state,
+        items.map(item => item.simplePath),
+      )
 
   // Set multicursor executing to true if there are multiple thoughts being dropped
   if (items.length > 1) {
@@ -59,20 +66,10 @@ const drop = (state: State, items: DragThoughtItem[]) => {
     store.dispatch(setIsMulticursorExecuting({ value: false }))
   }
 
-  // archiveThought permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
-  const stateNew = store.getState()
-  const isDeleted = !isFavorites && !items.some(({ simplePath }) => getThoughtById(stateNew, head(simplePath)))
-
   store.dispatch([
     longPress({ value: LongPressState.Inactive }),
     // Always alert, since the hover alert does not clear on its own. This overrides the alerts of the individual thoughts.
-    alert(
-      isDeleted
-        ? `Deleted ${thoughts}.`
-        : !isFavorites && items.length === 1
-          ? deleteThoughtAlertText(state, items[0].simplePath, { archive: true })
-          : label,
-    ),
+    alert(isFavorites ? label : (message ?? deleteThoughtAlertText(state, items[0].simplePath, { archive: true }))),
   ])
 }
 
