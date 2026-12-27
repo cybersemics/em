@@ -15,10 +15,10 @@ import { longPressActionCreator as longPress } from '../actions/longPress'
 import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } from '../actions/setIsMulticursorExecuting'
 import { toggleAttributeActionCreator as toggleAttribute } from '../actions/toggleAttribute'
 import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '../constants'
-import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
+import archiveSelectionText from '../selectors/archiveSelectionText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
-import subthoughtsAlertText from '../selectors/subthoughtsAlertText'
+import willArchiveDelete from '../selectors/willArchiveDelete'
 import store from '../stores/app'
 import dndRef from '../util/dndRef'
 import ellipsize from '../util/ellipsize'
@@ -34,8 +34,12 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
     draggedItems,
     ({ simplePath }) => !isFavorites && !!findDescendant(state, head(simplePath), '=readonly'),
   )
-  const thoughts = pluralize('thought', items.length, true)
-  const label = isFavorites ? `Removed ${thoughts} from favorites` : `Archived ${thoughts}`
+  const { label, message } = isFavorites
+    ? { label: `Removed ${pluralize('thought', items.length, true)} from favorites`, message: null }
+    : archiveSelectionText(
+        state,
+        items.map(item => item.simplePath),
+      )
 
   // Set multicursor executing to true if there are multiple thoughts being dropped
   if (items.length > 1) {
@@ -68,25 +72,7 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
     store.dispatch(setIsMulticursorExecuting({ value: false }))
   }
 
-  // archiveThought permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
-  const stateNew = store.getState()
-  const isDeleted = !isFavorites && !items.some(({ simplePath }) => getThoughtById(stateNew, head(simplePath)))
-
-  const subthoughts = isFavorites
-    ? ''
-    : subthoughtsAlertText(
-        state,
-        items.map(({ simplePath }) => head(simplePath)),
-      )
-  const isEmptyThought = items.length === 1 && getThoughtById(state, head(items[0].simplePath))?.value === ''
-  const affectedText =
-    items.length === 0
-      ? null
-      : !isFavorites && items.length === 1 && (!isDeleted || isEmptyThought)
-        ? deleteThoughtAlertText(state, items[0].simplePath, { archive: !isDeleted })
-        : isDeleted
-          ? `Deleted ${thoughts}${subthoughts}.`
-          : `${label}${subthoughts}${subthoughts ? '.' : ''}`
+  const affectedText = isFavorites ? label : message
   const readOnlyText =
     readOnly.length > 0
       ? readOnlyAlertText(
@@ -111,12 +97,12 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
 const hoverMessage = (state: State, zone: DragThoughtZone | null) => {
   if (state.draggingThoughts.length === 0) return ''
 
-  const isArchive = zone === DragThoughtZone.Thoughts
+  const isFavorites = zone === DragThoughtZone.Favorites
   // Leave out the read-only thoughts, which will not be archived on drop.
-  const thoughts = isArchive
-    ? state.draggingThoughts.filter(simplePath => !findDescendant(state, head(simplePath), '=readonly'))
-    : state.draggingThoughts
-  const length = thoughts.length
+  const paths = isFavorites
+    ? state.draggingThoughts
+    : state.draggingThoughts.filter(simplePath => !findDescendant(state, head(simplePath), '=readonly'))
+  const { length } = paths
   if (length === 0) {
     return readOnlyAlertText(
       state.draggingThoughts.map(simplePath => getThoughtById(state, head(simplePath))?.value ?? ''),
@@ -124,17 +110,17 @@ const hoverMessage = (state: State, zone: DragThoughtZone | null) => {
     )
   }
 
-  const action = isArchive ? 'archive' : 'remove'
-  const suffix = zone === DragThoughtZone.Favorites ? ' from favorites' : ''
-
   if (length === 1) {
-    const value = getThoughtById(state, head(thoughts[0]))?.value
+    const value = getThoughtById(state, head(paths[0]))?.value
     if (value === undefined) return ''
-    const label = isArchive ? `"${ellipsize(value) || 'Empty thought'}"` : value ? ellipsize(value) : 'empty thought'
-    return `Drop to ${action} ${label}${suffix}`
+    if (isFavorites) return `Drop to remove ${value ? ellipsize(value) : 'empty thought'} from favorites`
+    const action = willArchiveDelete(state, paths[0]) ? 'delete' : 'archive'
+    return `Drop to ${action} "${ellipsize(value) || 'Empty thought'}"`
   }
 
-  return `Drop to ${action} ${length} thoughts${suffix}`
+  return isFavorites
+    ? `Drop to remove ${length} thoughts from favorites`
+    : `Drop to ${archiveSelectionText(state, paths).hint}`
 }
 
 /** Creates the props for drop. */

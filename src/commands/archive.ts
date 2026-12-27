@@ -1,10 +1,10 @@
 import _ from 'lodash'
-import pluralize from 'pluralize'
 import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
 import { DELETE_VIBRATE_DURATION, HOME_PATH, Settings } from '../constants'
+import archiveSelectionText from '../selectors/archiveSelectionText'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
@@ -12,7 +12,7 @@ import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
-import subthoughtsAlertText from '../selectors/subthoughtsAlertText'
+import willArchiveDelete from '../selectors/willArchiveDelete'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -89,43 +89,29 @@ const archiveCommand = {
   multicursor: {
     preventSetCursor: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch, getState, statePrev) {
-      const state = getState()
+    onComplete(filteredCursors, dispatch, _getState, initialState) {
       const [readOnly, affected] = _.partition(
         filteredCursors,
-        path => !!findDescendant(statePrev, head(path), '=readonly'),
+        path => !!findDescendant(initialState, head(path), '=readonly'),
       )
-      // Archive permanently deletes a thought that is already archived, an empty thought, or a divider, so do not call the thoughts archived if none of them exist anymore.
-      const isArchived = affected.some(path => getThoughtById(state, head(path)))
-
-      const isEmptyThoughtDeleted =
-        !isArchived &&
-        affected.length === 1 &&
-        getThoughtById(statePrev, head(simplifyPath(statePrev, affected[0])))?.value === ''
-
-      // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection. exec does not alert when it permanently deletes a thought that is not empty.
-      if (filteredCursors.length === 1 && (readOnly.length === 1 || isArchived || isEmptyThoughtDeleted)) return
-
-      const thoughts = pluralize('thought', affected.length, true)
-      const subthoughts = subthoughtsAlertText(
-        statePrev,
-        affected.map(path => head(simplifyPath(statePrev, path))),
+      const paths = affected.map(path => simplifyPath(initialState, path))
+      // Keep the alert from exec unless it permanently deleted a non-empty thought without alerting.
+      if (
+        filteredCursors.length === 1 &&
+        (readOnly.length ||
+          !willArchiveDelete(initialState, paths[0]) ||
+          getThoughtById(initialState, head(paths[0]))?.value === '')
       )
-      const affectedText =
-        affected.length === 0
-          ? null
-          : affected.length === 1 && (isArchived || isEmptyThoughtDeleted)
-            ? deleteThoughtAlertText(statePrev, affected[0], { archive: isArchived })
-            : !isArchived
-              ? `Deleted ${thoughts}${subthoughts}.`
-              : `Archived ${thoughts}${subthoughts}${subthoughts ? '.' : ''}`
+        return
+
+      const { message: affectedText } = archiveSelectionText(initialState, paths)
 
       // Only one alert is shown at a time, so combine what was archived with what could not be. Overrides the alerts from exec.
       if (readOnly.length === 0) {
         if (affectedText) dispatch(alert(affectedText))
       } else {
         const readOnlyText = readOnlyAlertText(
-          readOnly.map(path => getThoughtById(statePrev, head(path))?.value ?? ''),
+          readOnly.map(path => getThoughtById(initialState, head(path))?.value ?? ''),
           'archived',
         )
         // The text ends in a period only when it counts deleted thoughts or subthoughts.

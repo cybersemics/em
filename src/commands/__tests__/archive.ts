@@ -301,6 +301,41 @@ describe('archive', () => {
       expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and 1 subthought.')
     })
 
+    it('counts archived thoughts and permanently deleted dividers separately', () => {
+      store.dispatch([
+        importText({ text: '- Plan\n- ---\n- Keep' }),
+        setCursor(['Plan']),
+        addMulticursor(['Plan']),
+        addMulticursor(['---']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - =archive
+    - Plan
+  - Keep`)
+      expect(store.getState().alert?.value).toBe('Archived 1 thought and deleted 1 thought.')
+    })
+
+    it('names a selected thought merged into an existing archive entry', () => {
+      store.dispatch([
+        importText({ text: '- Plan\n  - new\n- Keep\n- =archive\n  - Plan\n    - old' }),
+        setCursor(['Plan']),
+        addMulticursor(['Plan']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Keep
+  - =archive
+    - Plan
+      - old
+      - new`)
+      expect(store.getState().alert?.value).toBe('Archived "Plan" and 1 subthought.')
+    })
+
     it('does not say archived when the selected thoughts were already archived and are permanently deleted', () => {
       store.dispatch([
         importText({

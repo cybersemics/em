@@ -9,6 +9,7 @@ import DragThoughtItem from '../../@types/DragThoughtItem'
 import DragThoughtZone from '../../@types/DragThoughtZone'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { longPressActionCreator as longPress } from '../../actions/longPress'
+import { redoActionCreator as redo } from '../../actions/redo'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { HOME_TOKEN, LongPressState } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
@@ -133,9 +134,40 @@ describe('alert', () => {
     await dispatch(importText({ text: '- a\n- =archive\n  - x' }))
 
     await dragToDropGutter([['=archive', 'x']])
+    expect(store.getState().alert?.value).toBe('Drop to delete "x"')
+
+    drop()
+    expect(store.getState().alert?.value).toBe('Deleted 1 thought.')
+  })
+
+  it('describes permanent deletion when redoing a drop of archived thoughts', async () => {
+    await dispatch(importText({ text: '- =archive\n  - Plan\n  - Draft\n- Keep' }))
+
+    await dragToDropGutter([
+      ['=archive', 'Plan'],
+      ['=archive', 'Draft'],
+    ])
+    drop()
+    expect(store.getState().alert?.value).toBe('Deleted 2 thoughts.')
+
+    await dispatch(undo())
+    await dispatch(redo())
+    expect(store.getState().alert?.value).toBe('Redo: Deleted 2 Thoughts')
+  })
+
+  it('names a dropped thought merged into an existing archive entry', async () => {
+    await dispatch(importText({ text: '- Plan\n  - new\n- Keep\n- =archive\n  - Plan\n    - old' }))
+
+    await dragToDropGutter([['Plan']])
     drop()
 
-    expect(store.getState().alert?.value).toBe('Deleted 1 thought.')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Keep
+  - =archive
+    - Plan
+      - old
+      - new`)
+    expect(store.getState().alert?.value).toBe('Archived "Plan" and 1 subthought.')
   })
 
   it('still says removed when thoughts are dragged from favorites', async () => {

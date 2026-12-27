@@ -64,7 +64,7 @@ const deleteCommand = {
     preventSetCursor: true,
     reverse: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch, getState, statePrev) {
+    onComplete(filteredCursors, dispatch, getState, initialState) {
       // Keep the alert from exec when a single thought is selected, so that it is the same as without a selection.
       if (filteredCursors.length === 1) return
 
@@ -72,19 +72,19 @@ const deleteCommand = {
       // A thought that could not be deleted still exists.
       const [remaining, deleted] = _.partition(
         filteredCursors,
-        path => !!getThoughtById(state, head(simplifyPath(statePrev, path))),
+        path => !!getThoughtById(state, head(simplifyPath(initialState, path))),
       )
       const readOnlyValues = remaining
-        .filter(path => findDescendant(statePrev, head(path), '=readonly'))
-        .map(path => getThoughtById(statePrev, head(simplifyPath(statePrev, path)))?.value ?? '')
+        .filter(path => findDescendant(initialState, head(path), '=readonly'))
+        .map(path => getThoughtById(initialState, head(simplifyPath(initialState, path)))?.value ?? '')
 
       const subthoughts = subthoughtsAlertText(
-        statePrev,
-        deleted.map(path => head(simplifyPath(statePrev, path))),
+        initialState,
+        deleted.map(path => head(simplifyPath(initialState, path))),
       )
       const deletedText =
         deleted.length === 1
-          ? deleteThoughtAlertText(statePrev, deleted[0])
+          ? deleteThoughtAlertText(initialState, deleted[0])
           : deleted.length > 1
             ? `Deleted ${pluralize('thought', deleted.length, true)}${subthoughts}.`
             : null
