@@ -12,11 +12,12 @@ const archiveSelectionText = (state: State, paths: SimplePath[]) => {
   if (!deleted) {
     // Keep the named alert for a single archived thought.
     const label = `Archived ${archives}`
-    return { message: archived > 1 ? label : null }
+    return { hint: `archive ${archives}`, message: archived > 1 ? label : null }
   }
 
   const label = archived ? `Archived ${archives} and deleted ${deletions}` : `Deleted ${deletions}`
-  return { message: `${label}.` }
+  const hint = archived ? `archive ${archives} and delete ${deletions}` : `delete ${deletions}`
+  return { hint, message: `${label}.` }
 }
 
 export default archiveSelectionText

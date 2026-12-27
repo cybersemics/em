@@ -17,6 +17,7 @@ import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '.
 import archiveSelectionText from '../selectors/archiveSelectionText'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import getThoughtById from '../selectors/getThoughtById'
+import willArchiveDelete from '../selectors/willArchiveDelete'
 import store from '../stores/app'
 import dndRef from '../util/dndRef'
 import ellipsize from '../util/ellipsize'
@@ -75,21 +76,22 @@ const drop = (state: State, items: DragThoughtItem[]) => {
 
 /** Generates the alert shown on hover, which tells the user what will happen if the thoughts are dropped on the gutter. */
 const hoverMessage = (state: State, zone: DragThoughtZone | null) => {
-  const length = state.draggingThoughts.length
+  const paths = state.draggingThoughts
+  const { length } = paths
   if (length === 0) return ''
 
-  const isArchive = zone === DragThoughtZone.Thoughts
-  const action = isArchive ? 'archive' : 'remove'
-  const suffix = zone === DragThoughtZone.Favorites ? ' from favorites' : ''
-
+  const isFavorites = zone === DragThoughtZone.Favorites
   if (length === 1) {
-    const value = getThoughtById(state, head(state.draggingThoughts[0]))?.value
+    const value = getThoughtById(state, head(paths[0]))?.value
     if (value === undefined) return ''
-    const label = isArchive ? `"${ellipsize(value) || 'Empty thought'}"` : value ? ellipsize(value) : 'empty thought'
-    return `Drop to ${action} ${label}${suffix}`
+    if (isFavorites) return `Drop to remove ${value ? ellipsize(value) : 'empty thought'} from favorites`
+    const action = willArchiveDelete(state, paths[0]) ? 'delete' : 'archive'
+    return `Drop to ${action} "${ellipsize(value) || 'Empty thought'}"`
   }
 
-  return `Drop to ${action} ${length} thoughts${suffix}`
+  return isFavorites
+    ? `Drop to remove ${length} thoughts from favorites`
+    : `Drop to ${archiveSelectionText(state, paths).hint}`
 }
 
 /** Creates the props for drop. */
