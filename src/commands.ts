@@ -584,10 +584,11 @@ export const executeCommandWithMulticursor = (
   const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
 
   // Toggle all selected thoughts in the same direction by skipping the ones that are already in the target state.
-  const execPaths =
+  const activePaths =
     multicursor.toggle && !filteredPaths.every(isActiveOnPath)
       ? filteredPaths.filter(path => !isActiveOnPath(path))
       : filteredPaths
+  const execPaths = multicursor.order ? multicursor.order(state, activePaths) : activePaths
 
   const commandMetadata = createCommandMetadata(command, { type: inputMethod, event, keyboardIndex })
   // Whether exec ran on at least one cursor, i.e. the invocation counts as a success.

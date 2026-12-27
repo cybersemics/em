@@ -18,6 +18,7 @@ import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '.
 import archiveSelectionText from '../selectors/archiveSelectionText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
+import orderForArchive from '../selectors/orderForArchive'
 import willArchiveDelete from '../selectors/willArchiveDelete'
 import store from '../stores/app'
 import dndRef from '../util/dndRef'
@@ -46,7 +47,8 @@ const drop = (state: State, draggedItems: DragThoughtItem[]) => {
     store.dispatch(setIsMulticursorExecuting({ value: true, undoLabel: label }))
   }
 
-  items.forEach(({ simplePath, path, zone }) => {
+  const orderedItems = isFavorites ? items : orderForArchive(state, items, item => item.simplePath)
+  orderedItems.forEach(({ simplePath, path, zone }) => {
     const value = getThoughtById(state, head(simplePath))?.value
     if (value === undefined) {
       console.warn(`Missing thought for path ${simplePath}. Aborting deleteDrop.`)

@@ -277,6 +277,7 @@ On touch, the cursor is parked outside the selection for as long as more than on
 | `execMulticursor(cursors, dispatch, getState)` | Custom replacement for the per-cursor loop. The supplied dispatch retains command attribution through nested thunks and asynchronous work. |
 | `onComplete(filteredCursors, dispatch, getState, initialState)` | Callback after the loop finishes. `initialState` is the state before the first execution, for reading thoughts that the command deleted. |
 | `preventSetCursor` | Don't restore the cursor at the end. |
+| `order(state, paths)` | Reorder the filtered cursors before execution. Archive deletes a selected `=archive` first so its newly archived siblings survive. |
 | `reverse` | Iterate cursors in reverse document order (matters for ops like move). |
 | `clearMulticursor` | Clear the multicursor selection after execution. |
 | `selectNewCursors` | Select the thoughts the executions moved the cursor to instead of restoring the original selection. |

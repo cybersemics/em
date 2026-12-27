@@ -10,6 +10,7 @@ import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
+import orderForArchive from '../selectors/orderForArchive'
 import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
 import willArchiveDelete from '../selectors/willArchiveDelete'
@@ -89,6 +90,7 @@ const archiveCommand = {
   multicursor: {
     preventSetCursor: true,
     clearMulticursor: true,
+    order: (state, paths) => orderForArchive(state, paths, path => simplifyPath(state, path)),
     onComplete(filteredCursors, dispatch, _getState, initialState) {
       const [readOnly, affected] = _.partition(
         filteredCursors,
