@@ -1,6 +1,7 @@
+import { GestureResponderEvent } from 'react-native'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { chainCommand, executeCommand, executeCommandWithMulticursor } from '../../commands'
-import { HOME_TOKEN } from '../../constants'
+import { chainCommand, executeCommand, executeCommandWithMulticursor, handleGestureEnd } from '../../commands'
+import { AlertType, HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import hasMulticursor from '../../selectors/hasMulticursor'
 import store from '../../stores/app'
@@ -178,6 +179,51 @@ describe('chained commands', () => {
 
     const selectAllOutdent = chainCommand(selectAllCommand, outdentCommand)
     expect(selectAllOutdent.canExecute!(store.getState())).toBe(true)
+  })
+
+  // https://github.com/cybersemics/em/issues/6455
+  it('alerts the selected thoughts that block Select All + Indent', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+          - c
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    // Select All (ldr) + Indent (rlr)
+    handleGestureEnd({ sequence: 'ldrlr', e: {} as GestureResponderEvent })
+
+    expect(store.getState().alert).toMatchObject({
+      alertType: AlertType.MulticursorError,
+      value: 'Select All + Indent cannot be executed on 1 of the selected thoughts: "a"',
+    })
+  })
+
+  // https://github.com/cybersemics/em/issues/6455
+  // Swap Parent can be executed on each sibling alone, but not on several siblings, so no single thought blocks it.
+  it('alerts that Select All + Swap Parent cannot be executed when the selection as a whole blocks it', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - x
+            - a
+            - b
+        `,
+      }),
+      setCursor(['x', 'a']),
+    ])
+
+    // Select All (ldr) + Swap Parent (ul)
+    handleGestureEnd({ sequence: 'ldrul', e: {} as GestureResponderEvent })
+
+    expect(store.getState().alert).toMatchObject({
+      alertType: AlertType.MulticursorError,
+      value: 'Select All + Swap Parent cannot be executed',
+    })
   })
 
   // A command that acts on the parent of the selection runs once for the whole level, as if only one thought were selected (#5874).
