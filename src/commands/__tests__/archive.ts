@@ -115,6 +115,24 @@ describe('archive', () => {
       expect(store.getState().alert?.value).toBe('Archived 1 thought and deleted 1 thought.')
     })
 
+    it('names a selected thought merged into an existing archive entry', () => {
+      store.dispatch([
+        importText({ text: '- Plan\n  - new\n- Keep\n- =archive\n  - Plan\n    - old' }),
+        setCursor(['Plan']),
+        addMulticursor(['Plan']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Keep
+  - =archive
+    - Plan
+      - old
+      - new`)
+      expect(store.getState().alert?.value).toBe('Archived "Plan"')
+    })
+
     it('does not say archived when the selected thoughts were already archived and are permanently deleted', () => {
       store.dispatch([
         importText({

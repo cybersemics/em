@@ -11,8 +11,9 @@ import { importTextActionCreator as importText } from '../../actions/importText'
 import { longPressActionCreator as longPress } from '../../actions/longPress'
 import { redoActionCreator as redo } from '../../actions/redo'
 import { undoActionCreator as undo } from '../../actions/undo'
-import { LongPressState } from '../../constants'
+import { HOME_TOKEN, LongPressState } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
+import exportContext from '../../selectors/exportContext'
 import simplifyPath from '../../selectors/simplifyPath'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
@@ -123,6 +124,21 @@ describe('alert', () => {
     await dispatch(undo())
     await dispatch(redo())
     expect(store.getState().alert?.value).toBe('Redo: Deleted 2 Thoughts')
+  })
+
+  it('names a dropped thought merged into an existing archive entry', async () => {
+    await dispatch(importText({ text: '- Plan\n  - new\n- Keep\n- =archive\n  - Plan\n    - old' }))
+
+    await dragToDropGutter([['Plan']])
+    drop()
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Keep
+  - =archive
+    - Plan
+      - old
+      - new`)
+    expect(store.getState().alert?.value).toBe('Archived "Plan"')
   })
 
   it('still says removed when thoughts are dragged from favorites', async () => {
