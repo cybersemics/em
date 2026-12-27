@@ -647,9 +647,22 @@ const CommandCenter = () => {
     [onSnap, prefersReducedMotion],
   )
 
-  /** The overlay hold and the bounce's gesture classifier both key off where the drag began. */
+  /** True from the end of the open animation until the close animation starts. */
+  const isFullyOpenRef = useRef(false)
+
+  /**
+   * Hands the drawer to the finger, and records where the drag began for the overlay hold and the bounce.
+   *
+   * `sheet.y` is stopped because a settle or chevron-tap animation still running on it would overwrite the
+   * finger's position every frame. The Sheet's drag gesture moves a different element, so the Sheet never
+   * stops `sheet.y` itself.
+   *
+   * The stop is skipped while the drawer opens or closes. Stopping the close animation would end the
+   * Sheet's close early, and it would unmount the drawer mid-screen.
+   */
   const onSheetDragStart = useCallback(
     (e: MouseEvent | TouchEvent | PointerEvent) => {
+      if (isFullyOpenRef.current) sheetRef.current?.y.stop()
       onDragStart()
       onBounceDragStart(e)
     },
@@ -658,6 +671,7 @@ const CommandCenter = () => {
 
   // mount the CommandTable only when the Command Center is open, to avoid unnecessary renders and state updates when it is closed
   const onOpenEnd = useCallback(() => {
+    isFullyOpenRef.current = true
     setIsCommandTableMounted(true)
 
     /* If the sheet had not been measured when it opened, Sheet falls back to y=0 and the drawer opens
@@ -670,6 +684,7 @@ const CommandCenter = () => {
 
   /** Freezes the keyboard offset and releases the overlay hold as the drawer starts to slide out. */
   const onCloseStart = useCallback(() => {
+    isFullyOpenRef.current = false
     holdKeyboardOffset()
     clearExpandedSnap()
   }, [clearExpandedSnap, holdKeyboardOffset])

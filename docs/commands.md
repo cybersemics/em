@@ -423,6 +423,8 @@ The sheet is lifted above the keyboard only while it is open (`avoidKeyboard={is
 
 A swipe on the sheet while the keyboard is open only dismisses the keyboard, and the sheet stays on its current stage. React-modal-sheet turns off its own drag when it detects the keyboard, but it reads the keyboard from `visualViewport`, which `resize: 'none'` holds constant in the iOS app. [`CommandCenter`](../src/components/CommandCenter/CommandCenter.tsx) therefore also passes `disableDrag` from [`virtualKeyboardStore`](../src/stores/virtualKeyboardStore.ts).
 
+A new swipe takes over from a sheet that is still settling onto a stage. React-modal-sheet's drag gesture moves the header and content, not the container whose `y` it animates, so it never stops that animation; left running, the animation overwrites the finger's position every frame and the sheet jumps or stalls against it. `onSheetDragStart` in [`CommandCenter`](../src/components/CommandCenter/CommandCenter.tsx) stops `sheet.y` itself, but only between `onOpenEnd` and `onCloseStart`. Stopping the close animation would end the sheet's close early through the patch's `animateUntilSettled`, which resolves on cancel, and the sheet would unmount mid-screen. A swipe that starts on the search field never takes over, because motion does not start a drag on a text input.
+
 Swiping up with no cursor and nothing selected cannot open the Command Center, and swiping up while it is already open is more likely to be an attempt to scroll; both show the scroll zone help alert on the second attempt within ten seconds.
 
 ### Close Command Center
