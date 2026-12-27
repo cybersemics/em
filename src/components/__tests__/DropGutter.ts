@@ -103,8 +103,9 @@ describe('alert', () => {
     await dispatch(importText({ text: '- a\n- =archive\n  - x' }))
 
     await dragToDropGutter([['=archive', 'x']])
-    drop()
+    expect(store.getState().alert?.value).toBe('Drop to delete "x"')
 
+    drop()
     expect(store.getState().alert?.value).toBe('Deleted 1 thought.')
   })
 
