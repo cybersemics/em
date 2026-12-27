@@ -9,6 +9,7 @@ import DragThoughtItem from '../../@types/DragThoughtItem'
 import DragThoughtZone from '../../@types/DragThoughtZone'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { longPressActionCreator as longPress } from '../../actions/longPress'
+import { redoActionCreator as redo } from '../../actions/redo'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { LongPressState } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
@@ -107,6 +108,21 @@ describe('alert', () => {
 
     drop()
     expect(store.getState().alert?.value).toBe('Deleted 1 thought.')
+  })
+
+  it('describes permanent deletion when redoing a drop of archived thoughts', async () => {
+    await dispatch(importText({ text: '- =archive\n  - Plan\n  - Draft\n- Keep' }))
+
+    await dragToDropGutter([
+      ['=archive', 'Plan'],
+      ['=archive', 'Draft'],
+    ])
+    drop()
+    expect(store.getState().alert?.value).toBe('Deleted 2 thoughts.')
+
+    await dispatch(undo())
+    await dispatch(redo())
+    expect(store.getState().alert?.value).toBe('Redo: Deleted 2 Thoughts')
   })
 
   it('still says removed when thoughts are dragged from favorites', async () => {
