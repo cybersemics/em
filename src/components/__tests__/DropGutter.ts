@@ -155,6 +155,33 @@ describe('alert', () => {
     expect(store.getState().alert?.value).toBe('Redo: Deleted 2 Thoughts')
   })
 
+  it.each([
+    {
+      position: 'below',
+      text: '- Plan\n  - Draft\n- =archive\n  - Old\n    - Kid\n- Keep',
+      selection: [['Plan'], ['=archive']],
+    },
+    {
+      position: 'above',
+      text: '- =archive\n  - Old\n    - Kid\n- Plan\n  - Draft\n- Keep',
+      selection: [['=archive'], ['Plan']],
+    },
+  ])('keeps the newly archived thought when the selected =archive is $position it', async ({ text, selection }) => {
+    await dispatch(importText({ text }))
+
+    await dragToDropGutter(selection)
+    drop()
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - =archive
+    - Plan
+      - Draft
+  - Keep`)
+    expect(store.getState().alert?.value).toBe(
+      'Archived 1 thought and 1 subthought and deleted 1 thought and 2 subthoughts.',
+    )
+  })
+
   it('names a dropped thought merged into an existing archive entry', async () => {
     await dispatch(importText({ text: '- Plan\n  - new\n- Keep\n- =archive\n  - Plan\n    - old' }))
 
