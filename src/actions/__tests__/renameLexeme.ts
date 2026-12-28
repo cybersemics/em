@@ -3,9 +3,11 @@ import { alertActionCreator as alert } from '../../actions/alert'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { redoActionCreator } from '../../actions/redo'
 import { renameLexemeActionCreator as renameLexeme } from '../../actions/renameLexeme'
+import { toggleUserSettingActionCreator as toggleUserSetting } from '../../actions/toggleUserSetting'
 import { undoActionCreator as undo } from '../../actions/undo'
-import { HOME_TOKEN } from '../../constants'
+import { HOME_TOKEN, Settings } from '../../constants'
 import exportContext from '../../selectors/exportContext'
+import getUserSetting from '../../selectors/getUserSetting'
 import store from '../../stores/app'
 import { editThoughtByContextActionCreator as editThought } from '../../test-helpers/editThoughtByContext'
 import initStore from '../../test-helpers/initStore'
@@ -253,6 +255,74 @@ describe('scope', () => {
   - Exclamations
     - Bird!`)
     expect(store.getState().alert).toBeFalsy()
+  })
+
+  it('does not rename the thought that holds the user settings', () => {
+    store.dispatch([
+      toggleUserSetting({ key: Settings.hideSuperscripts }),
+      importText({
+        text: `
+          - Settings
+          - Phone
+            - Settings
+        `,
+      }),
+      setCursor(['Settings']),
+    ])
+
+    rename('Preferences')
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Preferences
+  - Phone
+    - Preferences`)
+    expect(getUserSetting(Settings.hideSuperscripts)(store.getState())).toBe(true)
+    expect(store.getState().alert?.value).toBe('Renamed 2 thoughts to Preferences.')
+  })
+
+  it('does not rename thoughts that the user cannot edit', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+          - Fixed
+            - Bird
+              - =readonly
+          - Locked
+            - Bird
+              - =uneditable
+          - Limited
+            - =options
+              - bird
+              - cat
+            - Bird
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+    ])
+
+    rename('Dove')
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Dove
+  - Zoo
+    - doves
+  - Fixed
+    - Bird
+      - =readonly
+  - Locked
+    - Bird
+      - =uneditable
+  - Limited
+    - =options
+      - bird
+      - cat
+    - Bird`)
+    expect(store.getState().alert?.value).toBe('Renamed 2 thoughts to Dove.')
   })
 
   it('does not rename metaprogramming attributes', () => {

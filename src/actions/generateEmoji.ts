@@ -3,6 +3,7 @@ import SimplePath from '../@types/SimplePath'
 import Thought from '../@types/Thought'
 import Thunk from '../@types/Thunk'
 import getThoughtById from '../selectors/getThoughtById'
+import isCursorThought from '../selectors/isCursorThought'
 import simplifyPath from '../selectors/simplifyPath'
 import commandEmitter from '../stores/commandEmitter'
 import generatedEmojiStore from '../stores/generatedEmojiStore'
@@ -236,7 +237,8 @@ const generateEmoji =
                 ...(isCursor && !getState().isMulticursorExecuting && state.cursorOffset != null
                   ? { cursorOffset: Math.max(0, state.cursorOffset + cursorOffsetDelta) }
                   : null),
-                force: true,
+                // do not replace text that the user is typing into another thought in the meantime
+                force: isCursorThought(getState(), thought.id),
                 newValue: value,
                 oldValue: thought.value,
                 path: simplePath,

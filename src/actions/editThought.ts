@@ -34,7 +34,7 @@ import updateThoughts from './updateThoughts'
 
 export interface editThoughtPayload {
   cursorOffset?: number
-  /** Force the Editable to re-render. */
+  /** Force the Editable to re-render even while it is being edited. This re-renders every editable, replacing text that is not saved yet with the value in Redux, so an action that completes asynchronously should only set it if the cursor is on the edited thought (see isCursorThought). */
   // TODO: This is used to force the Editable to re-render on generateThought, which co-opts clearThought during its pending state. Is there a better way to do this?
   force?: boolean
   /** Persist the note caret with the edit so undo and redo can restore it. */

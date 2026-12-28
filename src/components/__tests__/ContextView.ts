@@ -16,6 +16,7 @@ import { toggleContextViewActionCreator as toggleContextView } from '../../actio
 import { undoActionCreator } from '../../actions/undo'
 import { executeCommand } from '../../commands'
 import clearThoughtCommand from '../../commands/clearThought'
+import generateThoughtCommand from '../../commands/generateThought'
 import { ABSOLUTE_TOKEN, HOME_TOKEN } from '../../constants'
 import * as selection from '../../device/selection'
 import contextToPath from '../../selectors/contextToPath'
@@ -999,6 +1000,45 @@ describe('renaming a thought with its context view open', () => {
     - birds`)
   })
 
+  it('renames when text is pasted into a thought within the context view of another thought', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - Bird
+              - Color
+          - Paint
+            - Color
+        `,
+      }),
+      setCursor(['Animals', 'Bird']),
+      toggleContextView(),
+    ])
+    await dispatch([setCursor(['Animals', 'Bird', 'Zoo', 'Color']), toggleContextView()])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    const { cursor } = store.getState()
+    const editable = (await screen.findByLabelText(`editable-${cursor!.at(-1)}`)) as HTMLElement
+    await act(async () => editable.focus())
+    selection.set(editable, { offset: 'Color'.length })
+    await act(async () => {
+      fireEvent.paste(editable, {
+        clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'ful' : '') },
+      })
+    })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
+  - Zoo
+    - Bird
+      - Colorful
+  - Paint
+    - Colorful`)
+  })
+
   it('renames when the text of the thought is deleted and a new name is pasted', async () => {
     await dispatch([
       importText({
@@ -1182,6 +1222,8 @@ describe('renaming a thought with its context view open', () => {
     editable.innerHTML = 'Dog'
     fireEvent.input(editable, { bubbles: true })
     await act(async () => respond({ ok: true, status: 200, json: async () => ({ emojis: [Array(10).fill('🐦')] }) }))
+    // the emoji of another thought does not replace the text that is being typed
+    expect(editable.innerHTML).toBe('Dog')
     editable.innerHTML = 'Dogwood'
     fireEvent.input(editable, { bubbles: true })
     await act(async () => fireEvent.focusOut(editable))
@@ -1197,6 +1239,58 @@ describe('renaming a thought with its context view open', () => {
 
     fetchSpy.mockRestore()
     vi.unstubAllEnvs()
+  })
+
+  it('does not save a half-typed name when Generate Thought completes on another thought', async () => {
+    /** Responds to the pending request. */
+    let respond: (response: unknown) => void = () => {}
+    const fetchSpy = vi.spyOn(global, 'fetch').mockReturnValue(
+      new Promise(resolve => {
+        respond = resolve as typeof respond
+      }),
+    )
+
+    // the title of the webpage is generated for an empty thought with a link, without the AI service
+    await dispatch([
+      importText({
+        text: `
+          - Animals
+            - Bird
+          - Zoo
+            - birds
+          - Links
+            -${' '}
+              - https://example.com
+        `,
+      }),
+      setCursor(['Links', '']),
+    ])
+    await act(async () => {
+      executeCommand(generateThoughtCommand, { store })
+    })
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    await dispatch([setCursor(['Animals', 'Bird']), toggleContextView()])
+
+    const editable = (await findThoughtByText('Bird'))!
+    await act(async () => editable.focus())
+    editable.innerHTML = 'Do'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => respond({ ok: true, status: 200, text: async () => '<title>Example</title>' }))
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(editable.innerHTML).toBe('Do')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Animals
+    - Bird
+  - Zoo
+    - birds
+  - Links
+    - Example
+      - https://example.com`)
+    const state = store.getState()
+    expectPathToEqual(state, state.cursor, ['Animals', 'Bird'])
+
+    fetchSpy.mockRestore()
   })
 
   it('saves a held edit and warns the user when the page is closed', async () => {

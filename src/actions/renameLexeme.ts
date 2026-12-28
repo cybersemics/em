@@ -2,8 +2,11 @@ import _ from 'lodash'
 import pluralize from 'pluralize'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
+import Thought from '../@types/Thought'
 import ThoughtId from '../@types/ThoughtId'
 import Thunk from '../@types/Thunk'
+import { EM_TOKEN } from '../constants'
+import findDescendant from '../selectors/findDescendant'
 import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
 import thoughtToPath from '../selectors/thoughtToPath'
@@ -91,7 +94,14 @@ const renameVariation = (value: string, { oldValue, newValue }: { oldValue: stri
   return prefix + cased + suffix
 }
 
-/** Gets the new value of every other thought that shares the Lexeme of the edited thought and is listed in its context view. Thoughts that are not loaded, or whose value would not change, are omitted. Returns an empty list if the edit does not change the text of the thought, e.g. only its punctuation. */
+/** Returns true if a thought must not be renamed from the context view of another thought: em's own thoughts, such as /EM/Settings, which the app looks up by value, and thoughts whose text the user cannot edit. */
+const isProtected = (state: State, { id, parentId }: Thought) =>
+  thoughtToPath(state, id)[0] === EM_TOKEN ||
+  !!findDescendant(state, id, '=readonly') ||
+  !!findDescendant(state, id, '=uneditable') ||
+  !!findDescendant(state, parentId, '=options')
+
+/** Gets the new value of every other thought that shares the Lexeme of the edited thought and is listed in its context view. Thoughts that are not loaded, that are protected, or whose value would not change, are omitted. Returns an empty list if the edit does not change the text of the thought, e.g. only its punctuation. */
 const getRenames = (
   state: State,
   { id: editedId, oldValue, newValue }: { id: ThoughtId; oldValue: string; newValue: string },
@@ -103,7 +113,7 @@ const getRenames = (
         .filter(id => id !== editedId && isVisibleContext(state, id))
         .flatMap(id => {
           const thought = getThoughtById(state, id)
-          if (!thought) return []
+          if (!thought || isProtected(state, thought)) return []
           const value = renameVariation(thought.value, { oldValue, newValue })
           return value === thought.value ? [] : [{ id, oldValue: thought.value, newValue: value }]
         })

@@ -14,6 +14,7 @@ import { anyChild, findAnyChild, getAllChildren } from '../selectors/getChildren
 import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
+import isCursorThought from '../selectors/isCursorThought'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
@@ -220,8 +221,9 @@ const importText = (
       // Otherwise on paste, innerHTML will be modified directly and the caret will move to the beginning of the thought due to default browser behavior.
       // See: https://github.com/cybersemics/em/issues/3277#issuecomment-3470718557
       editableRender,
-      // editing a thought whose context view is open renames every thought that shares its Lexeme
-      isContextViewActive(state, path)
+      // Editing a thought whose context view is open renames every thought that shares its Lexeme. Check the cursor, since
+      // path is the SimplePath of a thought that is displayed within another context view, which has its own context view.
+      isContextViewActive(state, isCursorThought(state, head(simplePath)) ? state.cursor : path)
         ? renameLexeme({ newValue, path: simplePath })
         : editThought({
             oldValue: destThought.value,
