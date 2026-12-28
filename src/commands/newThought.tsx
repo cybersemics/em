@@ -1,4 +1,3 @@
-import { head } from 'lodash'
 import Command from '../@types/Command'
 import SplitResult from '../@types/SplitResult'
 import State from '../@types/State'
@@ -8,7 +7,7 @@ import { splitThoughtActionCreator as splitThought } from '../actions/splitThoug
 import { isTouch } from '../browser'
 import Icon from '../components/icons/NewThoughtIcon'
 import * as selection from '../device/selection'
-import findDescendant from '../selectors/findDescendant'
+import editRestriction from '../selectors/editRestriction'
 import isContextViewActive from '../selectors/isContextViewActive'
 import pathToThought from '../selectors/pathToThought'
 import rootedParentOf from '../selectors/rootedParentOf'
@@ -55,11 +54,10 @@ const exec: Command['exec'] = (dispatch, getState, e, { type }: { type: string }
     const thought = cursor && pathToThought(state, cursor)
 
     // Splitting changes the value of the thought, so it is not allowed if the thought cannot be edited
-    const readonly = cursor && findDescendant(state, head(cursor) ?? null, '=readonly')
-    const uneditable = cursor && findDescendant(state, head(cursor) ?? null, '=uneditable')
+    const restriction = thought && editRestriction(state, thought.id)
 
-    if (thought && (readonly || uneditable)) {
-      dispatch(alert(`"${ellipsize(thought.value)}" is ${readonly ? 'read-only' : 'uneditable'} and cannot be split.`))
+    if (restriction) {
+      dispatch(alert(`"${ellipsize(thought.value)}" is ${restriction} and cannot be split.`))
       return false
     }
 

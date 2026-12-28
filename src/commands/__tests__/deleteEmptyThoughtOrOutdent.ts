@@ -117,6 +117,76 @@ it('do not outdent thought with siblings', () => {
   expect(exported).toEqual(expectedOutput)
 })
 
+describe('thoughts that cannot be edited', () => {
+  it.each([
+    { attribute: '=readonly', message: '"b" is read-only and cannot be merged.' },
+    { attribute: '=uneditable', message: '"b" is uneditable and cannot be merged.' },
+  ])('alerts instead of merging a $attribute thought into the previous thought', ({ attribute, message }) => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+            - ${attribute}
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    executeCommand(deleteEmptyThoughtOrOutdent, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+  - b
+    - ${attribute}`)
+    expect(store.getState().alert?.value).toBe(message)
+    expect(store.getState().error).toBeNull()
+  })
+
+  it.each([
+    { attribute: '=readonly', message: '"a" is read-only so "b" cannot be merged into it.' },
+    { attribute: '=uneditable', message: '"a" is uneditable so "b" cannot be merged into it.' },
+  ])('alerts instead of merging a thought into a previous $attribute thought', ({ attribute, message }) => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - ${attribute}
+          - b
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    executeCommand(deleteEmptyThoughtOrOutdent, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - ${attribute}
+  - b`)
+    expect(store.getState().alert?.value).toBe(message)
+  })
+
+  it('deletes an empty thought after a =readonly thought', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =readonly
+        `,
+      }),
+      setCursor(['a']),
+      newThought({ value: '' }),
+    ])
+
+    executeCommand(deleteEmptyThoughtOrOutdent, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =readonly`)
+  })
+})
+
 describe('multicursor', () => {
   it('deletes multiple empty thoughts', async () => {
     store.dispatch([

@@ -362,7 +362,52 @@ describe('splitSentences', () => {
   - Six.`)
   })
 
+  it.each([
+    { attribute: '=readonly', message: '"One. Two." is read-only and cannot be split.' },
+    { attribute: '=uneditable', message: '"One. Two." is uneditable and cannot be split.' },
+  ])('alerts instead of splitting a $attribute thought', ({ attribute, message }) => {
+    store.dispatch([
+      importText({
+        text: `
+          - One. Two.
+            - ${attribute}
+        `,
+      }),
+      setCursor(['One. Two.']),
+    ])
+
+    executeCommand(splitSentencesCommand, { store })
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - One. Two.
+    - ${attribute}`)
+    expect(store.getState().alert?.value).toBe(message)
+  })
+
   describe('multicursor', () => {
+    it('splits the other selected thoughts when one is =readonly', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - One. Two.
+              - =readonly
+            - Three. Four.
+          `,
+        }),
+        setCursor(['One. Two.']),
+        addMulticursor(['One. Two.']),
+        addMulticursor(['Three. Four.']),
+      ])
+
+      executeCommandWithMulticursor(splitSentencesCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - One. Two.
+    - =readonly
+  - Three.
+  - Four.`)
+    })
+
     it('splits sentences in multiple thoughts', async () => {
       store.dispatch([
         importText({

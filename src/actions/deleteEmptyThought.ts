@@ -6,7 +6,7 @@ import editThought from '../actions/editThought'
 import moveThought from '../actions/moveThought'
 import setCursor from '../actions/setCursor'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
-import findDescendant from '../selectors/findDescendant'
+import editRestriction from '../selectors/editRestriction'
 import { findAnyChild, getChildrenRanked, hasChildren, isVisible } from '../selectors/getChildren'
 import getNextRank from '../selectors/getNextRank'
 import getThoughtBefore from '../selectors/getThoughtBefore'
@@ -23,10 +23,9 @@ import headValue from '../util/headValue'
 import isDivider from '../util/isDivider'
 import isThoughtArchived from '../util/isThoughtArchived'
 import parentOf from '../util/parentOf'
-import pathToContext from '../util/pathToContext'
 import reducerFlow from '../util/reducerFlow'
+import alert, { alertActionCreator } from './alert'
 import archiveThought from './archiveThought'
-import { errorActionCreator as error } from './error'
 import updateCursorAfterDelete from './updateCursorAfterDelete'
 
 /** Deletes an empty thought or merges two siblings if deleting from the beginning of a thought. */
@@ -98,6 +97,14 @@ const deleteEmptyThought = (state: State): State => {
 
     // only if there is a previous sibling
     if (prev) {
+      // merging changes the value of the previous sibling, so it is not allowed if the previous sibling cannot be edited
+      const prevRestriction = editRestriction(state, prev.id)
+      if (prevRestriction) {
+        return alert(state, {
+          value: `"${ellipsize(prev.value)}" is ${prevRestriction} so "${ellipsize(value)}" cannot be merged into it.`,
+        })
+      }
+
       // if splitSource equals prev sibling thought id, then add an intervening space to preserve the original space while splitting from the source thought
       const valueNew = splitSource === prev.id ? prev.value + ' ' + value : prev.value + value
       const pathPrevNew = appendToPath(parentOf(simplePath), prev.id)
@@ -147,15 +154,13 @@ export const deleteEmptyThoughtActionCreator: Thunk = (dispatch, getState) => {
 
   const simplePath = simplifyPath(state, cursor)
   const prevThought = getThoughtBefore(state, simplePath)
-  // Determine if thought at cursor is uneditable
-  const contextOfCursor = pathToContext(state, cursor)
-  const uneditable = contextOfCursor && findDescendant(state, head(cursor), '=uneditable')
+  const restriction = editRestriction(state, head(cursor))
 
-  if (prevThought && uneditable) {
+  if (prevThought && restriction) {
     dispatch(
-      error({
-        value: `'${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}' is uneditable and cannot be merged.`,
-      }),
+      alertActionCreator(
+        `"${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}" is ${restriction} and cannot be merged.`,
+      ),
     )
     return
   }

@@ -3,8 +3,11 @@ import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { splitSentencesActionCreator as splitSentences } from '../actions/splitSentences'
 import SplitSentencesIcon from '../components/icons/SplitSentencesIcon'
+import editRestriction from '../selectors/editRestriction'
 import hasMulticursor from '../selectors/hasMulticursor'
 import selectionOffsets from '../selectors/selectionOffsets'
+import ellipsize from '../util/ellipsize'
+import head from '../util/head'
 import headValue from '../util/headValue'
 import splitSentence from '../util/splitSentence'
 
@@ -34,6 +37,13 @@ const splitSentencesCommand = {
     if (sentences.length <= 1) {
       dispatch(alert('Nothing to split.'))
       return
+    }
+
+    // Splitting changes the value of the thought, so it is not allowed if the thought cannot be edited
+    const restriction = cursor && editRestriction(state, head(cursor))
+    if (restriction) {
+      dispatch(alert(`"${ellipsize(value)}" is ${restriction} and cannot be split.`))
+      return false
     }
 
     dispatch(splitSentences({ caretOffset }))
