@@ -1,8 +1,11 @@
+import { GestureResponderEvent } from 'react-native'
 import Command from '../../@types/Command'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { redoActionCreator as redo } from '../../actions/redo'
 import { undoActionCreator as undo } from '../../actions/undo'
-import { executeCommand, executeCommandWithMulticursor } from '../../commands'
+import { executeCommand, executeCommandWithMulticursor, handleGestureEnd } from '../../commands'
+import { HOME_TOKEN } from '../../constants'
+import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import initStore from '../../test-helpers/initStore'
@@ -55,6 +58,37 @@ describe('turning a command off', () => {
 
     store.dispatch(redo())
     expect(store.getState().alert?.value).toBe(`Redo: ${labelOff}`)
+  })
+
+  it('names the second Select All + Pin gesture as Select All + Unpin on undo and redo', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - b
+        `,
+      }),
+      setCursor(['b']),
+    ])
+
+    // Select All (ldr) + Pin (ud)
+    handleGestureEnd({ sequence: 'ldrud', e: {} as GestureResponderEvent })
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =pin
+  - b
+    - =pin`)
+
+    handleGestureEnd({ sequence: 'ldrud', e: {} as GestureResponderEvent })
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+  - b`)
+
+    store.dispatch(undo())
+    expect.soft(store.getState().alert?.value).toBe('Undo: Select All + Unpin')
+
+    store.dispatch(redo())
+    expect(store.getState().alert?.value).toBe('Redo: Select All + Unpin')
   })
 
   it('names turning a command off on every selected thought', () => {
