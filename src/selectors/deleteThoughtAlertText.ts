@@ -9,6 +9,7 @@ import { anyChild, isVisible } from './getChildren'
 import getDescendantThoughtIds from './getDescendantThoughtIds'
 import getThoughtById from './getThoughtById'
 import isContextViewActive from './isContextViewActive'
+import isPending from './isPending'
 import lastThoughtsFromContextChain from './lastThoughtsFromContextChain'
 import splitChain from './splitChain'
 
@@ -39,15 +40,20 @@ const deleteThoughtAlertText = (
   if (archive) return `Archived ${label}${context}`
 
   // Count only the subthoughts that the user can see. The child of a note is its text, which the label already includes.
-  const numSubthoughts = isNote
-    ? 0
+  const subthoughtIds = isNote
+    ? []
     : getDescendantThoughtIds(state, head(simplePath), {
         filterFunction: child => state.showHiddenThoughts || isVisible(state, child),
-      }).length
+      })
 
-  return numSubthoughts > 0
-    ? `Deleted ${label} and ${pluralize('subthought', numSubthoughts, true)}${context}.`
-    : `Deleted ${label}${context}`
+  if (!subthoughtIds.length) return `Deleted ${label}${context}`
+
+  // A partially loaded branch cannot provide an exact count.
+  const subthoughts =
+    isPending(state, thought) || subthoughtIds.some(id => isPending(state, getThoughtById(state, id)))
+      ? 'its subthoughts'
+      : pluralize('subthought', subthoughtIds.length, true)
+  return `Deleted ${label} and ${subthoughts}${context}.`
 }
 
 export default deleteThoughtAlertText

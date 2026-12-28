@@ -12,6 +12,7 @@ import getDescendantThoughtIds from '../selectors/getDescendantThoughtIds'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
+import isPending from '../selectors/isPending'
 import simplifyPath from '../selectors/simplifyPath'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
@@ -97,7 +98,11 @@ const deleteCommand = {
         ),
         deletedIds,
       )
-      const subthoughts = subthoughtIds.length ? ` and ${pluralize('subthought', subthoughtIds.length, true)}` : ''
+      const subthoughts = !subthoughtIds.length
+        ? ''
+        : [...deletedIds, ...subthoughtIds].some(id => isPending(initialState, getThoughtById(initialState, id)))
+          ? ' and their subthoughts'
+          : ` and ${pluralize('subthought', subthoughtIds.length, true)}`
       const deletedText =
         deleted.length === 1
           ? deleteThoughtAlertText(initialState, deleted[0])
