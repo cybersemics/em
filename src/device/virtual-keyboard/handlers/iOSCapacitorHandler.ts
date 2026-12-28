@@ -90,7 +90,11 @@ const iOSCapacitorHandler: VirtualKeyboardHandler = {
     // thought. The selection is then applied without focus and is wiped again as soon as the hidden asyncFocus
     // input blurs, leaving the new thought with no caret and no keyboard (#4869). A script-initiated focus
     // restores both. Keyboard.show() is not an option: the Capacitor plugin only implements it on Android.
-    editable.focus()
+    //
+    // The focus must not scroll. iOS scrolls a focused thought that is near the keyboard, to the center of the screen on
+    // iOS 27, and scrollCursorIntoView then scrolls back, taking the alert and toolbar along both ways (#6645).
+    // scrollCursorIntoView alone keeps the cursor above the keyboard.
+    editable.focus({ preventScroll: true })
   },
 }
 

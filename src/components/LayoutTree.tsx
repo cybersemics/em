@@ -76,17 +76,20 @@ const useNavAndFooterHeight = () => {
   }
 }
 
-/** A hook that returns a ref to the content div and updates the viewport store's layoutTreeTop property on mount. */
-const useLayoutTreeTop = (ref: RefObject<HTMLElement | null>) => {
+/** Returns the distance from the top of the document to an element, summing offsetTop up the chain of offset parents. Unlike getBoundingClientRect, it ignores transforms, such as the elastic offset of useClampScroll. */
+const documentOffsetTop = (el: Element | null): number =>
+  el instanceof HTMLElement ? el.offsetTop + documentOffsetTop(el.offsetParent) : 0
+
+/** A hook that updates the viewport store's layoutTreeTop property on mount and when the viewport height changes, since rotating the device changes the safe-area inset above the tree. */
+const useLayoutTreeTop = (ref: RefObject<HTMLElement | null>, viewportHeight: number) => {
   // A layout effect, so that layoutTreeTop is set before the cursor overlay's scrollCursorIntoView effect runs on mount.
   // Child effects run before their parent's, so a passive effect here would leave layoutTreeTop at 0 for that first
   // check, and a cursor in plain view would be measured as behind the toolbar and scrolled.
   useLayoutEffect(() => {
     if (!ref.current) return
-    viewportStore.update({ layoutTreeTop: ref.current.offsetTop || 0 })
-  }, [ref])
-
-  return ref
+    // offsetTop alone is relative to the offset parent, which starts below the safe-area inset at the top (#6645).
+    viewportStore.update({ layoutTreeTop: documentOffsetTop(ref.current) })
+  }, [ref, viewportHeight])
 }
 
 /** Lays out thoughts as DOM siblings with manual x,y positioning. */
@@ -227,7 +230,7 @@ const LayoutTree = () => {
   // Subtract singleLineHeight since we can assume that the last rendered thought is within the viewport. (It would be more accurate to use its exact rendered height, but it just means that there may be slightly more space at the bottom, which is not a problem. The scroll position is only forced to change when there is not enough space.)
   const spaceBelow = viewportHeight - navAndFooterHeight - CONTENT_PADDING_BOTTOM - singleLineHeight
 
-  useLayoutTreeTop(ref)
+  useLayoutTreeTop(ref, viewportHeight)
   const scrollStyle = useClampScroll({
     ref,
     viewportHeight,

@@ -592,3 +592,38 @@ it.each([
     Object.assign(window, { innerHeight: originalHeight, scrollY: originalScrollY })
   }
 })
+
+// https://github.com/cybersemics/em/issues/6645
+it('measures the top of the tree from the top of the document, including the safe-area inset that rotation removes', () => {
+  // The app is padded by the safe-area inset outside the tree's own offset parent. JSDOM has no layout, so lay out only
+  // the two elements that hold an offset.
+  const app = document.createElement('div')
+  document.body.append(app)
+  let safeAreaTop = 47
+  vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
+    return this === app ? document.body : this.parentElement === app ? app : null
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return this === app ? safeAreaTop : this.parentElement === app ? 88 : 0
+  })
+  vi.mocked(usePositionedThoughts).mockReturnValue({
+    treeThoughtsPositioned: [],
+    indentCursorAncestorTables: 0,
+    hoverArrowVisibility: null,
+  })
+  const { unmount } = render(createElement(Provider, { store, children: createElement(LayoutTree) }), {
+    container: app,
+  })
+
+  try {
+    expect(viewportStore.getState().layoutTreeTop).toBe(135)
+
+    safeAreaTop = 0
+    act(() => viewportStore.update({ innerHeight: 390 }))
+
+    expect(viewportStore.getState().layoutTreeTop).toBe(88)
+  } finally {
+    unmount()
+    app.remove()
+  }
+})

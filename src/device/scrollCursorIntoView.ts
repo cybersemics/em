@@ -1,4 +1,4 @@
-import { isCapacitor, isIOS, isSafari, isTouch } from '../browser'
+import { isSafari, isTouch } from '../browser'
 import { PREVENT_AUTOSCROLL_TIMEOUT, isPreventAutoscrollInProgress } from '../device/preventAutoscroll'
 import viewportStore from '../stores/viewportStore'
 import debugLog from '../util/debugLog'
@@ -6,6 +6,10 @@ import getVisibleBounds from './getVisibleBounds'
 
 // A scroll that is waiting for preventAutoscroll to finish. Held so that it can be cancelled, since it is a scroll that has been decided on but not yet performed.
 let preventAutoscrollTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Returns the safe-area-top inset in pixels by reading the CSS variable `--safe-area-inset-top`. */
+const getSafeAreaTop = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-top')) || 0
 
 /** Scrolls the minimum amount necessary to move the viewport so that it includes the element. */
 const scrollIntoViewIfNeeded = (y: number, height: number) => {
@@ -47,10 +51,12 @@ const scrollIntoViewIfNeeded = (y: number, height: number) => {
   // leave a margin between the element and the viewport edge equal to half the element's height
   // add offset to account for the navbar height and prevent scrolled to elements from being hidden below
   // When scrolling an element above the viewport into view, target a position just below the toolbar.
-  // The toolbar is offset from the top of the WebView by the safe-area inset on iOS Capacitor, so we must use
-  // toolbarBottom (which includes the inset) rather than the toolbar height; otherwise the element is scrolled
-  // behind the toolbar, which causes the cursor to be pinned near the top and the list to scroll up repeatedly. (#4326)
-  const aboveOffset = isIOS && isCapacitor() ? toolbarBottom : toolbarHeight
+  // The toolbar is pinned below the safe-area inset at the top of the screen, so the inset must be added to its height;
+  // otherwise the element is scrolled behind the toolbar, which causes the cursor to be pinned near the top and the list
+  // to scroll up repeatedly. (#4326)
+  // toolbarBottom is not used, since in Mobile Safari with the keyboard open the toolbar trails a scroll in progress.
+  // See: usePositionFixed.ts
+  const aboveOffset = getSafeAreaTop() + toolbarHeight
   const scrollYNew = isAboveViewport ? yDocument - aboveOffset - height / 2 : yDocument - bottomBoundary + height * 1.5
 
   // scroll to 1 instead of 0
