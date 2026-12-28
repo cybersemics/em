@@ -148,6 +148,42 @@ const distributeFormatting = (formatting: Element, node: HimalayaNode): Himalaya
       ? node
       : { ...formatting, children: [node] }
 
+/** The text of a block element that holds no blocks of its own, such as a paragraph or heading. A list after it stays beside it rather than nesting under it. */
+type ParagraphText = Text & { paragraph: true }
+
+/** Returns true if the node is the text of a paragraph, heading or other block element. */
+const isParagraphText = (node: HimalayaNode | undefined): node is ParagraphText =>
+  node?.type === 'text' && (node as ParagraphText).paragraph === true
+
+/**
+ * Splits an inline element, such as a formatting tag, around each line break inside it, as in one <b>two<br>three</b>
+ * four. The break then separates the text around it into thoughts as it does in unformatted text, while the text on
+ * each side stays with its own formatting. An element that holds blocks is left whole, since its formatting is applied
+ * to each block inside it.
+ */
+const splitAtBreaks = (nodes: HimalayaNode[]): HimalayaNode[] =>
+  nodes.flatMap((node): HimalayaNode[] => {
+    if (node.type !== 'element' || isBr(node) || isIgnored(node) || isBlockContainer(node) || isStructure(node)) {
+      return [node]
+    }
+    const children = splitAtBreaks(node.children)
+    if (
+      !children.some(isBr) ||
+      children.some(child => !isBr(child) && (isBlockContainer(child) || isStructure(child) || hasBlocks(child)))
+    ) {
+      return [{ ...node, children }]
+    }
+    return children
+      .reduce<HimalayaNode[][]>(
+        (groups, child) => (isBr(child) ? [...groups, []] : [...groups.slice(0, -1), [..._.last(groups)!, child]]),
+        [[]],
+      )
+      .flatMap((group, index): HimalayaNode[] => [
+        ...(index > 0 ? [{ type: 'element', tagName: 'br', attributes: [], children: [] } as Element] : []),
+        ...(group.length > 0 ? [{ ...node, children: group }] : []),
+      ])
+  })
+
 /**
  * Removes empty nodes and comments from himalaya's JSON output, and builds the structure that himalayaToBlock reads
  * from the parsed nodes alone, so that an element parses the same way with or without attributes (#6451).
@@ -158,13 +194,14 @@ const distributeFormatting = (formatting: Element, node: HimalayaNode): Himalaya
  * between <li>s, is markup formatting and is removed.
  *
  * A block element, such as a <p>, heading or table cell, is replaced by its content. Its runs become text nodes of
- * their own, so each block becomes its own thought (#6375).
+ * their own, so each block becomes its own thought (#6375). When it holds no blocks of its own, its text is marked as a
+ * paragraph's, so that a list after it stays beside it.
  *
  * Lists, ChatGPT paragraphs and WorkFlowy notes are kept as elements for himalayaToBlock. An <ol> is read as a list,
  * like a <ul>.
  */
 const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
-  const runs = nodes
+  const runs = splitAtBreaks(nodes)
     .filter(node => !isIgnored(node))
     .reduce<HimalayaNode[][]>((accum, node) => {
       const run = accum[accum.length - 1]
@@ -178,18 +215,27 @@ const removeEmptyNodesAndComments = (nodes: HimalayaNode[]): HimalayaNode[] => {
     if (!isInline(node)) {
       if (node.type !== 'element') return []
       if (isStructure(node)) {
+        const children = removeEmptyNodesAndComments(node.children)
         return [
           {
             ...node,
             tagName: node.tagName === 'ol' ? 'ul' : node.tagName,
-            children: removeEmptyNodesAndComments(node.children),
+            // Inside a list item, the text of a paragraph is the item's own text, and a list after it is the item's
+            // children, as in Google Docs' <li><p>.
+            children:
+              node.tagName === 'li'
+                ? children.map(child => (isParagraphText(child) ? _.omit(child, 'paragraph') : child))
+                : children,
           },
         ]
       }
       if (isFormatting(node)) {
         return removeEmptyNodesAndComments(node.children.map(child => distributeFormatting(node, child)))
       }
-      return removeEmptyNodesAndComments(node.children)
+      const content = removeEmptyNodesAndComments(node.children)
+      return hasBlocks({ ...node, children: node.children.filter(child => !isBr(child)) })
+        ? content
+        : content.map(child => (child.type === 'text' ? ({ ...child, paragraph: true } as ParagraphText) : child))
     }
     const inline = cleanInline(run)
     if (!inline.map(textContent).join('').trim()) return []
@@ -361,7 +407,7 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
     return stack[0].children
   }
 
-  const blocks = nodes.map((node, index) =>
+  const converted = nodes.map((node, index) =>
     node.type === 'comment'
       ? []
       : node.type === 'text'
@@ -380,6 +426,22 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
                 ? liToBlock(node)
                 : himalayaToBlock(node.children),
   )
+
+  // A list after the text of a paragraph, heading or other block element stays beside it, with its own hierarchy, and
+  // so does a list right after that one. A list after plain text nests under it (#1554).
+  const blocks = converted.reduce<{ blocks: (Block | Block[])[]; beside: boolean }>(
+    (accum, block, index) => {
+      const node = nodes[index]
+      const previous = nodes[index - 1]
+      const beside =
+        Array.isArray(block) &&
+        node.type === 'element' &&
+        node.tagName === 'ul' &&
+        (isParagraphText(previous) || (accum.beside && previous?.type === 'element' && previous.tagName === 'ul'))
+      return { blocks: beside ? [...accum.blocks, ...block] : [...accum.blocks, block], beside }
+    },
+    { blocks: [], beside: false },
+  ).blocks
 
   if (Array.isArray(blocks[0])) return blocks.flat()
 

@@ -91,9 +91,27 @@ describe('structure from parsed nodes', () => {
 `)
   })
 
-  it('split formatted text at a line break, as unformatted text is', () => {
-    expect(parseOutline('<p><b>a<br>b</b></p>')).toBe(`- <b>a</b>
-- <b>b</b>
+  // https://github.com/cybersemics/em/pull/6557#discussion_r5041164078
+  it('split formatted text at a line break, as unformatted text is, keeping the text around it', () => {
+    expect(parseOutline('<p>a <b>b<br>c</b> d</p>')).toBe(`- a <b>b</b>
+- <b>c</b> d
+`)
+  })
+
+  // https://github.com/cybersemics/em/pull/6557#discussion_r5041152487
+  it('keep a list beside the paragraphs before it, with its own hierarchy', () => {
+    expect(parseOutline('<p>a</p><p>b</p><ul><li>c<ul><li>d</li></ul></li><li>e</li></ul>')).toBe(`- a
+- b
+- c
+  - d
+- e
+`)
+  })
+
+  it('keep a list beside a heading before it', () => {
+    expect(parseOutline('<h2>a</h2><ul><li>b</li><li>c</li></ul>')).toBe(`- a
+- b
+- c
 `)
   })
 
