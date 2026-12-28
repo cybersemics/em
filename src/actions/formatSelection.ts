@@ -22,6 +22,7 @@ import formatSelectionHtml, { FormatCommand } from '../util/formatSelectionHtml'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 import editThought from './editThought'
+import editableRender from './editableRender'
 import setDescendant from './setDescendant'
 import updateThoughts from './updateThoughts'
 
@@ -138,11 +139,7 @@ const formatSelection = (state: State, { command, color, range, cursorOffset }: 
       ? [
           setDescendant({ path, values: [newValue] }),
           // Have the Note component place the caret back, since overwriting the note's value drops it (#4630).
-          (state: State) => ({
-            ...state,
-            cursorOffset: cursorOffset ?? state.cursorOffset,
-            editableNonce: state.editableNonce + 1,
-          }),
+          (state: State) => editableRender(state, { cursorOffset: cursorOffset ?? undefined }),
         ]
       : [
           editThought({
