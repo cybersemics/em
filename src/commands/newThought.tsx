@@ -2,7 +2,7 @@ import { head } from 'lodash'
 import Command from '../@types/Command'
 import SplitResult from '../@types/SplitResult'
 import State from '../@types/State'
-import { errorActionCreator } from '../actions/error'
+import { alertActionCreator as alert } from '../actions/alert'
 import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import { splitThoughtActionCreator as splitThought } from '../actions/splitThought'
 import { isTouch } from '../browser'
@@ -54,14 +54,16 @@ const exec: Command['exec'] = (dispatch, getState, e, { type }: { type: string }
   if (splitResult) {
     const thought = cursor && pathToThought(state, cursor)
 
-    // Determine if thought is uneditable
+    // Splitting changes the value of the thought, so it is not allowed if the thought cannot be edited
+    const readonly = cursor && findDescendant(state, head(cursor) ?? null, '=readonly')
     const uneditable = cursor && findDescendant(state, head(cursor) ?? null, '=uneditable')
 
-    dispatch(
-      thought && uneditable
-        ? errorActionCreator({ value: `"${ellipsize(thought?.value)}" is uneditable and cannot be split.` })
-        : splitThought({ splitResult }),
-    )
+    if (thought && (readonly || uneditable)) {
+      dispatch(alert(`"${ellipsize(thought.value)}" is ${readonly ? 'read-only' : 'uneditable'} and cannot be split.`))
+      return false
+    }
+
+    dispatch(splitThought({ splitResult }))
   } else {
     dispatch(newThought({ value: '' }))
   }
