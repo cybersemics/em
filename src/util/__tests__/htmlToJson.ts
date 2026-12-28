@@ -149,6 +149,12 @@ describe('content after ChatGPT paragraphs', () => {
 `)
   })
 
+  it('nest a list with a class of its own, as Cocoa HTML Writer writes it, under the paragraph before it', () => {
+    expect(parseOutline('<p class="p1">a</p><ul class="ul1"><li class="li1">b</li></ul>')).toBe(`- a
+  - b
+`)
+  })
+
   it('import other content after ChatGPT paragraphs as it would be without them', () => {
     expect(parseOutline('<p class="p1">a</p><p>b</p><ul><li>c</li></ul>')).toBe(`- a
 - b
