@@ -26,7 +26,7 @@ it('load buffered ancestors of contexts when context view is activated', async (
   await waitForEditable('m')
 
   await clickThought('m')
-  await clickToolbar('Context View')
+  await clickToolbar('Open Portal')
 
   // assert that c is loaded
   await waitForEditable('c')

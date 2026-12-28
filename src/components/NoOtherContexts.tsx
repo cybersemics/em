@@ -51,7 +51,7 @@ const NoOtherContexts = ({ allowSingleContext }: { allowSingleContext?: boolean;
           ) : (
             <span>Type {formatKeyboardShortcut(toggleContextViewCommand.keyboard!)}</span>
           )}{' '}
-          to toggle context view off.
+          to close the portal.
         </div>
       )}
     </div>

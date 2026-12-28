@@ -339,6 +339,11 @@ const PinnedCommandTooltip = ({
   useDismissOnOutsideTap(isOpen, insideRefs, dismiss)
 
   const inCommandUniverse = useSelector(state => !!state.showCommandUniverse)
+  // Like the other surfaces that show a command's label, the tooltip reads its labelInverse while the command is
+  // active, e.g. Close Portal.
+  const label = useSelector(state =>
+    command.labelInverse && command.isActive?.(state) ? command.labelInverse : command.label,
+  )
   // A gesture is in progress on the page beneath: the user is practicing. Dim everything but the diagram.
   const isTracing = gestureStore.useSelector(state => state.gesture !== '')
 
@@ -359,7 +364,7 @@ const PinnedCommandTooltip = ({
         ref={tooltipRef}
         id={id}
         role='dialog'
-        aria-label={`Gesture for ${command.label}`}
+        aria-label={`Gesture for ${label}`}
         aria-hidden={!isOpen}
         inert={!isOpen}
         className={css({
@@ -410,7 +415,7 @@ const PinnedCommandTooltip = ({
               gap: '1.78px',
             })}
           >
-            <PinnedCommandTooltipTitle label={command.label} onClick={onReveal} />
+            <PinnedCommandTooltipTitle label={label} onClick={onReveal} />
             <PinnedCommandTooltipSubtitle command={command} />
           </div>
         </div>

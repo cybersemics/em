@@ -1,0 +1,26 @@
+name: Fork Approval
+
+# The trust gate for workflows that run a fork's code with repository secrets under
+# pull_request_target. GitHub's "require approval for outside collaborators" setting does NOT cover
+# pull_request_target, so without this a fork's code runs unapproved. Callers add it as a job and
+# make their real job `needs` it, proceeding when it succeeded or was skipped. See docs/testing.md
+# § Fork pull requests.
+#
+# A pull_request_target caller resolves this file from the base branch, like the caller itself, so a
+# fork cannot edit its own gate.
+on:
+  workflow_call:
+
+jobs:
+  approve:
+    name: Approve fork PR
+    # Only a fork author new to the repo waits. Anyone whose work a maintainer has already merged
+    # (CONTRIBUTOR), and anyone with repository access (OWNER, MEMBER, COLLABORATOR), runs at once —
+    # the same line GitHub's own fork-approval policy draws for pull_request runs here. A deleted
+    # fork has no head repository, so it counts as a fork.
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    environment: fork-pr
+    permissions: {}
+    steps:
+      - run: echo "Approved by a maintainer."
