@@ -6,6 +6,7 @@ import { editableRecipe, invalidOptionRecipe } from '../../styled-system/recipes
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import TutorialChoice from '../@types/TutorialChoice'
+import { alertActionCreator as alert } from '../actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../actions/clearMulticursors'
 import { closeDropdownsActionCreator as closeDropdowns } from '../actions/closeDropdowns'
 import { cursorClearedActionCreator as cursorCleared } from '../actions/cursorCleared'
@@ -484,6 +485,9 @@ const Editable = ({
     const onAutocompleteInput = (e: Event) => {
       if (!editable || !(e instanceof InputEvent)) return
 
+      // The edit is rejected by onChangeHandler, so it must not be saved here.
+      if (readonly || uneditable) return
+
       if (e.inputType === 'insertReplacementText') {
         logInput(e, 'replacement-pending')
         pendingAutocompleteAt = performance.now()
@@ -606,7 +610,7 @@ const Editable = ({
       editable.removeEventListener('blur', onEditableBlur)
       document.removeEventListener('selectionchange', onSelectionChange)
     }
-  }, [contentRef, rank, simplePath])
+  }, [contentRef, rank, readonly, simplePath, uneditable])
 
   useEffect(() => {
     // if there is a multicursor, blur the contentRef
@@ -614,6 +618,28 @@ const Editable = ({
       contentRef.current.blur()
     }
   }, [hasMulticursor, contentRef])
+
+  /**
+   * Resets the editable to the thought's saved value after the browser has applied an edit that is not allowed, and puts the caret back where it was before the edit.
+   * The edit is undone in the input event, which fires before the browser paints, rather than prevented in beforeinput, which cannot be cancelled during composition (e.g. all typing on Android).
+   */
+  const restoreSavedValue = (e: Event) => {
+    const editable = contentRef.current
+    if (!editable) return
+
+    const offset = selection.offsetFromNode(editable)
+    const editedLength = editable.textContent.length
+    editable.innerHTML = editable.hasAttribute('data-generating')
+      ? wrapGeneratingEmoji(oldValueRef.current)
+      : oldValueRef.current
+
+    if (offset === null) return
+
+    // Text is inserted and deleted before the caret, which moves it by the change in length. Only a forward delete leaves the caret in place.
+    const isForwardDelete = e instanceof InputEvent && /^delete.*Forward$/.test(e.inputType)
+    const offsetBeforeEdit = isForwardDelete ? offset : offset + editable.textContent.length - editedLength
+    restoreThoughtCaret(editable, { start: offsetBeforeEdit, end: offsetBeforeEdit })
+  }
 
   /** Performs meta validation and calls thoughtChangeHandler immediately or using throttled reference. */
   const onChangeHandler = useCallback(
@@ -652,6 +678,27 @@ const Editable = ({
             text,
             rawDestValue: strip(contentRef.current!.innerHTML, { preventTrim: true }),
           }),
+        )
+        return
+      }
+
+      // Reject the edit before the editing value stores are updated, so that nothing that follows them renders the rejected text.
+      if (readonly || uneditable) {
+        debugLog.log('change', () => ({
+          branch: readonly ? 'readonly' : 'uneditable',
+          isClipboardInsert,
+          oldValue,
+          newValue: incomingValue,
+          cursorOffset: selection.offsetThought(),
+        }))
+        // cancel any edit that was queued before the thought became read-only, since the editable is reset to the saved value
+        throttledChangeRef.current.cancel()
+        restoreSavedValue(e.nativeEvent)
+        const oldValueClean = oldValue === EM_TOKEN ? 'em' : ellipsize(oldValue)
+        dispatch(
+          alert(
+            readonly ? `"${oldValueClean}" is read-only and cannot be edited.` : `"${oldValueClean}" is uneditable.`,
+          ),
         )
         return
       }
@@ -708,16 +755,12 @@ const Editable = ({
           cursorOffsetWithEmojiSpace = cursorOffset + 1
         }
 
-        // TODO: Disable keypress
-        // e.preventDefault() does not work
-        // disabled={readonly} removes contenteditable property
-
         if (newValue === oldValue) {
           if (contentRef.current) {
             contentRef.current.style.opacity = '1.0'
           }
 
-          if (readonly || uneditable || options) invalidStateError(null)
+          if (options) invalidStateError(null)
 
           // The newValue === oldValue short-circuit is the primary defense against the re-entrant change loop (#4467).
           // Logging it reveals whether the guard is firing because this short-circuit is being defeated (values differ
@@ -737,35 +780,11 @@ const Editable = ({
           return
         }
 
-        const oldValueClean = oldValue === EM_TOKEN ? 'em' : ellipsize(oldValue)
-
         if (contentRef.current) {
           contentRef.current.style.opacity = '1.0'
         }
 
-        if (readonly) {
-          debugLog.log('change', {
-            branch: 'readonly',
-            isClipboardInsert,
-            oldValue,
-            newValue,
-            cursorOffset: cursorOffsetWithEmojiSpace,
-          })
-          dispatch(error({ value: `"${oldValueClean}" is read-only and cannot be edited.` }))
-          throttledChangeRef.current.cancel() // see above
-          return
-        } else if (uneditable) {
-          debugLog.log('change', {
-            branch: 'uneditable',
-            isClipboardInsert,
-            oldValue,
-            newValue,
-            cursorOffset: cursorOffsetWithEmojiSpace,
-          })
-          dispatch(error({ value: `"${oldValueClean}" is uneditable.` }))
-          throttledChangeRef.current.cancel() // see above
-          return
-        } else if (options && !options.includes(newValue.toLowerCase())) {
+        if (options && !options.includes(newValue.toLowerCase())) {
           debugLog.log('change', {
             branch: 'invalid',
             isClipboardInsert,
@@ -869,7 +888,7 @@ const Editable = ({
     // thought as it was at an earlier render. A thought moved by a command keeps its Editable, so omitting path left
     // the handler matching the multicursors — which are keyed by path — against the location the thought had before
     // the move, and no edit was mirrored to the rest of an indented multiselection (#5288).
-    // thoughtChangeHandler and invalidStateError are redefined on every render, but read nothing beyond these values
+    // thoughtChangeHandler, invalidStateError and restoreSavedValue are redefined on every render, but read nothing beyond these values
     // and stable refs, so the copies captured with them are equally fresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dispatch, onEdit, options, path, rank, readonly, simplePath, uneditable],

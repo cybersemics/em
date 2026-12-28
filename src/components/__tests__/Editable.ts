@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/dom'
+import { fireEvent, screen } from '@testing-library/dom'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act, createElement } from 'react'
@@ -210,6 +210,33 @@ it('toggles the multicursor on a click that follows a new touchstart', async () 
   // the first tap selected b, the second deselected it
   expect(Object.keys(store.getState().multicursors)).toHaveLength(1)
 })
+
+// https://github.com/cybersemics/em/issues/6625
+it.each([
+  { attribute: '=readonly', message: '"a" is read-only and cannot be edited.' },
+  { attribute: '=uneditable', message: '"a" is uneditable.' },
+])(
+  'displays the saved value and an alert when text is typed into a $attribute thought',
+  async ({ attribute, message }) => {
+    await dispatch([
+      importText({
+        text: `
+        - a
+          - ${attribute}
+      `,
+      }),
+      setCursor(['a']),
+    ])
+    await act(vi.runAllTimersAsync)
+
+    const editable = (await findThoughtByText('a'))!
+    const user = userEvent.setup({ delay: null })
+    await user.type(editable, 'b')
+
+    expect(editable.innerHTML).toBe('a')
+    expect(screen.getByTestId('alert-content')).toHaveTextContent(message)
+  },
+)
 
 describe('Generate Thought', () => {
   const mockFetch = vi.fn()

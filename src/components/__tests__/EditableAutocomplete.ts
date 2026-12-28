@@ -225,3 +225,52 @@ it('does not scroll when the focus retarget moves focus after an iOS autocorrect
 
   focus.mockRestore()
 })
+
+// https://github.com/cybersemics/em/issues/6625
+it('does not save an iOS autocorrect in a =readonly thought', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - Adf
+          - =readonly
+      `,
+    }),
+    setCursor(['Adf']),
+  ])
+
+  const simplePath = contextToPath(store.getState(), ['Adf']) as SimplePath
+  const { container } = render(
+    createElement(Provider, {
+      store,
+      children: createElement(Editable, {
+        isEditing: true,
+        isVisible: true,
+        path: simplePath,
+        rank: 0,
+        simplePath,
+      }),
+    }),
+  )
+  const editable = container.querySelector('[data-editable]') as HTMLElement
+  act(() => {
+    editable.focus()
+  })
+
+  // Pressing space on a misspelled word makes iOS replace the word...
+  editable.innerHTML = 'All'
+  selection.set(editable, { offset: 'All'.length })
+  fireEvent.input(editable, { inputType: 'insertReplacementText' })
+
+  // ...and then insert the space that committed the correction, after whatever the editable displays by then.
+  editable.innerHTML = `${editable.textContent} `
+  selection.set(editable, { end: true })
+  fireEvent.input(editable, { inputType: 'insertText', data: ' ' })
+
+  await act(vi.runAllTimersAsync)
+
+  expect(editable.innerHTML).toBe('Adf')
+  const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+  expect(exported).toEqual(`- ${HOME_TOKEN}
+  - Adf
+    - =readonly`)
+})
