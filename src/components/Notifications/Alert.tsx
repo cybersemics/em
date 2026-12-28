@@ -10,6 +10,7 @@ import { AlertType, LongPressState } from '../../constants'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useTimeout from '../../hooks/useTimeout'
 import alertStore from '../../stores/alertStore'
+import cornerAlertOpacity from '../../stores/cornerAlertOpacity'
 import syncStatusStore from '../../stores/syncStatusStore'
 import fastClick from '../../util/fastClick'
 import RedoIcon from '../RedoIcon'
@@ -108,6 +109,11 @@ const Alert: FC = () => {
   // From the lg breakpoint the toolbar stays in view and usable, so the alert sits in the top-left corner beside it,
   // where the Tip and the pinned command also move to their corner.
   const isLargeDevice = useBreakpoint('lg')
+  /** Only the corner alert needs the sheet glow masked. The phone alert has an opaque scrim. */
+  const trackOpacity = useCallback(
+    (opacity: number) => cornerAlertOpacity.set(isLargeDevice ? opacity : 0),
+    [isLargeDevice],
+  )
   const textRef = useRef<HTMLDivElement>(null)
   const dispatch = useDispatch()
 
@@ -165,6 +171,7 @@ const Alert: FC = () => {
           animation: alertType === AlertType.ImportFile ? 'pulseLight 2s ease-in-out infinite alternate' : undefined,
         })}
         isVisible={!!alert && !!value}
+        onOpacityChange={trackOpacity}
         // Fade out as slowly as the alert did before its redesign: 750ms, ease-out.
         slowFadeOut
         // An alert that the app clears itself, such as a drag hint or the multiselect count, cannot be swiped away.
