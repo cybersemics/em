@@ -1,5 +1,7 @@
 import { alertActionCreator as alert } from '../../actions/alert'
+import { clearActionCreator as clear } from '../../actions/clear'
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { pullActionCreator as pull } from '../../actions/pull'
 import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { toggleUserSettingActionCreator as toggleUserSetting } from '../../actions/toggleUserSetting'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
@@ -9,6 +11,7 @@ import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 import archiveCommand from '../archive'
 
 beforeEach(initStore)
@@ -230,6 +233,30 @@ describe('archive', () => {
       executeCommandWithMulticursor(archiveCommand, { store })
 
       expect(store.getState().alert?.value).toBe('Archived 2 thoughts and 3 subthoughts.')
+    })
+
+    it('omits the count when some subthoughts are still in storage', async () => {
+      store.dispatch(importText({ text: '- Keep\n- Project\n  - Phase\n    - Task\n      - Item' }))
+      await waitForThoughtspaceIdle()
+      store.dispatch(clear())
+      await store.dispatch(pull([HOME_TOKEN], { maxDepth: 1 }))
+      store.dispatch(setCursor(['Project']))
+
+      executeCommand(archiveCommand, { store })
+
+      expect(store.getState().alert?.value).toBe('Archived "Project" and its subthoughts.')
+    })
+
+    it('omits the combined count when one selected branch is partially loaded', async () => {
+      store.dispatch(importText({ text: '- Keep\n- Project\n  - Phase\n    - Task\n      - Item\n- More' }))
+      await waitForThoughtspaceIdle()
+      store.dispatch(clear())
+      await store.dispatch(pull([HOME_TOKEN], { maxDepth: 1 }))
+      store.dispatch([setCursor(['Keep']), addMulticursor(['Project']), addMulticursor(['More'])])
+
+      executeCommandWithMulticursor(archiveCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Archived 2 thoughts and their subthoughts.')
     })
 
     it('leaves out the subthoughts of a read-only thought when one thought is archived', () => {

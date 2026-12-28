@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/dom'
 import { act } from 'react'
+import { clearActionCreator as clear } from '../../actions/clear'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { pullActionCreator as pull } from '../../actions/pull'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
@@ -12,6 +14,7 @@ import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../..
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 import deleteCommand from '../delete'
 
 beforeEach(initStore)
@@ -89,6 +92,18 @@ describe('delete', () => {
       executeCommand(deleteCommand, { store })
 
       expect(store.getState().alert?.value).toBe('Deleted "a" and 3 subthoughts.')
+    })
+
+    it('omits the count when some subthoughts are still in storage', async () => {
+      store.dispatch(importText({ text: '- Keep\n- Project\n  - Phase\n    - Task\n      - Item' }))
+      await waitForThoughtspaceIdle()
+      store.dispatch(clear())
+      await store.dispatch(pull([HOME_TOKEN], { maxDepth: 1 }))
+      store.dispatch([setCursor(['Keep']), addMulticursor(['Project'])])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted "Project" and its subthoughts.')
     })
 
     it('uses the singular for one subthought', () => {
@@ -413,6 +428,18 @@ describe('delete', () => {
   })
 
   describe('multicursor', () => {
+    it('omits the combined count when one selected branch is partially loaded', async () => {
+      store.dispatch(importText({ text: '- Keep\n- Project\n  - Phase\n    - Task\n      - Item\n- More' }))
+      await waitForThoughtspaceIdle()
+      store.dispatch(clear())
+      await store.dispatch(pull([HOME_TOKEN], { maxDepth: 1 }))
+      store.dispatch([setCursor(['Keep']), addMulticursor(['Project']), addMulticursor(['More'])])
+
+      executeCommandWithMulticursor(deleteCommand, { store, type: 'commandCenter' })
+
+      expect(store.getState().alert?.value).toBe('Deleted 2 thoughts and their subthoughts.')
+    })
+
     it('deletes multiple thoughts', async () => {
       store.dispatch([
         importText({
