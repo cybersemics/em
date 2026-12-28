@@ -190,8 +190,13 @@ describe('content after ChatGPT paragraphs', () => {
 `)
   })
 
-  it('nest a list with a class of its own, as Cocoa HTML Writer writes it, under the paragraph before it', () => {
-    expect(parseOutline('<p class="p1">a</p><ul class="ul1"><li class="li1">b</li></ul>')).toBe(`- a
+  // The list is written as Notes on iOS writes lists to the clipboard (#6509).
+  it('nest a list with classes under the ChatGPT paragraph before it', () => {
+    expect(
+      parseOutline(
+        '<head><meta charset="UTF-8"></head><p class="p1"><span class="s1">a</span></p><ul class="ul1"><li class="li1"><span class="s1">b</span></li></ul>',
+      ),
+    ).toBe(`- a
   - b
 `)
   })
