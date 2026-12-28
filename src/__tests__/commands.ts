@@ -210,9 +210,9 @@ describe('handleGestureEnd', () => {
     - x`)
   })
 
-  // Select All (ldr) + Context View (ru) collapses the shared swipe into ldru, which was once an Archive alias.
+  // Select All (ldr) + Open Portal (ru) collapses the shared swipe into ldru, which was once an Archive alias.
   // https://github.com/cybersemics/em/issues/6350
-  it('do not archive the cursor thought on Select All + Context View', () => {
+  it('do not archive the cursor thought on Select All + Open Portal', () => {
     store.dispatch([
       importText({
         text: `

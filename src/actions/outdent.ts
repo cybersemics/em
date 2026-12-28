@@ -44,11 +44,11 @@ const outdent = (state: State, { selectionOffset }: outdentPayload = {}): State 
     })
   } else if (isContextViewActive(state, parentOf(cursor))) {
     return alert(state, {
-      value: `Contexts may not be de-indented in the context view.`,
+      value: `Contexts may not be de-indented in a portal.`,
     })
   } else if (isContextViewActive(state, parentOf(parentOf(cursor)))) {
     return alert(state, {
-      value: `Subthoughts may not be de-indented from their context in the context view.`,
+      value: `Subthoughts may not be de-indented from their context in a portal.`,
     })
   }
 
