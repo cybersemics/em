@@ -131,7 +131,7 @@ describe('structure from parsed nodes', () => {
 
 // https://github.com/cybersemics/em/issues/6683
 describe('content after ChatGPT paragraphs', () => {
-  it.skip('nest a list after a ChatGPT paragraph under it', () => {
+  it('nest a list after a ChatGPT paragraph under it', () => {
     expect(
       parseOutline(`<p class="p1">a</p>
 <ul>
@@ -142,14 +142,14 @@ describe('content after ChatGPT paragraphs', () => {
 `)
   })
 
-  it.skip('nest a list under the last of the ChatGPT paragraphs before it', () => {
+  it('nest a list under the last of the ChatGPT paragraphs before it', () => {
     expect(parseOutline('<p class="p1">a</p><p class="p2">b</p><ul><li>c</li></ul>')).toBe(`- a
   - b
     - c
 `)
   })
 
-  it.skip('import other content after ChatGPT paragraphs as it would be without them', () => {
+  it('import other content after ChatGPT paragraphs as it would be without them', () => {
     expect(parseOutline('<p class="p1">a</p><p>b</p><ul><li>c</li></ul>')).toBe(`- a
 - b
 - c

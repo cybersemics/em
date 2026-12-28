@@ -322,7 +322,12 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
   // ChatGPT renders nested lists as sibling <p> elements with class p1, p2, p3, etc.
   // Therefore, we need to build up the hierarchy based on the class rather than the indentation level.
+  // A list right after the paragraphs nests under the last of them, as a list does after a list item, and other content
+  // after them is converted as it would be without them (#6683).
   if (nodes[0] && isChatGptParagraph(nodes[0]) && getAttribute('class', nodes[0] as Element) === 'p1') {
+    const paragraphs = _.takeWhile(nodes, isChatGptParagraph) as Element[]
+    const [next, ...rest] = nodes.slice(paragraphs.length)
+    const list = next?.type === 'element' && next.tagName === 'ul' ? next : undefined
     let currentIndent = 0
 
     // the start block is a dummy block that will be removed at the end
@@ -333,10 +338,10 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
       },
     ]
 
-    nodes.forEach((node, i) => {
-      const indent = parseInt(getAttribute('class', node as Element)?.replace('p', '') ?? '0', 10)
+    paragraphs.forEach(node => {
+      const indent = parseInt(getAttribute('class', node)?.replace('p', '') ?? '0', 10)
       // The paragraph's inline content is merged into one text node, with its formatting tags written as HTML.
-      const text = (node as Element).children
+      const text = node.children
         .map(child => (child.type === 'text' ? child.content : ''))
         .join(' ')
         .replace(/\s+/g, ' ')
@@ -368,7 +373,9 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
       currentIndent = indent
     })
 
-    return stack[0].children
+    if (list) _.last(stack)!.children.push(...(ulToBlock(list, _.last(paragraphs)!) as Block[]))
+
+    return [...stack[0].children, ..._.castArray(himalayaToBlock(list ? rest : nodes.slice(paragraphs.length)))]
   }
 
   const converted = nodes.map((node, index) =>
