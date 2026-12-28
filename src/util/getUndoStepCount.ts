@@ -1,5 +1,6 @@
 import Patch from '../@types/Patch'
 import { isUndoable } from './actionMetadata.registry'
+import isCursorMovePatch from './isCursorMovePatch'
 
 /** Returns true if the second patch types or pastes the value of the thought that the first patch creates. A command, or
  * an edit of another thought, does not, even if it directly follows the new thought. For example, a paste creates each
@@ -16,9 +17,9 @@ const isEditOfNewThought = (newThoughtPatch: Patch, editPatch: Patch): boolean =
   )
 
 /** Determines a history step's size from action semantics. Undo and the slider traverse newest first; Redo traverses
- * forward and attaches navigation to the following patch, or to the new thought before it. The slider preserves its
- * existing structural grouping of formatting with a new thought; keyboard Undo supplies the live formatting
- * classification to keep it separate. */
+ * forward and attaches navigation to the following patch, or to the new thought before it. Quick Add is never attached to
+ * the change before it (see isCursorMovePatch). The slider preserves its existing structural grouping of formatting with
+ * a new thought; keyboard Undo supplies the live formatting classification to keep it separate. */
 const getUndoStepCount = (
   patch: Patch | undefined,
   adjacent: Patch | undefined,
@@ -27,13 +28,13 @@ const getUndoStepCount = (
   const grouped =
     direction === 'redo'
       ? !!patch &&
-        (patch.metadata.isNavigation ||
+        (isCursorMovePatch(patch) ||
           (!!adjacent &&
             (isEditOfNewThought(patch, adjacent) ||
-              (patch.metadata.actionTypes[0] === 'newThought' && adjacent.metadata.isNavigation))))
+              (patch.metadata.actionTypes[0] === 'newThought' && isCursorMovePatch(adjacent)))))
       : !!patch &&
         !!adjacent &&
-        (patch.metadata.isNavigation
+        (isCursorMovePatch(patch)
           ? adjacent.metadata.actionTypes.some(isUndoable)
           : !isFormatting && isEditOfNewThought(adjacent, patch))
   return grouped ? 2 : 1

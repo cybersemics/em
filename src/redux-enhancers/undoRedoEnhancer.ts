@@ -596,6 +596,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
 
       // Some actions are merged together into a single undo/redo patch.
       // - Navigation actions are merged with the previous non-navigation action. This matches the behavior of most word processors where undo will revert the last destructive action, and the cursor will be restored to where it was before. For example, if the user edits 'a' to 'aa', moves the cursor to 'b', and then undoes, the cursor will be restored to 'aa' then the edit will be undone.
+      //   Opening or closing Quick Add is the exception: it is never merged with the navigation on either side, so that it is an undo step of its own.
       // - Contiguous edits in the same direction are merged into a single edit action. For example, if the user edits 'a' to 'ab' and then 'ab' to 'abc', the undo will revert to 'a' in one step. Formatting edits (None direction) are never merged with any other edits — each formatting change (bold, italic, color) gets its own separate undo step. Edits marked preventMerge (e.g. a generated thought) are likewise never merged on either side.
       // - The closeAlert action is merged with the previous action so that the alert can be undone.
       // - All actions within an explicit command transaction are merged under that command's metadata.
@@ -609,11 +610,14 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         commandMetadata &&
         lastUndoPatch?.metadata.source === 'command' &&
         lastUndoPatch.metadata.invocationId === commandMetadata.invocationId
+      const shouldMergeNavigation =
+        isNavigation(actionType) &&
+        isNavigation(lastAction?.type) &&
+        actionType !== 'toggleAbsoluteContext' &&
+        lastAction?.type !== 'toggleAbsoluteContext'
       const shouldMerge = commandMetadata
-        ? continuesCommand ||
-          state.isMulticursorExecuting ||
-          (isNavigation(actionType) && isNavigation(lastAction?.type))
-        : (isNavigation(actionType) && isNavigation(lastAction?.type)) ||
+        ? continuesCommand || state.isMulticursorExecuting || shouldMergeNavigation
+        : shouldMergeNavigation ||
           shouldMergeWithLastEditThought ||
           actionType === 'closeAlert' ||
           state.isMulticursorExecuting ||
