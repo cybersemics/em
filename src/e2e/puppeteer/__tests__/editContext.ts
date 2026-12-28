@@ -35,7 +35,7 @@ it.skip('edit context value', async () => {
   await editableBM.asElement()!.click()
 
   // toggle context view
-  const toggleContextView = await $('[aria-label="Context View"]')
+  const toggleContextView = await $('[aria-label="Open Portal"]')
   await toggleContextView!.click()
 
   // click on b/m~/a
