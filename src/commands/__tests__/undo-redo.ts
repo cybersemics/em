@@ -732,6 +732,18 @@ describe('redo', () => {
   - B`)
   })
 
+  // https://github.com/cybersemics/em/issues/6593
+  it('redoing newThought after the cursor moved to another thought returns the cursor to the new thought', () => {
+    store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
+    store.dispatch(newThought({}))
+    store.dispatch(setCursor(['a']))
+    store.dispatch(undo())
+    store.dispatch(redo())
+
+    const cursor = childIdsToThoughts(store.getState(), store.getState().cursor!)
+    expect(cursor).toMatchObject([{ value: '' }])
+  })
+
   it('clear redo history after a new action is taken', () => {
     store.dispatch([
       importText({
