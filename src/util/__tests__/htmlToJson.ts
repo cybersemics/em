@@ -115,7 +115,7 @@ describe('structure from parsed nodes', () => {
 `)
   })
 
-  it.skip('nest a list under the text before it in the same block, after another block', () => {
+  it('nest a list under the text before it in the same block, after another block', () => {
     expect(parseOutline('<p>a</p><div>b<ul><li>c<ul><li>d</li></ul></li><li>e</li></ul></div>')).toBe(`- a
 - b
   - c
@@ -124,7 +124,7 @@ describe('structure from parsed nodes', () => {
 `)
   })
 
-  it.skip('nest a list in a list item under the last line of the item', () => {
+  it('nest a list in a list item under the last line of the item', () => {
     expect(parseOutline('<ul><li><b>a<br>b</b><ul><li>c<ul><li>d</li></ul></li><li>e</li></ul></li></ul>'))
       .toBe(`- <b>a</b>
 - <b>b</b>

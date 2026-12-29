@@ -416,35 +416,32 @@ const himalayaToBlock = (nodes: HimalayaNode[]): Block | Block[] => {
 
   if (Array.isArray(blocks[0])) return blocks.flat()
 
+  // The blocks converted from a list, as opposed to other content that converts to several blocks, such as a list item
+  // whose own items himalaya nests directly inside it.
+  const lists = new Set(
+    converted.filter((block, index) => {
+      const node = nodes[index]
+      return Array.isArray(block) && node.type === 'element' && node.tagName === 'ul'
+    }),
+  )
+
   // retrieve first chunk, if the first element is Block and the second is Block[], join children (Block[]) with parent (Block).
   const [first, rest] = blocks
   const result =
     !Array.isArray(first) && Array.isArray(rest)
       ? joinChildren(blocks)
-      : /* It is still possible for blocks to contain nested arrays, so we must flatten them into Block[].
-           This occurs when a child comes after a <br> tag, such as in the following example.
-
-        e.g.
-          - a
-          - b
-          - c<br><span aria-label="note">This is c!</span>
-
-          This should be import as:
-
-          - a
-          - b
-          - c
-            - =note
-              - This is c!
-      */
-        blocks.map(blockOrArray =>
-          Array.isArray(blockOrArray)
-            ? {
-                scope: blockOrArray[0].scope,
-                children: blockOrArray.slice(1),
-              }
-            : blockOrArray,
-        )
+      : // Otherwise a list nests under the block right before it, as it does after plain text (#1554), even when other
+        // text comes first, as in a list item whose text a line break splits. Other content that converts to several
+        // blocks keeps its first block as the parent of the rest.
+        blocks.reduce<Block[]>((accum, blockOrArray) => {
+          if (!Array.isArray(blockOrArray)) return [...accum, blockOrArray]
+          const previous = _.last(accum)
+          if (lists.has(blockOrArray) && previous) {
+            return [...accum.slice(0, -1), { ...previous, children: [...previous.children, ...blockOrArray] }]
+          }
+          const [head, ...tail] = blockOrArray
+          return [...accum, { ...head, children: [...head.children, ...tail] }]
+        }, [])
 
   return result
 }
