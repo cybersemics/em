@@ -41,7 +41,6 @@ import getChildren from './selectors/getChildren'
 import getThoughtById from './selectors/getThoughtById'
 import getUserSetting from './selectors/getUserSetting'
 import hasMulticursor from './selectors/hasMulticursor'
-import isContextViewActive from './selectors/isContextViewActive'
 import isRedoEnabled from './selectors/isRedoEnabled'
 import isSpaceToIndent from './selectors/isSpaceToIndent'
 import isUndoEnabled from './selectors/isUndoEnabled'
@@ -1083,21 +1082,6 @@ export const keyDown = (e: KeyboardEvent) => {
   // here rather than in indent's exec: executeCommandWithMulticursor sets the cursor on each selected thought before
   // exec runs, which clears noteFocus, so the empty thought would be indented and the space dropped (#5969).
   if (command.id === 'indent' && state.noteFocus) return
-
-  // While a thought is edited with its context view open, the edit is held until a command executes (see Editable), so do
-  // not announce a key press that the command leaves to the browser: Space and Backspace within the text, and the arrow
-  // keys that move the caret within the thought. Otherwise every word would be saved as a rename.
-  if (
-    isContextViewActive(state, state.cursor) &&
-    !hasMulticursor(state) &&
-    selection.isThought() &&
-    !e.metaKey &&
-    !e.ctrlKey &&
-    !e.altKey &&
-    !command.preventDefault &&
-    (command.id === 'indent' ? !isSpaceToIndent(state) : !!command.canExecute && !command.canExecute(state))
-  )
-    return
 
   // execute the command
   commandEmitter.trigger('command', command)

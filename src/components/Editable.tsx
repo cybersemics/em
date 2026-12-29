@@ -3,6 +3,7 @@ import React, { FocusEventHandler, useCallback, useEffect, useLayoutEffect, useM
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
 import { editableRecipe, invalidOptionRecipe } from '../../styled-system/recipes'
+import Command from '../@types/Command'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import TutorialChoice from '../@types/TutorialChoice'
@@ -52,6 +53,7 @@ import isUndoEnabled from '../selectors/isUndoEnabled'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import thoughtToPath from '../selectors/thoughtToPath'
+import store from '../stores/app'
 import caretRectStore from '../stores/caretRectStore'
 import editableSyncStore from '../stores/editableSyncStore'
 import editingValueStore from '../stores/editingValueStore'
@@ -71,6 +73,7 @@ import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
+import isSpaceToIndent from '../util/isSpaceToIndent'
 import lastURL from '../util/lastURL'
 import strip from '../util/strip'
 import stripEmptyFormattingTags from '../util/stripEmptyFormattingTags'
@@ -485,7 +488,22 @@ const Editable = ({
 
   useEffect(() => {
     /** Flushes pending edits. */
-    const flush = () => throttledChangeRef.current.flush()
+    const flush = (command?: Command) => {
+      // While a thought is edited with its context view open, the edit is held until a command executes, so do not flush
+      // for a key press that the command leaves to the browser: Space and Backspace within the text, and the arrow keys
+      // that move the caret within the thought. Otherwise every word would be saved as a rename.
+      const state = store.getState()
+      if (
+        command &&
+        isContextViewActive(state, state.cursor) &&
+        !hasMulticursorSelector(state) &&
+        selection.isThought() &&
+        !command.preventDefault &&
+        (command.id === 'indent' ? !isSpaceToIndent(state) : !!command.canExecute && !command.canExecute(state))
+      )
+        return
+      throttledChangeRef.current.flush()
+    }
     commandEmitter.on('command', flush)
 
     // flush edits and remove handler on unmount
