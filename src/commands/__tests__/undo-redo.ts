@@ -1237,7 +1237,7 @@ describe('grouping', () => {
 
     const undoPatchesBefore = store.getState().undoPatches.length
 
-    store.dispatch(toggleNote())
+    executeCommandWithMulticursor(noteCommand, { store })
 
     expect(store.getState().undoPatches.length).toBe(undoPatchesBefore + 1)
     expect(exportContext(store.getState(), ['One'], 'text/plain')).toEqual(`- One
@@ -1248,6 +1248,21 @@ describe('grouping', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - One`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6574
+  it('redoing Add Note after the caret left the note returns the caret to the note', () => {
+    store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
+
+    executeCommandWithMulticursor(noteCommand, { store })
+    // the keyboard is closed, which blurs the note
+    store.dispatch(setNoteFocus({ value: false }))
+    store.dispatch(undo())
+    const undone = store.getState().noteFocus
+    store.dispatch(redo())
+    const redone = store.getState().noteFocus
+
+    expect({ undone, redone }).toEqual({ undone: false, redone: true })
   })
 
   it('deleting an empty note should undo without reverting the previous edit', () => {
