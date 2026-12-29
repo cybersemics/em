@@ -204,6 +204,14 @@ Note that `user-select` is not an option here: per CSS-UI-4 an editing host with
 
 The magnifier can carry the selection out of a thought too, and not only into another editable. On iOS Safari every thought renders a [`ThoughtAnnotation`](../src/components/ThoughtAnnotation.tsx) beside its editable, holding the line start faux caret, a literal `|`. Holding on the caret until the magnifier appears and then flicking quickly down past the next thought moved the selection into that thought's faux caret, outside every editable, while the thought being edited kept focus; on BrowserStack it stayed there after the finger lifted ([#6314](https://github.com/cybersemics/em/issues/6314)). `useCaretRestore` does not catch it, since it stands aside while a press is in progress and just after. The annotation is `user-select: none`, but its inner div takes `editableRecipe`, whose `userSelect: 'text'` made everything inside selectable again, so [`ThoughtAnnotationWrapper`](../src/components/ThoughtAnnotationWrapper.tsx) sets `user-select: none` on that div as well. Unlike an editing host, a plain element with `user-select: none` is honoured: the selection no longer leaves the thought. Drawing the `|` with a pseudo-element instead was not enough on its own, since the selection then landed on the empty span.
 
+### What can be selected on touch devices
+
+On a touch device the page itself cannot be selected. `globalCss` in [`panda.config.ts`](../panda.config.ts) sets `user-select: none` on the body and re-enables it for editables, inputs and textareas. Modals, [`ErrorMessage`](../src/components/ErrorMessage.tsx) and the [`ErrorBoundaryContainer`](../src/components/ErrorBoundaryContainer.tsx) fallback re-enable it for themselves, since their text is worth copying. A new component whose text the user should be able to copy on a phone has to do the same.
+
+The rule has to cover the whole page. When a double tap or a long press lands on something that cannot be selected, iOS selects the page around it instead. With only [`Content`](../src/components/Content.tsx) unselectable, a double tap on the placeholder of an empty thought or note selected the whole screen ([#5877](https://github.com/cybersemics/em/issues/5877)), and a gesture drawn right after a tap, which iOS takes as a double tap and hold, selected the scroll zone.
+
+This prevents the selection, not the text magnifier. iOS raises the magnifier for a double tap and hold even where nothing can be selected ([#6657](https://github.com/cybersemics/em/issues/6657)).
+
 ### `useEditMode`
 
 [`useEditMode`](../src/components/Editable/useEditMode.ts) is the declarative hook that lives inside every `Editable`. It does the work of "if this thought should have the caret right now, set it." Each `Editable` instance runs the hook, but the conditions inside ensure that exactly one thought, the cursor thought, actually claims the caret.
