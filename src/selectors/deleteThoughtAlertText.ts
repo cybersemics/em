@@ -17,7 +17,7 @@ const deleteThoughtAlertText = (
   {
     archive,
   }: {
-    /** If true, returns "Deleted" instead of "Permanently deleted". */
+    /** If true, returns `Archived "a"` instead of `Permanently deleted a`. */
     archive?: boolean
   } = {},
 ): string => {
@@ -27,11 +27,18 @@ const deleteThoughtAlertText = (
   const simplePath = lastThoughtsFromContextChain(state, contextChain)
   const thought = getThoughtById(state, head(simplePath))
   const child = anyChild(state, head(simplePath))
+  const context = showContexts ? ' from ' + ellipsize(headValue(state, path) ?? 'MISSING_THOUGHT') : ''
+
+  if (archive) {
+    const isNote = thought?.value === '=note'
+    const value = ellipsize(isNote ? child?.value : thought?.value)
+    const label = isNote ? (value ? `note "${value}"` : 'empty note') : `"${value || 'Empty thought'}"`
+    return `Archived ${label}${context}`
+  }
+
   const value = thought && ellipsize(thought.value === '=note' ? 'note ' + child?.value || '' : thought.value)
 
-  return `${archive ? 'Deleted' : 'Permanently deleted'} ${value || 'empty thought'}${
-    showContexts ? ' from ' + ellipsize(headValue(state, path) ?? 'MISSING_THOUGHT') : ''
-  }`
+  return `Permanently deleted ${value || 'empty thought'}${context}`
 }
 
 export default deleteThoughtAlertText

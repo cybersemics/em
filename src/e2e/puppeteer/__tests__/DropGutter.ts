@@ -79,8 +79,8 @@ const dragToDropGutter = async (nodeHandle: ElementHandle<Element> | JSHandle<un
     await page.touchscreen.touchMove(coordinate.x + deltaX * i, coordinate.y + deltaY * i)
   }
 
-  // Wait for the "Drop to delete" alert
-  await waitForAlert('Drop to delete')
+  // Wait for the "Drop to archive" alert
+  await waitForAlert('Drop to archive')
 
   await page.touchscreen.touchEnd()
 }
@@ -101,7 +101,7 @@ describe('DropGutter: mobile only', () => {
 
     await dragToDropGutter(await waitForEditable('a'))
 
-    await waitForAlert('Removed 1 thought')
+    await waitForAlert('Archived "a"')
 
     // Assert that the thought element no longer exists
     expect(await isThoughtInDOM('a')).toBe(false)
@@ -122,7 +122,7 @@ describe('DropGutter: mobile only', () => {
 
     await dragToDropGutter(await waitForEditable('a'))
 
-    await waitForAlert('Removed 1 thought')
+    await waitForAlert('Archived "a"')
 
     // Assert that the thought element no longer exists
     expect(await isThoughtInDOM('a')).toBe(false)

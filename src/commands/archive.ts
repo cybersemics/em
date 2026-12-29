@@ -1,14 +1,15 @@
-import pluralize from 'pluralize'
 import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
 import { errorActionCreator as error } from '../actions/error'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
 import { DELETE_VIBRATE_DURATION, HOME_PATH } from '../constants'
+import archiveSelectionText from '../selectors/archiveSelectionText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import resolveNotePath from '../selectors/resolveNotePath'
+import simplifyPath from '../selectors/simplifyPath'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
 import head from '../util/head'
@@ -72,8 +73,10 @@ const archiveCommand = {
   multicursor: {
     preventSetCursor: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch, getState) {
-      dispatch(alert(`Deleted ${pluralize('thought', filteredCursors.length, true)}.`))
+    onComplete(filteredCursors, dispatch, _getState, initialState) {
+      const paths = filteredCursors.map(path => simplifyPath(initialState, path))
+      const { message } = archiveSelectionText(initialState, paths)
+      if (message) dispatch(alert(message))
     },
   },
   svg: ArchiveIcon,
