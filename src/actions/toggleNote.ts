@@ -21,8 +21,10 @@ const toggleNote = (state: State): State => {
   const owner = noteOwner(state, path)
   if (owner) return setCursor(state, { path: owner, offset: headValue(state, owner)?.length })
 
+  // The action creator moves the caret into a note it has just created itself, so this only enters a note that already
+  // exists. Setting the cursor to a missing note would clear the cursor.
   const notePath = noteCursorPath(state, path)
-  if (!notePath) return state
+  if (!notePath) throw new Error('toggleNote: the cursor thought has no note to enter')
 
   const targetPath = resolveNotePath(state, path)
   const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
