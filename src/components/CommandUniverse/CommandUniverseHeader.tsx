@@ -9,6 +9,8 @@ import ArrowLeftIcon from '../icons/ArrowLeftIcon'
 import ArrowRightIcon from '../icons/ArrowRightIcon'
 import InfoGenieIcon from '../icons/InfoGenieIcon'
 import XIcon from '../icons/XIcon'
+import LightGroup from '../liminal/LightGroup'
+import RadialLight from '../liminal/RadialLight'
 
 interface CommandUniverseHeaderProps {
   onClose: () => void
@@ -67,17 +69,64 @@ const CommandUniverseHeader: React.FC<PropsWithChildren<CommandUniverseHeaderPro
             // instead of stopping at a hard line where the header meets it. The list paints above this layer, so the
             // overhang only lights the glass behind the rows.
             bottom: '-2rem',
+            overflow: 'hidden',
             pointerEvents: 'none',
-            backgroundImage: 'url(/img/dialog/dialog-search-background.avif)',
-            // Offset by half the overhang so the image stays centred on the header row rather than on the taller box.
-            backgroundPosition: 'center calc(50% - 1rem)',
-            backgroundSize: 'cover',
-            maskImage: 'linear-gradient(to bottom, black 0, black calc(100% - 3.5rem), transparent 100%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, black 0, black calc(100% - 3.5rem), transparent 100%)',
-            opacity: 0.14,
+            maskImage: 'linear-gradient(to bottom, black calc(100% - 3.5rem), transparent)',
             mixBlendMode: 'overlay',
           })}
-        />
+        >
+          {/* Centered on the header row. The margin is half the light's height, as a percentage of the header's width. */}
+          <LightGroup
+            strength={0.14}
+            className={css({ top: 'calc(50% - 1rem)', marginTop: '-8.64%', width: '100%', aspectRatio: '1847 / 319' })}
+          >
+            <RadialLight
+              x='61.99%'
+              y='50.11%'
+              rx='42.48%'
+              ry='52.66%'
+              rotate={-1.3}
+              color='rgb(255, 255, 255)'
+              peak={0.2014}
+            />
+            <RadialLight
+              x='8.64%'
+              y='53.26%'
+              rx='9.32%'
+              ry='49.46%'
+              rotate={0.4}
+              color='rgb(255, 255, 255)'
+              peak={0.4377}
+            />
+            <RadialLight
+              x='38.4%'
+              y='52.82%'
+              rx='35.7%'
+              ry='51.29%'
+              rotate={-1}
+              color='rgb(255, 255, 255)'
+              peak={0.3509}
+            />
+            <RadialLight
+              x='14.29%'
+              y='53.63%'
+              rx='14.85%'
+              ry='49.28%'
+              rotate={0.2}
+              color='rgb(255, 255, 255)'
+              peak={0.4382}
+            />
+            <RadialLight
+              x='23.55%'
+              y='53.74%'
+              rx='23.35%'
+              ry='50.04%'
+              rotate={-0.3}
+              color='rgb(255, 255, 255)'
+              peak={0.3926}
+            />
+          </LightGroup>
+        </div>
       )}
       {!searchControls && (
         <div className={headerSide}>

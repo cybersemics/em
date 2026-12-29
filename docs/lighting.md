@@ -12,6 +12,8 @@ The soft glows of the Liminal UI are written as lights in JSX. `LightGroup` draw
 The components are in [`src/components/liminal`](../src/components/liminal). They light:
 
 - The desktop Command Universe in [`CommandUniverseBackLights.tsx`](../src/components/dialog/CommandUniverseBackLights.tsx) and [`CommandUniverseFrontLights.tsx`](../src/components/dialog/CommandUniverseFrontLights.tsx)
+- The Command Universe's search row in [`CommandUniverseHeader.tsx`](../src/components/CommandUniverse/CommandUniverseHeader.tsx)
+- The highlighted row of the Command Universe and Redo chooser in [`RowGlow.tsx`](../src/components/RowGlow.tsx)
 - The mobile Command Universe in [`DialogBackLights.tsx`](../src/components/dialog/DialogBackLights.tsx) and [`DialogInnerLights.tsx`](../src/components/dialog/DialogInnerLights.tsx)
 - The Gesture Menu in [`GestureMenu.tsx`](../src/components/GestureMenu/GestureMenu.tsx)
 - The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)

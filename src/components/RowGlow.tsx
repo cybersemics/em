@@ -3,6 +3,8 @@ import { FC, useEffect, useLayoutEffect, useRef } from 'react'
 import { css } from '../../styled-system/css'
 import durations from '../util/durations'
 import commandUniverseMotion from './CommandUniverse/commandUniverseMotion'
+import LightGroup from './liminal/LightGroup'
+import RadialLight from './liminal/RadialLight'
 
 /** The light for one focused row of a list, shared by the Command Universe and the Redo chooser. Placed in the containing block that holds the list, outside its scroller, so that it can spill past the list. Each focused row gets its own, so two exist while the light crossfades from one row to the next. */
 const RowGlow: FC<{
@@ -12,7 +14,7 @@ const RowGlow: FC<{
   isActive: boolean
   /** Shows the light at half strength, for a row that cannot be chosen. */
   disabled?: boolean
-  /** Ends the light softly at the end of the row, which also hides the dark end of the image. A screen blend makes the dark end invisible, but on a surface that is composited on its own, such as a bottom sheet, the blend cannot reach what is behind the surface, and it would show as a smudge. */
+  /** Ends the light softly at the end of the row, which also hides the dark end of the lights. A screen blend makes the dark end invisible, but on a surface that is composited on its own, such as a bottom sheet, the blend cannot reach what is behind the surface, and it would show as a smudge. */
   fitRow?: boolean
 }> = ({ row, isActive, disabled, fitRow }) => {
   const [isPresent, safeToRemove] = usePresence()
@@ -54,8 +56,9 @@ const RowGlow: FC<{
         x -= node.scrollLeft
         y -= node.scrollTop
       }
-      glow.style.transform = `translate(${x}px, ${y + row.offsetHeight / 2}px)`
-      // read by the image when it is fitted to the row
+      // Whole pixels, so that the browser does not blur the light's dithering.
+      glow.style.transform = `translate(${Math.round(x)}px, ${Math.round(y + row.offsetHeight / 2)}px)`
+      // read by the light when it is fitted to the row
       glow.style.setProperty('--row-width', `${row.offsetWidth}px`)
     }
     place()
@@ -97,39 +100,89 @@ const RowGlow: FC<{
         left: 0,
       })}
     >
-      <motion.img
-        src='/img/dialog/dialog-selection.avif'
-        alt=''
-        draggable={false}
-        // Active and disabled state, and the zoom away: half strength for a command that cannot run, and fading out while growing when a detail page opens.
+      <motion.div
+        // Fades out while growing when a detail page opens.
         initial={false}
-        animate={{ opacity: isActive ? (disabled ? 0.5 : 1) : 0, scale: isActive ? 1 : 1.2 }}
+        animate={{ opacity: isActive ? 1 : 0, scale: isActive ? 1 : 1.2 }}
         transition={{
           opacity: { duration: isActive ? commandUniverseMotion.duration : 0.22 },
           scale: { ...commandUniverseMotion, duration: isActive ? 0 : commandUniverseMotion.duration },
         }}
         className={css({
           position: 'absolute',
-          // Tuned by eye: with the -50% translate below, the image's center sits 0.2rem above the row's middle, and its left edge 3.3rem left of the row's, which lines its brightest part up with the row.
-          top: '-0.2rem',
+          // Tuned by eye: the light's center sits 0.2rem above the row's middle, and its left edge 3.3rem left of the row's, which lines its brightest part up with the row.
+          top: fitRow ? '-4.7rem' : '-7.1rem',
           left: '-3.3rem',
-          // When fitted, the light keeps the width it has when it is not fitted and is cut off by the mask below. It is stretched only for a row that would otherwise reach the dark half of the image.
-          width: fitRow ? 'max(50.3rem, calc((var(--row-width) + 3.3rem) * 2))' : 'auto',
+          // When fitted, the light keeps the width it has when it is not fitted and is cut off by the mask below. It is stretched only for a row that would otherwise reach the dark half of the light.
+          width: fitRow ? 'max(50.3rem, calc((var(--row-width) + 3.3rem) * 2))' : '50.3rem',
           // A fitted row is a single line, or two short ones, so its light is shorter, to keep off the rows beside it.
-          height: fitRow ? '9rem' : '13.8rem', // the glow's size, tuned by eye; its width follows the image's aspect ratio unless it is fitted to the row
-          maxWidth: 'none',
-          pointerEvents: 'none',
-          userSelect: 'none',
+          height: fitRow ? '9rem' : '13.8rem',
           filter: disabled ? 'grayscale(0.5)' : 'none',
           transformOrigin: '10% 50%', // grows out from the light source when the glow zooms away
           willChange: 'transform',
-          // Fades the image's own left edge, which falls inside the clip box, so it does not end in a hard line.
+          // Softens the left end of the light, and ends a fitted light at the end of the row.
           maskImage: fitRow
             ? 'linear-gradient(to right, transparent 0, black 4rem, black calc(var(--row-width) + 2.3rem), transparent calc(var(--row-width) + 5.3rem))'
             : 'linear-gradient(to right, transparent 0%, black 8%)',
         })}
-        style={{ translateY: '-50%' }}
-      />
+      >
+        <LightGroup aspectRatio={1571 / 431} strength={disabled ? 0.5 : 1} className={css({ inset: 0 })}>
+          <RadialLight
+            x='84.94%'
+            y='48.98%'
+            rx='18.14%'
+            ry='55.17%'
+            rotate={3.5}
+            color='rgb(26, 24, 22)'
+            peak={0.4082}
+          />
+          <RadialLight
+            x='70.63%'
+            y='48.62%'
+            rx='33.56%'
+            ry='52.52%'
+            rotate={3.6}
+            color='rgb(29, 7, 10)'
+            peak={0.4495}
+          />
+          <RadialLight
+            x='13.02%'
+            y='51.21%'
+            rx='14.43%'
+            ry='55.38%'
+            rotate={6.7}
+            color='rgb(163, 188, 232)'
+            peak={0.3356}
+          />
+          <RadialLight
+            x='21.78%'
+            y='52.19%'
+            rx='22.72%'
+            ry='52%'
+            rotate={-0.3}
+            color='rgb(168, 198, 244)'
+            peak={0.3448}
+          />
+          <RadialLight
+            x='48.2%'
+            y='49.58%'
+            rx='46.64%'
+            ry='54.3%'
+            rotate={4.8}
+            color='rgb(96, 91, 116)'
+            peak={0.4602}
+          />
+          <RadialLight
+            x='33.2%'
+            y='54.29%'
+            rx='32.96%'
+            ry='50.46%'
+            rotate={4.2}
+            color='rgb(165, 188, 232)'
+            peak={0.276}
+          />
+        </LightGroup>
+      </motion.div>
     </div>
   )
 }
