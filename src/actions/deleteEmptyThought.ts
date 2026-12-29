@@ -154,7 +154,7 @@ export const deleteEmptyThoughtActionCreator: Thunk = (dispatch, getState) => {
   if (prevThought && uneditable) {
     dispatch(
       error({
-        value: `'${ellipsize(headValue(state, cursor) ?? 'MISSING_THOUGHT')}' is uneditable and cannot be merged.`,
+        value: `'${ellipsize(headValue(state, cursor) ?? 'Unknown Thought')}' is uneditable and cannot be merged.`,
       }),
     )
     return

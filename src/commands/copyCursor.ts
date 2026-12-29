@@ -15,6 +15,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isPending from '../selectors/isPending'
 import simplifyPath from '../selectors/simplifyPath'
 import someDescendants from '../selectors/someDescendants'
+import composeAlert from '../util/composeAlert'
 import exportPhrase from '../util/exportPhrase'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -101,7 +102,7 @@ const copyCursorCommand = {
       value: getThoughtById(getState(), head(simplePath))?.value,
     })
 
-    dispatch(alert(`Copied ${phrase} to the clipboard`))
+    dispatch(alert(composeAlert`Copied ${phrase} to the clipboard`))
   },
 } satisfies Command
 
