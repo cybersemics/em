@@ -4,8 +4,10 @@ import { css } from '../../../styled-system/css'
 import TipId from '../../@types/TipId'
 import { dismissTipActionCreator as dismissTip } from '../../actions/dismissTip'
 import { isTouch } from '../../browser'
+import useBreakpoint from '../../hooks/useBreakpoint'
 import NotificationClearButton from './NotificationClearButton'
 import NotificationSurface from './NotificationSurface'
+import RainbowGlow from './RainbowGlow'
 
 /** A tip notification with its own visibility rules, message, and Clear control. */
 const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
@@ -18,6 +20,7 @@ const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
     state => (state.isKeyboardOpen && isTouch) || state.showCommandCenter || state.showSidebar || !!state.showModal,
   )
 
+  const isLargeDevice = useBreakpoint('lg')
   const isTipActive = tip === tipId
 
   // The surface is rendered whether or not this tip is active, so that it fades out however the tip is dismissed,
@@ -27,8 +30,7 @@ const Tip: FC<PropsWithChildren<{ tipId: TipId }>> = ({ tipId, children }) => {
       ref={surfaceRef}
       key={tipId}
       anchor={{ base: 'bottom-full', lg: 'bottom-right' }}
-      glow='rainbow'
-      glowClassName={css({ backgroundImage: 'url(/img/tip/tip-glow-alpha.webp)' })}
+      glow={<RainbowGlow anchor={isLargeDevice ? 'bottom-right' : 'bottom-full'} />}
       isVisible={isTipActive && !isHidden}
       swipeToDismiss
       onDismiss={() => dispatch(dismissTip())}

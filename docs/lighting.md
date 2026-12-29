@@ -16,6 +16,7 @@ The components are in [`src/components/liminal`](../src/components/liminal). The
 - The Gesture Menu in [`GestureMenu.tsx`](../src/components/GestureMenu/GestureMenu.tsx)
 - The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)
 - The Command Center and Redo chooser's sheets in [`SheetFalloff.tsx`](../src/components/SheetFalloff.tsx)
+- The Tip and Alert in [`RainbowGlow.tsx`](../src/components/Notifications/RainbowGlow.tsx)
 
 To turn a Figma design into lights, see [Converting Figma designs to lights](liminal-ui/figma-to-lights.md).
 
@@ -80,6 +81,7 @@ The 4.5 sets how the curve fits inside the radius. A bell curve is usually writt
 - **`opacity`** is a `MotionValue`, for fading the group in and out.
 - **`mask`** fades the group out towards one edge. Use it instead of a CSS mask, for the same reason as `strength`.
 - **`additive`** makes the group brighten what is behind it, like the `plus-lighter` blend mode. A blend mode stops at the edge of the nearest element that is moving or fading, so a glow on a sliding sheet would be dim until the sheet stops, then jump to full brightness. `additive` looks the same throughout. The CSS fallback can only use the blend mode, so it still jumps.
+- **`mirrored`** flips the lights left to right within their area. Their `x` must be a percentage. Use it instead of a CSS transform: only the part of a group that is on screen is drawn, and a transform would show the other part. It does not work with [layers](#layers).
 - **Position, size and blend mode** go in `className`. A group is one absolutely positioned element, so it is stacked by its place in the JSX, or by a z-index.
 - **Leave room for the lights**: a light that reaches past the edge of the group is cut off there, which shows as a faint straight line. Make the group larger than the lights unless the edge is off screen.
 

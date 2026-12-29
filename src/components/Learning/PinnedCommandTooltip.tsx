@@ -351,8 +351,27 @@ const PinnedCommandTooltip = ({
     <NotificationSurface
       ref={surfaceRef}
       anchor={{ base: 'bottom-full', lg: 'bottom-right' }}
-      glow='pinnedCommand'
-      glowClassName={css({ backgroundImage: 'url(/img/pinned-command/pinned-command-glow.avif)' })}
+      glow={
+        <div
+          // Much larger than the tooltip, and mostly off screen, so that only its bright band shows. On a phone in portrait it scales with the width of the screen, and otherwise with the height, up to its size on a phone in landscape.
+          className={css({
+            position: 'absolute',
+            pointerEvents: 'none',
+            width: { base: '329.7vw', lg: 'min(242.7vh, 1000px)' },
+            aspectRatio: '3166 / 1617',
+            bottom: {
+              base: 'calc(-53.5vw + env(safe-area-inset-bottom))',
+              lg: 'calc(max(-46.9vh, -193.2px) + env(safe-area-inset-bottom))',
+            },
+            left: { base: '-69.7vw', lg: 'auto' },
+            right: { base: 'auto', lg: 'max(-113.5vh, -467.6px)' },
+            backgroundImage: 'url(/img/pinned-command/pinned-command-glow.avif)',
+            backgroundSize: '100% 100%',
+            filter: { lg: 'blur(16px)' },
+          })}
+        />
+      }
+      aboveDialogs
       isVisible={isOpen}
       onDismiss={onClose}
       onOpacityChange={onOpacityChange}

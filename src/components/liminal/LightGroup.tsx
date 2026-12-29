@@ -7,6 +7,7 @@ import type Light from './Light'
 import LightLayer from './LightLayer'
 import LightSettings, { LightLayerSettings, LightMask } from './LightSettings'
 import WebGLLiminalRenderer from './WebGLLiminalRenderer'
+import mirrorLight from './mirrorLight'
 import readLights from './readLights'
 
 /** Lists the names of a group's color sets, in the order they are layered. */
@@ -16,9 +17,16 @@ const variantNames = (lights: Light[]): string[] => {
 }
 
 /** Reads the layers from a group's children, back to front. Lights that are directly inside the group make up one layer that fills its area. */
-const readLayers = (children: ReactNode, aspectRatio: number | undefined): LightLayerSettings[] => {
+const readLayers = (
+  children: ReactNode,
+  { aspectRatio, mirrored }: { aspectRatio?: number; mirrored?: boolean },
+): LightLayerSettings[] => {
   const layers = Children.toArray(children).filter(child => isValidElement(child) && child.type === LightLayer)
-  if (layers.length === 0) return [{ lights: readLights(children), strength: 1, aspectRatio }]
+  if (layers.length === 0) {
+    const lights = readLights(children)
+    return [{ lights: mirrored ? lights.map(mirrorLight) : lights, strength: 1, aspectRatio }]
+  }
+  if (mirrored) throw new Error('A LightGroup with LightLayers cannot be mirrored.')
   if (layers.length !== Children.count(children)) throw new Error('LightGroup cannot mix lights and LightLayers.')
   return layers.map(layer => {
     const { children: lights, strength = 1, ...props } = (layer as { props: ComponentProps<typeof LightLayer> }).props
@@ -45,14 +53,29 @@ const LightGroup: FC<
     progress?: MotionValue<number>
     /** The width of the area divided by its height when the lights were drawn. Rotated lights stretch with the area from this shape, as a picture would. Defaults to the shape of the area. */
     aspectRatio?: number
+    /** Flips the lights left to right within the area. Use this rather than a CSS transform, which would hide the wrong part of a group that reaches past the edge of the screen. */
+    mirrored?: boolean
     /** Which of the lights' colors to show. A change crossfades. */
     variant?: string
     /** Fades the group out towards one edge, before dithering. */
     mask?: LightMask
   }>
-> = ({ children, className, width, opacity, strength = 1, additive, area, progress, aspectRatio, variant, mask }) => {
+> = ({
+  children,
+  className,
+  width,
+  opacity,
+  strength = 1,
+  additive,
+  area,
+  progress,
+  aspectRatio,
+  mirrored,
+  variant,
+  mask,
+}) => {
   const renderer = liminalStore.useSelector(state => state.renderer)
-  const layers = readLayers(children, aspectRatio)
+  const layers = readLayers(children, { aspectRatio, mirrored })
   const variants = variantNames(layers.flatMap(({ lights }) => lights))
   // The lights are new objects on every render, so compare them by value. Rendering again must not draw again.
   const serialized = JSON.stringify({

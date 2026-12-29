@@ -17,6 +17,7 @@ import TextBackdrop from '../TextBackdrop'
 import UndoIcon from '../UndoIcon'
 import NotificationClearButton from './NotificationClearButton'
 import NotificationSurface from './NotificationSurface'
+import RainbowGlow from './RainbowGlow'
 
 /** A link under the alert's text that dismisses it, or cancels the import or multiselect it reports. */
 interface AlertAction {
@@ -158,12 +159,8 @@ const Alert: FC = () => {
     <div data-testid='alert'>
       <NotificationSurface
         anchor={isLargeDevice ? 'top-left' : 'top'}
-        glow='rainbow'
-        glowClassName={css({
-          backgroundImage: 'url(/img/tip/tip-glow-alpha.webp)',
-          // The glow pulses gently while an import is loading.
-          animation: alertType === AlertType.ImportFile ? 'pulseLight 2s ease-in-out infinite alternate' : undefined,
-        })}
+        // The glow pulses gently while an import is loading.
+        glow={<RainbowGlow anchor={isLargeDevice ? 'top-left' : 'top'} pulse={alertType === AlertType.ImportFile} />}
         isVisible={!!alert && !!value}
         // Fade out as slowly as the alert did before its redesign: 750ms, ease-out.
         slowFadeOut
