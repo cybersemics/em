@@ -108,12 +108,17 @@ const TouchCanvas = () => {
     // shadowBlur is in canvas pixels and ignores the transform, so the halo's blur is scaled by the device pixel ratio
     const pixelRatio = { current: 1 }
 
-    /** Sizes the canvas to the layout viewport at the device pixel ratio. Runs on mount and resize, never per touch. */
+    /**
+     * Sizes the drawing to the size the canvas is displayed at, at the device pixel ratio, so that it is never stretched.
+     * It is measured from the canvas itself because in a mobile browser the document element keeps its height when the
+     * address bar collapses, while a fixed element at 100% height grows. Runs only when the displayed size changes,
+     * never per touch.
+     */
     const resize = () => {
       const ratio = window.devicePixelRatio || 1
       pixelRatio.current = ratio
-      canvas.width = document.documentElement.clientWidth * ratio
-      canvas.height = document.documentElement.clientHeight * ratio
+      canvas.width = canvas.clientWidth * ratio
+      canvas.height = canvas.clientHeight * ratio
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
     }
 
@@ -205,20 +210,21 @@ const TouchCanvas = () => {
     }
 
     updateOffset()
-    resize()
+    // Observing also reports the initial size, before the canvas is first painted.
+    const resizeObserver = new ResizeObserver(resize)
+    resizeObserver.observe(canvas)
 
     // Passive, in the capture phase on window, and never prevented or stopped: every touch is seen before any other
     // handler can stop it, and every handler still receives it exactly as it would with the setting off.
     const options = { capture: true, passive: true }
     const types = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const
     types.forEach(type => window.addEventListener(type, onTouch, options))
-    window.addEventListener('resize', resize)
     window.visualViewport?.addEventListener('scroll', updateOffset)
     window.visualViewport?.addEventListener('resize', updateOffset)
 
     return () => {
       types.forEach(type => window.removeEventListener(type, onTouch, options))
-      window.removeEventListener('resize', resize)
+      resizeObserver.disconnect()
       window.visualViewport?.removeEventListener('scroll', updateOffset)
       window.visualViewport?.removeEventListener('resize', updateOffset)
       autoFadeChangeRef.current = null
