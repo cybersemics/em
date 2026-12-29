@@ -1,29 +1,17 @@
-import type Light from './Light'
-import type { LightLength } from './Light'
-import { LIGHT_FALLOFF, MAX_LIGHTS } from './constants'
+import type { LightColor, LightLength } from './Light'
+import type LightSettings from './LightSettings'
+import { LIGHT_FALLOFF, MAX_LIGHTS, MAX_VARIANTS } from './constants'
+import lightColor from './lightColor'
+import { LightPicture } from './lightPicture'
 import fragmentSource from './lights.frag?raw'
 import vertexSource from './lights.vert?raw'
 
-/** Everything that decides what a finished picture of a light group looks like. All measurements are in device pixels. */
-export interface LightPicture {
-  /** Width of the canvas. */
-  width: number
-  /** Height of the canvas. */
-  height: number
-  /** The group's box, measured from the canvas's top left. The canvas can be smaller, covering only what is on screen. */
-  box: { left: number; top: number; width: number; height: number }
-  /** Device pixels per CSS pixel. */
-  pixelRatio: number
-  lights: Light[]
-  strength: number
-}
-
-/** Converts a length to a fraction of the side it is measured along. */
+/** Converts a length to a fraction of the side of the area it is measured along. */
 const fraction = (length: LightLength, side: number): number =>
   typeof length === 'number' ? length / side : parseFloat(length) / 100
 
 /** Reads the channels of an rgb() color, from 0 to 1. */
-const channels = (color: Light['color']): number[] => (color.match(/[\d.]+/g) ?? []).map(channel => +channel / 255)
+const channels = (color: LightColor): number[] => (color.match(/[\d.]+/g) ?? []).map(channel => +channel / 255)
 
 /** Sets up a WebGL 2 renderer for light groups on the given canvas. Returns null when WebGL 2 is not available. */
 const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
@@ -51,7 +39,7 @@ const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
       gl.FRAGMENT_SHADER,
       fragmentSource.replace(
         '\n',
-        `\n#define MAX_LIGHTS ${MAX_LIGHTS}\n#define LIGHT_FALLOFF ${LIGHT_FALLOFF.toFixed(3)}\n`,
+        `\n#define MAX_LIGHTS ${MAX_LIGHTS}\n#define MAX_VARIANTS ${MAX_VARIANTS}\n#define LIGHT_FALLOFF ${LIGHT_FALLOFF.toFixed(3)}\n`,
       ),
     ],
   ]
@@ -75,7 +63,10 @@ const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
   const uniform = (name: string) => gl.getUniformLocation(program, name)
   const uniforms = {
     height: uniform('uHeight'),
-    box: uniform('uBox'),
+    area: uniform('uArea'),
+    aspectRatio: uniform('uAspectRatio'),
+    mask: uniform('uMask'),
+    weight: uniform('uWeight'),
     strength: uniform('uStrength'),
     count: uniform('uCount'),
     geometry: uniform('uGeometry'),
@@ -83,41 +74,65 @@ const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
     color: uniform('uColor'),
   }
 
+  /** The settings that the shader already has. */
+  let loaded: LightSettings | null = null
+
   return {
     canvas,
     /** Draws a light group, resizing the canvas to fit unless it only grows. */
-    draw: ({ width, height, box, pixelRatio, lights, strength }: LightPicture) => {
-      if (lights.length > MAX_LIGHTS) throw new Error(`A LightGroup can have at most ${MAX_LIGHTS} lights.`)
+    draw: ({ width, height, area, mask, pixelRatio, settings, weights }: LightPicture) => {
+      const { lights, variants, strength, aspectRatio } = settings
+      if (lights.length > MAX_LIGHTS || variants.length > MAX_VARIANTS) {
+        throw new Error(`A LightGroup can have at most ${MAX_LIGHTS} lights and ${MAX_VARIANTS} variants.`)
+      }
       // Setting a canvas's size clears it, even when the size is the same.
       if (growOnly ? canvas.width < width : canvas.width !== width) canvas.width = width
       if (growOnly ? canvas.height < height : canvas.height !== height) canvas.height = height
-      // The box in CSS pixels, which lights with numeric lengths are measured in.
-      const boxWidth = box.width / pixelRatio
-      const boxHeight = box.height / pixelRatio
+      // The area in CSS pixels, which lights with numeric lengths are measured in.
+      const areaWidth = area.width / pixelRatio
+      const areaHeight = area.height / pixelRatio
 
       // WebGL measures from the bottom left.
       gl.viewport(0, canvas.height - height, width, height)
       gl.uniform1f(uniforms.height, canvas.height)
-      gl.uniform4f(uniforms.box, box.left, box.top, box.width, box.height)
+      gl.uniform4f(uniforms.area, area.x, area.y, area.width, area.height)
+      gl.uniform1f(uniforms.aspectRatio, aspectRatio ?? area.width / area.height)
       gl.uniform1f(uniforms.strength, strength)
+      gl.uniform4fv(uniforms.mask, mask)
+      gl.uniform1fv(
+        uniforms.weight,
+        Array.from({ length: MAX_VARIANTS }, (_, i) => weights[i] ?? 0),
+      )
       gl.uniform1i(uniforms.count, lights.length)
-      gl.uniform4fv(
-        uniforms.geometry,
-        lights.flatMap(({ x, y, rx, ry }) => [
-          fraction(x, boxWidth),
-          fraction(y, boxHeight),
-          fraction(rx, boxWidth),
-          fraction(ry, boxHeight),
-        ]),
-      )
-      gl.uniform2fv(
-        uniforms.turn,
-        lights.flatMap(({ rotate = 0, peak }) => [(rotate * Math.PI) / 180, peak]),
-      )
-      gl.uniform3fv(
-        uniforms.color,
-        lights.flatMap(({ color }) => channels(color)),
-      )
+      // WebGL rejects empty arrays.
+      if (lights.length > 0) {
+        gl.uniform4fv(
+          uniforms.geometry,
+          lights.flatMap(({ x, y, rx, ry }) => [
+            fraction(x, areaWidth),
+            fraction(y, areaHeight),
+            fraction(rx, areaWidth),
+            fraction(ry, areaHeight),
+          ]),
+        )
+      }
+      // The rest only changes with the settings, so moving lights do not send it again on every frame.
+      if (lights.length > 0 && settings !== loaded) {
+        loaded = settings
+        gl.uniform2fv(
+          uniforms.turn,
+          lights.flatMap(({ rotate = 0, peak }) => [(rotate * Math.PI) / 180, peak]),
+        )
+        // Each variant's colors start at a multiple of MAX_LIGHTS, so the unused lights between them are left black.
+        gl.uniform3fv(
+          uniforms.color,
+          variants.flatMap(variant =>
+            Array.from({ length: MAX_LIGHTS }, (_, i) =>
+              lights[i] ? channels(lightColor(lights[i], variant)) : [0, 0, 0],
+            ).flat(),
+          ),
+        )
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
   }

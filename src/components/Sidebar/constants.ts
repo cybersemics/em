@@ -15,6 +15,6 @@ export const cssEaseOut = `cubic-bezier(${EASE_OUT.join(', ')})`
  * and the content mask. */
 export const MEDIUM_DURATION = durations.get('medium') / 1000
 
-/** Duration (seconds) of the slower sidebar animations: the section hue/sat shift and the
- * glow overlay's resize on dropdown expand. */
+/** Duration (seconds) of the slower sidebar animations: the section color shift and the
+ * header light's growth on dropdown expand. */
 export const SLOW_DURATION = durations.get('slow') / 1000
