@@ -129,6 +129,26 @@ const isEmptySpace = ({ x, y }: Point) => {
   )
 }
 
+/** Matches the surfaces over the thoughts whose taps are all replayed, on their controls as well as on empty space, although no gesture can be drawn there. Nothing in them can be selected or edited, so a replayed click does everything that a tap does. */
+const TAP_SURFACE_SELECTOR = '[data-sidebar], [data-redo-chooser]'
+
+/** Matches the controls of a tap surface. */
+const TAP_SURFACE_CONTROL_SELECTOR = 'a, button, [role="button"], [role="option"]'
+
+/** Returns the element that a tap on a tap surface should click: the element under the finger, or if that is not in a control, a control just beside it, since Safari also gives a near miss to the control. */
+const tapSurfaceTarget = (surface: Element, target: Element, { x, y }: Point): Element =>
+  target.closest(TAP_SURFACE_CONTROL_SELECTOR)
+    ? target
+    : ([
+        [x - TAP_TARGET_RADIUS, y],
+        [x + TAP_TARGET_RADIUS, y],
+        [x, y - TAP_TARGET_RADIUS],
+        [x, y + TAP_TARGET_RADIUS],
+      ]
+        // only the topmost element, since the controls of the thoughts lie beneath the surface
+        .map(([x, y]) => document.elementsFromPoint(x, y)[0]?.closest(TAP_SURFACE_CONTROL_SELECTOR))
+        .find(control => control && surface.contains(control)) ?? target)
+
 /** Renders a strip along one edge of the screen that disables Mobile Safari's swipe navigation from that edge. See the MultiGesture constructor. */
 const SwipeNavigationEdge = ({ side }: { side: 'left' | 'right' }) => (
   <div
@@ -239,22 +259,26 @@ class MultiGesture extends React.Component<MultiGestureProps> {
     // deliver a touch that follows closely, and would keep it from scrolling in the scroll zone. A tap at or near a control
     // is left to Safari, which finds the control even when the tap lands beside it or on something that covers it, such
     // as the faux caret over a note. A replayed tap would go to the element under the finger.
+    //
+    // In the sidebar and the Redo chooser every tap is replayed, including one on a control (#6691). They hold no text to
+    // edit, so their controls need only the click.
     if (isTouch && isSafari()) {
       // the element beneath an edge touch, while that touch is down
       let beneathEdge: Element | null = null
       // where and when the touch that is down started, or null once it has moved too far to be a tap
       let tapStart: (Point & { time: number }) | null = null
-      // when the page last scrolled
-      let lastScroll = -Infinity
-      // whether the touch that is down landed while the page was scrolling, and so only stops it
+      // when the page or an element in it last scrolled, and which of them did
+      let lastScroll: { time: number; target: EventTarget | null } = { time: -Infinity, target: null }
+      // whether the touch that is down landed on something that was scrolling, and so only stops it
       let stopsScroll = false
 
       window.addEventListener(
         'scroll',
         e => {
-          lastScroll = e.timeStamp
+          lastScroll = { time: e.timeStamp, target: e.target }
         },
-        { passive: true },
+        // the scroll event of an element, such as the sidebar's list, does not bubble
+        { capture: true, passive: true },
       )
 
       /** Dispatches a mouse event that the browser would have if the touch had not been cancelled. Returns false if a handler prevents its default. */
@@ -271,7 +295,10 @@ class MultiGesture extends React.Component<MultiGestureProps> {
           if (e.touches.length !== 1) return
           const { clientX: x, clientY: y } = e.touches[0]
           tapStart = { x, y, time: e.timeStamp }
-          stopsScroll = e.timeStamp - lastScroll <= SCROLL_STOP_INTERVAL
+          stopsScroll =
+            e.timeStamp - lastScroll.time <= SCROLL_STOP_INTERVAL &&
+            // a tap elsewhere does not stop an element that is scrolling
+            (!(lastScroll.target instanceof Element) || lastScroll.target.contains(e.target as Node))
           if (!hasSwipeNavigation || (x >= SWIPE_NAVIGATION_EDGE && x <= window.innerWidth - SWIPE_NAVIGATION_EDGE))
             return
           e.preventDefault()
@@ -311,18 +338,19 @@ class MultiGesture extends React.Component<MultiGestureProps> {
             return
           }
 
-          const target = e.target
           if (
             !e.cancelable ||
-            !(target instanceof Element) ||
+            !(e.target instanceof Element) ||
             // iOS does not count a long press as a tap
             e.timeStamp - start.time >= TIMEOUT_LONG_PRESS_THOUGHT ||
-            this.props.shouldCancelGesture?.(start.x, start.y) ||
             // text that is not in a control but can be selected, such as an error message
-            getComputedStyle(target).getPropertyValue('-webkit-user-select') !== 'none' ||
-            !isEmptySpace(start)
+            getComputedStyle(e.target).getPropertyValue('-webkit-user-select') !== 'none'
           )
             return
+
+          const surface = e.target.closest(TAP_SURFACE_SELECTOR)
+          if (!surface && (this.props.shouldCancelGesture?.(start.x, start.y) || !isEmptySpace(start))) return
+          const target = surface ? tapSurfaceTarget(surface, e.target, start) : e.target
 
           e.preventDefault()
 
