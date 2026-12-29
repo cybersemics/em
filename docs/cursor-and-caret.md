@@ -206,7 +206,7 @@ The magnifier can carry the selection out of a thought too, and not only into an
 
 ### What can be selected on touch devices
 
-On a touch device the page itself cannot be selected. `globalCss` in [`panda.config.ts`](../panda.config.ts) sets `user-select: none` on the body and re-enables it for editables, inputs and textareas. [`ErrorMessage`](../src/components/ErrorMessage.tsx) and the [`ErrorBoundaryContainer`](../src/components/ErrorBoundaryContainer.tsx) fallback re-enable it for themselves, since their text is worth copying. Text in a modal cannot be selected, apart from its inputs and textareas. A new component whose text the user should be able to copy on a phone has to do the same.
+On a touch device the page itself cannot be selected. `globalCss` in [`panda.config.ts`](../panda.config.ts) sets `user-select: none` on the body and re-enables it for editables, inputs and textareas. Modals, [`ErrorMessage`](../src/components/ErrorMessage.tsx) and the [`ErrorBoundaryContainer`](../src/components/ErrorBoundaryContainer.tsx) fallback re-enable it for themselves, since their text is worth copying. A new component whose text the user should be able to copy on a phone has to do the same.
 
 The rule has to cover the whole page. When a double tap or a long press lands on something that cannot be selected, iOS selects the page around it instead. With only [`Content`](../src/components/Content.tsx) unselectable, a double tap on the placeholder of an empty thought or note selected the whole screen ([#5877](https://github.com/cybersemics/em/issues/5877)), and a gesture drawn right after a tap, which iOS takes as a double tap and hold, selected the scroll zone.
 
