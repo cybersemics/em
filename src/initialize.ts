@@ -14,6 +14,7 @@ import { pullActionCreator as pull } from './actions/pull'
 import { setCursorActionCreator as setCursor } from './actions/setCursor'
 import { updateThoughtsActionCreator } from './actions/updateThoughts'
 import { commandById, executeCommand } from './commands'
+import sharedLightRenderer from './components/liminal/sharedLightRenderer'
 import { type ThoughtspaceStorage, thoughtspaceRuntime } from './data-providers/thoughtspace'
 import scrollTo from './device/scrollTo'
 import testFlags from './e2e/testFlags'
@@ -81,6 +82,10 @@ const initializeInternal = async ({ storage }: InitializeOptions) => {
   }
 
   const eventHandlers = initEvents(store)
+
+  // Set up the lights' renderer once em has painted and while the database opens, when the main thread has little else to
+  // do. It blocks while its shader compiles.
+  requestAnimationFrame(() => setTimeout(sharedLightRenderer.prepare))
 
   const { clientId, storage: storageInUse } = await thoughtspaceRuntime.init({
     storage,
