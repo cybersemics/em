@@ -115,6 +115,25 @@ describe('structure from parsed nodes', () => {
 `)
   })
 
+  it('nest a list under the text before it in the same block, after another block', () => {
+    expect(parseOutline('<p>a</p><div>b<ul><li>c<ul><li>d</li></ul></li><li>e</li></ul></div>')).toBe(`- a
+- b
+  - c
+    - d
+  - e
+`)
+  })
+
+  it('nest a list in a list item under the last line of the item', () => {
+    expect(parseOutline('<ul><li><b>a<br>b</b><ul><li>c<ul><li>d</li></ul></li><li>e</li></ul></li></ul>'))
+      .toBe(`- <b>a</b>
+- <b>b</b>
+  - c
+    - d
+  - e
+`)
+  })
+
   it('keep the formatting of a ChatGPT paragraph', () => {
     expect(
       parseOutline(`<p class="p1">a <b>b</b> c</p>
