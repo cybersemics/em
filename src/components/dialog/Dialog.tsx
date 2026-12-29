@@ -3,6 +3,7 @@ import React, { PropsWithChildren, useCallback, useEffect, useRef } from 'react'
 import { dialogRecipe } from '../../../styled-system/recipes'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useOnClickOutside from '../../hooks/useOnClickOutside'
+import DialogBackLights from './DialogBackLights'
 
 interface DialogProps {
   animation: { opacity: MotionValue<number>; scale: MotionValue<number> }
@@ -64,16 +65,11 @@ const Dialog: React.FC<PropsWithChildren<DialogProps>> = ({ children, onClose, n
     <>
       <motion.div ref={nodeRef} className={dialog.overlay} style={{ opacity: isDesktop ? 1 : animation.opacity }}>
         <motion.div className={dialog.appScrim} style={{ opacity: animation.opacity }} />
-        {/* Soft full-screen color glow rendered behind the glass. */}
-        <div className={dialog.backgroundGlow} />
         {backdrop}
 
-        {/* Wrapper around the glass sheet — lets unclipped highlights bleed past the glass edges. */}
+        {/* Wrapper around the glass sheet — lets the lights bleed past the glass edges. */}
         <motion.div ref={wrapperRef} className={dialog.wrapper} style={{ scale: animation.scale }}>
-          {/* Top-of-screen light highlight that bleeds past the glass top edge. */}
-          <div className={dialog.highlightUnclipped} />
-          {/* Rainbow refraction that bleeds past the glass top edge. */}
-          <div className={dialog.rainbowUnclipped} />
+          <DialogBackLights />
 
           {children}
         </motion.div>

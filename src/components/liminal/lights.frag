@@ -1,14 +1,19 @@
 #version 300 es
-// MAX_LIGHTS, MAX_VARIANTS and LIGHT_FALLOFF are defined by createLightRenderer.
+// LIGHT_FALLOFF and the MAX_ constants are defined by createLightRenderer.
 precision highp float;
 precision highp int;
 
 // Height of the canvas, in device pixels.
 uniform float uHeight;
-// The area that lights are measured from: its left, top, width and height, in device pixels from the canvas's top left.
-uniform vec4 uArea;
-// Width divided by height of the area that rotated lights were drawn for. They stretch with the area from this shape.
-uniform float uAspectRatio;
+uniform int uLayerCount;
+// The area that each layer's lights are measured from: its left, top, width and height, in device pixels from the canvas's top left.
+uniform vec4 uArea[MAX_LAYERS];
+// For each layer:
+// - The width divided by height of the area that rotated lights were drawn for. They stretch with the area from this shape.
+// - Its opacity.
+uniform vec2 uLayer[MAX_LAYERS];
+// Where each layer's lights end in the list of all lights.
+uniform int uLayerEnd[MAX_LAYERS];
 uniform float uStrength;
 // Whether the light adds to what is behind it.
 uniform bool uAdditive;
@@ -20,7 +25,7 @@ uniform vec4 uGeometry[MAX_LIGHTS];
 // Each light's rotation in radians, and its opacity at its center.
 uniform vec2 uTurn[MAX_LIGHTS];
 // Every light's color in the first variant, then in the second, and so on.
-uniform vec3 uColor[MAX_LIGHTS * MAX_VARIANTS];
+uniform vec3 uColor[MAX_COLORS];
 // Each variant's opacity.
 uniform float uWeight[MAX_VARIANTS];
 
@@ -31,28 +36,36 @@ const float EDGE = exp(-LIGHT_FALLOFF);
 
 void main() {
   vec2 pixel = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y);
-  vec2 position = (pixel - uArea.xy) / uArea.zw;
-  if (any(lessThan(position, vec2(0.0))) || any(greaterThan(position, vec2(1.0)))) {
-    color = vec4(0.0);
-    return;
-  }
 
   // Combine each variant's lights back to front, with colors multiplied by their opacity.
   vec4 variants[MAX_VARIANTS];
   for (int v = 0; v < MAX_VARIANTS; v++) variants[v] = vec4(0.0);
-  vec2 shape = vec2(uAspectRatio, 1.0);
-  for (int i = 0; i < uCount; i++) {
-    vec2 offset = (position - uGeometry[i].xy) * shape;
-    float c = cos(uTurn[i].x);
-    float s = sin(uTurn[i].x);
-    vec2 distance = vec2(offset.x * c + offset.y * s, offset.y * c - offset.x * s) / (uGeometry[i].zw * shape);
-    float squared = dot(distance, distance);
-    if (squared >= 1.0) continue;
-    float alpha = uTurn[i].y * (exp(-LIGHT_FALLOFF * squared) - EDGE) / (1.0 - EDGE);
-    for (int v = 0; v < MAX_VARIANTS; v++) {
-      if (uWeight[v] > 0.0) {
-        variants[v] = vec4(uColor[i + v * MAX_LIGHTS], 1.0) * alpha + variants[v] * (1.0 - alpha);
+  for (int l = 0; l < uLayerCount; l++) {
+    vec2 position = (pixel - uArea[l].xy) / uArea[l].zw;
+    if (any(lessThan(position, vec2(0.0))) || any(greaterThan(position, vec2(1.0)))) continue;
+
+    // Combine the layer's lights on their own first, so that its strength applies to all of them together.
+    vec4 layers[MAX_VARIANTS];
+    for (int v = 0; v < MAX_VARIANTS; v++) layers[v] = vec4(0.0);
+    vec2 shape = vec2(uLayer[l].x, 1.0);
+    for (int i = l == 0 ? 0 : uLayerEnd[l - 1]; i < uLayerEnd[l]; i++) {
+      vec2 offset = (position - uGeometry[i].xy) * shape;
+      float c = cos(uTurn[i].x);
+      float s = sin(uTurn[i].x);
+      vec2 distance = vec2(offset.x * c + offset.y * s, offset.y * c - offset.x * s) / (uGeometry[i].zw * shape);
+      float squared = dot(distance, distance);
+      if (squared >= 1.0) continue;
+      float alpha = uTurn[i].y * (exp(-LIGHT_FALLOFF * squared) - EDGE) / (1.0 - EDGE);
+      for (int v = 0; v < MAX_VARIANTS; v++) {
+        if (uWeight[v] > 0.0) {
+          layers[v] = vec4(uColor[i + v * uCount], 1.0) * alpha + layers[v] * (1.0 - alpha);
+        }
       }
+    }
+
+    for (int v = 0; v < MAX_VARIANTS; v++) {
+      vec4 layer = layers[v] * uLayer[l].y;
+      variants[v] = layer + variants[v] * (1.0 - layer.a);
     }
   }
 

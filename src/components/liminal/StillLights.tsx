@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { css } from '../../../styled-system/css'
+import { css, cx } from '../../../styled-system/css'
 import { isAndroid } from '../../browser'
 import durations from '../../util/durations'
 import type LightSettings from './LightSettings'
@@ -47,7 +47,15 @@ const LightCanvas = ({
     }
   }, [index, settings])
 
-  return <div ref={ref} className={css({ position: 'absolute', inset: 0 })} />
+  return (
+    <div ref={ref} className={css({ position: 'absolute', inset: 0 })}>
+      {settings.layers.map(
+        ({ className }, i) =>
+          // Empty boxes for placeLights to measure.
+          className && <div key={i} data-light-layer className={cx(css({ position: 'absolute' }), className)} />,
+      )}
+    </div>
+  )
 }
 
 /** Draws a light group whose lights stay where they are. Each variant is a finished picture, so the browser can fade between them without drawing anything again. */

@@ -1,5 +1,5 @@
 import { MotionValue, motion, useMotionValue, useTransform } from 'motion/react'
-import { css } from '../../../styled-system/css'
+import { css, cx } from '../../../styled-system/css'
 import durations from '../../util/durations'
 import type Light from './Light'
 import type { LightLength } from './Light'
@@ -62,7 +62,7 @@ const CssVariant = ({ lights, variant }: { lights: Light[]; variant: string }) =
 
 /** Draws lights as CSS gradients, for when WebGL cannot be used. */
 const CSSLiminalRenderer = ({
-  settings: { lights, variants, strength, area, aspectRatio, mask },
+  settings: { layers, variants, strength, area, mask },
   progress,
   activeIndex,
 }: {
@@ -72,6 +72,7 @@ const CSSLiminalRenderer = ({
 }) => {
   const still = useMotionValue(0)
   const start = area && areaAt(area, 0)
+  const { lights, aspectRatio, className } = layers[0]
   // The lights are laid out in the shape they were drawn for, then stretched to fit the area, so that rotated lights stretch the way a picture would.
   const height = start && (aspectRatio ? start.width / aspectRatio : start.height)
   const transform = useTransform(progress ?? still, value => {
@@ -80,7 +81,26 @@ const CSSLiminalRenderer = ({
     return `translate(${current.x}px, ${current.y}px) scale(${current.width / start.width}, ${current.height / height})`
   })
 
-  return (
+  return className ? (
+    <div
+      className={css({ position: 'absolute', inset: 0 })}
+      style={{ opacity: strength, maskImage: mask && cssMask(mask) }}
+    >
+      {layers.map((layer, i) => (
+        <div
+          key={i}
+          className={css({ position: 'absolute', inset: 0 })}
+          style={{
+            opacity: layer.strength,
+          }}
+        >
+          <div className={cx(css({ position: 'absolute', overflow: 'hidden' }), layer.className)}>
+            <CssVariant lights={layer.lights} variant={variants[activeIndex]} />
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : (
     <div
       className={css({ position: 'absolute', inset: 0, overflow: 'hidden' })}
       style={{ opacity: strength, maskImage: mask && cssMask(mask) }}
