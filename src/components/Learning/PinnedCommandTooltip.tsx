@@ -15,6 +15,8 @@ import NotificationSurface from '../Notifications/NotificationSurface'
 import CircleButton from '../dialog/CircleButton'
 import ChevronRightIcon from '../icons/ChevronRightIcon'
 import InfoGenieIcon from '../icons/InfoGenieIcon'
+import LightGroup from '../liminal/LightGroup'
+import RadialLight from '../liminal/RadialLight'
 
 interface PinnedCommandTooltipProps {
   /** The command selected by the learning widget. */
@@ -140,21 +142,44 @@ const PinnedCommandGestureDiagram = ({ gesture }: { gesture: string }) => {
         translate: '0 14.22px',
       })}
     >
-      <motion.div
+      <LightGroup
+        opacity={glowOpacity}
         className={css({
-          position: 'absolute',
           zIndex: -1,
-          left: 'calc(50% + -33%)',
-          top: 'calc(50% + -17%)',
+          left: '-128%',
+          top: '-86.86%',
           width: '290%',
           aspectRatio: '1765 / 1459',
-          transform: 'translate(-50%, -50%)',
-          backgroundImage: 'url(/img/pinned-command/pinned-command-gesture-glow.avif)',
-          backgroundSize: '100% 100%',
-          filter: 'blur(0px)',
         })}
-        style={{ opacity: glowOpacity }}
-      />
+      >
+        <RadialLight
+          x='37.69%'
+          y='61.04%'
+          rx='45.3%'
+          ry='47.65%'
+          rotate={-10.7}
+          color='rgb(56, 81, 78)'
+          peak={0.2077}
+        />
+        <RadialLight
+          x='67.71%'
+          y='61.33%'
+          rx='35.96%'
+          ry='46.62%'
+          rotate={-90}
+          color='rgb(115, 165, 160)'
+          peak={0.1468}
+        />
+        <RadialLight
+          x='60.75%'
+          y='39.05%'
+          rx='40.46%'
+          ry='41.56%'
+          rotate={-27.2}
+          color='rgb(123, 176, 171)'
+          peak={0.1346}
+        />
+      </LightGroup>
       {/* The diagram blinks on its own layer so that its glow can blink more gently. */}
       <motion.div className={css({ width: '100%', height: '100%' })} style={{ opacity: diagramOpacity }}>
         <GestureDiagram
@@ -352,24 +377,92 @@ const PinnedCommandTooltip = ({
       ref={surfaceRef}
       anchor={{ base: 'bottom-full', lg: 'bottom-right' }}
       glow={
-        <div
-          // Much larger than the tooltip, and mostly off screen, so that only its bright band shows. On a phone in portrait it scales with the width of the screen, and otherwise with the height, up to its size on a phone in landscape.
+        // Much larger than the tooltip, and mostly off screen, so that only its bright band shows. On a phone in portrait it scales with the width of the screen, and otherwise with the height, up to its size on a phone in landscape.
+        <LightGroup
           className={css({
-            position: 'absolute',
-            pointerEvents: 'none',
-            width: { base: '329.7vw', lg: 'min(242.7vh, 1000px)' },
-            aspectRatio: '3166 / 1617',
+            width: { base: '379.2vw', lg: 'min(279.1vh, 1150px)' },
+            aspectRatio: '3641 / 1698',
             bottom: {
               base: 'calc(-53.5vw + env(safe-area-inset-bottom))',
               lg: 'calc(max(-46.9vh, -193.2px) + env(safe-area-inset-bottom))',
             },
-            left: { base: '-69.7vw', lg: 'auto' },
+            left: { base: '-119.2vw', lg: 'auto' },
             right: { base: 'auto', lg: 'max(-113.5vh, -467.6px)' },
-            backgroundImage: 'url(/img/pinned-command/pinned-command-glow.avif)',
-            backgroundSize: '100% 100%',
-            filter: { lg: 'blur(16px)' },
           })}
-        />
+        >
+          <RadialLight
+            x='45.24%'
+            y='49.22%'
+            rx='35.42%'
+            ry='23.76%'
+            rotate={-4.6}
+            color='rgb(1, 255, 255)'
+            peak={0.0558}
+          />
+          <RadialLight
+            x='53.51%'
+            y='67.02%'
+            rx='28.33%'
+            ry='30.88%'
+            rotate={1.6}
+            color='rgb(195, 162, 255)'
+            peak={0.3292}
+          />
+          <RadialLight
+            x='51.81%'
+            y='34.52%'
+            rx='51.35%'
+            ry='33.5%'
+            rotate={8.5}
+            color='rgb(99, 144, 255)'
+            peak={0.0882}
+          />
+          <RadialLight
+            x='66.74%'
+            y='61.33%'
+            rx='22.23%'
+            ry='28.05%'
+            rotate={11.3}
+            color='rgb(255, 213, 242)'
+            peak={0.22}
+          />
+          <RadialLight
+            x='84.01%'
+            y='68.6%'
+            rx='27.66%'
+            ry='29.38%'
+            rotate={-14.5}
+            color='rgb(84, 232, 255)'
+            peak={0.076}
+          />
+          <RadialLight
+            x='27.03%'
+            y='60.33%'
+            rx='14.79%'
+            ry='40.5%'
+            rotate={6.4}
+            color='rgb(82, 255, 246)'
+            peak={0.0845}
+          />
+          <RadialLight
+            x='72.19%'
+            y='50.52%'
+            rx='22.9%'
+            ry='27.31%'
+            rotate={6.9}
+            color='rgb(169, 228, 255)'
+            peak={0.1992}
+          />
+          <RadialLight
+            x='34.97%'
+            y='60.82%'
+            rx='24.94%'
+            ry='38.86%'
+            rotate={19.4}
+            color='rgb(220, 202, 255)'
+            peak={0.1963}
+          />
+        </LightGroup>
       }
       aboveDialogs
       isVisible={isOpen}
