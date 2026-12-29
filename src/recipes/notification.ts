@@ -1,10 +1,13 @@
 import { defineSlotRecipe } from '@pandacss/dev'
 import { TOOLBAR_BUTTON_PADDING_TOP } from '../constants'
 
+/** How far the glow's 8px blur spreads past its edges (px): three times the blur's radius, beyond which it is invisible. */
+const GLOW_BLEED = 24
+
 /** The positioned blur, glow, and content layers shared by notifications. */
 const notificationRecipe = defineSlotRecipe({
   className: 'notification',
-  slots: ['container', 'glow', 'content'],
+  slots: ['container', 'glowClip', 'glow', 'content'],
   base: {
     container: {
       position: 'fixed',
@@ -45,6 +48,10 @@ const notificationRecipe = defineSlotRecipe({
         display: 'flex',
         width: '100%',
       },
+    },
+    // Takes no part in layout unless an anchor makes it a box, as the top anchors do.
+    glowClip: {
+      display: 'contents',
     },
     glow: {
       position: 'absolute',
@@ -135,16 +142,29 @@ const notificationRecipe = defineSlotRecipe({
           '--notification-glow-left': 'auto',
           '--notification-glow-right': '-8px',
         },
+        // Cuts the glow off at the sides of the screen, which it is wider than. In Mobile Safari the container is
+        // absolutely positioned while the keyboard is open (see usePositionFixed), so the glow would otherwise make the
+        // page scroll sideways. This is a box around the whole glow rather than overflow-x: clip on the container,
+        // since Mobile Safari then also cuts the glow off at the container's bottom edge.
+        glowClip: {
+          display: 'block',
+          position: 'absolute',
+          left: 0,
+          width: '100vw',
+          overflow: 'hidden',
+          top: { base: '-120px', lg: '-180px' },
+          height: {
+            base: `calc(286px + max({spacing.safeAreaTop}, 32px) + ${GLOW_BLEED}px)`,
+            lg: `${500 + GLOW_BLEED}px`,
+            xl: `${800 + GLOW_BLEED}px`,
+            '2xl': `calc(62.5vw + ${GLOW_BLEED}px)`,
+          },
+        },
         // The glow does not follow the content height. It hangs from above the screen so that only the lower part of
         // the image shows, and from lg it is feathered out at its bottom edge.
         glow: {
-          top: { base: '-120px', lg: '-180px' },
-          height: {
-            base: 'calc(286px + max({spacing.safeAreaTop}, 32px))',
-            lg: '500px',
-            xl: '800px',
-            '2xl': '62.5vw',
-          },
+          top: 0,
+          height: `calc(100% - ${GLOW_BLEED}px)`,
           backgroundSize: '200% auto',
           backgroundPosition: '80% bottom',
           mixBlendMode: 'screen',
@@ -184,14 +204,24 @@ const notificationRecipe = defineSlotRecipe({
           '--notification-glow-left': '-8px',
           '--notification-glow-right': 'auto',
         },
+        // Cuts the glow off at the sides of the screen, as at the top anchor.
+        glowClip: {
+          display: 'block',
+          position: 'absolute',
+          left: 0,
+          width: '100vw',
+          overflow: 'hidden',
+          top: '-200px',
+          height: `${460 + GLOW_BLEED}px`,
+        },
         // The glow spans the full width of the screen, over the toolbar, though the content does not. The image is
         // oversized and hangs from above the screen so that the band through its middle crosses the top of the screen;
         // its transparent end, which would leave the right side unlit, is pushed offscreen. The mask both dims it to a
         // faint wash and fades it out downward, since the glow's own opacity is driven inline by the surface's dim.
         // Matched by pixel samples to the design at 1200×768.
         glow: {
-          top: '-200px',
-          height: '460px',
+          top: 0,
+          height: `calc(100% - ${GLOW_BLEED}px)`,
           backgroundSize: '120% auto',
           backgroundPosition: 'right center',
           mixBlendMode: 'screen',

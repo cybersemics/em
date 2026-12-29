@@ -1,7 +1,12 @@
+import { KnownDevices } from 'puppeteer'
 import clickThought from '../helpers/clickThought'
+import clickToolbar from '../helpers/clickToolbar'
 import command from '../helpers/command'
+import deviceEmulation from '../helpers/deviceEmulation'
+import emulateSafari from '../helpers/emulateSafari'
 import paste from '../helpers/paste'
 import waitForAlert from '../helpers/waitForAlert'
+import waitUntil from '../helpers/waitUntil'
 import { page } from '../session'
 
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
@@ -40,5 +45,35 @@ describe('alert', () => {
     })
 
     expect(cancelCenter).toBeCloseTo(alertCenter, 0)
+  })
+})
+
+// The alert is centred across the top of a phone, and sits in the top-left corner of a tablet.
+describe.each([
+  { name: 'phone', device: KnownDevices['iPhone 15 Pro'] },
+  { name: 'tablet', device: KnownDevices['iPad Pro 11 landscape'] },
+])('alert in Mobile Safari on a $name', ({ device }) => {
+  deviceEmulation.useForSuite(device)
+
+  // https://github.com/cybersemics/em/issues/6698
+  it('does not make the page scrollable sideways while the keyboard is open', async () => {
+    await emulateSafari()
+    await paste(`
+      - a
+    `)
+
+    // the first tap sets the cursor, and the second places the caret and opens the keyboard
+    await clickThought('a')
+    await clickThought('a')
+    await waitUntil(() => !!document.activeElement?.getAttribute('aria-label')?.startsWith('editable-'))
+
+    await clickToolbar('Add to Favorites')
+    await waitForAlert('favorites')
+
+    const overflow = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement
+      return scrollWidth - clientWidth
+    })
+    expect(overflow).toBe(0)
   })
 })
