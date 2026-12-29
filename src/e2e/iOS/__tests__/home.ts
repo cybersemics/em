@@ -18,8 +18,8 @@ describe('Home', () => {
     - b`
     await paste(text)
     await waitForEditable('b')
-    await clickThought('b') // set cursor
-    await clickThought('b') // open keyboard
+    // Set the cursor without opening the keyboard. While the keyboard is open the nav bar, and its home link, is hidden below it (#6487).
+    await clickThought('b')
 
     const editingBefore = await $('[data-editing=true]')
     expect(editingBefore.elementId).toBeTruthy()
