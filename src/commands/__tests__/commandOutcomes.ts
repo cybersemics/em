@@ -1,7 +1,10 @@
 import { errorActionCreator as error } from '../../actions/error'
+import { importTextActionCreator as importText } from '../../actions/importText'
 import { commandEmitter, executeCommandWithMulticursor } from '../../commands'
 import store from '../../stores/app'
 import initStore from '../../test-helpers/initStore'
+import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import deleteCommand from '../delete'
 import toggleDone from '../toggleDone'
 
 beforeEach(initStore)
@@ -41,5 +44,21 @@ it('does not report a command that raises an error', () => {
     { ...toggleDone, canExecute: () => true, exec: dispatch => dispatch(error({ value: 'Read-only' })) },
     { store, type: 'keyboard' },
   )
+  expect(report).not.toHaveBeenCalled()
+})
+
+it('does not report a command that could not act on the cursor', () => {
+  const report = vi.spyOn(commandEmitter, 'trigger')
+  executeCommandWithMulticursor(
+    { ...toggleDone, canExecute: () => true, exec: () => false },
+    { store, type: 'gesture' },
+  )
+  expect(report).not.toHaveBeenCalled()
+})
+
+it('does not report deleting a read-only thought', () => {
+  store.dispatch([importText({ text: '- a\n  - =readonly' }), setCursor(['a'])])
+  const report = vi.spyOn(commandEmitter, 'trigger')
+  executeCommandWithMulticursor(deleteCommand, { store, type: 'gesture' })
   expect(report).not.toHaveBeenCalled()
 })
