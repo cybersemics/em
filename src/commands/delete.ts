@@ -7,25 +7,17 @@ import Icon from '../components/icons/DeleteIcon'
 import { DELETE_VIBRATE_DURATION, Settings } from '../constants'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
-import { isVisible } from '../selectors/getChildren'
-import getDescendantThoughtIds from '../selectors/getDescendantThoughtIds'
 import getThoughtById from '../selectors/getThoughtById'
 import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
-import isPending from '../selectors/isPending'
 import simplifyPath from '../selectors/simplifyPath'
-import ellipsize from '../util/ellipsize'
+import subthoughtsAlertText from '../selectors/subthoughtsAlertText'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
-
-/** Generates the alert text for read-only thoughts that cannot be deleted. Names a single thought and counts several. */
-const readOnlyAlertText = (values: string[]) =>
-  values.length === 1
-    ? `"${ellipsize(values[0])}" is read-only and cannot be deleted.`
-    : `${values.length} thoughts are read-only and cannot be deleted.`
+import readOnlyAlertText from '../util/readOnlyAlertText'
 
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState, e, { type }) => {
@@ -43,7 +35,7 @@ const exec: Command['exec'] = (dispatch, getState, e, { type }) => {
     dispatch(alert(`The "${isEM(cursor) ? 'em' : 'home'} context" cannot be deleted.`))
     return false
   } else if (findDescendant(state, head(cursor), '=readonly')) {
-    dispatch(alert(readOnlyAlertText([value])))
+    dispatch(alert(readOnlyAlertText([value], 'deleted')))
     return false
   } else {
     // only activate haptics on gesture, since mobile also executes the delete command when hitting backspace on the keyboard
@@ -86,23 +78,10 @@ const deleteCommand = {
         .filter(path => findDescendant(initialState, head(path), '=readonly'))
         .map(path => getThoughtById(initialState, head(simplifyPath(initialState, path)))?.value ?? '')
 
-      const deletedIds = deleted.map(path => head(simplifyPath(initialState, path)))
-      // Count only the subthoughts that the user can see, as in deleteThoughtAlertText. A selected thought may be a subthought of another selected thought, so count each one once.
-      const subthoughtIds = _.difference(
-        _.uniq(
-          deletedIds.flatMap(id =>
-            getDescendantThoughtIds(initialState, id, {
-              filterFunction: child => initialState.showHiddenThoughts || isVisible(initialState, child),
-            }),
-          ),
-        ),
-        deletedIds,
+      const subthoughts = subthoughtsAlertText(
+        initialState,
+        deleted.map(path => head(simplifyPath(initialState, path))),
       )
-      const subthoughts = !subthoughtIds.length
-        ? ''
-        : [...deletedIds, ...subthoughtIds].some(id => isPending(initialState, getThoughtById(initialState, id)))
-          ? ' and their subthoughts'
-          : ` and ${pluralize('subthought', subthoughtIds.length, true)}`
       const deletedText =
         deleted.length === 1
           ? deleteThoughtAlertText(initialState, deleted[0])
@@ -114,7 +93,7 @@ const deleteCommand = {
       if (readOnlyValues.length === 0) {
         if (deletedText) dispatch(alert(deletedText))
       } else {
-        const readOnlyText = readOnlyAlertText(readOnlyValues)
+        const readOnlyText = readOnlyAlertText(readOnlyValues, 'deleted')
         // deleteThoughtAlertText only ends in a period when it counts subthoughts.
         dispatch(alert(deletedText ? `${deletedText.replace(/\.$/, '')}. ${readOnlyText}` : readOnlyText))
       }

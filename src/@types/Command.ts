@@ -51,6 +51,8 @@ interface Command {
         onComplete?: (filteredCursors: Path[], dispatch: Dispatch, getState: () => State, initialState: State) => void
         /** Prevent the cursor from being set back at the end of the command execution. */
         preventSetCursor?: boolean
+        /** Reorder the filtered cursors before executing the command. Defaults to document order. */
+        order?: (state: State, paths: Path[]) => Path[]
         /** Reverse the order of the cursors before executing the command. */
         reverse?: boolean
         /** Clear the multicursor after the command is executed. */

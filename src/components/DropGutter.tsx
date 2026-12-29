@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import pluralize from 'pluralize'
 import { FC, useEffect } from 'react'
 import { DropTargetMonitor, useDrop } from 'react-dnd'
@@ -15,18 +16,25 @@ import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } f
 import { toggleAttributeActionCreator as toggleAttribute } from '../actions/toggleAttribute'
 import { AlertText, AlertType, DELETE_VIBRATE_DURATION, LongPressState } from '../constants'
 import archiveSelectionText from '../selectors/archiveSelectionText'
-import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
+import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
+import orderForArchive from '../selectors/orderForArchive'
 import willArchiveDelete from '../selectors/willArchiveDelete'
 import store from '../stores/app'
 import dndRef from '../util/dndRef'
 import ellipsize from '../util/ellipsize'
 import haptics from '../util/haptics'
 import head from '../util/head'
+import readOnlyAlertText from '../util/readOnlyAlertText'
 
-/** Archives the thoughts on drop, or removes them from favorites if they were dragged from there. */
-const drop = (state: State, items: DragThoughtItem[]) => {
-  const isFavorites = items[0].zone === DragThoughtZone.Favorites
+/** Archives the thoughts on drop, except those that are read-only, or removes them from favorites if they were dragged from there. */
+const drop = (state: State, draggedItems: DragThoughtItem[]) => {
+  const isFavorites = draggedItems[0].zone === DragThoughtZone.Favorites
+  // canDrag only checks the thought that is dragged, so the rest of a multiselect can include read-only thoughts. They cannot be archived, but they can be removed from favorites.
+  const [readOnly, items] = _.partition(
+    draggedItems,
+    ({ simplePath }) => !isFavorites && !!findDescendant(state, head(simplePath), '=readonly'),
+  )
   const { label, message } = isFavorites
     ? { label: `Removed ${pluralize('thought', items.length, true)} from favorites`, message: null }
     : archiveSelectionText(
@@ -39,7 +47,8 @@ const drop = (state: State, items: DragThoughtItem[]) => {
     store.dispatch(setIsMulticursorExecuting({ value: true, undoLabel: label }))
   }
 
-  items.forEach(({ simplePath, path, zone }) => {
+  const orderedItems = isFavorites ? items : orderForArchive(state, items, item => item.simplePath)
+  orderedItems.forEach(({ simplePath, path, zone }) => {
     const value = getThoughtById(state, head(simplePath))?.value
     if (value === undefined) {
       console.warn(`Missing thought for path ${simplePath}. Aborting deleteDrop.`)
@@ -65,20 +74,44 @@ const drop = (state: State, items: DragThoughtItem[]) => {
     store.dispatch(setIsMulticursorExecuting({ value: false }))
   }
 
+  const affectedText = isFavorites ? label : message
+  const readOnlyText =
+    readOnly.length > 0
+      ? readOnlyAlertText(
+          readOnly.map(({ simplePath }) => getThoughtById(state, head(simplePath))?.value ?? ''),
+          'archived',
+        )
+      : null
+
   store.dispatch([
     longPress({ value: LongPressState.Inactive }),
     // Always alert, since the hover alert does not clear on its own. This overrides the alerts of the individual thoughts.
-    alert(isFavorites ? label : (message ?? deleteThoughtAlertText(state, items[0].simplePath, { archive: true }))),
+    // The text for archived thoughts ends in a period only when it counts subthoughts.
+    alert(
+      affectedText && readOnlyText
+        ? `${affectedText.replace(/\.$/, '')}. ${readOnlyText}`
+        : affectedText || readOnlyText,
+    ),
   ])
 }
 
 /** Generates the alert shown on hover, which tells the user what will happen if the thoughts are dropped on the gutter. */
 const hoverMessage = (state: State, zone: DragThoughtZone | null) => {
-  const paths = state.draggingThoughts
-  const { length } = paths
-  if (length === 0) return ''
+  if (state.draggingThoughts.length === 0) return ''
 
   const isFavorites = zone === DragThoughtZone.Favorites
+  // Leave out the read-only thoughts, which will not be archived on drop.
+  const paths = isFavorites
+    ? state.draggingThoughts
+    : state.draggingThoughts.filter(simplePath => !findDescendant(state, head(simplePath), '=readonly'))
+  const { length } = paths
+  if (length === 0) {
+    return readOnlyAlertText(
+      state.draggingThoughts.map(simplePath => getThoughtById(state, head(simplePath))?.value ?? ''),
+      'archived',
+    )
+  }
+
   if (length === 1) {
     const value = getThoughtById(state, head(paths[0]))?.value
     if (value === undefined) return ''
