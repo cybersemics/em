@@ -1,11 +1,12 @@
 /**
- * IOS Safari text magnifier tests that need a newer WebKit than the suite's default device. Runs on iOS 26.
+ * IOS Safari page selection tests that need a newer WebKit than the suite's default device. Runs on iOS 26.
  * Uses WDIO test runner with Mocha framework.
  */
 import hideKeyboardByTappingDone from '../helpers/hideKeyboardByTappingDone'
 import newThought from '../helpers/newThought'
 
-describe('Magnifier', () => {
+describe('Page selection', () => {
+  // A double tap on the placeholder of an empty thought selects the page for the same reason (#5877).
   // https://github.com/cybersemics/em/issues/6657
   it('a gesture drawn right after a tap does not select the page', async () => {
     await newThought()

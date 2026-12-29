@@ -1,4 +1,3 @@
-import _ from 'lodash'
 import React, { PropsWithChildren } from 'react'
 import { GestureResponderEvent, PanResponder, PanResponderInstance, View, ViewStyle } from 'react-native'
 import { css } from '../../styled-system/css'
@@ -110,21 +109,23 @@ const TAP_TARGET_SELECTOR =
 
 /** Returns true if a tap at a point is on empty space, with no control under it, even a covered one, and none just beside it. The text of another thought does not count as beside it. Rows are so close together that the space beside a short thought is always near the text of the thoughts above and below. */
 const isEmptySpace = ({ x, y }: Point) => {
-  const rowSelector = '[aria-label="thought-container"]'
-  const row = document.elementsFromPoint(x, y)[0]?.closest(rowSelector)
+  /** Returns the thought row that an element is in, if any. */
+  const rowOf = (el: Element | undefined) => el?.closest('[aria-label="thought-container"]') ?? null
+  /** Returns the controls at a point, including covered ones. */
+  const controlsAt = (x: number, y: number) =>
+    document.elementsFromPoint(x, y).filter(el => el.matches(TAP_TARGET_SELECTOR))
+
+  const row = rowOf(document.elementsFromPoint(x, y)[0])
+  const controlsBeside = [
+    ...controlsAt(x - TAP_TARGET_RADIUS, y),
+    ...controlsAt(x + TAP_TARGET_RADIUS, y),
+    ...controlsAt(x, y - TAP_TARGET_RADIUS),
+    ...controlsAt(x, y + TAP_TARGET_RADIUS),
+  ]
   return (
-    !document.elementsFromPoint(x, y).some(el => el.matches(TAP_TARGET_SELECTOR)) &&
-    [
-      [-TAP_TARGET_RADIUS, 0],
-      [TAP_TARGET_RADIUS, 0],
-      [0, -TAP_TARGET_RADIUS],
-      [0, TAP_TARGET_RADIUS],
-    ].every(([dx, dy]) =>
-      document.elementsFromPoint(x + dx, y + dy).every(el => {
-        const controlRow = el.matches(TAP_TARGET_SELECTOR) ? el.closest(rowSelector) : undefined
-        return controlRow === undefined || (controlRow !== null && controlRow !== row)
-      }),
-    )
+    controlsAt(x, y).length === 0 &&
+    // a control in the row of another thought does not count
+    controlsBeside.every(el => rowOf(el) && rowOf(el) !== row)
   )
 }
 
@@ -328,10 +329,8 @@ class MultiGesture extends React.Component<MultiGestureProps> {
           // iOS does not click when a touch stops the page from scrolling
           if (stopsScroll) return
 
-          // The browser clicks after every touchend handler has run, so wait for the event to reach the window. The
-          // timeout covers a handler that stops it on the way.
-          const replayTap = _.once(() => {
-            window.removeEventListener('touchend', replayTap)
+          // The browser clicks after every touchend handler has run, so wait for them.
+          setTimeout(() => {
             // Unless it is prevented, a mousedown takes the focus from the thought being edited, which closes the keyboard.
             // A dispatched one does not.
             if (
@@ -344,8 +343,6 @@ class MultiGesture extends React.Component<MultiGestureProps> {
             replayMouseEvent('mouseup', target, start)
             replayMouseEvent('click', target, start)
           })
-          window.addEventListener('touchend', replayTap)
-          setTimeout(replayTap)
         },
         { capture: true, passive: false },
       )

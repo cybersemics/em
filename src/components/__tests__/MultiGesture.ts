@@ -166,6 +166,8 @@ describe('MultiGesture', () => {
     }
 
     beforeEach(() => {
+      // the replayed tap waits for a timeout
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
       // MouseEvent requires the jsdom Window as its view. Vitest aliases window to the Node global.
       vi.stubGlobal('window', jsdom.window)
       // jsdom has no layout or hit testing.
@@ -174,6 +176,7 @@ describe('MultiGesture', () => {
     })
 
     afterEach(() => {
+      vi.useRealTimers()
       vi.unstubAllGlobals()
       Reflect.deleteProperty(document, 'elementsFromPoint')
       document.body.replaceChildren()
@@ -186,6 +189,7 @@ describe('MultiGesture', () => {
       const element = addElement()
       const touchstart = dispatchTouch('touchstart', [point], element)
       const touchend = dispatchTouchEnd([point], element)
+      vi.runAllTimers()
 
       // left alone so that the touch can scroll
       expect(touchstart.defaultPrevented).toBe(false)
@@ -201,12 +205,14 @@ describe('MultiGesture', () => {
       input.focus()
       dispatchTouch('touchstart', [gestureZonePoint], element)
       dispatchTouchEnd([gestureZonePoint], element)
+      vi.runAllTimers()
       expect(document.activeElement).toBe(document.body)
 
       input.focus()
       element.addEventListener('mousedown', e => e.preventDefault())
       dispatchTouch('touchstart', [gestureZonePoint], element)
       dispatchTouchEnd([gestureZonePoint], element)
+      vi.runAllTimers()
       expect(document.activeElement).toBe(input)
     })
 
@@ -221,6 +227,7 @@ describe('MultiGesture', () => {
       })
       dispatchTouch('touchstart', [gestureZonePoint], element)
       const touchend = dispatchTouchEnd([gestureZonePoint], element)
+      vi.runAllTimers()
 
       expect(touchend.defaultPrevented).toBe(false)
       expect(onClick).not.toHaveBeenCalled()
@@ -241,6 +248,7 @@ describe('MultiGesture', () => {
       })
       dispatchTouch('touchstart', [gestureZonePoint], element)
       const touchend = dispatchTouchEnd([gestureZonePoint], element)
+      vi.runAllTimers()
 
       expect(touchend.defaultPrevented).toBe(true)
       expect(onClick).toHaveBeenCalledTimes(1)
@@ -250,6 +258,7 @@ describe('MultiGesture', () => {
       const element = addElement({ selectable: true })
       dispatchTouch('touchstart', [gestureZonePoint], element)
       const touchend = dispatchTouchEnd([gestureZonePoint], element)
+      vi.runAllTimers()
 
       expect(touchend.defaultPrevented).toBe(false)
       expect(onClick).not.toHaveBeenCalled()
@@ -260,6 +269,7 @@ describe('MultiGesture', () => {
       dispatchTouch('touchstart', [gestureZonePoint], element)
       dispatchTouch('touchmove', [secondFingerPoint], element)
       const touchend = dispatchTouchEnd([secondFingerPoint], element)
+      vi.runAllTimers()
 
       expect(touchend.defaultPrevented).toBe(false)
       expect(onClick).not.toHaveBeenCalled()
@@ -270,6 +280,7 @@ describe('MultiGesture', () => {
       window.dispatchEvent(new Event('scroll'))
       dispatchTouch('touchstart', [scrollZonePoint], element)
       const touchend = dispatchTouchEnd([scrollZonePoint], element)
+      vi.runAllTimers()
 
       expect(touchend.defaultPrevented).toBe(true)
       expect(onClick).not.toHaveBeenCalled()
