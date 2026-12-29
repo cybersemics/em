@@ -71,9 +71,9 @@ import getCommandState from '../util/getCommandState'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
+import isCommandLeftToBrowser from '../util/isCommandLeftToBrowser'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
-import isSpaceToIndent from '../util/isSpaceToIndent'
 import lastURL from '../util/lastURL'
 import strip from '../util/strip'
 import stripEmptyFormattingTags from '../util/stripEmptyFormattingTags'
@@ -195,6 +195,8 @@ const throttleWithHold = <T extends unknown[]>(f: (...args: T) => void, wait: nu
       flushThrottled: () => {
         throttled.flush()
       },
+      /** Returns true if the pending call is held rather than throttled. */
+      isHeld: () => held !== null,
       /** Drops the pending call. */
       cancel: () => {
         throttled.cancel()
@@ -490,18 +492,8 @@ const Editable = ({
     /** Flushes pending edits. */
     const flush = (command?: Command) => {
       // While a thought is edited with its context view open, the edit is held until a command executes, so do not flush
-      // for a key press that the command leaves to the browser: Space and Backspace within the text, and the arrow keys
-      // that move the caret within the thought. Otherwise every word would be saved as a rename.
-      const state = store.getState()
-      if (
-        command &&
-        isContextViewActive(state, state.cursor) &&
-        !hasMulticursorSelector(state) &&
-        selection.isThought() &&
-        !command.preventDefault &&
-        (command.id === 'indent' ? !isSpaceToIndent(state) : !!command.canExecute && !command.canExecute(state))
-      )
-        return
+      // for a key press that the command leaves to the browser. Otherwise every word would be saved as a rename.
+      if (command && throttledChangeRef.current.isHeld() && isCommandLeftToBrowser(store.getState(), command)) return
       throttledChangeRef.current.flush()
     }
     commandEmitter.on('command', flush)
