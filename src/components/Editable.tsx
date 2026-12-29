@@ -49,6 +49,7 @@ import hasMulticursorSelector from '../selectors/hasMulticursor'
 import isContextViewActive from '../selectors/isContextViewActive'
 import isMultiEditing from '../selectors/isMultiEditing'
 import isMulticursorPath from '../selectors/isMulticursorPath'
+import isSpaceToIndent from '../selectors/isSpaceToIndent'
 import isUndoEnabled from '../selectors/isUndoEnabled'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
@@ -71,7 +72,6 @@ import getCommandState from '../util/getCommandState'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
-import isCommandLeftToBrowser from '../util/isCommandLeftToBrowser'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
 import lastURL from '../util/lastURL'
@@ -493,7 +493,15 @@ const Editable = ({
     const flush = (command?: Command) => {
       // While a thought is edited with its context view open, the edit is held until a command executes, so do not flush
       // for a key press that the command leaves to the browser. Otherwise every word would be saved as a rename.
-      if (command && throttledChangeRef.current.isHeld() && isCommandLeftToBrowser(store.getState(), command)) return
+      if (command && throttledChangeRef.current.isHeld()) {
+        const state = store.getState()
+        const isLeftToBrowser =
+          !hasMulticursorSelector(state) &&
+          selection.isThought() &&
+          !command.preventDefault &&
+          (command.id === 'indent' ? !isSpaceToIndent(state) : !!command.canExecute && !command.canExecute(state))
+        if (isLeftToBrowser) return
+      }
       throttledChangeRef.current.flush()
     }
     commandEmitter.on('command', flush)
