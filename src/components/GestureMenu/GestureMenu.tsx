@@ -23,6 +23,8 @@ import gestureStore, {
 import storageModel from '../../stores/storageModel'
 import FadeTransition from '../FadeTransition'
 import PopupBase from '../PopupBase'
+import LightGroup from '../liminal/LightGroup'
+import RadialLight from '../liminal/RadialLight'
 import GestureContentBlur from './GestureContentBlur'
 import GestureMenuItem from './GestureMenuItem'
 
@@ -199,7 +201,7 @@ const GestureMenu: FC<{
   )
 }
 
-/** Renders the glow effect for the gesture menu. */
+/** The glow at the top of the gesture menu. */
 function Glow() {
   return (
     <div
@@ -211,26 +213,31 @@ function Glow() {
         overflow: 'hidden',
       })}
     >
-      <div
-        data-testid='glow-background'
+      <LightGroup
+        // The lights were drawn in a 2388 x 1704 box. The group keeps that shape and grows until it covers the screen, and is then stretched sideways on smaller screens.
         className={css({
-          backgroundImage: 'url(/img/gesture-menu/glow.avif)',
-          backgroundRepeat: 'no-repeat',
-          mixBlendMode: 'screen',
-          position: 'absolute',
           top: 0,
           left: 0,
-          width: '100%',
-          height: '100vh',
-          backgroundSize: 'cover',
+          width: 'max(100vw, 100vh * 2388 / 1704)',
+          height: 'max(100vh, 100vw * 1704 / 2388)',
+          mixBlendMode: 'screen',
           '@media (max-width: 1024px)': {
-            transform: 'translateX(-30%) scaleX(3.3)',
+            left: '-145vw',
+            width: 'calc(3.3 * max(100vw, 100vh * 2388 / 1704))',
           },
           '@media (max-width: 560px)': {
-            transform: 'translateX(-40%) scaleX(2.5)',
+            left: '-115vw',
+            width: 'calc(2.5 * max(100vw, 100vh * 2388 / 1704))',
           },
         })}
-      />
+      >
+        <RadialLight x='-2.54%' y='-8.17%' rx='66.9%' ry='89.48%' color='rgb(9, 13, 21)' peak={0.673} />
+        <RadialLight x='95.41%' y='-8.53%' rx='69.46%' ry='91.69%' color='rgb(2, 0, 0)' peak={0.662} />
+        <RadialLight x='44.95%' y='34.82%' rx='102.42%' ry='36.75%' color='rgb(78, 71, 58)' peak={0.117} />
+        <RadialLight x='47.89%' y='0.79%' rx='86.18%' ry='66.61%' color='rgb(255, 198, 180)' peak={0.203} />
+        <RadialLight x='37.09%' y='-12.16%' rx='67.86%' ry='79.39%' color='rgb(123, 134, 255)' peak={0.228} />
+        <RadialLight x='48.06%' y='-14.22%' rx='18.07%' ry='55.54%' color='rgb(255, 182, 207)' peak={0.041} />
+      </LightGroup>
     </div>
   )
 }

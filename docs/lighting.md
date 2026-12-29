@@ -13,6 +13,7 @@ The components are in [`src/components/liminal`](../src/components/liminal). The
 
 - The desktop Command Universe in [`CommandUniverseBackLights.tsx`](../src/components/dialog/CommandUniverseBackLights.tsx) and [`CommandUniverseFrontLights.tsx`](../src/components/dialog/CommandUniverseFrontLights.tsx)
 - The mobile Command Universe in [`DialogBackLights.tsx`](../src/components/dialog/DialogBackLights.tsx) and [`DialogInnerLights.tsx`](../src/components/dialog/DialogInnerLights.tsx)
+- The Gesture Menu in [`GestureMenu.tsx`](../src/components/GestureMenu/GestureMenu.tsx)
 - The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)
 - The Command Center and Redo chooser's sheets in [`SheetFalloff.tsx`](../src/components/SheetFalloff.tsx)
 
