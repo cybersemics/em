@@ -168,18 +168,15 @@ const ThoughtAnnotation = React.memo(
           url && !(publishMode() && simplePath.length === 1) && <UrlIconLink url={url} />
         }
         {email && <EmailIconLink email={email} />}
-        {
-          // with real time context update we increase context length by 1 // with the default minContexts of 2, do not count the whole thought
-          showSuperscript ? (
-            <StaticSuperscript
-              absolute
-              n={numContexts}
-              style={style}
-              className={className}
-              thoughtId={head(simplePath)}
-            />
-          ) : null
-        }
+        {showSuperscript ? (
+          <StaticSuperscript
+            absolute
+            n={numContexts}
+            style={style}
+            className={className}
+            thoughtId={head(simplePath)}
+          />
+        ) : null}
         <span className={css({ fontSize: '1.25em', margin: '-0.3625em 0 0 -0.0875em', position: 'absolute' })}>
           <FauxCaret caretType='thoughtEnd' />
         </span>
@@ -196,7 +193,6 @@ const ThoughtAnnotationContainer = React.memo(
     multiline,
     ellipsizedUrl,
     placeholder,
-    invalidState,
     className,
     style,
     // only applied to the .subthought container
@@ -204,7 +200,6 @@ const ThoughtAnnotationContainer = React.memo(
   }: {
     env?: LazyEnv
     focusOffset?: number
-    invalidState?: boolean
     minContexts?: number
     multiline?: boolean
     ellipsizedUrl?: boolean
@@ -227,10 +222,6 @@ const ThoughtAnnotationContainer = React.memo(
     })
 
     const isEditing = useSelector(state => equalPath(state.cursor, path))
-
-    const liveValueIfEditing = editingValueStore.useSelector((editingValue: string | null) =>
-      isEditing ? editingValue : null,
-    )
 
     // if a thought has the same value as editValue, re-render its ThoughtAnnotation in order to get the correct number of contexts
     editingValueStore.useSelector((editingValue: string | null) => value === editingValue)
@@ -264,8 +255,7 @@ const ThoughtAnnotationContainer = React.memo(
 
     const numContexts = useSelector(state => {
       if (!calculateContexts || hideSuperscriptsSetting || value === '') return 0
-      const preview = isEditing && invalidState && liveValueIfEditing !== null
-      return countVisible(state, preview ? liveValueIfEditing : value) + (preview ? 1 : 0)
+      return countVisible(state, value)
     })
 
     const showSuperscript =
