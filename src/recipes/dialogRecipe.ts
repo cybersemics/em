@@ -20,8 +20,6 @@ const dialogRecipe = defineSlotRecipe({
     'backgroundGlow',
     'wrapper',
     'highlightUnclipped',
-    'roomLight',
-    'shellHalo',
     'highlightClipped',
     'rainbowUnclipped',
     'rainbowClipped',
@@ -31,8 +29,6 @@ const dialogRecipe = defineSlotRecipe({
     'glassStrokeMask',
     'glassStrokeBorder',
     'contentLayer',
-    'topLight',
-    'topStreak',
     'contentWrapper',
     'content',
     'contentInner',
@@ -50,8 +46,8 @@ const dialogRecipe = defineSlotRecipe({
       justifyContent: 'center',
       backgroundColor: 'transparent',
       backdropFilter: 'blur(10px) brightness(0.75) saturate(0.60) contrast(1.0)',
-      // Past lg the panel sits near the top of the screen, so it stays in the upper part of the room light, whose
-      // source sits above the glass.
+      // Past lg the panel sits near the top of the screen, so it stays in the upper part of the room light
+      // (CommandUniverseBackLights), whose source sits above the glass.
       lg: { backdropFilter: 'none', alignItems: 'flex-start', paddingTop: '10.8vh' },
       zIndex: 'dialogContainer',
       overflow: 'hidden',
@@ -106,7 +102,7 @@ const dialogRecipe = defineSlotRecipe({
       backgroundRepeat: 'no-repeat',
       opacity: 0.3,
       pointerEvents: 'none',
-      // Past lg, the desktop lighting layers (roomLight, shellHalo, topLight, topStreak) light the dialog instead.
+      // Past lg, CommandUniverseBackLights and CommandUniverseFrontLights light the dialog instead.
       lg: { display: 'none' },
     },
     /** Wrapper around the glass sheet that lets unclipped highlight/rainbow layers bleed past the glass edges. */
@@ -137,51 +133,6 @@ const dialogRecipe = defineSlotRecipe({
       opacity: 0.1,
       pointerEvents: 'none',
       lg: { display: 'none' },
-    },
-    /**
-     * Desktop room light: a soft violet-to-peach light from the top of the screen, behind the panel, drawn as CSS
-     * gradients rather than an image, so Chrome dithers it and it does not band. The light's colour is expressed as
-     * transparency, so normal blending lights the dark backdrop the way a screen blend would. The box covers only where
-     * the light is visible, and is sized in cqw from the panel's width.
-     */
-    roomLight: {
-      display: 'none',
-      lg: {
-        display: 'block',
-        position: 'absolute',
-        left: 'calc(50% - 107.52cqw)',
-        top: '-149.71cqw',
-        width: '218.58cqw',
-        height: '316.22cqw',
-        backgroundImage: `radial-gradient(60.64% 73.03% at 62.27% 48.5%, rgba(222, 244, 255, 0.0158) 0%, rgba(222, 244, 255, 0.0151) 10%, rgba(222, 244, 255, 0.0132) 20%, rgba(222, 244, 255, 0.0105) 30%, rgba(222, 244, 255, 0.0077) 40%, rgba(222, 244, 255, 0.0051) 50%, rgba(222, 244, 255, 0.0031) 60%, rgba(222, 244, 255, 0.0017) 70%, rgba(222, 244, 255, 0.0009) 80%, rgba(222, 244, 255, 0.0004) 90%, rgba(222, 244, 255, 0.0000) 100%),
-radial-gradient(47.32% 32.33% at 53.21% 40.43%, rgba(28, 0, 255, 0.0564) 0%, rgba(28, 0, 255, 0.0539) 10%, rgba(28, 0, 255, 0.0471) 20%, rgba(28, 0, 255, 0.0376) 30%, rgba(28, 0, 255, 0.0275) 40%, rgba(28, 0, 255, 0.0183) 50%, rgba(28, 0, 255, 0.0112) 60%, rgba(28, 0, 255, 0.0062) 70%, rgba(28, 0, 255, 0.0032) 80%, rgba(28, 0, 255, 0.0015) 90%, rgba(28, 0, 255, 0.0000) 100%),
-radial-gradient(30.93% 24.29% at 52.5% 50.77%, rgba(186, 198, 255, 0.0893) 0%, rgba(186, 198, 255, 0.0854) 10%, rgba(186, 198, 255, 0.0746) 20%, rgba(186, 198, 255, 0.0596) 30%, rgba(186, 198, 255, 0.0435) 40%, rgba(186, 198, 255, 0.0290) 50%, rgba(186, 198, 255, 0.0177) 60%, rgba(186, 198, 255, 0.0098) 70%, rgba(186, 198, 255, 0.0050) 80%, rgba(186, 198, 255, 0.0023) 90%, rgba(186, 198, 255, 0.0000) 100%),
-radial-gradient(54.87% 39.11% at 46.69% 51.07%, rgba(255, 211, 255, 0.1155) 0%, rgba(255, 211, 255, 0.1104) 10%, rgba(255, 211, 255, 0.0965) 20%, rgba(255, 211, 255, 0.0770) 30%, rgba(255, 211, 255, 0.0562) 40%, rgba(255, 211, 255, 0.0375) 50%, rgba(255, 211, 255, 0.0229) 60%, rgba(255, 211, 255, 0.0127) 70%, rgba(255, 211, 255, 0.0065) 80%, rgba(255, 211, 255, 0.0030) 90%, rgba(255, 211, 255, 0.0000) 100%),
-radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, rgba(255, 255, 120, 0.0163) 10%, rgba(255, 255, 120, 0.0143) 20%, rgba(255, 255, 120, 0.0114) 30%, rgba(255, 255, 120, 0.0083) 40%, rgba(255, 255, 120, 0.0056) 50%, rgba(255, 255, 120, 0.0034) 60%, rgba(255, 255, 120, 0.0019) 70%, rgba(255, 255, 120, 0.0010) 80%, rgba(255, 255, 120, 0.0004) 90%, rgba(255, 255, 120, 0.0000) 100%)`,
-        pointerEvents: 'none',
-      },
-    },
-    /**
-     * Desktop light behind the glass: a blurred pink streak along the glass's top edge, which the glass fill tints as
-     * it passes through. Its blur and the shared falloff are baked into the image, so the browser composites a plain
-     * image rather than a live blur filter under a large mask.
-     */
-    shellHalo: {
-      display: 'none',
-      lg: {
-        display: 'block',
-        position: 'absolute',
-        // rem, so the streak keeps its place on the glass's top edge as the glass grows with the font size.
-        left: 'calc(50% - 23.75rem)',
-        top: '-3.1875rem',
-        width: '60.375rem',
-        height: '11.875rem',
-        backgroundImage: 'url(/img/dialog/dialog-shell-streak.avif)',
-        backgroundSize: '100% 100%',
-        // Applied here, not baked into the image, so the image keeps its full range of transparency levels.
-        opacity: 0.177,
-        pointerEvents: 'none',
-      },
     },
     /** Same highlight image clipped to the glass — paired with highlightUnclipped to suggest light "trapped" inside the glass. Mobile-only (paired with highlightUnclipped). */
     highlightClipped: {
@@ -339,45 +290,6 @@ radial-gradient(56.44% 37.35% at 40.5% 67.11%, rgba(255, 255, 120, 0.0171) 0%, r
       display: 'flex',
       flexDirection: 'column',
       minHeight: 0,
-    },
-    /**
-     * Desktop light over the panel, contents included: soft colour washes, violet from above and a neutral warmth
-     * below, drawn as CSS gradients so Chrome dithers them and they do not band. Being above the contents, it tints
-     * the text near the light. Sized in cqw from the panel's width.
-     */
-    topLight: {
-      display: 'none',
-      lg: {
-        display: 'block',
-        position: 'absolute',
-        left: 'calc(50% - 94.99cqw)',
-        top: '-74.93cqw',
-        width: '199.41cqw',
-        height: '145.13cqw',
-        backgroundImage: `radial-gradient(49.9% 46.74% at 53.91% 34.81%, rgba(129, 119, 234, 0.2060) 0%, rgba(129, 119, 234, 0.1969) 10%, rgba(129, 119, 234, 0.1721) 20%, rgba(129, 119, 234, 0.1374) 30%, rgba(129, 119, 234, 0.1003) 40%, rgba(129, 119, 234, 0.0669) 50%, rgba(129, 119, 234, 0.0408) 60%, rgba(129, 119, 234, 0.0227) 70%, rgba(129, 119, 234, 0.0116) 80%, rgba(129, 119, 234, 0.0054) 90%, rgba(129, 119, 234, 0.0000) 100%),
-radial-gradient(19.82% 20.37% at 49.78% 44.73%, rgba(106, 112, 110, 0.1790) 0%, rgba(106, 112, 110, 0.1711) 10%, rgba(106, 112, 110, 0.1495) 20%, rgba(106, 112, 110, 0.1194) 30%, rgba(106, 112, 110, 0.0871) 40%, rgba(106, 112, 110, 0.0581) 50%, rgba(106, 112, 110, 0.0354) 60%, rgba(106, 112, 110, 0.0197) 70%, rgba(106, 112, 110, 0.0100) 80%, rgba(106, 112, 110, 0.0047) 90%, rgba(106, 112, 110, 0.0000) 100%),
-radial-gradient(59.61% 52.6% at 53.61% 56.05%, rgba(122, 127, 119, 0.2050) 0%, rgba(122, 127, 119, 0.1960) 10%, rgba(122, 127, 119, 0.1712) 20%, rgba(122, 127, 119, 0.1367) 30%, rgba(122, 127, 119, 0.0998) 40%, rgba(122, 127, 119, 0.0666) 50%, rgba(122, 127, 119, 0.0406) 60%, rgba(122, 127, 119, 0.0226) 70%, rgba(122, 127, 119, 0.0115) 80%, rgba(122, 127, 119, 0.0054) 90%, rgba(122, 127, 119, 0.0000) 100%),
-radial-gradient(47.39% 55.25% at 37.07% 40.94%, rgba(131, 118, 248, 0.0890) 0%, rgba(131, 118, 248, 0.0851) 10%, rgba(131, 118, 248, 0.0743) 20%, rgba(131, 118, 248, 0.0594) 30%, rgba(131, 118, 248, 0.0433) 40%, rgba(131, 118, 248, 0.0289) 50%, rgba(131, 118, 248, 0.0176) 60%, rgba(131, 118, 248, 0.0098) 70%, rgba(131, 118, 248, 0.0050) 80%, rgba(131, 118, 248, 0.0023) 90%, rgba(131, 118, 248, 0.0000) 100%)`,
-        pointerEvents: 'none',
-      },
-    },
-    /** Desktop: a faint blurred white streak just inside the glass's top edge, above the contents. Its blur is baked into the image, so the browser composites a plain image rather than a live blur filter. */
-    topStreak: {
-      display: 'none',
-      lg: {
-        display: 'block',
-        position: 'absolute',
-        // rem, like shellHalo, so it grows with the glass.
-        left: 'calc(50% - 24.6875rem)',
-        top: '-4.125rem',
-        width: '60.375rem',
-        height: '11.875rem',
-        backgroundImage: 'url(/img/dialog/dialog-top-streak.avif)',
-        backgroundSize: '100% 100%',
-        // Applied here, not baked into the image, so the image keeps its full range of transparency levels.
-        opacity: 0.085,
-        pointerEvents: 'none',
-      },
     },
     /** Positioning context for the scrollable `content` and its custom scrollbar thumb overlay. The thumb is an absolutely-positioned sibling of `content` (not a child) so it does not scroll with the content. Takes the remaining column space after the header and search row (`flex: 1` + `minHeight: 0`) so `content` can fill it and scroll internally. */
     contentWrapper: {
