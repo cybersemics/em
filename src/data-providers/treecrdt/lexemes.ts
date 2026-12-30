@@ -1,6 +1,7 @@
 import type { PayloadSchema, TreecrdtClient } from '@treecrdt/wa-sqlite'
 import type Lexeme from '../../@types/Lexeme'
 import type ThoughtId from '../../@types/ThoughtId'
+import { GLOBAL_ROOT_TOKEN } from '../../constants'
 import hashThought from '../../util/hashThought'
 
 const favoritesKey = hashThought('=favorite')
@@ -37,7 +38,7 @@ const occurrencePage = `
         UNION ALL
         SELECT p.node, p.parent FROM ancestors a JOIN tree_nodes p ON p.node = a.parent WHERE p.tombstone = 0
       )
-      SELECT 1 FROM ancestors WHERE node = zeroblob(16)
+      SELECT 1 FROM ancestors WHERE node = X'${GLOBAL_ROOT_TOKEN}'
     )
   ORDER BY occurrence.node LIMIT ${pageSize}`
 
