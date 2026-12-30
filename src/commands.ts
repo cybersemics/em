@@ -450,7 +450,7 @@ const createCommandMetadata = (
   keyboardIndex: keyboardIndex ?? keyboardIndexOf(command, type, event),
 })
 
-/** Execute a single command. Defaults to global store and keyboard shortcuts. Use `executeCommandWithMulticursor` to execute a command with multicursor mode. Returns false if there is nothing to repeat or the command cannot execute. */
+/** Execute a single command. Defaults to global store and keyboard shortcuts. Use `executeCommandWithMulticursor` to execute a command with multicursor mode. Returns false if there is nothing to repeat, the command cannot execute, or its exec returned false. */
 export const executeCommand = (
   commandArg: Command,
   {
@@ -495,6 +495,7 @@ export const executeCommand = (
       if (result instanceof Promise) {
         return result.then(() => recordLastCommand(command, metadata, commandStore.getState()))
       }
+      if (result === false) return false
       recordLastCommand(command, metadata, commandStore.getState())
     }),
   )
@@ -583,10 +584,11 @@ export const executeCommandWithMulticursor = (
   const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
 
   // Toggle all selected thoughts in the same direction by skipping the ones that are already in the target state.
-  const execPaths =
+  const activePaths =
     multicursor.toggle && !filteredPaths.every(isActiveOnPath)
       ? filteredPaths.filter(path => !isActiveOnPath(path))
       : filteredPaths
+  const execPaths = multicursor.order ? multicursor.order(state, activePaths) : activePaths
 
   const commandMetadata = createCommandMetadata(command, { type: inputMethod, event, keyboardIndex })
   // Whether exec ran on at least one cursor, i.e. the invocation counts as a success.
@@ -684,7 +686,7 @@ export const executeCommandWithMulticursor = (
           }
         }
 
-        multicursor.onComplete?.(execPaths, dispatch, commandStore.getState)
+        multicursor.onComplete?.(execPaths, dispatch, commandStore.getState, state)
 
         // The cleared state is preserved while the cursor is set to each selected thought (see setCursor), so reset it now
         // that the command has completed, just as setCursor resets it when a command moves the cursor off a single cleared

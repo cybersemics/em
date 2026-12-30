@@ -423,9 +423,12 @@ const ThoughtContainer = ({
     return isSubthoughtsDropTarget || isThoughtDropTarget
   })
 
-  /** True if the the user is dragging the thought and hovering over the DeleteDrop DropGutter icon. */
-  const isDropGutterDeleteHovering = useSelector(
-    state => isDragging && state.alert?.alertType === AlertType.DeleteDropHint,
+  // The gutter skips read-only thoughts even when they are part of the dragged selection.
+  const showGutterPreview = useSelector(
+    state =>
+      isDragging &&
+      state.alert?.alertType === AlertType.DeleteDropHint &&
+      !findDescendant(state, thoughtId, '=readonly'),
   )
 
   // when the thought is edited on desktop, hide the top controls and breadcrumbs for distraction-free typing
@@ -459,7 +462,7 @@ const ThoughtContainer = ({
           color: 'highlight',
         }
       : null),
-    ...(!isChildHovering && isDropGutterDeleteHovering
+    ...(!isChildHovering && showGutterPreview
       ? {
           WebkitTextStrokeWidth: '0.05em',
           animation: `pulseLight {durations.mediumPulse} linear infinite alternate`,
@@ -622,6 +625,7 @@ const ThoughtContainer = ({
               longPressProps={dragHoldResult.props}
               isContextPending={isContextPending}
               isDragging={isDragging}
+              showGutterPreview={showGutterPreview}
               isEditing={isEditing}
               leaf={leaf}
               path={path}

@@ -22,7 +22,8 @@ import toggleTableViewCommand from '../toggleTableView'
 beforeEach(initStore)
 
 // https://github.com/cybersemics/em/issues/3561
-it('selects all thoughts at the cursor depth and clears the deeper selection', () => {
+// https://github.com/cybersemics/em/issues/6412
+it('selects all thoughts at the depth of the selected thought when the cursor is on its parent', () => {
   store.dispatch([
     importText({
       text: `
@@ -34,12 +35,11 @@ it('selects all thoughts at the cursor depth and clears the deeper selection', (
     }),
     setCursor(['a']),
     toggleMulticursor(['a', 'b']),
-    toggleMulticursor(['a', 'c']),
   ])
 
   executeCommand(selectAllCommand, { store })
 
-  expect(multicursorValues()).toEqual(['a', 'd'])
+  expect(multicursorValues()).toEqual(['b', 'c'])
 })
 
 // https://github.com/cybersemics/em/issues/5228
