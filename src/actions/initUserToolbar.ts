@@ -2,6 +2,7 @@
 import Path from '../@types/Path'
 import Thunk from '../@types/Thunk'
 import { deleteThoughtActionCreator as deleteThought } from '../actions/deleteThought'
+import { importTextActionCreator as importText } from '../actions/importText'
 import { EM_TOKEN, TOOLBAR_DEFAULT_COMMANDS } from '../constants'
 import findDescendant from '../selectors/findDescendant'
 
@@ -26,8 +27,7 @@ export const initUserToolbarActionCreator =
           })
         : null,
       force || !userToolbarThoughtId
-        ? {
-            type: 'importText',
+        ? importText({
             path: [EM_TOKEN],
             text: `
           - Settings
@@ -36,7 +36,7 @@ ${TOOLBAR_DEFAULT_COMMANDS.map(commandId => '              - ' + commandId).join
         `,
             preventSetCursor: true,
             undoLabel: 'Customize Toolbar',
-          }
+          })
         : null,
     ])
   }

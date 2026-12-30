@@ -35,6 +35,8 @@ export type PatchMetadata = PatchMetadataInput & {
   actionTypes: [ActionType, ...ActionType[]]
   /** True when every recorded action only navigates state. */
   isNavigation: boolean
+  /** True when an action opted out of being undone and redone in the same step as the creation of the thought before it. See getUndoStepCount. */
+  preventGroup?: boolean
   /** When the patch's first action was made. A merged patch keeps the time of the patch it was merged into. Used to show how long ago a branch of the redo history was made. */
   createdAt: Timestamp
 }

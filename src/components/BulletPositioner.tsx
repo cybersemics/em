@@ -191,6 +191,7 @@ const BulletPositioner = forwardRef<SVGSVGElement, PropsWithChildren<BulletPosit
           // if thought is expanded, collapse it by moving the cursor to its parent
           dispatch([
             // The pin and the cursor move are a single undo step (mergeNext). Otherwise Redo would restore the pin alone, and the thought would stay expanded by a cursor that is still on it or its descendant.
+            // The tap does not give a new thought its value, so it is not undone with the creation of the thought before it (preventGroup).
             // Only dispatch a pin that changes something, since the cursor move would be merged into the previous undo step if there were no pin to merge with.
             isExpandedWithoutCursor
               ? isPinned(state, head(simplePath)) !== false
@@ -200,10 +201,17 @@ const BulletPositioner = forwardRef<SVGSVGElement, PropsWithChildren<BulletPosit
                     values: ['=pin', 'false'],
                     undoLabel: 'Pin Closed',
                     mergeNext: true,
+                    preventGroup: true,
                   })
                 : null
               : pinId
-                ? deleteAttribute({ path: simplePath, value: '=pin', undoLabel: 'Unpin', mergeNext: true })
+                ? deleteAttribute({
+                    path: simplePath,
+                    value: '=pin',
+                    undoLabel: 'Unpin',
+                    mergeNext: true,
+                    preventGroup: true,
+                  })
                 : null,
             // move cursor
             setCursor({ path: shouldCollapse ? pathParent : path, preserveMulticursor: true }),

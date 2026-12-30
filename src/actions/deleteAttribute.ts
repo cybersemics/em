@@ -16,6 +16,8 @@ interface deleteAttributePayload {
   values?: string[]
   /** Merges the action that follows into the same undo step. Read by undoRedoEnhancer rather than by the reducer. */
   mergeNext?: boolean
+  /** Keeps the undo step separate from the creation of the thought before it. Read by undoRedoEnhancer rather than by the reducer. */
+  preventGroup?: boolean
   /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
   undoLabel?: string
 }

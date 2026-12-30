@@ -5,7 +5,7 @@ import { Action, Store, StoreEnhancer, StoreEnhancerStoreCreator, UnknownAction 
 import ActionType from '../@types/ActionType'
 import Index from '../@types/IndexType'
 import Lexeme from '../@types/Lexeme'
-import Patch, { CommandAttributedAction, PatchMetadataInput } from '../@types/Patch'
+import Patch, { CommandAttributedAction, PatchMetadata, PatchMetadataInput } from '../@types/Patch'
 import Path from '../@types/Path'
 import RedoBranch from '../@types/RedoBranch'
 import State from '../@types/State'
@@ -257,7 +257,11 @@ const diffState = <T>(newValue: Index<T>, value: Index<T>): Operation[] => {
 /**
  * Creates a patch with user-level metadata stored once, independently of its operations.
  */
-const createPatch = (ops: Operation[], metadata: PatchMetadataInput, actionType: ActionType): Patch => ({
+const createPatch = (
+  ops: Operation[],
+  metadata: PatchMetadataInput & Pick<PatchMetadata, 'preventGroup'>,
+  actionType: ActionType,
+): Patch => ({
   ops,
   metadata: {
     ...metadata,
@@ -518,7 +522,11 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       // color change, or toggleNote for the note that the Note command adds. It takes precedence over the label of the
       // command that dispatched it, since it describes what the command actually did.
       const undoLabel = (action as UnknownAction).undoLabel
-      const actionLabel = typeof undoLabel === 'string' ? { label: undoLabel } : null
+      // An action may also keep its undo step separate from the creation of the thought before it. See getUndoStepCount.
+      const actionPatchMetadata = {
+        ...(typeof undoLabel === 'string' ? { label: undoLabel } : null),
+        ...((action as UnknownAction).preventGroup ? { preventGroup: true } : null),
+      }
 
       // Clear the last edit thought direction when the clear action is executed.
       if (actionType === 'clear') {
@@ -672,7 +680,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
                       // A command that continues its own patch keeps the label that one of its actions gave it.
                       ...((continuesCommand ? lastUndoPatch?.metadata : commandMetadata) ??
                         lastUndoPatch?.metadata ?? { source: 'action' as const }),
-                      ...actionLabel,
+                      ...actionPatchMetadata,
                       actionTypes,
                       isNavigation: lastUndoPatch
                         ? lastUndoPatch.metadata.isNavigation && isNavigation(actionType)
@@ -704,7 +712,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
               ...newState.undoPatches,
               createPatch(
                 undoPatch,
-                { ...(commandMetadata ?? { source: 'action' as const }), ...actionLabel },
+                { ...(commandMetadata ?? { source: 'action' as const }), ...actionPatchMetadata },
                 actionType,
               ),
             ],
