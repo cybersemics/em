@@ -39,18 +39,13 @@ const fadeTransitionRecipe = defineSlotRecipe({
         enterActive: { transition: `opacity {durations.medium} ease 0ms` },
         exitActive: { transition: `opacity {durations.medium} ease 0ms` },
       },
-      // Single active-button glow (a plus-lighter-blended baked asset — see PanelCommand). Replaces
-      // the former luminosity + saturation pair. Enter opacity is the one knob for glow intensity.
+      // The lights behind an active button in the Command Center (see PanelCommand), which set their own strength.
       activeButtonGlow: {
-        enter: { opacity: 0 },
-        enterActive: { opacity: 0.33, transition: `opacity {durations.activeButtonGlow} ease 0ms` },
-        enterDone: { opacity: 0.33 },
-        exit: { opacity: 0.33 },
-        exitActive: { opacity: 0, transition: `opacity {durations.activeButtonGlow} ease 0ms` },
-        exitDone: { opacity: 0 },
+        enterActive: { transition: `opacity {durations.activeButtonGlow} ease 0ms` },
+        exitActive: { transition: `opacity {durations.activeButtonGlow} ease 0ms` },
         appear: { opacity: 0 },
-        appearActive: { opacity: 0.33, transition: `opacity {durations.activeButtonGlow} ease 0ms` },
-        appearDone: { opacity: 0.33 },
+        appearActive: { opacity: 1, transition: `opacity {durations.activeButtonGlow} ease 0ms` },
+        appearDone: { opacity: 1 },
       },
       distractionFreeTyping: {
         enterActive: { transition: `opacity {durations.distractionFreeTyping} ease 0ms` },

@@ -10,6 +10,8 @@ uniform vec4 uArea;
 // Width divided by height of the area that rotated lights were drawn for. They stretch with the area from this shape.
 uniform float uAspectRatio;
 uniform float uStrength;
+// Whether the light adds to what is behind it.
+uniform bool uAdditive;
 // Fades the group towards an edge: the direction to measure in, then the offset and scale that turn that into opacity.
 uniform vec4 uMask;
 uniform int uCount;
@@ -69,4 +71,6 @@ void main() {
   z = (z ^ (z >> 15)) * 0x846ca68bu;
   z ^= z >> 16;
   color = floor(light * 255.0 + float(z >> 8) / 16777216.0) / 255.0;
+  // With almost no opacity, premultiplied color covers nothing, so the browser adds it to whatever is behind the canvas. Safari skips pixels with no opacity at all.
+  if (uAdditive) color.a = color.rgb == vec3(0.0) ? 0.0 : 1.0 / 255.0;
 }

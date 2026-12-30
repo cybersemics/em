@@ -24,6 +24,8 @@ interface LightSettings {
   /** The names of the color sets that the group crossfades between, in the order they are layered. Has one unnamed entry when the lights have one color each. */
   variants: string[]
   strength: number
+  /** Whether the lights brighten what is behind them, rather than covering it. */
+  additive?: boolean
   area?: LightArea | [LightArea, LightArea]
   aspectRatio?: number
   mask?: LightMask
