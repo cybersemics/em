@@ -9,6 +9,7 @@ import getThoughtById from './getThoughtById'
 import isContextViewActive from './isContextViewActive'
 import lastThoughtsFromContextChain from './lastThoughtsFromContextChain'
 import splitChain from './splitChain'
+import subthoughtsAlertText from './subthoughtsAlertText'
 
 /** Generates the alert text for deleting or achiving a thought. Handles empty thought, note, and context view. */
 const deleteThoughtAlertText = (
@@ -17,7 +18,7 @@ const deleteThoughtAlertText = (
   {
     archive,
   }: {
-    /** If true, returns "Deleted" instead of "Permanently deleted". */
+    /** If true, returns `Archived "a"` instead of `Deleted "a"`. */
     archive?: boolean
   } = {},
 ): string => {
@@ -27,11 +28,16 @@ const deleteThoughtAlertText = (
   const simplePath = lastThoughtsFromContextChain(state, contextChain)
   const thought = getThoughtById(state, head(simplePath))
   const child = anyChild(state, head(simplePath))
-  const value = thought && ellipsize(thought.value === '=note' ? 'note ' + child?.value || '' : thought.value)
+  const context = showContexts ? ' from ' + ellipsize(headValue(state, path) ?? 'MISSING_THOUGHT') : ''
 
-  return `${archive ? 'Deleted' : 'Permanently deleted'} ${value || 'empty thought'}${
-    showContexts ? ' from ' + ellipsize(headValue(state, path) ?? 'MISSING_THOUGHT') : ''
-  }`
+  const isNote = thought?.value === '=note'
+  const value = ellipsize(isNote ? child?.value : thought?.value)
+  const emptyLabel = isNote ? 'empty note' : archive ? '"Empty thought"' : 'empty thought'
+  const label = value ? `${isNote ? 'note ' : ''}"${value}"` : emptyLabel
+
+  const subthoughts = subthoughtsAlertText(state, [head(simplePath)])
+
+  return `${archive ? 'Archived' : 'Deleted'} ${label}${subthoughts}${context}${subthoughts ? '.' : ''}`
 }
 
 export default deleteThoughtAlertText

@@ -17,9 +17,11 @@ const isEditOfNewThought = (newThoughtPatch: Patch, editPatch: Patch): boolean =
   )
 
 /** Determines a history step's size from action semantics. Undo and the slider traverse newest first; Redo traverses
- * forward and attaches navigation to the following patch, or to the new thought before it. Quick Add is never attached to
- * the change before it (see isCursorMovePatch). The slider preserves its existing structural grouping of formatting with
- * a new thought; keyboard Undo supplies the live formatting classification to keep it separate. */
+ * forward and attaches navigation to the following patch. Redo brings a new thought back with the edit that follows
+ * it, but not with a navigation-only patch: that is a later caret move, such as a click on another thought, and
+ * replaying it would take the caret away from the new thought (#6593). Quick Add is never attached to the change before
+ * it (see isCursorMovePatch). The slider preserves its existing structural grouping of formatting with a new thought;
+ * keyboard Undo supplies the live formatting classification to keep it separate. */
 const getUndoStepCount = (
   patch: Patch | undefined,
   adjacent: Patch | undefined,
@@ -28,10 +30,7 @@ const getUndoStepCount = (
   const grouped =
     direction === 'redo'
       ? !!patch &&
-        (isCursorMovePatch(patch) ||
-          (!!adjacent &&
-            (isEditOfNewThought(patch, adjacent) ||
-              (patch.metadata.actionTypes[0] === 'newThought' && isCursorMovePatch(adjacent)))))
+        (isCursorMovePatch(patch) || (!!adjacent && isEditOfNewThought(patch, adjacent)))
       : !!patch &&
         !!adjacent &&
         (isCursorMovePatch(patch)

@@ -10,7 +10,7 @@ import moveThought from '../actions/moveThought'
 import setCursor from '../actions/setCursor'
 import setDescendant from '../actions/setDescendant'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
-import { findAnyChild, getAllChildren } from '../selectors/getChildren'
+import { findAnyChild } from '../selectors/getChildren'
 import getPrevRank from '../selectors/getPrevRank'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
@@ -19,13 +19,12 @@ import nextSibling from '../selectors/nextSibling'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import splitChain from '../selectors/splitChain'
+import willArchiveDelete from '../selectors/willArchiveDelete'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import equalThoughtValue from '../util/equalThoughtValue'
 import head from '../util/head'
 import isDescendantPath from '../util/isDescendantPath'
-import isDivider from '../util/isDivider'
-import isThoughtArchived from '../util/isThoughtArchived'
 import parentOf from '../util/parentOf'
 import pathToContext from '../util/pathToContext'
 import reducerFlow from '../util/reducerFlow'
@@ -92,12 +91,6 @@ const archiveThought = (
   }
   const thoughts = pathToContext(state, simplePath)
 
-  const isEmpty = thought.value === ''
-  const isArchive = thought.value === '=archive'
-  const isArchived = isThoughtArchived(state, path)
-  const hasDescendants = getAllChildren(state, head(path)).length !== 0
-  const isDeletable = (isEmpty && !hasDescendants) || isArchive || isArchived || isDivider(thought.value)
-
   // prev must be calculated before dispatching deleteThought
   const prev = prevSibling(state, path)
   const next = nextSibling(state, simplePath)?.id
@@ -123,7 +116,7 @@ const archiveThought = (
   const cursorOnArchived = isDescendantPath(state.cursor, path)
 
   return reducerFlow([
-    ...(isDeletable
+    ...(willArchiveDelete(state, path, thought.value)
       ? [
           deleteThought({
             pathParent: parentOf(simplePath),
