@@ -3,3 +3,6 @@ export const LIGHT_FALLOFF = 4.5
 
 /** The most lights one group can have. The shader's arrays have a fixed size. */
 export const MAX_LIGHTS = 16
+
+/** The most variants one group can have. */
+export const MAX_VARIANTS = 3
