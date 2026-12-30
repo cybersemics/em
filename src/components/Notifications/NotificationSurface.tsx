@@ -1,6 +1,5 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { ReactNode, Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { cx } from '../../../styled-system/css'
 import { notificationRecipe } from '../../../styled-system/recipes'
 import { NOTIFICATION_EASING } from '../../constants'
 import usePositionFixed from '../../hooks/usePositionFixed'
@@ -9,7 +8,6 @@ import durations from '../../util/durations'
 import ProgressiveBlur from '../ProgressiveBlur'
 
 type Anchor = 'bottom-full' | 'bottom-right'
-type Glow = 'rainbow' | 'pinnedCommand'
 
 /** CSS's ease-out, which the alert faded out with before it moved onto the surface. */
 const EASE_OUT = [0, 0, 0.58, 1] as const
@@ -19,10 +17,10 @@ interface NotificationSurfaceProps {
   ref?: Ref<{ dismiss: () => void }>
   /** Where the notification sits at each breakpoint. The top anchors are the same at every breakpoint. */
   anchor: 'top' | 'top-left' | Anchor | { base: Anchor; lg?: Anchor }
-  /** The decorative image treatment. */
-  glow: Glow
-  /** Sets the glow's image: a className from css({ backgroundImage: 'url(...)' }) at the call site, so the image is in the CSS, where it is preloaded with the app's other background images. */
-  glowClassName: string
+  /** The light behind the content, positioned from the surface's top left. */
+  glow: ReactNode
+  /** Raises the surface above dialogs. */
+  aboveDialogs?: boolean
   /**
    * Whether the consumer wants the surface visible. The consumer keeps rendering the surface when it hides it: the
    * surface fades out, and then renders nothing until it is visible again, so its blur layers do not linger.
@@ -68,7 +66,7 @@ const NotificationSurface = ({
   anchor,
   ref,
   glow,
-  glowClassName,
+  aboveDialogs = false,
   isVisible,
   slowFadeOut = false,
   onDismiss,
@@ -120,7 +118,7 @@ const NotificationSurface = ({
     })
     return () => controls.stop()
   }, [dimmed, dimOpacity])
-  const slots = notificationRecipe({ anchor, glow })
+  const slots = notificationRecipe({ anchor, aboveDialogs })
 
   useEffect(() => {
     if (!onOpacityChange) return
@@ -184,7 +182,7 @@ const NotificationSurface = ({
         </motion.div>
       </div>
       <motion.div data-notification-opacity-wrapper='' style={{ opacity }}>
-        <motion.div className={cx(slots.glow, glowClassName)} style={{ opacity: dimOpacity }} />
+        <motion.div style={{ opacity: dimOpacity }}>{glow}</motion.div>
         <div
           className={slots.content}
           style={{ pointerEvents: isVisible && !pointerEventsPassThrough ? 'auto' : 'none' }}

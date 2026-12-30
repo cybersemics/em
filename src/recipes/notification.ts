@@ -1,10 +1,10 @@
 import { defineSlotRecipe } from '@pandacss/dev'
 import { TOOLBAR_BUTTON_PADDING_TOP } from '../constants'
 
-/** The positioned blur, glow, and content layers shared by notifications. */
+/** The positioned blur and content layers shared by notifications. */
 const notificationRecipe = defineSlotRecipe({
   className: 'notification',
-  slots: ['container', 'glow', 'content'],
+  slots: ['container', 'content'],
   base: {
     container: {
       position: 'fixed',
@@ -46,16 +46,6 @@ const notificationRecipe = defineSlotRecipe({
         width: '100%',
       },
     },
-    glow: {
-      position: 'absolute',
-      pointerEvents: 'none',
-      opacity: 1,
-      backgroundRepeat: 'no-repeat',
-      backgroundSize: 'cover',
-      backgroundPosition: 'top right',
-      height: 'calc(100% + 64px)',
-      filter: 'blur(8px)',
-    },
     content: {
       position: 'relative',
       isolation: 'isolate',
@@ -72,12 +62,6 @@ const notificationRecipe = defineSlotRecipe({
       'bottom-full': {
         container: {
           '& [data-notification-blur-mobile]': { display: 'block' },
-          // The rainbow glow's placement, read by the rainbow glow variant so it cannot override the pinned-command glow.
-          '--notification-glow-flip': 'scaleX(-1)',
-          '--notification-glow-width': '175vw',
-          '--notification-glow-bottom': '-72px',
-          '--notification-glow-left': '-16px',
-          '--notification-glow-right': 'auto',
         },
         content: {
           marginLeft: 0,
@@ -103,11 +87,6 @@ const notificationRecipe = defineSlotRecipe({
             maskImage: 'var(--notification-blur-feather)',
             WebkitMaskImage: 'var(--notification-blur-feather)',
           },
-          '--notification-glow-flip': 'none',
-          '--notification-glow-width': 'clamp(1000px, calc(100vw + 32px), 1500px)',
-          '--notification-glow-bottom': '-64px',
-          '--notification-glow-left': 'auto',
-          '--notification-glow-right': '-16px',
         },
         content: {
           marginLeft: 'auto',
@@ -117,7 +96,7 @@ const notificationRecipe = defineSlotRecipe({
         },
       },
       // The alert's anchor on a phone: a full-width band at the top of the screen, over the toolbar. It is not
-      // responsive, so it can style the glow slot directly as well as set the rainbow glow's placement variables.
+      // responsive.
       top: {
         container: {
           top: 0,
@@ -128,30 +107,6 @@ const notificationRecipe = defineSlotRecipe({
           '& [data-notification-gradient]': {
             bottom: '-3rem',
             background: 'linear-gradient(180deg, {colors.bg} 65%, {colors.bgTransparent} 100%)',
-          },
-          '--notification-glow-flip': 'none',
-          '--notification-glow-width': 'calc(100vw + 16px)',
-          '--notification-glow-bottom': 'auto',
-          '--notification-glow-left': 'auto',
-          '--notification-glow-right': '-8px',
-        },
-        // The glow does not follow the content height. It hangs from above the screen so that only the lower part of
-        // the image shows, and from lg it is feathered out at its bottom edge.
-        glow: {
-          top: { base: '-120px', lg: '-180px' },
-          height: {
-            base: 'calc(286px + max({spacing.safeAreaTop}, 32px))',
-            lg: '500px',
-            xl: '800px',
-            '2xl': '62.5vw',
-          },
-          backgroundSize: '200% auto',
-          backgroundPosition: '80% bottom',
-          mixBlendMode: 'screen',
-          mask: {
-            lg: 'linear-gradient(to bottom, black 25%, transparent 80%)',
-            xl: 'linear-gradient(to bottom, black 25%, transparent 42.5%)',
-            '2xl': 'linear-gradient(to bottom, black min(15vw, 256px), transparent min(33vw, 420px))',
           },
         },
         content: {
@@ -176,26 +131,6 @@ const notificationRecipe = defineSlotRecipe({
           '& [data-notification-gradient]': {
             background: 'none',
           },
-          // The Tip's glow, mirrored so its blue end lights the corner behind the text and it fades through teal to a
-          // dim magenta on the right.
-          '--notification-glow-flip': 'scaleX(-1)',
-          '--notification-glow-width': 'calc(100vw + 16px)',
-          '--notification-glow-bottom': 'auto',
-          '--notification-glow-left': '-8px',
-          '--notification-glow-right': 'auto',
-        },
-        // The glow spans the full width of the screen, over the toolbar, though the content does not. The image is
-        // oversized and hangs from above the screen so that the band through its middle crosses the top of the screen;
-        // its transparent end, which would leave the right side unlit, is pushed offscreen. The mask both dims it to a
-        // faint wash and fades it out downward, since the glow's own opacity is driven inline by the surface's dim.
-        // Matched by pixel samples to the design at 1200×768.
-        glow: {
-          top: '-200px',
-          height: '460px',
-          backgroundSize: '120% auto',
-          backgroundPosition: 'right center',
-          mixBlendMode: 'screen',
-          mask: 'linear-gradient(to bottom, rgb(0 0 0 / 0.6) 45%, transparent 100%)',
         },
         content: {
           alignItems: 'flex-start',
@@ -212,61 +147,12 @@ const notificationRecipe = defineSlotRecipe({
         },
       },
     },
-    glow: {
-      rainbow: {
-        glow: {
-          // The rainbow glow is mirrored and placed differently at each anchor, which depends on the anchor and the glow
-          // together. That would be a compound variant, but Panda rejects compound variants when a variant is passed
-          // responsively, as Tip passes its anchor. So each anchor sets these variables and the glow reads them.
-          transform: 'var(--notification-glow-flip)',
-          width: 'var(--notification-glow-width)',
-          bottom: 'var(--notification-glow-bottom)',
-          left: 'var(--notification-glow-left)',
-          right: 'var(--notification-glow-right)',
-        },
-      },
-      // The pinned command's glow does not follow the content height. Its consumer switches anchor at lg, so the
-      // per-anchor values are keyed by that breakpoint here; Panda rejects compound variants once a variant value is
-      // responsive.
-      //
-      // The glow element is the image's own footprint, so the image's constants live in the aspect ratio and every
-      // other value is a fraction of one viewport dimension. Portrait scales with viewport width and anchors left,
-      // matched to the design at 412×922; landscape scales with viewport height and anchors right, matched at 922×412.
-      // Sizing from a single dimension avoids iOS Safari's unstable vh in portrait, and the bottom anchor adds the
-      // safe-area inset so the bright band follows the text above the home indicator. Tablet and desktop share the lg
-      // branch, where the glow must stay localized in the corner at the phone size, so each height-relative value is
-      // capped at approximately its 412px-tall value so the proportions hold.
-      // The glow image is deliberately oversized and positioned mostly offscreen to frame its bright band:
-      // 329.7vw is about 1358px at the 412px portrait reference width; 242.7vh is about 1000px at the 412px
-      // landscape reference height. The matching -46.9vh bottom offset is about -193px at that height.
-      // These are image-placement ratios from visual tuning, not dimensions of the tooltip content.
-      pinnedCommand: {
-        // The pinned command's tooltip shares the raised ring's layer, above dialogs, so it can open over the Mobile
-        // Command Universe. The ring renders after it and so still paints on top.
+    aboveDialogs: {
+      // The pinned command's tooltip shares the raised ring's layer, so it can open over the Mobile Command Universe. The
+      // ring renders after it and so still paints on top.
+      true: {
         container: {
           zIndex: 'pinnedCommandExpanded',
-        },
-        glow: {
-          width: {
-            base: '329.7vw',
-            lg: 'min(242.7vh, 1000px)',
-          },
-          height: 'auto',
-          aspectRatio: '3166 / 1617',
-          bottom: {
-            base: 'calc(-53.5vw + env(safe-area-inset-bottom))',
-            lg: 'calc(max(-46.9vh, -193.2px) + env(safe-area-inset-bottom))',
-          },
-          left: { base: '-69.7vw', lg: 'auto' },
-          right: { base: 'auto', lg: 'max(-113.5vh, -467.6px)' },
-          opacity: '1',
-          filter: {
-            base: 'blur(0px)',
-            lg: 'blur(16px)',
-          },
-          backgroundSize: '100% 100%',
-          backgroundPosition: '0 0',
-          transform: 'none',
         },
       },
     },
