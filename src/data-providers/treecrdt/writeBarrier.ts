@@ -1,7 +1,8 @@
 import type { LocalWriteOptions, MaterializationEvent } from '@treecrdt/interface/engine'
 import { registerReset } from '../../stores/ministore'
 
-let pendingTreecrdtWrite = Promise.resolve()
+/** The tail of the queued writes, or null when every write has settled. */
+let pendingTreecrdtWrite: Promise<void> | null = null
 let pendingTreecrdtWriteError: unknown = null
 let pendingTreecrdtWriteVersion = 0
 let localWriteCounter = 0
@@ -32,22 +33,31 @@ const localWriteIdPrefix = `em-local:${localWriteSourceId}:`
 export function withTreecrdtWriteBarrier<T>(work: () => Promise<T>): Promise<T> {
   pendingTreecrdtWriteVersion += 1
   const generation = pendingTreecrdtWriteGeneration
-  const run = pendingTreecrdtWrite.then(work, work)
-  pendingTreecrdtWrite = run.then(
-    () => undefined,
-    err => {
-      if (generation === pendingTreecrdtWriteGeneration) pendingTreecrdtWriteError = err
-    },
-  )
+  const run = (pendingTreecrdtWrite ?? Promise.resolve()).then(work, work)
+  const settled: Promise<void> = run
+    .then(
+      () => undefined,
+      err => {
+        if (generation === pendingTreecrdtWriteGeneration) pendingTreecrdtWriteError = err
+      },
+    )
+    .then(() => {
+      // a write queued in the meantime has replaced the tail
+      if (pendingTreecrdtWrite === settled) pendingTreecrdtWrite = null
+    })
+  pendingTreecrdtWrite = settled
   return run
 }
 
 /** Monotonically increases whenever TreeCRDT persistence work is queued. */
 export const getTreecrdtWriteBarrierVersion = (): number => pendingTreecrdtWriteVersion
 
+/** Returns true while a write is queued or in progress. */
+export const isTreecrdtWritePending = (): boolean => pendingTreecrdtWrite !== null
+
 /** Waits until TreeCRDT persistence is idle, including work queued while waiting. */
 export async function waitForTreecrdtWriteBarrier(): Promise<void> {
-  let pending: Promise<void>
+  let pending: Promise<void> | null
   do {
     pending = pendingTreecrdtWrite
     await pending
@@ -81,6 +91,7 @@ export default {
   createTreecrdtLocalWriteOptions,
   getTreecrdtWriteBarrierVersion,
   isTreecrdtLocalMaterialization,
+  isTreecrdtWritePending,
   waitForTreecrdtWriteBarrier,
   withTreecrdtWriteBarrier,
 }

@@ -14,6 +14,7 @@ import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { isCapacitor, isSafari, isTouch } from '../browser'
 import { beforeInput, keyDown, keyUp } from '../commands'
 import { AlertType, DEFAULT_FONT_SIZE, LongPressState } from '../constants'
+import { thoughtspaceRuntime } from '../data-providers/thoughtspace'
 import initKeyboardSelection from '../device/initKeyboardSelection'
 import nativeHistory from '../device/nativeHistory'
 import * as selection from '../device/selection'
@@ -24,6 +25,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import pathExists from '../selectors/pathExists'
 import store from '../stores/app'
 import { updateCaretRect } from '../stores/caretRectStore'
+import commandEmitter from '../stores/commandEmitter'
 import { updateCommandState } from '../stores/commandStateStore'
 import distractionFreeTypingStore from '../stores/distractionFreeTypingStore'
 import ministore from '../stores/ministore'
@@ -33,7 +35,6 @@ import scrollContainerStore from '../stores/scrollContainerStore'
 import { updateScrollTop } from '../stores/scrollTopStore'
 import selectionRangeStore from '../stores/selectionRangeStore'
 import storageModel from '../stores/storageModel'
-import syncStatusStore from '../stores/syncStatusStore'
 import touchStore from '../stores/touchStore'
 import { updateSize } from '../stores/viewportStore'
 import isRoot from '../util/isRoot'
@@ -179,11 +180,14 @@ const scrollAtEdge = (() => {
   return { start, stop }
 })()
 
-/** Warns on close if saving is in progress. */
+/** Saves a pending edit, and warns on close if saving is in progress. */
 const onBeforeUnload = (e: BeforeUnloadEvent) => {
-  const syncStatus = syncStatusStore.getState()
+  // The page unloads without a blur, so flush an edit that is still held by the throttle (see Editable).
+  commandEmitter.trigger('command')
+
+  // The page can be gone before the write completes, so warn the user, who can stay on the page to let it finish.
   if (
-    syncStatus.savingProgress < 1 &&
+    thoughtspaceRuntime.isSaving() &&
     // do not warn user if importing, since it is resumable
     store.getState().alert?.alertType !== AlertType.ImportFile
   ) {
