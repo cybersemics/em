@@ -12,6 +12,7 @@ The soft glows of the Liminal UI are written as lights in JSX. `LightGroup` draw
 The components are in [`src/components/liminal`](../src/components/liminal). They light:
 
 - The desktop Command Universe in [`CommandUniverseBackLights.tsx`](../src/components/dialog/CommandUniverseBackLights.tsx) and [`CommandUniverseFrontLights.tsx`](../src/components/dialog/CommandUniverseFrontLights.tsx)
+- The mobile Command Universe in [`DialogBackLights.tsx`](../src/components/dialog/DialogBackLights.tsx) and [`DialogInnerLights.tsx`](../src/components/dialog/DialogInnerLights.tsx)
 - The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)
 - The Command Center and Redo chooser's sheets in [`SheetFalloff.tsx`](../src/components/SheetFalloff.tsx)
 
@@ -30,6 +31,8 @@ To turn a Figma design into lights, see [Converting Figma designs to lights](lim
 A screen shows 256 levels per colour channel. A dim glow spread over a large area only crosses a few of them, so each level becomes a wide band with a visible edge. Dithering hides the edges by adding a little noise before the colour is rounded.
 
 Layers undo this. When each gradient or image is its own layer, the browser rounds after every one, and the errors add up. A `LightGroup` adds its lights together at high precision, then dithers and rounds once.
+
+The same goes for groups that overlap. The browser rounds again when it lays one translucent group over another, which leaves faint rings even though each group is smooth. Put lights that cover the same place in one group, using [layers](#layers) if they need different boxes.
 
 ## Writing lights
 
@@ -79,7 +82,24 @@ The 4.5 sets how the curve fits inside the radius. A bell curve is usually writt
 - **Position, size and blend mode** go in `className`. A group is one absolutely positioned element, so it is stacked by its place in the JSX, or by a z-index.
 - **Leave room for the lights**: a light that reaches past the edge of the group is cut off there, which shows as a faint straight line. Make the group larger than the lights unless the edge is off screen.
 
-A group reads its lights directly from its children, so a component that returns lights does not work inside one. A group can have up to 16 lights.
+A group reads its lights directly from its children, so a component that returns lights does not work inside one. A group can have up to 40 lights, and up to 48 colours, counting each light once per variant.
+
+### Layers
+
+`LightLayer` gives some of a group's lights their own box, positioned in the group with `className`. The box can reach outside the group. The whole group is still one picture, so it is rounded and dithered once.
+
+```tsx
+<LightGroup className={css({ inset: 0 })}>
+  <LightLayer strength={0.3} className={css({ inset: '-50vh -50vw' })}>
+    <RadialLight … />
+  </LightLayer>
+  <LightLayer className={css({ inset: 0 })}>
+    <RadialLight … />
+  </LightLayer>
+</LightGroup>
+```
+
+`strength` and `aspectRatio` work as they do on a group. A group contains either lights or layers, up to six of them. Layers cannot move. Two layers can share lights by putting them in a fragment.
 
 ### Moving lights
 

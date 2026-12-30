@@ -1,10 +1,11 @@
 import { MotionValue, motion } from 'motion/react'
-import { FC, PropsWithChildren, useMemo } from 'react'
+import { Children, ComponentProps, FC, PropsWithChildren, ReactNode, isValidElement, useMemo } from 'react'
 import { css, cx } from '../../../styled-system/css'
 import liminalStore from '../../stores/liminalStore'
 import CSSLiminalRenderer from './CSSLiminalRenderer'
 import type Light from './Light'
-import LightSettings, { LightMask } from './LightSettings'
+import LightLayer from './LightLayer'
+import LightSettings, { LightLayerSettings, LightMask } from './LightSettings'
 import WebGLLiminalRenderer from './WebGLLiminalRenderer'
 import readLights from './readLights'
 
@@ -14,7 +15,18 @@ const variantNames = (lights: Light[]): string[] => {
   return colors ? Object.keys(colors) : ['']
 }
 
-/** Draws the RadialLights inside it as one layer, back to front. Combining them before rounding to the screen's colors, and dithering once, avoids the visible steps that separate layers leave. See docs/lighting.md. */
+/** Reads the layers from a group's children, back to front. Lights that are directly inside the group make up one layer that fills its area. */
+const readLayers = (children: ReactNode, aspectRatio: number | undefined): LightLayerSettings[] => {
+  const layers = Children.toArray(children).filter(child => isValidElement(child) && child.type === LightLayer)
+  if (layers.length === 0) return [{ lights: readLights(children), strength: 1, aspectRatio }]
+  if (layers.length !== Children.count(children)) throw new Error('LightGroup cannot mix lights and LightLayers.')
+  return layers.map(layer => {
+    const { children: lights, strength = 1, ...props } = (layer as { props: ComponentProps<typeof LightLayer> }).props
+    return { ...props, strength, lights: readLights(lights) }
+  })
+}
+
+/** Draws the RadialLights or LightLayers inside it as one picture, back to front. Combining them before rounding to the screen's colors, and dithering once, avoids the visible steps that separate layers leave. See docs/lighting.md. */
 const LightGroup: FC<
   PropsWithChildren<{
     /** Position, size and blend mode, from css(). */
@@ -40,16 +52,15 @@ const LightGroup: FC<
   }>
 > = ({ children, className, width, opacity, strength = 1, additive, area, progress, aspectRatio, variant, mask }) => {
   const renderer = liminalStore.useSelector(state => state.renderer)
-  const lights = readLights(children)
-  const variants = variantNames(lights)
+  const layers = readLayers(children, aspectRatio)
+  const variants = variantNames(layers.flatMap(({ lights }) => lights))
   // The lights are new objects on every render, so compare them by value. Rendering again must not draw again.
   const serialized = JSON.stringify({
-    lights,
+    layers,
     variants,
     strength,
     additive,
     area,
-    aspectRatio,
     mask,
   } satisfies LightSettings)
   const settings = useMemo(() => JSON.parse(serialized) as LightSettings, [serialized])

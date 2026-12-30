@@ -5,8 +5,8 @@ const desktopLightMaskOnGlass =
   'radial-gradient(125.07% 141.6% at calc(50% + 5.5px) -19px, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.793) 10%, rgba(0, 0, 0, 0.612) 20%, rgba(0, 0, 0, 0.456) 30%, rgba(0, 0, 0, 0.325) 40%, rgba(0, 0, 0, 0.218) 50%, rgba(0, 0, 0, 0.133) 60%, rgba(0, 0, 0, 0.071) 70%, rgba(0, 0, 0, 0.029) 80%, rgba(0, 0, 0, 0.006) 90%, rgba(0, 0, 0, 0.000) 100%)'
 
 /**
- * Slot recipe for the liminal-glass Dialog shell. Owns the overlay, the glass sheet, its decorative
- * highlight/rainbow/stroke layers, and the scrollable content region (Dialog.tsx, DialogGlass.tsx,
+ * Slot recipe for the liminal-glass Dialog shell. Owns the overlay, the glass sheet, its fill and
+ * stroke, and the scrollable content region (Dialog.tsx, DialogGlass.tsx,
  * DialogContent.tsx) so coupled values — radii, paddings, the scroll-fade mask — sit next
  * to each other rather than being kept in sync across files. The header row and its buttons
  * (DialogHeader.tsx, CircleButton.tsx) style themselves inline with `css()`.
@@ -17,15 +17,9 @@ const dialogRecipe = defineSlotRecipe({
     'overlay',
     'glassBackdropBlur',
     'appScrim',
-    'backgroundGlow',
     'wrapper',
-    'highlightUnclipped',
-    'highlightClipped',
-    'rainbowUnclipped',
-    'rainbowClipped',
     'glassSheet',
     'containerBackground',
-    'glassClipWrapper',
     'glassStrokeMask',
     'glassStrokeBorder',
     'contentLayer',
@@ -89,23 +83,7 @@ const dialogRecipe = defineSlotRecipe({
       display: 'none',
       lg: { display: 'block' },
     },
-    /** Soft full-screen color glow rendered behind the glass sheet to add subtle ambient color to the backdrop. Mobile-only. */
-    backgroundGlow: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      width: '100%',
-      height: '100%',
-      backgroundImage: 'url(/img/dialog/dialog-background-glow.avif)',
-      backgroundSize: '250vw 200vh',
-      backgroundPosition: 'center bottom',
-      backgroundRepeat: 'no-repeat',
-      opacity: 0.3,
-      pointerEvents: 'none',
-      // Past lg, CommandUniverseBackLights and CommandUniverseFrontLights light the dialog instead.
-      lg: { display: 'none' },
-    },
-    /** Wrapper around the glass sheet that lets unclipped highlight/rainbow layers bleed past the glass edges. */
+    /** Wrapper around the glass sheet that lets the lights bleed past the glass edges. */
     wrapper: {
       // Lets the browser scale the panel and its large light layers as already-rendered layers during the open and
       // close animation (see ScaleFadeTransition), instead of re-rendering them at every intermediate scale, which
@@ -118,71 +96,6 @@ const dialogRecipe = defineSlotRecipe({
       // to the 80% of the window it already stops at.
       lg: { width: '80%', maxWidth: '40.625rem' },
       '2xl': { maxWidth: '51.625rem' },
-    },
-    /** Light highlight image pinned to the top of the viewport — bleeds past the top edge of the glass to suggest light spilling onto the surrounding screen. Mobile-only: past lg the modal sits in too much surrounding space for the bleed-out effect to read. */
-    highlightUnclipped: {
-      position: 'fixed',
-      top: -72,
-      left: 0,
-      width: '100vw',
-      height: '40vh',
-      backgroundImage: 'url(/img/dialog/dialog-highlight.avif)',
-      backgroundSize: '100% 100%',
-      backgroundRepeat: 'no-repeat',
-      backgroundPosition: 'top center',
-      opacity: 0.1,
-      pointerEvents: 'none',
-      lg: { display: 'none' },
-    },
-    /** Same highlight image clipped to the glass — paired with highlightUnclipped to suggest light "trapped" inside the glass. Mobile-only (paired with highlightUnclipped). */
-    highlightClipped: {
-      position: 'absolute',
-      top: 'calc(-50vh + 50%)',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      width: '100vw',
-      height: '40%',
-      backgroundImage: 'url(/img/dialog/dialog-highlight.avif)',
-      backgroundSize: '100% 100%',
-      backgroundRepeat: 'no-repeat',
-      backgroundPosition: 'top center',
-      opacity: 0.2,
-      pointerEvents: 'none',
-      lg: { display: 'none' },
-    },
-    /** Rainbow refraction image that bleeds past the top edge of the glass. Mobile-only (paired with rainbowClipped). */
-    rainbowUnclipped: {
-      position: 'absolute',
-      top: 'calc(-50vh + 50%)',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      width: '200vw',
-      height: '40%',
-      backgroundImage: 'url(/img/dialog/dialog-highlight-rainbow.avif)',
-      backgroundSize: 'cover',
-      backgroundRepeat: 'no-repeat',
-      backgroundPosition: 'bottom center',
-      opacity: 0.05,
-      mixBlendMode: 'screen',
-      pointerEvents: 'none',
-      lg: { display: 'none' },
-    },
-    /** Same rainbow refraction clipped to the glass — paired with rainbowUnclipped to suggest refractions trapped inside the glass. Mobile-only (paired with rainbowUnclipped). */
-    rainbowClipped: {
-      position: 'absolute',
-      top: 'calc(-50vh + 50%)',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      width: '200vw',
-      height: '40%',
-      backgroundImage: 'url(/img/dialog/dialog-highlight-rainbow.avif)',
-      backgroundSize: 'cover',
-      backgroundRepeat: 'no-repeat',
-      backgroundPosition: 'bottom center',
-      opacity: 0.08,
-      mixBlendMode: 'screen',
-      pointerEvents: 'none',
-      lg: { display: 'none' },
     },
     /** The glass sheet itself — rounded translucent panel that hosts the dialog content and decorative layers. Lays out its in-flow content as a flex column so the scrollable region (`content`) can shrink to fill whatever space the header and search row leave, rather than overflowing this 80dvh budget and being clipped by `overflow: hidden`. Decorative layers are absolutely positioned and so sit outside this flex flow. */
     glassSheet: {
@@ -204,7 +117,7 @@ const dialogRecipe = defineSlotRecipe({
     },
     /**
      * Radial fill behind the dialog content. Mobile anchors a darker muted-blue wash near the top, paired with the
-     * highlight/rainbow layers above it. Past lg it is the desktop glass fill: an elliptical gradient tilted 32°, opaque
+     * DialogInnerLights in front of it. Past lg it is the desktop glass fill: an elliptical gradient tilted 32°, opaque
      * deep purple low in the panel (47.8%, 71.1%) thinning to translucent lavender at the edges, drawn by the ::before
      * because CSS cannot tilt a radial gradient. The shared falloff (desktopLightMaskOnGlass) fades it with the light,
      * so the top of the glass reads as lit lavender and the fill dissolves towards the bottom.
@@ -238,13 +151,6 @@ const dialogRecipe = defineSlotRecipe({
             'radial-gradient(37.125rem 28.5rem at 50% 50%, rgb(40, 21, 66) 0%, rgba(127, 123, 206, 0.32) 100%)',
         },
       },
-    },
-    /** Rounded clip region containing the highlight/rainbow layers "trapped" inside the glass. */
-    glassClipWrapper: {
-      position: 'absolute',
-      inset: 0,
-      pointerEvents: 'none',
-      clipPath: 'inset(0 round 32px)',
     },
     /** Luminance mask that fades the glass stroke off toward the bottom — simulates light falling off across the glass surface. Past lg it is the shared falloff, so the edge fades with the light. */
     glassStrokeMask: {
