@@ -2,10 +2,10 @@ import Command from '../@types/Command'
 import { indentActionCreator as indent } from '../actions/indent'
 import { isTouch } from '../browser'
 import IndentIcon from '../components/icons/IndentIcon'
+import isSpaceToIndent from '../selectors/isSpaceToIndent'
 import prevSibling from '../selectors/prevSibling'
 import selectedPaths from '../selectors/selectedPaths'
 import isDocumentEditable from '../util/isDocumentEditable'
-import isSpaceToIndent from '../util/isSpaceToIndent'
 import moveCursorForward from './moveCursorForward'
 
 const indentCommand = {

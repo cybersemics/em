@@ -481,14 +481,6 @@ const Editable = ({
   // using useRef hook to store throttled function so that it can persist even between component re-renders, so that throttle.flush method can be used properly
   const throttledChangeRef = useRef(throttleWithHold(thoughtChangeHandler, EDIT_THROTTLE))
 
-  // A forced change, such as a generated value, replaces the text that was typed. ContentEditable has already rendered it,
-  // since the effects of a child run first, so drop a pending edit that would otherwise be saved over it.
-  useEffect(() => {
-    if (contentRef.current && unwrapGeneratingEmoji(contentRef.current.innerHTML) === value) {
-      throttledChangeRef.current.cancel()
-    }
-  }, [contentRef, value])
-
   useEditMode({ contentRef, isEditing, path, style })
 
   useEffect(() => {
@@ -580,14 +572,10 @@ const Editable = ({
         // anyway: selection.set on a detached node is the one real hazard of firing late.
         if (!editable.isConnected) return
 
-        // The next characters may have been typed before this frame, so restore the caret to where it is now rather than
-        // to where the space left it, which would insert the rest of the word before them.
-        const charOffset = selection.offsetFromNode(editable) ?? savedCharOffset
-
         // Log each retarget step around the native focus/selection calls so a freeze can be pinned to the exact call
         // that stopped returning (the last 'retarget' entry before the log goes silent is the culprit). `deferred`
         // distinguishes these entries from pre-#4607-fix logs, where the retarget ran synchronously in the input event.
-        debugLog.log('retarget', { step: 'asyncFocus', savedOffset: charOffset, deferred: true })
+        debugLog.log('retarget', { step: 'asyncFocus', savedOffset: savedCharOffset, deferred: true })
         // asyncFocus dispatches blur synchronously, and focus returns to the editable a few lines below, so the user
         // is still typing. Suppress the blur handlers that resync the editable to the value in Redux, which by now
         // has been trimmed by onChangeHandler: they would swallow the space that committed the autocomplete (#4828).
@@ -597,12 +585,12 @@ const Editable = ({
         asyncFocus({ force: true })
         editableSyncStore.update({ suppressBlurSync: false })
 
-        debugLog.log('retarget', { step: 'preventAutoscroll', savedOffset: charOffset })
+        debugLog.log('retarget', { step: 'preventAutoscroll', savedOffset: savedCharOffset })
         preventAutoscroll(editable)
         editable.focus({ preventScroll: true })
-        // Restore the selection offset, which the blur cleared.
-        debugLog.log('retarget', { step: 'selection.set', savedOffset: charOffset })
-        selection.set(editable, { offset: charOffset })
+        // Restore the selection offset captured when insertText(' ') arrived.
+        debugLog.log('retarget', { step: 'selection.set', savedOffset: savedCharOffset })
+        selection.set(editable, { offset: savedCharOffset })
         preventAutoscrollEnd(editable)
       })
 

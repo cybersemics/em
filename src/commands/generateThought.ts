@@ -16,11 +16,9 @@ import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
-import isCursorThought from '../selectors/isCursorThought'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import requestAiDisclosure from '../util/aiDisclosure'
-import equalPath from '../util/equalPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -255,8 +253,7 @@ const generateThoughtAtPathsActionCreator =
         // editThought automatically sets Thought.generating to false
         editThought({
           cursorOffset: getState().isMulticursorExecuting ? undefined : valueNew.length,
-          // do not replace text that the user is typing into another thought in the meantime
-          force: isCursorThought(getState(), thought.id),
+          force: true,
           oldValue: thought.value,
           newValue: valueNew,
           path: simplePath,
@@ -336,9 +333,7 @@ const generateThought = {
 
     const [valueNew] = await dispatch(generateThoughtAtPathsActionCreator([cursor]))
 
-    // Place the caret after the generated value, unless the user has moved to another thought in the meantime. Moving the
-    // cursor back would end editing there and save what is still being typed.
-    if (valueNew !== null && equalPath(getState().cursor, cursor)) {
+    if (valueNew !== null) {
       dispatch(setCursor({ path: cursor, offset: valueNew.length }))
     }
   },
