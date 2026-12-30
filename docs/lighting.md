@@ -17,6 +17,7 @@ The components are in [`src/components/liminal`](../src/components/liminal). The
 - The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)
 - The Command Center and Redo chooser's sheets in [`SheetFalloff.tsx`](../src/components/SheetFalloff.tsx)
 - The Tip and Alert in [`RainbowGlow.tsx`](../src/components/Notifications/RainbowGlow.tsx)
+- The pinned command in [`PinnedCommandTooltip.tsx`](../src/components/Learning/PinnedCommandTooltip.tsx)
 
 To turn a Figma design into lights, see [Converting Figma designs to lights](liminal-ui/figma-to-lights.md).
 
