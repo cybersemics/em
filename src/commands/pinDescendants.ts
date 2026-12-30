@@ -14,6 +14,7 @@ import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
+import selectedPaths from '../selectors/selectedPaths'
 import simplifyPath from '../selectors/simplifyPath'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -50,8 +51,16 @@ const pinDescendantsCommand = {
     return !!state.cursor || hasMulticursor(state)
   },
   multicursor: {
-    onComplete(filteredCursors, dispatch) {
-      dispatch(alert(`Pinned descendants of ${pluralize('thought', filteredCursors.length, true)}.`))
+    toggle: true,
+    onComplete(filteredCursors, dispatch, getState) {
+      const state = getState()
+      // toggle guarantees that every thought was toggled in the same direction, so the first one is representative
+      const { pinned } = getPinDescendantsState(state, head(simplifyPath(state, filteredCursors[0])))
+      dispatch(
+        alert(
+          `${pinned ? 'Pinned' : 'Unpinned'} descendants of ${pluralize('thought', filteredCursors.length, true)}.`,
+        ),
+      )
     },
   },
   exec: (dispatch, getState, e, { type }) => {
@@ -106,10 +115,12 @@ const pinDescendantsCommand = {
           }),
     )
   },
+  // When multiple thoughts are selected, the command is only active if it is active on all of them, i.e. when executing it would unpin them.
   isActive: state => {
-    const { cursor } = state
-    const path = cursor ? simplifyPath(state, cursor) : getRootPath(state)
-    return !!isPinned(state, findDescendant(state, head(path), '=descendants'))
+    const paths = selectedPaths(state)
+    return (paths.length > 0 ? paths.map(path => simplifyPath(state, path)) : [getRootPath(state)]).every(
+      path => !!isPinned(state, findDescendant(state, head(path), '=descendants')),
+    )
   },
 } satisfies Command
 
