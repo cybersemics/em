@@ -41,6 +41,8 @@ const modalRecipe = defineSlotRecipe({
         _test: 'none',
       },
       '& p': { margin: '0 0 1em 0' },
+      // Text in a modal can be copied, though the rest of the page cannot be selected on mobile. See globalCss in panda.config.ts.
+      userSelect: 'text',
     },
     title: {
       //   fontWeight: 400, from
