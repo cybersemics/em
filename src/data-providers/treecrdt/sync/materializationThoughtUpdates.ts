@@ -93,7 +93,6 @@ export async function refreshThoughtsFromMaterializationChanges(
     touched.delete(id)
   }
 
-  const thoughts: Thought[] = []
   const thoughtIndexUpdates: Index<Thought> = {}
 
   for (const id of touched) {
@@ -114,7 +113,7 @@ export async function refreshThoughtsFromMaterializationChanges(
     delete thoughtIndexUpdates[id]
   }
 
-  thoughts.push(...Object.values(thoughtIndexUpdates))
+  const thoughts = Object.values(thoughtIndexUpdates)
 
   // TODO: Track affected lexeme hashes during materialization so we fetch and update only those keys.
   // Include both hashes when an unloaded thought is renamed, and hashes of descendants whose reachability
