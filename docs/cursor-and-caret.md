@@ -210,7 +210,7 @@ On a touch device the page itself cannot be selected. `globalCss` in [`panda.con
 
 The rule has to cover the whole page. When a double tap or a long press lands on something that cannot be selected, iOS selects the page around it instead. With only [`Content`](../src/components/Content.tsx) unselectable, a double tap on the placeholder of an empty thought or note selected the whole screen ([#5877](https://github.com/cybersemics/em/issues/5877)), and a gesture drawn right after a tap, which iOS takes as a double tap and hold, selected the scroll zone.
 
-This prevents the selection, not the text magnifier. iOS raises the magnifier for a double tap and hold even where nothing can be selected ([#6657](https://github.com/cybersemics/em/issues/6657)).
+This prevents the selection, not the text magnifier. iOS raises the magnifier for a double tap and hold even where nothing can be selected ([#6657](https://github.com/cybersemics/em/issues/6657)). In Safari and the iOS app, [`MultiGesture`](../src/components/MultiGesture.tsx) therefore cancels the `touchend` of a tap on empty space, so that iOS never counts the first tap of a double tap, and replays the tap as a click. A tap at or near a control is left to Safari, which finds the control even when the tap lands beside it or on something that covers it. A tap in the middle of a one-letter note, for example, lands on the faux caret, and a replayed click there would not focus the note. The text of other thoughts does not count as near, since the space beside a short thought is always close to the thoughts above and below. The magnifier can still appear for a double tap and hold on text or within a few pixels of it.
 
 ### `useEditMode`
 
