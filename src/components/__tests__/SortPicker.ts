@@ -532,7 +532,8 @@ describe('Created to Updated', () => {
   })
 })
 
-// Each note is rendered as a thought of its own, directly after the thought it belongs to (#5491).
+// A note is a row of its own (#5491), so the Sort by Note tests read the order from the thoughts' editables, which are
+// labelled editable-<id>. A note's editable is labelled note-editable, so where notes are drawn does not affect them.
 it('home: Note Asc', async () => {
   act(() => {
     store.dispatch([
@@ -559,8 +560,8 @@ it('home: Note Asc', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', '1', 'a', '2', 'b', '3'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', 'a', 'b'])
 })
 
 it('home: Note Desc', async () => {
@@ -591,8 +592,8 @@ it('home: Note Desc', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['b', '3', 'a', '2', 'c', '1'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['b', 'a', 'c'])
 })
 
 it('home: Note Asc with edit', async () => {
@@ -634,8 +635,8 @@ it('home: Note Asc with edit', async () => {
 
   await act(vi.runAllTimersAsync)
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', '1', 'b', '3', 'a', '4'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', 'b', 'a'])
 })
 
 it('home: Note Asc with mixed thoughts', async () => {
@@ -665,8 +666,8 @@ it('home: Note Asc with mixed thoughts', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', '1', 'a', '2', 'd', '3', 'b'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', 'a', 'd', 'b'])
 })
 
 it('home: Note Desc with mixed thoughts', async () => {
@@ -698,8 +699,8 @@ it('home: Note Desc with mixed thoughts', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d', '3', 'a', '2', 'c', '1', 'b'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d', 'a', 'c', 'b'])
 })
 
 // https://github.com/cybersemics/em/issues/5491
