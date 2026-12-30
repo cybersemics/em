@@ -3,7 +3,7 @@ import type Lexeme from '../../@types/Lexeme'
 import type Thought from '../../@types/Thought'
 import type Timestamp from '../../@types/Timestamp'
 import { EM_TOKEN, ROOT_PARENT_ID, SETTINGS_TOKEN, SETTINGS_VALUE } from '../../constants'
-import { SYSTEM_ROOT_THOUGHT_IDS } from '../../data-providers/treecrdt/systemThoughtIds'
+import systemThoughtIds from '../../data-providers/treecrdt/systemThoughtIds'
 import hashThought from '../../util/hashThought'
 
 /** Creates em-style indexes for the in-memory TreeCRDT unit-test provider. */
@@ -15,7 +15,7 @@ export const createTestSystemThoughtIndexes = (
 } => {
   const thoughtIndex: Index<Thought> = {}
 
-  for (const id of SYSTEM_ROOT_THOUGHT_IDS) {
+  for (const id of systemThoughtIds.SYSTEM_ROOT_THOUGHT_IDS) {
     thoughtIndex[id] = {
       id,
       value: id,

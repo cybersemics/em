@@ -3,10 +3,10 @@ import type Index from '../../../@types/IndexType'
 import type Lexeme from '../../../@types/Lexeme'
 import type Thought from '../../../@types/Thought'
 import type ThoughtId from '../../../@types/ThoughtId'
-import { ABSOLUTE_TOKEN, EM_TOKEN, GLOBAL_ROOT_TOKEN, HOME_TOKEN, ROOT_PARENT_ID } from '../../../constants'
 import hashThought from '../../../util/hashThought'
 import type { DataProvider } from '../../DataProvider'
 import type { ThoughtspaceMaterializationSnapshot } from '../../thoughtspace'
+import systemThoughtIds from '../systemThoughtIds'
 
 /** Data-provider operations needed to persist materialized TreeCRDT changes. */
 export type MaterializationStore = Pick<DataProvider, 'getLexemesByIds' | 'getThoughtById'>
@@ -19,8 +19,6 @@ export type MaterializationThoughtRefresh = {
   /** Lexeme rows for the refreshed thoughts' values. */
   lexemeIndexUpdates: Index<Lexeme | null>
 }
-
-const ROOT_THOUGHT_IDS = new Set<string>([GLOBAL_ROOT_TOKEN, ROOT_PARENT_ID, HOME_TOKEN, EM_TOKEN, ABSOLUTE_TOKEN])
 
 /** Applies TreeCRDT sibling order to em's temporary rank projection for one parent. */
 const addTreeOrderRankProjection = async (
@@ -121,7 +119,9 @@ export async function refreshThoughtsFromMaterializationChanges(
   const keys = [
     ...new Set([
       ...Object.keys(snapshot.lexemeIndex),
-      ...thoughts.filter(thought => !ROOT_THOUGHT_IDS.has(thought.id)).map(thought => hashThought(thought.value)),
+      ...thoughts
+        .filter(thought => !systemThoughtIds.ROOT_THOUGHT_IDS.has(thought.id))
+        .map(thought => hashThought(thought.value)),
     ]),
   ]
   const lexemes = await db.getLexemesByIds(keys)

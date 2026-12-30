@@ -22,7 +22,7 @@ import lexemes from './lexemes'
 import { decodeThoughtPayload, encodeThoughtPayload } from './payload'
 import { enqueueMaterializedThoughtsToStore } from './sync'
 import { enqueueMaterializedThoughtsToStoreWork } from './sync/materializationQueue'
-import { SYSTEM_ROOT_THOUGHT_IDS } from './systemThoughtIds'
+import systemThoughtIds from './systemThoughtIds'
 import {
   createTreecrdtLocalWriteOptions,
   isTreecrdtLocalMaterialization,
@@ -182,10 +182,7 @@ const updateThoughtsForClient = async (
     const thoughtId = id as ThoughtId
     const payloadBytes = encodeThoughtPayload({
       value: thought.value,
-      valueHash:
-        thoughtId === GLOBAL_ROOT_TOKEN || SYSTEM_ROOT_THOUGHT_IDS.some(id => id === thoughtId)
-          ? undefined
-          : hashThought(thought.value),
+      valueHash: systemThoughtIds.ROOT_THOUGHT_IDS.has(thoughtId) ? undefined : hashThought(thought.value),
       created: thought.created,
       lastUpdated: thought.lastUpdated,
       updatedBy: thought.updatedBy,
@@ -260,7 +257,7 @@ const initializeThoughtspaceStorage = async (client: TreecrdtClient, replicaId: 
   if ((await client.tree.root.payload()) === null) {
     await client.local.payload(replicaId, GLOBAL_ROOT_TOKEN, ROOT_PAYLOAD, createTreecrdtLocalWriteOptions())
   }
-  for (const id of SYSTEM_ROOT_THOUGHT_IDS) {
+  for (const id of systemThoughtIds.SYSTEM_ROOT_THOUGHT_IDS) {
     if (!(await client.tree.get(id))) {
       const now = Date.now()
       await client.local.insert(
