@@ -9,10 +9,12 @@ import deviceEmulation from '../helpers/deviceEmulation'
 import dismissAlert from '../helpers/dismissAlert'
 import findFavoriteItem from '../helpers/findFavoriteItem'
 import getEditable from '../helpers/getEditable'
+import longPressThought from '../helpers/longPressThought'
 import openSidebar from '../helpers/openSidebar'
 import paste from '../helpers/paste'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
+import waitForSelector from '../helpers/waitForSelector'
 import { page } from '../session'
 
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 })
@@ -27,29 +29,12 @@ const isThoughtInDOM = async (value: string) => {
 }
 
 /**
- * Long press a thought and drag it to the DropGutter to remove it.
+ * Drag a thought to the gutter and hold it there until the caller releases it.
  */
-const dragToDropGutter = async (nodeHandle: ElementHandle<Element> | JSHandle<undefined>) => {
+const holdOverDropGutter = async (nodeHandle: ElementHandle<Element> | JSHandle<undefined>) => {
   const boundingBox = await nodeHandle.asElement()?.boundingBox()
 
   if (!boundingBox) throw new Error('Bounding box of element not found.')
-
-  // Find the specific bullet element associated with this thought
-  const bulletElement = await page.evaluateHandle(editableNode => {
-    if (!editableNode) throw new Error('Node handle does not contain a valid Element')
-
-    // Find the thought container that contains this editable
-    const thoughtContainer = editableNode.closest('[aria-label="thought-container"]')
-    if (!thoughtContainer) throw new Error('Thought container not found')
-
-    // Find the bullet element within this specific thought container
-    const bullet = thoughtContainer.querySelector('[aria-label="bullet"]')
-    if (!bullet) throw new Error('Bullet not found in thought container')
-
-    return bullet
-  }, nodeHandle)
-
-  if (!(bulletElement instanceof ElementHandle)) throw new Error('Bullet element not found')
 
   const coordinate = {
     x: boundingBox.x + 1,
@@ -58,12 +43,8 @@ const dragToDropGutter = async (nodeHandle: ElementHandle<Element> | JSHandle<un
 
   await page.touchscreen.touchStart(coordinate.x, coordinate.y)
 
-  // Wait for this specific bullet to be highlighted
-  await page.waitForFunction(
-    (bulletEl: Element) => bulletEl.getAttribute('data-highlighted') === 'true',
-    { timeout: 5000 },
-    bulletElement,
-  )
+  // Selected bullets are already highlighted before the long press starts.
+  await waitForSelector('body[data-drag-hold="true"]')
 
   // Drag to DropGutter
   const viewport = await page.viewport()
@@ -84,13 +65,38 @@ const dragToDropGutter = async (nodeHandle: ElementHandle<Element> | JSHandle<un
     await page.touchscreen.touchMove(coordinate.x + deltaX * i, coordinate.y + deltaY * i)
   }
 
-  // Wait for the "Drop to delete" alert
-  await waitForAlert('Drop to delete')
-
-  await page.touchscreen.touchEnd()
+  // Wait for the "Drop to archive" alert
+  await waitForAlert('Drop to archive')
 }
 
 describe('DropGutter: mobile only', () => {
+  it('crosses out only the editable thought while holding a mixed selection over the gutter', async () => {
+    await paste(`
+      - Alpha
+      - Bravo
+        - =readonly
+      - Keep
+    `)
+    const alpha = await waitForEditable('Alpha')
+    const bravo = await waitForEditable('Bravo')
+    await longPressThought(alpha, { edge: 'right' })
+    await clickThought('Bravo')
+
+    await holdOverDropGutter(alpha)
+
+    const decorations = await page.evaluate(
+      (a, b) => {
+        if (!a || !b) throw new Error('Missing thought')
+        return [getComputedStyle(a).textDecorationLine, getComputedStyle(b).textDecorationLine]
+      },
+      alpha,
+      bravo,
+    )
+    expect(decorations).toEqual(['line-through', 'none'])
+    await page.touchscreen.touchEnd()
+    await waitForAlert('"Bravo" is read-only and cannot be archived.')
+  })
+
   it('should remove favorite thought when dropped on DropGutter', async () => {
     await paste(`
         - a
@@ -104,9 +110,10 @@ describe('DropGutter: mobile only', () => {
     // wait until the favorite alert appears
     await waitForAlert('Added "a" to favorites')
 
-    await dragToDropGutter(await waitForEditable('a'))
+    await holdOverDropGutter(await waitForEditable('a'))
+    await page.touchscreen.touchEnd()
 
-    await waitForAlert('Removed 1 thought')
+    await waitForAlert('Archived "a"')
 
     // Assert that the thought element no longer exists
     expect(await isThoughtInDOM('a')).toBe(false)
@@ -125,9 +132,10 @@ describe('DropGutter: mobile only', () => {
 
     await clickThought('a')
 
-    await dragToDropGutter(await waitForEditable('a'))
+    await holdOverDropGutter(await waitForEditable('a'))
+    await page.touchscreen.touchEnd()
 
-    await waitForAlert('Removed 1 thought')
+    await waitForAlert('Archived "a"')
 
     // Assert that the thought element no longer exists
     expect(await isThoughtInDOM('a')).toBe(false)
