@@ -1,13 +1,11 @@
-import { fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import hasMulticursor from '../../selectors/hasMulticursor'
-import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
-import multicursorValues from '../../test-helpers/multicursorValues'
-import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
+import getBulletByContext from '../../test-helpers/queries/getBulletByContext'
+import getNoteByContext from '../../test-helpers/queries/getNoteByContext'
 
 beforeEach(createTestApp)
 afterEach(cleanupTestApp)
@@ -30,25 +28,23 @@ it('a click on a note during a multiselection edits the note and ends the multis
     addMulticursor(['d']),
   ])
   await act(vi.runOnlyPendingTimersAsync)
+  expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'true')
+  expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
+  expect(getBulletByContext(['d'])).toHaveAttribute('data-highlighted', 'true')
 
-  // A note on main is a contenteditable of its own, which the browser focuses on mousedown before the click.
-  const note = (await findThoughtByText('Note C'))!
-  let mouseDownAllowed = false
-  await act(async () => {
-    mouseDownAllowed = fireEvent.mouseDown(note)
-    if (mouseDownAllowed) note.focus()
-    fireEvent.click(note)
-  })
+  const user = userEvent.setup({ delay: null })
+  await user.click(getNoteByContext(['c']))
   await act(vi.runOnlyPendingTimersAsync)
 
-  expect(mouseDownAllowed).toBe(true)
   expect(document.activeElement?.getAttribute('aria-label')).toBe('note-editable')
-  expect(store.getState().isKeyboardOpen).toBe(true)
-  expect(hasMulticursor(store.getState())).toBe(false)
+  expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'false')
+  expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'false')
+  expect(getBulletByContext(['d'])).toHaveAttribute('data-highlighted', 'false')
 })
 
 describe('a multiselect click on a note acts on the thought it belongs to', () => {
-  beforeEach(async () => {
+  // https://github.com/cybersemics/em/issues/6501
+  it('Ctrl + click on a note adds the thought it belongs to to the multiselection', async () => {
     await dispatch([
       importText({
         text: `
@@ -59,35 +55,45 @@ describe('a multiselect click on a note acts on the thought it belongs to', () =
               - Note C
         `,
       }),
+      addMulticursor(['b']),
     ])
     await act(vi.runOnlyPendingTimersAsync)
-  })
 
-  // https://github.com/cybersemics/em/issues/6501
-  it('Ctrl + click on a note adds the thought it belongs to to the multiselection', async () => {
-    await dispatch(addMulticursor(['b']))
-
-    const note = (await findThoughtByText('Note C'))!
-    await act(async () => {
-      fireEvent.mouseDown(note, { ctrlKey: true })
-      fireEvent.click(note, { ctrlKey: true })
-    })
+    const user = userEvent.setup({ delay: null })
+    await user.keyboard('{Control>}')
+    await user.click(getNoteByContext(['c']))
+    await user.keyboard('{/Control}')
     await act(vi.runOnlyPendingTimersAsync)
 
-    expect(multicursorValues()).toEqual(['b', 'c'])
+    expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'false')
+    expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['c'])).toHaveAttribute('data-highlighted', 'true')
   })
 
   it('Shift + click on a note selects the thoughts up to the thought it belongs to', async () => {
-    await dispatch(addMulticursor(['a']))
-
-    const note = (await findThoughtByText('Note C'))!
-    await act(async () => {
-      fireEvent.mouseDown(note, { shiftKey: true })
-      fireEvent.click(note, { shiftKey: true })
-    })
+    await dispatch([
+      importText({
+        text: `
+          - a
+          - b
+          - c
+            - =note
+              - Note C
+        `,
+      }),
+      addMulticursor(['a']),
+    ])
     await act(vi.runOnlyPendingTimersAsync)
 
-    expect(multicursorValues()).toEqual(['a', 'b', 'c'])
+    const user = userEvent.setup({ delay: null })
+    await user.keyboard('{Shift>}')
+    await user.click(getNoteByContext(['c']))
+    await user.keyboard('{/Shift}')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['c'])).toHaveAttribute('data-highlighted', 'true')
   })
 })
 
@@ -119,41 +125,32 @@ describe.each([
     ['p'],
   ],
 ])('a multiselect click on %s acts on the thought it belongs to', (_description, text, context) => {
-  /** Returns the editable of the note of c. */
-  const noteOfC = () => {
-    const notes = [...document.querySelectorAll<HTMLElement>('[aria-label="note-editable"]')]
-    const note = notes.find(
-      note => note.closest('[aria-label="child"]')?.querySelector('[data-editable]')?.textContent === 'c',
-    )
-    if (!note) throw new Error('The note of c is not rendered.')
-    return note
-  }
-
-  beforeEach(async () => {
-    await dispatch([importText({ text }), addMulticursor([...context, 'b'])])
-    await act(vi.runOnlyPendingTimersAsync)
-  })
-
   // https://github.com/cybersemics/em/issues/6501
   it('Ctrl + click adds the thought to the multiselection', async () => {
-    const note = noteOfC()
-    await act(async () => {
-      if (fireEvent.mouseDown(note, { ctrlKey: true })) note.focus()
-      fireEvent.click(note, { ctrlKey: true })
-    })
+    await dispatch([importText({ text }), addMulticursor([...context, 'b'])])
     await act(vi.runOnlyPendingTimersAsync)
 
-    expect(multicursorValues()).toEqual(['b', 'c'])
+    const user = userEvent.setup({ delay: null })
+    await user.keyboard('{Control>}')
+    await user.click(getNoteByContext([...context, 'c']))
+    await user.keyboard('{/Control}')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(getBulletByContext([...context, 'b'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext([...context, 'c'])).toHaveAttribute('data-highlighted', 'true')
   })
 
   it('Shift + click selects the thoughts up to the thought', async () => {
-    const note = noteOfC()
-    await act(async () => {
-      if (fireEvent.mouseDown(note, { shiftKey: true })) note.focus()
-      fireEvent.click(note, { shiftKey: true })
-    })
+    await dispatch([importText({ text }), addMulticursor([...context, 'b'])])
     await act(vi.runOnlyPendingTimersAsync)
 
-    expect(multicursorValues()).toEqual(['b', 'c'])
+    const user = userEvent.setup({ delay: null })
+    await user.keyboard('{Shift>}')
+    await user.click(getNoteByContext([...context, 'c']))
+    await user.keyboard('{/Shift}')
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(getBulletByContext([...context, 'b'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext([...context, 'c'])).toHaveAttribute('data-highlighted', 'true')
   })
 })

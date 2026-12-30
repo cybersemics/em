@@ -32,6 +32,7 @@ import appendToPath from '../util/appendToPath'
 import applyOuterTags from '../util/applyOuterTags'
 import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
+import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
 import strip from '../util/strip'
@@ -353,6 +354,7 @@ const Note = React.memo(
             html={(noteDraft?.editableNonce === editableNonce ? noteDraft.value : note) ?? ''}
             innerRef={noteRef as React.RefObject<HTMLElement>}
             aria-label='note-editable'
+            data-testid={'note-' + hashPath(path)}
             data-thought-id={head(path)}
             placeholder='Enter a note'
             data-placeholder-bold={placeholderCommandState?.bold || undefined}

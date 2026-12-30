@@ -66,11 +66,13 @@ import ellipsize from '../util/ellipsize'
 import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
 import haptics from '../util/haptics'
+import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
 import isDivider from '../util/isDivider'
 import isDocumentEditable from '../util/isDocumentEditable'
 import lastURL from '../util/lastURL'
+import parentOf from '../util/parentOf'
 import strip from '../util/strip'
 import stripEmptyFormattingTags from '../util/stripEmptyFormattingTags'
 import stripTags from '../util/stripTags'
@@ -1291,6 +1293,8 @@ const Editable = ({
       stopDragOver={stopDragOver}
       innerRef={contentRef}
       aria-label={isNote ? 'note-editable' : 'editable-' + head(path)}
+      // A note is identified by the thought it belongs to, [thought, =note, text], as a path-based or inherited note is in Note.
+      data-testid={isNote ? 'note-' + hashPath(parentOf(parentOf(path))) : undefined}
       data-editable
       data-thought-id={head(path)}
       onKeyDown={isNote ? onNoteKeyDown : undefined}
