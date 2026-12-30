@@ -4,15 +4,12 @@ import { Provider } from 'react-redux'
 import Path from '../../@types/Path'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { keyboardOpenActionCreator as keyboardOpen } from '../../actions/keyboardOpen'
-import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
 import * as selection from '../../device/selection'
 import contextToPath from '../../selectors/contextToPath'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
-import appendToPath from '../../util/appendToPath'
-import head from '../../util/head'
 import FauxCaret from '../FauxCaret'
 
 // The faux caret is only shown on iOS Safari.
@@ -66,24 +63,6 @@ describe('positioned faux caret', () => {
     ])
 
     expect(await renderPositionedCaret(pathOf(['a']))).toBeVisible()
-  })
-
-  it('is shown on a thought when the caret is in the note it inherits from =children/=note', async () => {
-    await dispatch([
-      importText({
-        text: `
-          - p
-            - =children
-              - =note
-                - Shared
-            - a
-        `,
-      }),
-    ])
-    const noteId = head(pathOf(['p', '=children', '=note']))
-    await dispatch([setCursorByPath({ path: appendToPath(pathOf(['p', 'a']), noteId) }), keyboardOpen({ value: true })])
-
-    expect(await renderPositionedCaret(pathOf(['p', 'a']))).toBeVisible()
   })
 
   describe('literal note', () => {

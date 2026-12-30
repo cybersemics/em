@@ -1,11 +1,9 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
-import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import noteCursorPath from '../../selectors/noteCursorPath'
-import noteValue from '../../selectors/noteValue'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
@@ -42,45 +40,6 @@ describe('archive', () => {
         - Note`)
     })
 
-    // An inherited note is one =note shared by every child, so it is archived where it is defined, and leaves every child.
-    // Remove with =children/=note (#5491).
-    it('archives an inherited note in the =children it is inherited from, and returns the cursor to the thought', () => {
-      archiveFromNote(
-        `
-          - p
-            - =children
-              - =note
-                - Note
-            - a
-            - b
-        `,
-        ['p', 'a'],
-      )
-
-      const state = store.getState()
-      expect(exportContext(state, [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
-  - p
-    - =children
-      - =archive
-        - =note
-          - Note
-    - a
-    - b`)
-      expect(noteValue(state, contextToPathOrThrow(state, ['p', 'a'], 'archive'))).toBeNull()
-      expect(noteValue(state, contextToPathOrThrow(state, ['p', 'b'], 'archive'))).toBeNull()
-      expect(state.cursor).toEqual(contextToPathOrThrow(state, ['p', 'a'], 'archive'))
-      expect(state.alert?.value).toBe('Deleted note Note')
-
-      store.dispatch(undo())
-      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
-  - p
-    - =children
-      - =note
-        - Note
-    - a
-    - b`)
-    })
-
     it.each([
       [
         'a literal note',
@@ -102,17 +61,6 @@ describe('archive', () => {
     - b
       - Note`,
         ['a'],
-      ],
-      [
-        'an inherited note',
-        `- ${HOME_TOKEN}
-  - p
-    - =children
-      - =note
-        - Note
-    - a
-      - =readonly`,
-        ['p', 'a'],
       ],
     ])('does not archive %s of a read-only thought', (_description, text, context) => {
       // Import the outline without its root, which is kept in the expected export.

@@ -97,60 +97,60 @@ describe('a multiselect click on a note acts on the thought it belongs to', () =
   })
 })
 
-// Path-based and inherited notes are rendered by the Note component, within the row of the thought they belong to.
-describe.each([
-  [
-    'a path-based note',
-    `
-      - b
-      - c
-        - =note
-          - =path
-            - x
-        - x
-          - Note C
-    `,
-    [] as string[],
-  ],
-  [
-    'an inherited note',
-    `
-      - p
-        - =children
-          - =note
-            - Note C
-        - b
-        - c
-    `,
-    ['p'],
-  ],
-])('a multiselect click on %s acts on the thought it belongs to', (_description, text, context) => {
+// A path-based note is rendered by the Note component, within the row of the thought it belongs to.
+describe('a multiselect click on a path-based note acts on the thought it belongs to', () => {
   // https://github.com/cybersemics/em/issues/6501
   it('Ctrl + click adds the thought to the multiselection', async () => {
-    await dispatch([importText({ text }), addMulticursor([...context, 'b'])])
+    await dispatch([
+      importText({
+        text: `
+          - b
+          - c
+            - =note
+              - =path
+                - x
+            - x
+              - Note C
+        `,
+      }),
+      addMulticursor(['b']),
+    ])
     await act(vi.runOnlyPendingTimersAsync)
 
     const user = userEvent.setup({ delay: null })
     await user.keyboard('{Control>}')
-    await user.click(getNoteByContext([...context, 'c']))
+    await user.click(getNoteByContext(['c']))
     await user.keyboard('{/Control}')
     await act(vi.runOnlyPendingTimersAsync)
 
-    expect(getBulletByContext([...context, 'b'])).toHaveAttribute('data-highlighted', 'true')
-    expect(getBulletByContext([...context, 'c'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['c'])).toHaveAttribute('data-highlighted', 'true')
   })
 
   it('Shift + click selects the thoughts up to the thought', async () => {
-    await dispatch([importText({ text }), addMulticursor([...context, 'b'])])
+    await dispatch([
+      importText({
+        text: `
+          - b
+          - c
+            - =note
+              - =path
+                - x
+            - x
+              - Note C
+        `,
+      }),
+      addMulticursor(['b']),
+    ])
     await act(vi.runOnlyPendingTimersAsync)
 
     const user = userEvent.setup({ delay: null })
     await user.keyboard('{Shift>}')
-    await user.click(getNoteByContext([...context, 'c']))
+    await user.click(getNoteByContext(['c']))
     await user.keyboard('{/Shift}')
     await act(vi.runOnlyPendingTimersAsync)
 
-    expect(getBulletByContext([...context, 'b'])).toHaveAttribute('data-highlighted', 'true')
-    expect(getBulletByContext([...context, 'c'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
+    expect(getBulletByContext(['c'])).toHaveAttribute('data-highlighted', 'true')
   })
 })

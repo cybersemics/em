@@ -45,41 +45,12 @@ describe('noteCursorPath', () => {
     expect(noteCursorPath(state, path(['a']))).toEqual(path(['a', '=note']))
   })
 
-  it("returns the parent's =children/=note, appended to the thought, for an inherited note", () => {
+  it('returns null for a =note with no text', () => {
     const { state, path } = setup(`
-      - p
-        - =children
-          - =note
-            - Shared
-        - a
+      - a
+        - =note
     `)
-    const noteId = head(path(['p', '=children', '=note']))
-    expect(noteCursorPath(state, path(['p', 'a']))).toEqual([...path(['p', 'a']), noteId])
-  })
-
-  it("returns the thought's own note rather than an inherited one", () => {
-    const { state, path } = setup(`
-      - p
-        - =children
-          - =note
-            - Shared
-        - a
-          - =note
-            - Own
-    `)
-    expect(noteCursorPath(state, path(['p', 'a']))).toEqual(path(['p', 'a', '=note', 'Own']))
-  })
-
-  it('returns null for an own =note with no text, even when the parent has a =children/=note', () => {
-    const { state, path } = setup(`
-      - p
-        - =children
-          - =note
-            - Shared
-        - a
-          - =note
-    `)
-    expect(noteCursorPath(state, path(['p', 'a']))).toBeNull()
+    expect(noteCursorPath(state, path(['a']))).toBeNull()
   })
 
   it('returns null for a thought without a note', () => {

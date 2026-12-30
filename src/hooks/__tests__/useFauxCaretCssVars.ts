@@ -3,15 +3,12 @@ import { PropsWithChildren, act, createElement } from 'react'
 import { Provider } from 'react-redux'
 import Path from '../../@types/Path'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
 import * as selection from '../../device/selection'
 import contextToPath from '../../selectors/contextToPath'
 import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
-import appendToPath from '../../util/appendToPath'
-import head from '../../util/head'
 import useFauxCaretCssVars from '../useFauxCaretCssVars'
 
 // The faux caret is only shown on iOS Safari.
@@ -62,25 +59,6 @@ describe('a note rendered by the Note component shows its faux caret through its
     ])
 
     const styles = await fauxCaretStyles(pathOf(['a']), { isCursor: false })
-    expect(styles['--faux-caret-note-line-start-opacity']).toBeUndefined()
-  })
-
-  it('a note inherited from =children/=note', async () => {
-    await dispatch([
-      importText({
-        text: `
-          - p
-            - =children
-              - =note
-                - Shared
-            - a
-        `,
-      }),
-    ])
-    const noteId = head(pathOf(['p', '=children', '=note']))
-    await dispatch([setCursorByPath({ path: appendToPath(pathOf(['p', 'a']), noteId) })])
-
-    const styles = await fauxCaretStyles(pathOf(['p', 'a']), { isCursor: false })
     expect(styles['--faux-caret-note-line-start-opacity']).toBeUndefined()
   })
 })

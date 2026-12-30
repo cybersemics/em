@@ -1,12 +1,9 @@
 import State from '../../@types/State'
 import TreeThought from '../../@types/TreeThought'
 import { importText } from '../../actions'
-import setCursorReducer from '../../actions/setCursor'
 import { HOME_PATH } from '../../constants'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
-import appendToPath from '../../util/appendToPath'
-import head from '../../util/head'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import * as getChildren from '../getChildren'
@@ -69,27 +66,6 @@ describe('cursor in a note', () => {
     )
     expect(cursor).toEqual(['a'])
     expect(belowCursor).toContain('c')
-  })
-
-  // An inherited note is rendered by the Note component within each child's row, so the child's row is the cursor.
-  it('is the row of the thought for a note inherited from =children/=note', () => {
-    const { cursor, belowCursor } = cursorNodes(
-      `
-      - p
-        - =children
-          - =note
-            - Shared
-        - a
-        - d
-    `,
-      state => {
-        const noteId = head(contextToPathOrThrow(state, ['p', '=children', '=note'], 'linearizeTree'))
-        const path = appendToPath(contextToPathOrThrow(state, ['p', 'a'], 'linearizeTree'), noteId)
-        return setCursorReducer(state, { path })
-      },
-    )
-    expect(cursor).toEqual(['a'])
-    expect(belowCursor).toEqual(['d'])
   })
 })
 

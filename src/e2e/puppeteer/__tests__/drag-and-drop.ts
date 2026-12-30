@@ -162,25 +162,6 @@ describe('drag', () => {
     - Note
 `,
     ],
-    [
-      'an inherited note',
-      `
-      - p
-        - =children
-          - =note
-            - Note
-        - a
-        - b
-    `,
-      `
-- p
-  - =children
-    - =note
-      - Note
-  - b
-  - a
-`,
-    ],
   ])('drags a thought after the caret was in %s', async (_description, text, expected) => {
     await paste(text)
     await clickNote('Note')

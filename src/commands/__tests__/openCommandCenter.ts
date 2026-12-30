@@ -135,17 +135,5 @@ describe('openCommandCenter', () => {
 
       expect(selectedContexts()).toEqual([['a']])
     })
-
-    it('selects the thought an inherited note belongs to with hidden thoughts shown', () => {
-      store.dispatch([
-        importText({ text: '- p\n  - =children\n    - =note\n      - shared\n  - c' }),
-        toggleHiddenThoughts(),
-      ])
-      setCaretInNote(['p', 'c'])
-
-      executeCommand(openCommandCenter, { store })
-
-      expect(selectedContexts()).toEqual([['p', 'c']])
-    })
   })
 })

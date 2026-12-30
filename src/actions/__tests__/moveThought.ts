@@ -9,9 +9,7 @@ import { setCursorActionCreator as setCursorByPath } from '../../actions/setCurs
 import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
 import { executeCommandWithMulticursor } from '../../commands'
-import moveThoughtDownCommand from '../../commands/moveThoughtDown'
 import moveThoughtUpCommand from '../../commands/moveThoughtUp'
-import outdentCommand from '../../commands/outdent'
 import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
@@ -1087,37 +1085,6 @@ describe('cursor in a note', () => {
     const state = store.getState()
     return state.cursor && pathToContext(state, state.cursor)
   }
-
-  const inherited = `
-    - b
-    - p
-      - =children
-        - =note
-          - Inherited text
-      - x
-      - y
-  `
-
-  // An inherited note belongs to the context, so a thought that leaves the context leaves its note behind.
-  it('returns the cursor to a thought that moves up out of the context whose inherited note the caret was in', () => {
-    executeFromNote(inherited, ['p', 'x'], moveThoughtUpCommand)
-
-    expect(cursorContext()).toEqual(['b', 'x'])
-    expect(store.getState().cursorOffset).toBe(1)
-  })
-
-  it('returns the cursor to a thought that is outdented out of the context whose inherited note the caret was in', () => {
-    executeFromNote(inherited, ['p', 'x'], outdentCommand)
-
-    expect(cursorContext()).toEqual(['x'])
-    expect(store.getState().cursorOffset).toBe(1)
-  })
-
-  it('keeps the caret in an inherited note when its thought moves within the context', () => {
-    executeFromNote(inherited, ['p', 'x'], moveThoughtDownCommand)
-
-    expect(cursorContext()).toEqual(['p', 'x', '=note'])
-  })
 
   it.each([
     ['a literal note', '- b\n- p\n  - a\n    - =note\n      - Note', ['b', 'a', '=note', 'Note']],
