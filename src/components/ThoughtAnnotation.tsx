@@ -227,7 +227,6 @@ const ThoughtAnnotationContainer = React.memo(
     })
 
     const isEditing = useSelector(state => equalPath(state.cursor, path))
-    const invalidStateIfEditing = useMemo(() => isEditing && invalidState, [isEditing, invalidState])
 
     const liveValueIfEditing = editingValueStore.useSelector((editingValue: string | null) =>
       isEditing ? editingValue : null,
@@ -265,7 +264,7 @@ const ThoughtAnnotationContainer = React.memo(
 
     const numContexts = useSelector(state => {
       if (!calculateContexts || hideSuperscriptsSetting || value === '') return 0
-      const preview = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
+      const preview = isEditing && invalidState && liveValueIfEditing !== null
       return countVisible(state, preview ? liveValueIfEditing : value) + (preview ? 1 : 0)
     })
 
@@ -288,9 +287,6 @@ const ThoughtAnnotationContainer = React.memo(
     // Strip formatting tags (e.g. the font/span tags added by foreColor and backColor) before testing for an email address, otherwise the annotation disappears as soon as the thought is colored.
     const emailValue = stripTags(value)
     const email = isEmail(emailValue) ? emailValue : undefined
-
-    // if a thought has the same value as editValue, re-render its ThoughtAnnotation in order to get the correct number of contexts
-    editingValueStore.useSelector((editingValue: string | null) => value === editingValue)
 
     useEffect(() => {
       setCalculateContexts(true)
