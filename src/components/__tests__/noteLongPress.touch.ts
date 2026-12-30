@@ -8,6 +8,7 @@ import store from '../../stores/app'
 import dispatch from '../../test-helpers/dispatch'
 import initStore from '../../test-helpers/initStore'
 import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
+import getBulletByContext from '../../test-helpers/queries/getBulletByContext'
 import DragAndDropContext from '../DragAndDropContext'
 import LayoutTree from '../LayoutTree'
 
@@ -35,6 +36,13 @@ const longPress = async (el: Element) => {
 
 describe('long press', () => {
   beforeEach(async () => {
+    render(
+      createElement(Provider, { store, children: createElement(DragAndDropContext, null, createElement(LayoutTree)) }),
+    )
+    await act(vi.runOnlyPendingTimersAsync)
+  })
+
+  it('selects a thought', async () => {
     await dispatch(
       importText({
         text: `
@@ -44,23 +52,31 @@ describe('long press', () => {
         `,
       }),
     )
-    render(
-      createElement(Provider, { store, children: createElement(DragAndDropContext, null, createElement(LayoutTree)) }),
-    )
     await act(vi.runOnlyPendingTimersAsync)
-  })
 
-  it('selects a thought', async () => {
     await longPress((await findThoughtByText('a'))!)
 
-    expect(hasMulticursor(store.getState())).toBe(true)
+    expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'true')
   })
 
   // A note on main is drawn by the Note component, which has no long press, so a long press on a note row is left to the browser.
   // Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
   it('does not select a note', async () => {
+    await dispatch(
+      importText({
+        text: `
+          - a
+            - =note
+              - Note
+        `,
+      }),
+    )
+    await act(vi.runOnlyPendingTimersAsync)
+
     await longPress((await findThoughtByText('Note'))!)
 
+    // A note row has no bullet to highlight, so a long press that selected the note itself would show on no bullet. Read
+    // whether anything is selected instead.
     expect(hasMulticursor(store.getState())).toBe(false)
   })
 })
