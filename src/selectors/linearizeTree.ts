@@ -131,8 +131,8 @@ const linearizeTree = (
 
     // As soon as the cursor is found, set belowCursor to true. It will be propagated to every subsequent thought.
     // See: TreeThought.belowCursor
-    // A path-based or inherited note is rendered by the Note component within its thought's row, so with the caret in
-    // one, that row is the cursor.
+    // A path-based note is rendered by the Note component within its thought's row, so with the caret in one, that row
+    // is the cursor.
     const isCursor = !belowCursor && equalPath(childPath, noteComponentOwner(state, state.cursor) ?? state.cursor)
     if (isCursor || !state.cursor) {
       belowCursor = true
@@ -181,7 +181,7 @@ const linearizeTree = (
     // A literal note is the first child of the thought's own =note. It is rendered right after the thought and before
     // its children, at the thought's depth, whether or not the thought is expanded, as the note's text has always been
     // shown beneath its thought. In the context view, child is the context's thought, so the note is that thought's own.
-    // Path-based notes and notes inherited from =children/=note are rendered by the Note component instead (#5491).
+    // Path-based notes are rendered by the Note component instead (#5491).
     // With hidden thoughts shown, =note and its text are rendered as rows of their own instead.
     const noteId = !state.showHiddenThoughts ? findDescendant(state, child.id, '=note') : null
     const noteText = noteId ? firstVisibleChild(state, noteId) : undefined

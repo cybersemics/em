@@ -6,7 +6,7 @@ import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import commandEmitter from '../../stores/commandEmitter'
 
 /**
- * Returns the keydown handler of a note, which moves the caret out of the note rather than editing or navigating as a thought does. Used by Editable for a literal note and by the Note component for a path-based or inherited note.
+ * Returns the keydown handler of a note, which moves the caret out of the note rather than editing or navigating as a thought does. Used by Editable for a literal note and by the Note component for a path-based note.
  *
  * - Escape and ArrowUp return the caret to the end of the thought the note belongs to.
  * - ArrowDown moves the cursor on from the thought the note belongs to, to its first child or the next thought.

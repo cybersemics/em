@@ -10,7 +10,7 @@ import noteOwner from './noteOwner'
  */
 const thoughtCursor = (state: State): Path | null =>
   // With hidden thoughts shown, a literal note's text is rendered as a row of its own, and is a thought like any other.
-  // A path-based or inherited note is still rendered by the Note component within its thought's row.
+  // A path-based note is still rendered by the Note component within its thought's row.
   (state.showHiddenThoughts ? noteComponentOwner(state, state.cursor) : noteOwner(state, state.cursor)) ?? state.cursor
 
 export default thoughtCursor

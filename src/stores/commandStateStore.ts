@@ -79,8 +79,8 @@ const intersectCommandState = (commandStates: CommandState[]): CommandState =>
 export const updateCommandState = (state: State) => {
   // Formatting applied to an empty thought is held on the thought until it is typed into, so the toolbar and the
   // bullet report it from there rather than from the (necessarily empty) value (#3910). In a note, the formatting is
-  // held on the note's text thought, which for a path-based or inherited note is not the cursor thought. Its held
-  // formatting wins over the browser's command state below, which an empty thought's active selection would otherwise
+  // held on the note's text thought, which noteThought resolves from the thought the note belongs to. A path-based note
+  // has no such thought, so it holds no formatting. Its held formatting wins over the browser's command state below, which an empty thought's active selection would otherwise
   // report as unformatted.
   const owner = noteOwner(state, state.cursor)
   const pendingFormatThought = owner

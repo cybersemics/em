@@ -1,15 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import ContentEditableModule, { ContentEditableEvent } from 'react-contenteditable'
 import { useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
 import { textNoteRecipe } from '../../styled-system/recipes'
 import Path from '../@types/Path'
-import SimplePath from '../@types/SimplePath'
 import { editNotePathActionCreator as editNotePath } from '../actions/editNotePath'
-import { editThoughtActionCreator as editThought } from '../actions/editThought'
 import { keyboardOpenActionCreator as keyboardOpen } from '../actions/keyboardOpen'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
-import { setDescendantActionCreator as setDescendant } from '../actions/setDescendant'
 import { isTouch } from '../browser'
 import { LongPressState } from '../constants'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
@@ -22,16 +19,12 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursorSelector from '../selectors/hasMulticursor'
 import noteCursorPath from '../selectors/noteCursorPath'
 import noteOwner from '../selectors/noteOwner'
-import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
-import resolveNoteKey from '../selectors/resolveNoteKey'
 import resolveNotePath from '../selectors/resolveNotePath'
 import store from '../stores/app'
 import editableSyncStore from '../stores/editableSyncStore'
 import appendToPath from '../util/appendToPath'
-import applyOuterTags from '../util/applyOuterTags'
 import equalPath from '../util/equalPath'
-import getCommandState from '../util/getCommandState'
 import hashPath from '../util/hashPath'
 import head from '../util/head'
 import isCommandKey from '../util/isCommandKey'
@@ -62,7 +55,7 @@ const Note = React.memo(
     const noteRef: { current: HTMLElement | null } = useRef(null)
     const fontSize = useSelector(state => state.fontSize)
     const generating = useSelector(state => !!getThoughtById(state, head(path))?.generating)
-    // The cursor of a path-based or inherited note is the =note it is read from (see noteCursorPath).
+    // The cursor of a path-based note is the =note that holds its =path (see noteCursorPath).
     const hasFocus = useSelector(state => {
       const owner = noteOwner(state, state.cursor)
       return !!owner && equalPath(owner, path)
@@ -78,7 +71,7 @@ const Note = React.memo(
     // The value at the previous render, so that the caret effect can tell whether a forced render replaced the note.
     const previousNote = usePrevious(note)
     // A literal note is rendered as a thought of its own, right after this thought (see linearizeTree), so this
-    // component only renders path-based notes and notes inherited from =children/=note (#5491).
+    // component only renders path-based notes (#5491).
     const isLiteralNote = useSelector(state => {
       const noteId = findDescendant(state, head(path), '=note')
       const noteText = noteId ? firstVisibleChild(state, noteId) : undefined
@@ -87,22 +80,6 @@ const Note = React.memo(
     const editableNonce = useSelector(state => state.editableNonce)
     const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
     const wasDragInProgress = usePrevious(dragInProgress)
-
-    // Formatting applied to the note while it was empty is held on the note's thought until the user types (#3910).
-    // Style the placeholder with it so that the empty note previews the formatting its text will take.
-    // Only the colors preview. react-contenteditable re-renders only when one of the props it watches changes, and
-    // `style` is one while `data-*` is not, so the color reaches the DOM but the data-placeholder-* attributes that
-    // drive bold/italic/underline/strikethrough/code never do. Moving Note onto the app's own ContentEditable, which
-    // spreads props without that gate, fixes it and is out of scope here.
-    const pendingFormat = useSelector(state => noteThought(state, path)?.pendingFormat)
-    const placeholderCommandState = useMemo(
-      () => (pendingFormat ? getCommandState(pendingFormat) : null),
-      [pendingFormat],
-    )
-    const placeholderForeColor =
-      typeof placeholderCommandState?.foreColor === 'string' ? placeholderCommandState.foreColor : undefined
-    const placeholderBackColor =
-      typeof placeholderCommandState?.backColor === 'string' ? placeholderCommandState.backColor : undefined
 
     // A note is short enough that the trackpad's hit test lands outside it from the moment the space bar is
     // pressed, so the caret escapes without any drag at all. It only escapes from the end, where the note abuts
@@ -114,8 +91,7 @@ const Note = React.memo(
       preventAutoscrollEnd(noteRef.current)
       const state = store.getState()
       const targetPath = resolveNotePath(state, path)
-      const { noteId } = resolveNoteKey(state, head(path))
-      if (targetPath && !noteId) {
+      if (targetPath) {
         setNoteDraft({ value: noteValue(state, path) ?? '', editableNonce: state.editableNonce })
       }
       // Bail if state already has the caret in this note. Then the focus did not come from the user: it came from the
@@ -179,59 +155,21 @@ const Note = React.memo(
 
         const cursorOffset = noteRef.current ? selection.offsetFromNode(noteRef.current) : null
 
-        // update the referenced thought directly if it exists
+        // Each comma-separated value edits the corresponding child of the thought the =path refers to.
         dispatch((dispatch, getState) => {
           const state = getState()
+          const targetPath = resolveNotePath(state, path)
+          if (!targetPath) return
 
-          const resolvedTargetPath = resolveNotePath(state, path)
-          const targetPath = resolvedTargetPath ?? path
-          const { noteId } = resolveNoteKey(state, head(path))
-
-          if (!noteId && resolvedTargetPath) {
-            const values = value.split(',').map(value => value.trim())
-
-            setNoteDraft({ value, editableNonce: state.editableNonce })
-            dispatch(
-              editNotePath({
-                cursorOffset: cursorOffset ?? undefined,
-                path: targetPath,
-                values,
-                undoLabel: 'Edit Note',
-              }),
-            )
-            return
-          }
-
-          const noteThoughtValue = firstVisibleChild(state, head(targetPath))
-
-          if (noteThoughtValue) {
-            // The formatting held while the note was empty is transferred onto the first text typed into it (#3910).
-            // editThought drops the held copy, and force re-renders the note with the tags in place so that the browser
-            // carries them through the rest of the typing.
-            const wrappedValue =
-              noteThoughtValue.pendingFormat && noteThoughtValue.value.length === 0 && value.length > 0
-                ? applyOuterTags(value, noteThoughtValue.pendingFormat)
-                : value
-
-            dispatch(
-              editThought({
-                path: appendToPath(targetPath, noteThoughtValue.id) as SimplePath,
-                oldValue: noteThoughtValue.value,
-                newValue: wrappedValue,
-                cursorOffset: cursorOffset ?? undefined,
-                force: wrappedValue !== value,
-                undoLabel: 'Edit Note',
-              }),
-            )
-          } else {
-            dispatch(
-              setDescendant({
-                path: targetPath,
-                values: [value],
-                undoLabel: 'Edit Note',
-              }),
-            )
-          }
+          setNoteDraft({ value, editableNonce: state.editableNonce })
+          dispatch(
+            editNotePath({
+              cursorOffset: cursorOffset ?? undefined,
+              path: targetPath,
+              values: value.split(',').map(value => value.trim()),
+              undoLabel: 'Edit Note',
+            }),
+          )
         })
       },
       [dispatch, path, justPasted],
@@ -249,27 +187,10 @@ const Note = React.memo(
           const targetPath = resolveNotePath(state, path)
           if (!targetPath) return
 
-          const { noteId } = resolveNoteKey(state, head(path))
-          if (noteId) {
-            const thought = firstVisibleChild(state, head(targetPath))
-            if (!thought) return
-            const value = trimHtml(thought.value)
-            if (value !== thought.value) {
-              dispatch(
-                editThought({
-                  path: appendToPath(targetPath, thought.id) as SimplePath,
-                  oldValue: thought.value,
-                  newValue: value,
-                  undoLabel: 'Edit Note',
-                }),
-              )
-            }
-          } else {
-            const children = getChildrenSorted(state, head(targetPath))
-            const values = children.map(child => trimHtml(child.value))
-            if (values.some((value, index) => value !== children[index].value)) {
-              dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
-            }
+          const children = getChildrenSorted(state, head(targetPath))
+          const values = children.map(child => trimHtml(child.value))
+          if (values.some((value, index) => value !== children[index].value)) {
+            dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
           }
         })
         setNoteDraft(null)
@@ -357,16 +278,6 @@ const Note = React.memo(
             data-testid={'note-' + hashPath(path)}
             data-thought-id={head(path)}
             placeholder='Enter a note'
-            data-placeholder-bold={placeholderCommandState?.bold || undefined}
-            data-placeholder-code={placeholderCommandState?.code || undefined}
-            data-placeholder-italic={placeholderCommandState?.italic || undefined}
-            data-placeholder-strikethrough={placeholderCommandState?.strikethrough || undefined}
-            data-placeholder-underline={placeholderCommandState?.underline || undefined}
-            style={{
-              ...(placeholderForeColor ? { '--placeholder-color': placeholderForeColor } : null),
-              ...(placeholderBackColor ? { '--placeholder-background-color': placeholderBackColor } : null),
-              ...(placeholderForeColor || placeholderBackColor ? { '--placeholder-opacity': 0.5 } : null),
-            }}
             className={css({
               display: 'block',
               padding: '0 1em 0 0.333em',

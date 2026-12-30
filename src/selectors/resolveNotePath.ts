@@ -8,7 +8,7 @@ import findDescendant from './findDescendant'
 import { filterAllChildren, getAllChildrenSorted } from './getChildren'
 import resolveNoteKey from './resolveNoteKey'
 
-/** Resolves note path by looking for a note thought, then checking the parent's =children/=note.*/
+/** Resolves the path of the thought a note is read from: the thought's own =note, or the child its =note/=path names. */
 const resolveNotePath = (state: State, path: Path): Path | null => {
   const thoughtId = head(path)
   const { noteKey, noteId, notePathId } = resolveNoteKey(state, thoughtId)
