@@ -279,38 +279,28 @@ const initializeThoughtspaceStorage = async (client: TreecrdtClient, replicaId: 
     }
   }
 
-  let settingsId: ThoughtId | null = null
+  if ((await client.tree.node(SETTINGS_TOKEN).parent())?.id === EM_TOKEN) return
+
   for (const child of await client.tree.node(EM_TOKEN).children()) {
-    const payloadBytes = await child.payload()
-    if (!payloadBytes) continue
-    const payload = decodeThoughtPayload(payloadBytes)
-    if (payload.value === SETTINGS_VALUE) {
-      settingsId = child.id as ThoughtId
-      break
-    }
+    const payload = await child.payload()
+    if (payload && decodeThoughtPayload(payload).value === SETTINGS_VALUE) return
   }
 
-  if (!settingsId && (await client.tree.node(SETTINGS_TOKEN).parent())?.id === EM_TOKEN) {
-    settingsId = SETTINGS_TOKEN
-  }
-
-  if (!settingsId) {
-    const now = Date.now()
-    await client.local.insert(
-      replicaId,
-      EM_TOKEN,
-      SETTINGS_TOKEN,
-      { type: 'last' },
-      encodeThoughtPayload({
-        value: SETTINGS_VALUE,
-        valueHash: hashThought(SETTINGS_VALUE),
-        created: now,
-        lastUpdated: now,
-        updatedBy: '',
-      }),
-      createTreecrdtLocalWriteOptions(),
-    )
-  }
+  const now = Date.now()
+  await client.local.insert(
+    replicaId,
+    EM_TOKEN,
+    SETTINGS_TOKEN,
+    { type: 'last' },
+    encodeThoughtPayload({
+      value: SETTINGS_VALUE,
+      valueHash: hashThought(SETTINGS_VALUE),
+      created: now,
+      lastUpdated: now,
+      updatedBy: '',
+    }),
+    createTreecrdtLocalWriteOptions(),
+  )
 }
 
 /** Creates a data provider whose operations are permanently bound to one TreeCRDT client. */
