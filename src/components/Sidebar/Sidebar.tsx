@@ -244,6 +244,7 @@ const Sidebar = () => {
         <Dialog.Portal>
           <div
             data-testid='sidebar'
+            data-sidebar
             inert={!showSidebar}
             className={css({
               position: 'fixed',

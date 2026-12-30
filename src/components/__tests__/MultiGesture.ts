@@ -53,11 +53,14 @@ const dispatchTouchEnd = (
   return touchend
 }
 
+/** Whether a gesture is abandoned, as it is over the sidebar, a modal or the Redo chooser. */
+const shouldCancelGesture = vi.fn(() => false)
+
 /**
  * MultiGesture registers its touch listeners on document.body in the constructor, so instantiating it is
  * enough to activate them. Returning it from a function avoids the no-new lint rule.
  */
-const createMultiGesture = () => new MultiGesture({ minDistance: 10 })
+const createMultiGesture = () => new MultiGesture({ minDistance: 10, shouldCancelGesture })
 
 describe('MultiGesture', () => {
   let multiGesture: MultiGesture
@@ -284,6 +287,111 @@ describe('MultiGesture', () => {
 
       expect(touchend.defaultPrevented).toBe(true)
       expect(onClick).not.toHaveBeenCalled()
+    })
+  })
+
+  // https://github.com/cybersemics/em/issues/6691
+  describe('taps on the sidebar and the Redo chooser', () => {
+    /** The elements that were clicked. */
+    const clicked: EventTarget[] = []
+
+    /** Adds a surface of the given kind, over which no gesture can be drawn, with a control and a scrollable list in it. */
+    const addSurface = (attribute: string) => {
+      const surface = document.createElement('div')
+      surface.setAttribute(attribute, '')
+      surface.style.setProperty('-webkit-user-select', 'none')
+      surface.addEventListener('click', e => clicked.push(e.target!))
+      const list = document.createElement('div')
+      list.style.setProperty('-webkit-user-select', 'none')
+      const control = document.createElement('a')
+      control.style.setProperty('-webkit-user-select', 'none')
+      list.appendChild(control)
+      surface.appendChild(list)
+      document.body.appendChild(surface)
+      return { surface, list, control }
+    }
+
+    beforeEach(() => {
+      shouldCancelGesture.mockReturnValue(true)
+      // An earlier test may have scrolled the page a moment ago, so make the last scroll one that no touch here can stop.
+      document.body.appendChild(document.createElement('div')).dispatchEvent(new Event('scroll'))
+      // the replayed tap waits for a timeout
+      vi.useFakeTimers({ toFake: ['setTimeout'] })
+      // MouseEvent requires the jsdom Window as its view. Vitest aliases window to the Node global.
+      vi.stubGlobal('window', jsdom.window)
+      // jsdom has no layout or hit testing.
+      Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [] })
+      clicked.length = 0
+    })
+
+    afterEach(() => {
+      shouldCancelGesture.mockReturnValue(false)
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(document, 'elementsFromPoint')
+      document.body.replaceChildren()
+    })
+
+    it.each(['data-sidebar', 'data-redo-chooser'])(
+      'replaces the click of a tap on empty space or a control in [%s]',
+      attribute => {
+        const { surface, control } = addSurface(attribute)
+        const touchends = [surface, control].map(element => {
+          dispatchTouch('touchstart', [gestureZonePoint], element)
+          const touchend = dispatchTouchEnd([gestureZonePoint], element)
+          vi.runAllTimers()
+          return touchend
+        })
+
+        expect(touchends.map(touchend => touchend.defaultPrevented)).toEqual([true, true])
+        expect(clicked).toEqual([surface, control])
+      },
+    )
+
+    it('clicks a control just beside the tap, but not one beneath the surface', () => {
+      const { surface, control } = addSurface('data-sidebar')
+      const covered = document.createElement('a')
+      document.body.appendChild(covered)
+      // the control starts 3px to the right of the tap, and the covered one is everywhere
+      Object.defineProperty(document, 'elementsFromPoint', {
+        configurable: true,
+        value: (x: number) => (x > gestureZonePoint.clientX + 3 ? [control, surface, covered] : [surface, covered]),
+      })
+      dispatchTouch('touchstart', [gestureZonePoint], surface)
+      dispatchTouchEnd([gestureZonePoint], surface)
+      vi.runAllTimers()
+
+      expect(clicked).toEqual([control])
+    })
+
+    it('does not click when the tap only stops the list from scrolling', () => {
+      const { list, control } = addSurface('data-sidebar')
+      list.dispatchEvent(new Event('scroll'))
+      dispatchTouch('touchstart', [gestureZonePoint], control)
+      const touchend = dispatchTouchEnd([gestureZonePoint], control)
+      vi.runAllTimers()
+
+      expect(touchend.defaultPrevented).toBe(true)
+      expect(clicked).toEqual([])
+    })
+
+    it('clicks when something other than what was tapped is scrolling', () => {
+      const { surface, list } = addSurface('data-sidebar')
+      list.dispatchEvent(new Event('scroll'))
+      dispatchTouch('touchstart', [gestureZonePoint], surface)
+      dispatchTouchEnd([gestureZonePoint], surface)
+      vi.runAllTimers()
+
+      expect(clicked).toEqual([surface])
+    })
+
+    it('leaves a tap elsewhere alone where no gesture can be drawn, such as in a modal', () => {
+      const element = document.createElement('div')
+      element.style.setProperty('-webkit-user-select', 'none')
+      document.body.appendChild(element)
+      dispatchTouch('touchstart', [gestureZonePoint], element)
+
+      expect(dispatchTouchEnd([gestureZonePoint], element).defaultPrevented).toBe(false)
     })
   })
 
