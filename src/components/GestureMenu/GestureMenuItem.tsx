@@ -14,11 +14,22 @@ import {
 } from '../../hooks/useGestureMenuLayout'
 import store from '../../stores/app'
 import GestureDiagram from '../GestureDiagram'
+import LightGroup from '../liminal/LightGroup'
+import RadialLight from '../liminal/RadialLight'
 
 /** Returns true if the command can be executed in the current state. */
 const isExecutable = (state: State, command: Command) =>
   (!command.canExecute || command.canExecute(state)) &&
   (command.allowExecuteFromModal || !state.showModal || !state.showCommandUniverse)
+
+/** The glow behind the selected command's label, which it stretches to fit. A text shadow would show overlapping rings on Android, which blurs each letter separately. */
+const LabelGlow = () => (
+  <LightGroup className={css({ inset: '-32px -24px', zIndex: -1 })}>
+    <RadialLight x='50%' y='50%' rx='50%' ry='36.4%' color='rgb(255, 255, 255)' peak={0.304} />
+    <RadialLight x='23.4%' y='50%' rx='24.1%' ry='36.3%' color='rgb(255, 255, 255)' peak={0.18} />
+    <RadialLight x='76.6%' y='50%' rx='24.1%' ry='36.3%' color='rgb(255, 255, 255)' peak={0.18} />
+  </LightGroup>
+)
 
 /** Renders a single command row inside the Gesture Menu. */
 const GestureMenuItem: FC<{
@@ -106,18 +117,19 @@ const GestureMenuItem: FC<{
       >
         <div
           className={css({
+            // Contains the glow, and shrinks to the label so that the glow fits it.
+            position: 'relative',
+            isolation: 'isolate',
+            alignSelf: 'flex-start',
             lineHeight: '1em',
             fontSize: '0.95rem',
             whiteSpace: 'nowrap',
             // eslint-disable-next-line @pandacss/prefer-token -- white/60 is the white token with an opacity modifier
             color: disabled ? 'gray45' : selected ? 'white' : 'white/60',
             fontWeight: selected ? 600 : 400,
-            textShadow:
-              selected && !disabled
-                ? '0px 0px 24px rgba(255, 255, 255, 0.8), 0px 0px 12px rgba(255, 255, 255, 0.6)'
-                : undefined,
           })}
         >
+          {selected && !disabled && <LabelGlow />}
           {(isActive && command.labelInverse) || command.label}
         </div>
 
