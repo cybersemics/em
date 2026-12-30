@@ -20,6 +20,8 @@ import reducerFlow from '../util/reducerFlow'
 
 export type UpdateThoughtsOptions = PushBatch & {
   cursorOffset?: number
+  /** Applying provider results must not enqueue writes or treat hidden occurrences as cache evictions. */
+  fromMaterialization?: boolean
   // callback for when the updates have been synced with IDB
   idbSynced?: () => void
   isLoading?: boolean
@@ -81,6 +83,7 @@ const updateThoughts = (
   state: State,
   {
     cursorOffset,
+    fromMaterialization,
     lexemeIndexUpdates,
     thoughtIndexUpdates,
     recentlyEdited,
@@ -178,7 +181,7 @@ const updateThoughts = (
       // or isLoading can be forced by passing it directly to updateThoughts
       isLoading: state.isLoading && isStillLoading(),
       recentlyEdited: recentlyEditedNew,
-      pushQueue: [...state.pushQueue, batch],
+      pushQueue: fromMaterialization ? state.pushQueue : [...state.pushQueue, batch],
       thoughts: {
         thoughtIndex,
         lexemeIndex,

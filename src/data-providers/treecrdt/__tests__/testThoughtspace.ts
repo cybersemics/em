@@ -1,4 +1,6 @@
 import { createTreecrdtClient } from '@treecrdt/wa-sqlite'
+import type Index from '../../../@types/IndexType'
+import type Lexeme from '../../../@types/Lexeme'
 import type ThoughtId from '../../../@types/ThoughtId'
 import type Timestamp from '../../../@types/Timestamp'
 import { EM_TOKEN, SETTINGS_TOKEN, SETTINGS_VALUE } from '../../../constants'
@@ -7,6 +9,7 @@ import type { DataProvider } from '../../DataProvider'
 import lexemes from '../lexemes'
 import { encodeThoughtPayload } from '../payload'
 import createTreecrdtThoughtspace from '../runtime'
+import { waitForMaterializedThoughtsToStore } from '../sync/materializationQueue'
 import createTreecrdtDataProvider, { createIndexedChildrenMap } from '../thoughtspace'
 
 /** Initializes an isolated in-memory TreeCRDT client and thoughtspace for unit tests. */
@@ -318,4 +321,171 @@ it('resumes from its cursor after an interrupted index update', async () => {
   } finally {
     await client.drop()
   }
+})
+
+/** Seeds two branches before attaching a bridge. Only requested lexemes enter the cache. */
+const withLexemeCache = async (
+  run: (fixture: {
+    client: Awaited<ReturnType<typeof createTreecrdtClient>>
+    replicaId: Uint8Array
+    db: ReturnType<typeof createTreecrdtDataProvider>['db']
+    cache: Index<Lexeme>
+  }) => Promise<void>,
+) => {
+  const client = await createTreecrdtClient({ docId: 'lexeme-cache', payloadSchema: lexemes.payloadSchema })
+  const replicaId = new Uint8Array(32).fill(1)
+  try {
+    const seed = createTreecrdtDataProvider()
+    const closeSeed = await seed.bindClient(client, replicaId)
+    await persistThoughtsTo(seed.db, [
+      thought(PARENT_ID, EM_TOKEN, 'left', 0),
+      thought(OTHER_PARENT_ID, EM_TOKEN, 'right', 1),
+      thought(THOUGHT_A_ID, PARENT_ID, 'branch', 0),
+      thought(THOUGHT_Y_ID, THOUGHT_A_ID, 'plum', 0),
+      thought(THOUGHT_B_ID, EM_TOKEN, 'plum', 2),
+      thought(THOUGHT_X_ID, EM_TOKEN, 'pear', 3),
+      thought(PIN_ID, THOUGHT_A_ID, '=favorite', 1),
+    ])
+    await closeSeed()
+
+    const cache: Index<Lexeme> = {}
+    const provider = createTreecrdtDataProvider()
+    const close = await provider.bindClient(client, replicaId, {
+      getSnapshot: () => ({ thoughtIndex: {}, lexemeIndex: { ...cache } }),
+      apply: ({ lexemeIndex }) => {
+        for (const [key, value] of Object.entries(lexemeIndex)) {
+          if (value) cache[key] = value
+          else delete cache[key]
+        }
+      },
+    })
+    try {
+      await run({ client, replicaId, db: provider.db, cache })
+    } finally {
+      await close()
+    }
+  } finally {
+    await client.drop()
+  }
+}
+
+it('follows a moved subtree to its new parent and restores even its last hidden occurrence', async () => {
+  await withLexemeCache(async ({ client, replicaId, db, cache }) => {
+    const plum = hashThought('plum')
+    const favorite = hashThought('=favorite')
+    const pear = hashThought('pear')
+    for (const key of [plum, favorite, pear]) cache[key] = (await db.getLexemeById(key))!
+
+    // A move between live parents changes no memberships, but the next delete depends on it.
+    await client.local.move(replicaId, THOUGHT_A_ID, OTHER_PARENT_ID, { type: 'last' })
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_Y_ID, THOUGHT_B_ID])
+
+    const reads = vi.spyOn(client.runner, 'getText')
+    await client.local.delete(replicaId, PARENT_ID)
+    await waitForMaterializedThoughtsToStore()
+    expect(JSON.stringify(reads.mock.calls)).not.toContain(plum)
+    reads.mockClear()
+    await client.local.delete(replicaId, OTHER_PARENT_ID)
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_B_ID])
+    expect(cache[favorite]).toBeUndefined()
+    expect(JSON.stringify(reads.mock.calls)).not.toContain(pear)
+
+    // The local provider emits a restore without any explicit lexeme updates for the descendants.
+    await persistThoughtsTo(db, [thought(OTHER_PARENT_ID, EM_TOKEN, 'right', 1)])
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_Y_ID, THOUGHT_B_ID])
+    expect(cache[favorite].contexts).toEqual([PIN_ID])
+  })
+})
+
+it('discovers a blocked path on first read and drops it on explicit eviction', async () => {
+  await withLexemeCache(async ({ db, cache }) => {
+    const plum = hashThought('plum')
+    await db.updateThoughts({ thoughtIndexUpdates: { [PARENT_ID]: null }, lexemeIndexUpdates: {} })
+    await waitForMaterializedThoughtsToStore()
+    cache[plum] = (await db.getLexemeById(plum))!
+    expect(cache[plum].contexts).toEqual([THOUGHT_B_ID])
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, 'left', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_Y_ID, THOUGHT_B_ID])
+
+    await db.freeLexeme(plum)
+    delete cache[plum]
+    await db.updateThoughts({ thoughtIndexUpdates: { [PARENT_ID]: null }, lexemeIndexUpdates: {} })
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum]).toBeUndefined()
+  })
+})
+
+it('refreshes both keys when an unloaded occurrence changes value and removes a cleared payload', async () => {
+  await withLexemeCache(async ({ client, replicaId, db, cache }) => {
+    const plum = hashThought('plum')
+    const pear = hashThought('pear')
+    for (const key of [plum, pear]) cache[key] = (await db.getLexemeById(key))!
+    const payload = encodeThoughtPayload({
+      value: 'pear',
+      valueHash: pear,
+      created: 1,
+      lastUpdated: 2,
+      updatedBy: 'new author',
+    })
+    await client.local.payload(replicaId, THOUGHT_Y_ID, payload)
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_B_ID])
+    expect(cache[pear].contexts).toEqual([THOUGHT_Y_ID, THOUGHT_X_ID])
+    expect(cache[pear].updatedBy).toBe('new author')
+
+    await client.local.payload(replicaId, THOUGHT_Y_ID, null)
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[pear].contexts).toEqual([THOUGHT_X_ID])
+    expect(cache[pear].updatedBy).toBe('test')
+  })
+})
+
+it('retries a first lookup if its newly discovered ancestor is deleted during the read', async () => {
+  await withLexemeCache(async ({ client, db }) => {
+    const plum = hashThought('plum')
+    const getText = client.runner.getText.bind(client.runner)
+    let deleted = false
+    const reads = vi.spyOn(client.runner, 'getText').mockImplementation(async (sql, args) => {
+      const result = await getText(sql, args)
+      if (!deleted && JSON.stringify(args).includes(plum)) {
+        deleted = true
+        await db.updateThoughts({ thoughtIndexUpdates: { [PARENT_ID]: null }, lexemeIndexUpdates: {} })
+      }
+      return result
+    })
+    try {
+      expect((await db.getLexemeById(plum))?.contexts).toEqual([THOUGHT_B_ID])
+      await waitForMaterializedThoughtsToStore()
+    } finally {
+      reads.mockRestore()
+    }
+  })
+})
+
+it('refreshes dependent visibility only when a rename changes whether the ancestor is an attribute', async () => {
+  await withLexemeCache(async ({ client, db, cache }) => {
+    const plum = hashThought('plum')
+    const pear = hashThought('pear')
+    for (const key of [plum, pear]) cache[key] = (await db.getLexemeById(key))!
+    const reads = vi.spyOn(client.runner, 'getText')
+
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, 'renamed', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(JSON.stringify(reads.mock.calls)).not.toContain(plum)
+
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, '=archive', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].contexts).toEqual([THOUGHT_Y_ID, THOUGHT_B_ID])
+    expect(cache[plum].hiddenContexts).toEqual({ [THOUGHT_Y_ID]: true })
+
+    // Formatted text hashes to the same key but is not an attribute.
+    await persistThoughtsTo(db, [thought(PARENT_ID, EM_TOKEN, '<b>=archive</b>', 0)])
+    await waitForMaterializedThoughtsToStore()
+    expect(cache[plum].hiddenContexts).toBeUndefined()
+    expect(JSON.stringify(reads.mock.calls)).not.toContain(pear)
+  })
 })

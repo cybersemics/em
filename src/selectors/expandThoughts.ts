@@ -25,8 +25,8 @@ import stripTags from '../util/stripTags'
 import unroot from '../util/unroot'
 import childIdsToThoughts from './childIdsToThoughts'
 import { anyChild, getAllChildrenAsThoughts } from './getChildren'
-import getContexts from './getContexts'
 import getRootPath from './getRootPath'
+import getVisibleContexts from './getVisibleContexts'
 import childrenPinned from './isChildrenPinned'
 import pinned from './isPinned'
 import rootedParentOf from './rootedParentOf'
@@ -86,7 +86,7 @@ function expandThoughtsRecursive(
 
   const showContexts = isContextViewActive(state, path)
   const childrenUnfiltered = showContexts
-    ? childIdsToThoughts(state, thought ? getContexts(state, thought.value) : [])
+    ? childIdsToThoughts(state, thought ? getVisibleContexts(state, thought.value) : [])
     : // when getting normal view children, make sure to use simplePath head rather than path head
       // otherwise it will retrieve the children of the context view, not the children of the context instance
       // See ContextView test "Expand grandchildren of contexts"

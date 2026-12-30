@@ -18,5 +18,7 @@ export interface DataProvider {
     movePlacements?: Index<ThoughtId | null>
   }) => Promise<unknown>
   freeThought: (id: ThoughtId) => Promise<void>
+  /** Releases all lexeme lookup state when Redux is reset without closing storage. */
+  clearLexemeCache?: () => void
   freeLexeme: (key: string) => Promise<void>
 }

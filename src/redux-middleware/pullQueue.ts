@@ -11,9 +11,9 @@ import { pullAncestorsActionCreator as pullAncestors } from '../actions/pullAnce
 import { EM_TOKEN, HOME_TOKEN } from '../constants'
 import db from '../data-providers/thoughtspace'
 import { getChildren } from '../selectors/getChildren'
-import getContexts from '../selectors/getContexts'
 import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
+import getVisibleContexts from '../selectors/getVisibleContexts'
 import isContextViewActive from '../selectors/isContextViewActive'
 import thoughtToPath from '../selectors/thoughtToPath'
 import ministore from '../stores/ministore'
@@ -79,7 +79,7 @@ const expandPullQueue = (state: State): Record<ThoughtId, true> => {
             // We need to get the available ancestor ids every updatePullQueue in order to continue triggering pull.
             // Otherwise context ancestors may never be pulled.
             // See: https://github.com/cybersemics/em/issues/2797
-            getContexts(state, thought.value).flatMap(cxid => [...thoughtToPath(state, cxid), cxid]),
+            getVisibleContexts(state, thought.value).flatMap(cxid => [...thoughtToPath(state, cxid), cxid]),
             cxid => ({ [cxid]: true }),
           )
         : null),
@@ -220,6 +220,7 @@ const pullQueueMiddleware: ThunkMiddleware<State> = ({ getState, dispatch }) => 
 
     // reset internal pullQueue when clear action is dispatched
     if (isAction(action) && action.type === 'clear') {
+      db.clearLexemeCache?.()
       updatePullQueueDebounced.cancel()
       flushPullQueueThrottled.cancel()
       pullQueue = initialPullQueue()
