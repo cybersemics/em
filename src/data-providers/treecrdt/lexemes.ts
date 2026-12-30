@@ -70,7 +70,11 @@ async function getLexemesByIds(client: TreecrdtClient, keys: string[]): Promise<
         ))) FROM pages JOIN tree_nodes t ON t.node = unhex(pages.contexts->>0)`,
       [JSON.stringify(requests), Number(keys.includes(favoritesKey))],
     )
-    const page = JSON.parse(text!) as Page
+    if (text === null) {
+      throw new Error('Expected TreeCRDT lexeme query to return a page.')
+    }
+
+    const page = JSON.parse(text) as Page
     if (seq !== undefined && seq !== page.seq) {
       lexemes.clear()
       requests = firstPage
@@ -85,9 +89,10 @@ async function getLexemesByIds(client: TreecrdtClient, keys: string[]): Promise<
       else lexemes.set(key, { ...metadata, contexts })
       if (contexts.length === pageSize) requests.push([key, contexts[pageSize - 1]])
     }
-    if (!requests.length && page.favorites && lexemes.has(favoritesKey)) {
+    const favorites = lexemes.get(favoritesKey)
+    if (requests.length === 0 && page.favorites && favorites) {
       const rank = new Map(page.favorites.map((id, i) => [id, i]))
-      lexemes.get(favoritesKey)!.contexts.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity))
+      favorites.contexts.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity))
     }
   }
   return keys.map(key => lexemes.get(key))
