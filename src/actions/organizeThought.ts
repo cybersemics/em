@@ -11,6 +11,7 @@ import getNextRank from '../selectors/getNextRank'
 import getPrevRank from '../selectors/getPrevRank'
 import getRankAfter from '../selectors/getRankAfter'
 import getThoughtById from '../selectors/getThoughtById'
+import isCursorThought from '../selectors/isCursorThought'
 import isPending from '../selectors/isPending'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
@@ -329,7 +330,8 @@ const applyOutline =
         if (!thought || normalizeValue(thought.value) === text) return
         dispatch(
           editThought({
-            force: true,
+            // a forced render would replace text that the user is typing into another thought in the meantime
+            force: isCursorThought(state, thoughtId),
             newValue: escapeHtml(text),
             oldValue: thought.value,
             path,
