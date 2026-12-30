@@ -71,7 +71,7 @@ interface Thought {
 }
 ```
 
-See [Thought.ts](../src/@types/Thought.ts). Only part of this shape is persisted: TreeCRDT stores a `ThoughtPayload` (`value`, `created`, `lastUpdated`, `updatedBy`, `archived`) on each node and derives `parentId`, `rank`, and `childrenMap` from the tree on read — see [persistence.md → Document model](persistence.md#document-model). `pending`, `generating`, `generatingPlaceholder`, `splitSource`, and `pendingFormat` are likewise in-memory only.
+TreeCRDT stores part of each [Thought](../src/@types/Thought.ts) in a [`ThoughtPayload`](../src/data-providers/treecrdt/payload.ts). The payload contains `value`, `created`, `lastUpdated`, and `updatedBy`, with optional fields for the `archived` timestamp and the `valueHash` used for lexeme lookup. The provider derives `parentId`, `rank`, and `childrenMap` from the tree on read. See [persistence.md → Document model](persistence.md#document-model). `pending`, `generating`, `generatingPlaceholder`, `splitSource`, and `pendingFormat` exist only in memory.
 
 #### rank
 
@@ -284,7 +284,7 @@ A note on `parentOf` vs `rootedParentOf`: [`rootedParentOf`](../src/selectors/ro
 #### Lexemes
 
 - [`getLexeme(state, value)`](../src/selectors/getLexeme.ts) — Lexeme by raw value (hashes for you).
-- [`getContexts(state, value)`](../src/selectors/getContexts.ts) — all `Thought`s whose value hashes to the same key as `value`.
+- [`getContexts(state, value)`](../src/selectors/getContexts.ts) — occurrence IDs (`ThoughtId[]`) from the cached Lexeme. Returns an empty array for dividers or when the Lexeme is absent.
 
 #### Context view
 

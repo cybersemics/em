@@ -56,13 +56,14 @@ There is **one CRDT tree per thoughtspace**, not one document per parent thought
 
 - Each thought is a node in that tree, keyed by its `ThoughtId`. Parent/child structure and sibling order live in the tree itself.
 - `GLOBAL_ROOT_TOKEN` is the tree root, and `ROOT_PARENT_ID` is defined as an alias for it ([`constants.ts`](../src/constants.ts)) — so the two names refer to the same node, and `treeParentId` is a no-op that documents the boundary. Reads go the other way: `getThoughtById` reports `ROOT_PARENT_ID` when the tree has no parent for a node.
-- `SYSTEM_ROOT_THOUGHT_IDS` (`HOME_TOKEN`, `EM_TOKEN`, `ABSOLUTE_TOKEN`) are inserted as children of the global root during initialization, along with `[EM, 'Settings']` at the fixed `SETTINGS_TOKEN` — see `initializeThoughtspaceStorage` in [`treecrdt/thoughtspace.ts`](../src/data-providers/treecrdt/thoughtspace.ts).
+- [`initializeThoughtspaceStorage`](../src/data-providers/treecrdt/thoughtspace.ts) creates any missing system roots listed in `SYSTEM_ROOT_THOUGHT_IDS` (`HOME_TOKEN`, `EM_TOKEN`, `ABSOLUTE_TOKEN`) as children of the global root.
+- If a child of `EM_TOKEN` has the ID `SETTINGS_TOKEN` or the value `Settings`, initialization keeps that child and its ID. Otherwise it creates `[EM, 'Settings']` with the ID `SETTINGS_TOKEN`.
 
 Each node carries a payload: a JSON-encoded `ThoughtPayload` ([`payload.ts`](../src/data-providers/treecrdt/payload.ts)) with `value`, `created`, `lastUpdated`, `updatedBy`, an optional `archived` timestamp, and `valueHash` for nodes that participate in lexeme lookup. em computes the hash from the exact value it encodes. Everything else about a `Thought` is derived on read (see below). In particular **`rank`, `parentId`, and `childrenMap` are not stored in the payload.**
 
-### Derived tables
+### Indexes and local tables
 
-em supplies its payload schema whenever it opens a TreeCRDT client. TreeCRDT binds the projection before replaying pending operations and updates the projected value hash, timestamps and author on `tree_nodes` whenever the winning payload changes. A cleared payload clears the projection. Lexeme lookups include only payloads with a value hash.
+em supplies the payload schema defined in [`lexemes.ts`](../src/data-providers/treecrdt/lexemes.ts) whenever it opens a TreeCRDT client. TreeCRDT binds the projection before replaying pending operations and updates the projected value hash, timestamps and author on `tree_nodes` whenever the winning payload changes. A cleared payload clears the projection. Lexeme lookups include only payloads with a value hash.
 
 - **`em_lexeme`** indexes every projected value hash and node ID. Moves and tombstone changes preserve the index entries. A lookup skips tombstoned matches and follows the remaining candidates’ parent links in SQLite. An occurrence contributes only if the chain reaches the global root through live nodes. Reads wait for materialization, collect IDs in node order across pages, and restart if the materialization changes between pages. The first live occurrence supplies the Lexeme's timestamps and author. Context View uses the cached IDs to pull the thoughts and ancestors it needs for breadcrumb sorting.
 - **`em_favorites_order`** stores the local drag order of Favorites. Membership still comes from the lexeme index. New members without a recorded position follow the ordered entries.
@@ -84,11 +85,11 @@ em supplies its payload schema whenever it opens a TreeCRDT client. TreeCRDT bin
 `updateThoughtsForClient` applies one push-queue batch:
 
 1. **Upserts.** For a thought that doesn't exist yet, a `client.local.insert` with a resolved placement (see below); for one that does, a `client.local.move` when the parent or the order changed, and a `client.local.payload` when any payload field actually changed. Redundant payload writes are skipped so no-op edits don't mint operations.
-3. **Deletions.** Each `null` entry in `thoughtIndexUpdates` becomes a `client.local.delete`. Deletions run after upserts so that moves out of a deleted parent's subtree are included in its delete's `knownState`.
+2. **Deletions.** Each `null` entry in `thoughtIndexUpdates` becomes a `client.local.delete`. Deletions run after upserts so that moves out of a deleted parent's subtree are included in its delete's `knownState`.
 
 After the tree writes, a Favorites update saves the local order in the same database.
 
-The function returns the `readonly Operation[]` it minted. That array is what the runtime forwards to remote sync.
+`updateThoughtsForClient` returns `{ ops, refreshSubtrees }`. Moving a thought to a different parent or deleting it can change which descendants are reachable from the root. In either case, `refreshSubtrees` tells the provider to refresh all cached Lexemes. The provider returns only `ops` to the runtime, which forwards local operations to remote sync.
 
 `DataProvider.updateThoughts` is the public persistence entry point for push-queue thought and lexeme batches. Writes that arrive before the client is bound wait on a readiness promise; a failed initialization or a `drop` rejects those waiters so the next initialization starts clean. A write resolves once its batch is committed, without waiting for the attribute index, which catches up from the batch's change events.
 

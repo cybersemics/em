@@ -20,7 +20,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **attribute / meta-attribute** — A child thought whose value starts with `=` (e.g. `=pin`, `=style`, `=view`). Meta-attributes change app behaviour for their parent (or, with `=children`/`=grandchildren`, for descendants). Stored under their value in `childrenMap` for `O(1)` lookup. See [metaprogramming.md](metaprogramming.md).
 
-**attribute-child index** — `em_attribute_children`, an app-owned SQLite table mapping each `=attribute` child to its parent and value. It restores the value-keying half of *childrenMap*, which TreeCRDT itself does not store. Kept current by a durable subscription to TreeCRDT's change events, and rebuilt when its version changes. See [persistence.md → Derived tables](persistence.md#derived-tables).
+**attribute-child index** — `em_attribute_children`, an app-owned SQLite table mapping each `=attribute` child to its parent and value. It restores the value-keying half of *childrenMap*, which TreeCRDT itself does not store. Kept current by a durable subscription to TreeCRDT's change events, and rebuilt when its version changes. See [persistence.md → Indexes and local tables](persistence.md#indexes-and-local-tables).
 
 **autocrop** — Horizontal: see *indent*. Vertical empty space from hidden thoughts remains in document coordinates; the [visible-thought scroll clamp](layout-rendering.md#scroll-clamp-for-visible-thoughts) limits access to it.
 
@@ -200,7 +200,7 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **ThoughtId** — Branded string identifying a thought: 32 lowercase hex characters (128 bits), the format TreeCRDT requires for a node id. Minted by [`createId`](../src/util/createId.ts). See [`@types/ThoughtId.ts`](../src/@types/ThoughtId.ts).
 
-**ThoughtPayload** — The bytes stored on a TreeCRDT node: JSON-encoded `value`, `created`, `lastUpdated`, `updatedBy`, and optional `archived`. See [`payload.ts`](../src/data-providers/treecrdt/payload.ts).
+**ThoughtPayload** — The JSON-encoded data stored on a TreeCRDT node. It contains `value`, `created`, `lastUpdated`, and `updatedBy`. The optional fields are `archived` (a timestamp) and `valueHash` (the key for lexeme lookup). See [`payload.ts`](../src/data-providers/treecrdt/payload.ts).
 
 **thoughtspace** — A user's complete thought tree, identified by *tsid*. The unit of sharing: switching `?share=<tsid>` switches the app onto a different thoughtspace.
 
