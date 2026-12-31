@@ -223,7 +223,7 @@ When `b` is positioned, `yaccum` is *not* incremented; `b1` is placed at `(x = f
 
 ## `useLayoutTreeTop`
 
-A small layout effect that writes the LayoutTree's top y into `viewportStore.layoutTreeTop`. Used by `scrollCursorIntoView` to convert layout-local thought `y` coordinates into document coordinates. It is a layout effect so that the value is set before the cursor overlay, a child of LayoutTree, checks the cursor on mount: React runs a child's passive effects before its parent's, so a passive effect here would leave `layoutTreeTop` at 0 for that check, and a cursor in plain view would be measured as behind the toolbar and scrolled.
+A small layout effect that writes the LayoutTree's top y, relative to the document, into `viewportStore.layoutTreeTop`. It sums `offsetTop` up the chain of offset parents, because the tree's own offset parent starts below the safe-area inset at the top of the screen, and measures again when the viewport height changes, since rotating the device changes that inset. Used by `scrollCursorIntoView` to convert layout-local thought `y` coordinates into document coordinates. It is a layout effect so that the value is set before the cursor overlay, a child of LayoutTree, checks the cursor on mount: React runs a child's passive effects before its parent's, so a passive effect here would leave `layoutTreeTop` at 0 for that check, and a cursor in plain view would be measured as behind the toolbar and scrolled.
 
 ## Scrolling the cursor into view
 

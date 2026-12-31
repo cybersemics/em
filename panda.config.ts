@@ -460,6 +460,7 @@ const globalCss = defineGlobalStyles({
   },
   ':root': {
     '--safe-area-inset-bottom': 'env(safe-area-inset-bottom)',
+    '--safe-area-inset-top': 'env(safe-area-inset-top)',
     '--placeholder-opacity': '1',
   },
 })
