@@ -16,9 +16,11 @@ import GenerateThoughtIcon from '../components/icons/GenerateThoughtIcon'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import isCursorThought from '../selectors/isCursorThought'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import requestAiDisclosure from '../util/aiDisclosure'
+import equalPath from '../util/equalPath'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -227,9 +229,12 @@ const generateThoughtAtPathsActionCreator =
       const { simplePath, thought } = target
       const valueNew = valuesNew.get(thought.id)!
 
-      const thoughtPending = getThoughtById(getState(), thought.id)
+      const stateNew = getState()
+      const thoughtPending = getThoughtById(stateNew, thought.id)
       // bail if the thought was deleted while its value was being generated
       if (!thoughtPending) return null
+
+      const isCursor = isCursorThought(stateNew, thought.id)
 
       dispatch([
         // Restore the snapshot value and clear generating before applying the generated one. updateThoughts is not
@@ -252,8 +257,9 @@ const generateThoughtAtPathsActionCreator =
         }),
         // editThought automatically sets Thought.generating to false
         editThought({
-          cursorOffset: getState().isMulticursorExecuting ? undefined : valueNew.length,
-          force: true,
+          cursorOffset: isCursor && !stateNew.isMulticursorExecuting ? valueNew.length : undefined,
+          // a forced render would replace text that the user is typing into another thought in the meantime
+          force: isCursor,
           oldValue: thought.value,
           newValue: valueNew,
           path: simplePath,
@@ -333,7 +339,8 @@ const generateThought = {
 
     const [valueNew] = await dispatch(generateThoughtAtPathsActionCreator([cursor]))
 
-    if (valueNew !== null) {
+    // place the caret after the generated value, unless the user has moved to another thought in the meantime
+    if (valueNew !== null && equalPath(getState().cursor, cursor)) {
       dispatch(setCursor({ path: cursor, offset: valueNew.length }))
     }
   },

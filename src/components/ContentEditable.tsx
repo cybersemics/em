@@ -22,7 +22,6 @@ const ContentEditable = React.memo(
   ({ style, html, disabled, innerRef, onChange, stopDragOver, ...props }: ContentEditableProps) => {
     const newContentRef = useRef<HTMLDivElement>(null)
     const contentRef = innerRef || newContentRef
-    const prevHtmlRef = useRef<string>(html)
     const allowInnerHTMLChange = useRef<boolean>(true)
     const editableNonce = useSelector(state => state.editableNonce)
     const editableNonceRef = useRef<number>(editableNonce)
@@ -42,14 +41,11 @@ const ContentEditable = React.memo(
       () => {
         // prevent innerHTML update when editing
         if (
-          editableNonceRef.current !== editableNonce ||
-          (prevHtmlRef.current !== html && allowInnerHTMLChange.current)
-        ) {
+          (editableNonceRef.current !== editableNonce || allowInnerHTMLChange.current) &&
           // Skip a no-op assignment so a range restored by formatSelection is not destroyed by the React effect.
-          if (contentRef.current!.innerHTML !== html) {
-            contentRef.current!.innerHTML = html
-          }
-          prevHtmlRef.current = html
+          contentRef.current!.innerHTML !== html
+        ) {
+          contentRef.current!.innerHTML = html
         }
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -3,6 +3,7 @@ import SimplePath from '../@types/SimplePath'
 import Thought from '../@types/Thought'
 import Thunk from '../@types/Thunk'
 import getThoughtById from '../selectors/getThoughtById'
+import isCursorThought from '../selectors/isCursorThought'
 import simplifyPath from '../selectors/simplifyPath'
 import generatedEmojiStore from '../stores/generatedEmojiStore'
 import equalPath from '../util/equalPath'
@@ -18,7 +19,7 @@ interface EmojiRequest {
   baseValue: string
   /** The prefix that this command previously generated, or an empty string. */
   cachedPrefix: string
-  /** True when the thought is the cursor, so that the caret can be preserved across the edit. */
+  /** True when the thought was the cursor when the command ran, so that the caret can be preserved across the edit. */
   isCursor: boolean
   simplePath: SimplePath
   thought: Thought
@@ -200,6 +201,8 @@ const generateEmoji =
         return
       }
 
+      // the user may have moved to another thought while inference was in flight
+      const isCursorNew = isCursorThought(getState(), thought.id)
       const emojis = emojiLists?.[index]
       const emoji = emojis?.[0]
       const value = emoji ? addEmojiPrefix(emoji, baseValue) : thought.value
@@ -225,10 +228,11 @@ const generateEmoji =
         ...(emoji
           ? [
               editThought({
-                ...(isCursor && !getState().isMulticursorExecuting && state.cursorOffset != null
+                ...(isCursor && isCursorNew && !getState().isMulticursorExecuting && state.cursorOffset != null
                   ? { cursorOffset: Math.max(0, state.cursorOffset + cursorOffsetDelta) }
                   : null),
-                force: true,
+                // a forced render would replace text that the user is typing into another thought in the meantime
+                force: isCursorNew,
                 newValue: value,
                 oldValue: thought.value,
                 path: simplePath,
