@@ -39,6 +39,7 @@ import {
 import asyncFocus from '../device/asyncFocus'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
+import editRestriction from '../selectors/editRestriction'
 import findDescendant from '../selectors/findDescendant'
 import { anyChild, getAllChildrenAsThoughts } from '../selectors/getChildren'
 import getContexts from '../selectors/getContexts'
@@ -197,7 +198,7 @@ const Editable = ({
   const isCursorCleared = useSelector(
     // A thought is displayed as cleared when clearThought is active and it is either the cursor thought (single clear)
     // or a member of a multiselection (multiselect clear).
-    state => state.cursorCleared && (!!isEditing || isMulticursorPath(state, path)),
+    state => !readonly && !uneditable && state.cursorCleared && (!!isEditing || isMulticursorPath(state, path)),
   )
 
   // Render a faux caret on the thoughts of an edited multiselection that do not hold the real caret (i.e. all but the
@@ -206,6 +207,8 @@ const Editable = ({
   // the real caret for as long as they do.
   const isMulticursorFauxCaretPath = useSelector(
     state =>
+      !readonly &&
+      !uneditable &&
       isMulticursorPath(state, path) &&
       !equalPath(state.cursor, path) &&
       !!state.cursor &&
@@ -829,7 +832,8 @@ const Editable = ({
               .filter(multicursorPath => !equalPath(multicursorPath, path))
               .flatMap(multicursorPath => {
                 const thought = getThoughtById(state, head(multicursorPath))
-                return !thought || thought.value === newValue
+                // Mirrored edits bypass the target's onChangeHandler.
+                return !thought || thought.value === newValue || editRestriction(state, thought.id)
                   ? []
                   : [
                       editThought({
