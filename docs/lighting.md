@@ -13,6 +13,7 @@ The components are in [`src/components/liminal`](../src/components/liminal). The
 
 - The desktop Command Universe in [`CommandUniverseBackLights.tsx`](../src/components/dialog/CommandUniverseBackLights.tsx) and [`CommandUniverseFrontLights.tsx`](../src/components/dialog/CommandUniverseFrontLights.tsx)
 - The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)
+- The Command Center and Redo chooser's sheets in [`SheetFalloff.tsx`](../src/components/SheetFalloff.tsx)
 
 To turn a Figma design into lights, see [Converting Figma designs to lights](liminal-ui/figma-to-lights.md).
 
@@ -74,7 +75,9 @@ The 4.5 sets how the curve fits inside the radius. A bell curve is usually writt
 - **`strength`** is a fixed opacity for the whole group. Use it instead of CSS opacity, which the browser applies after dithering, bringing the bands back.
 - **`opacity`** is a `MotionValue`, for fading the group in and out.
 - **`mask`** fades the group out towards one edge. Use it instead of a CSS mask, for the same reason as `strength`.
+- **`additive`** makes the group brighten what is behind it, like the `plus-lighter` blend mode. A blend mode stops at the edge of the nearest element that is moving or fading, so a glow on a sliding sheet would be dim until the sheet stops, then jump to full brightness. `additive` looks the same throughout. The CSS fallback can only use the blend mode, so it still jumps.
 - **Position, size and blend mode** go in `className`. A group is one absolutely positioned element, so it is stacked by its place in the JSX, or by a z-index.
+- **Leave room for the lights**: a light that reaches past the edge of the group is cut off there, which shows as a faint straight line. Make the group larger than the lights unless the edge is off screen.
 
 A group reads its lights directly from its children, so a component that returns lights does not work inside one. A group can have up to 16 lights.
 
@@ -103,7 +106,7 @@ A change of `variant` is mixed in the shader when the group has `progress`. Othe
 Two things keep the dithering intact:
 
 - Each pixel of the canvas is exactly one pixel of the screen, and the canvas covers whole CSS pixels. Chrome and Safari both blur the noise of a canvas that ends partway through a CSS pixel, even when its pixels otherwise match the screen's.
-- Only the part of the group that is on screen, and that its lights can reach, is drawn, with a small margin for dialogs that scale as they open.
+- Only the part of the group that is on screen, and that its lights can reach, is drawn, with a small margin for dialogs that scale as they open. A group that fits on the screen is drawn whole, because it may be on a sheet that has not slid into view yet.
 
 ### Animating several surfaces at once
 
@@ -112,6 +115,10 @@ One hidden canvas does not limit how many groups can be on screen or animate tog
 Most animation does not draw at all. Any number of groups can fade, slide or scale together, because the browser only moves finished pictures.
 
 Groups whose lights change shape or colour are drawn on every frame. The first group with `progress` to appear reserves the canvas in `movingLightRenderer`, and keeps it until it unmounts. Any others are drawn by the shared renderer, one after another in the same frame. They look the same, but use more power, since each frame is handed over. The number of canvases is a choice in `movingLightRenderer`, not part of how lights are written, so giving it more would not change any surface.
+
+## Sliding surfaces
+
+The lights are cheap to fade and move, but the layers around them can still make a surface drop frames. Changing the height or the mask of a large layer repaints it on every frame. In [`SheetFalloff.tsx`](../src/components/SheetFalloff.tsx) and [`SheetBlur.tsx`](../src/components/SheetBlur.tsx), each layer is as tall as the screen, hangs below it, and slides up with a transform, so the browser only moves layers that are already painted.
 
 ## Drawing with CSS
 

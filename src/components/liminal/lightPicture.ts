@@ -44,7 +44,8 @@ const visibleRange = ({
   scale: number
   screen: number
 }) => {
-  const overscan = screen * OVERSCAN
+  // A group that fits on the screen is drawn whole, because its surface may still be about to slide into view.
+  const overscan = size * scale <= screen ? Infinity : screen * OVERSCAN
   // The visible part in CSS pixels from the start of the group, before the group is scaled.
   const from = Math.max(0, (-overscan - start) / scale, Math.min(...areas.map(area => area[0])))
   const to = Math.min(size, (screen + overscan - start) / scale, Math.max(...areas.map(area => area[1])))

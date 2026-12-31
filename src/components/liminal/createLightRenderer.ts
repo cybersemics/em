@@ -68,6 +68,7 @@ const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
     mask: uniform('uMask'),
     weight: uniform('uWeight'),
     strength: uniform('uStrength'),
+    additive: uniform('uAdditive'),
     count: uniform('uCount'),
     geometry: uniform('uGeometry'),
     turn: uniform('uTurn'),
@@ -81,7 +82,7 @@ const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
     canvas,
     /** Draws a light group, resizing the canvas to fit unless it only grows. */
     draw: ({ width, height, area, mask, pixelRatio, settings, weights }: LightPicture) => {
-      const { lights, variants, strength, aspectRatio } = settings
+      const { lights, variants, strength, additive, aspectRatio } = settings
       if (lights.length > MAX_LIGHTS || variants.length > MAX_VARIANTS) {
         throw new Error(`A LightGroup can have at most ${MAX_LIGHTS} lights and ${MAX_VARIANTS} variants.`)
       }
@@ -98,6 +99,7 @@ const createLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
       gl.uniform4f(uniforms.area, area.x, area.y, area.width, area.height)
       gl.uniform1f(uniforms.aspectRatio, aspectRatio ?? area.width / area.height)
       gl.uniform1f(uniforms.strength, strength)
+      gl.uniform1i(uniforms.additive, additive ? 1 : 0)
       gl.uniform4fv(uniforms.mask, mask)
       gl.uniform1fv(
         uniforms.weight,
