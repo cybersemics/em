@@ -23,6 +23,31 @@ interface Options {
 }
 
 /**
+ * Reads an element's rect once it has stopped moving. When a tap opens the keyboard, Safari scrolls the page to keep
+ * the caret in view, and the scroll is still running when the next action starts. A rect read during that scroll
+ * aims the tap at where the element was, which by the time the touch arrives can be another thought (#6550). The
+ * rect is at rest once two consecutive reads agree.
+ */
+const getRestingRect = async (elementId: string): ReturnType<typeof browser.getElementRect> => {
+  const rects: Awaited<ReturnType<typeof browser.getElementRect>>[] = [await browser.getElementRect(elementId)]
+  await browser.waitUntil(
+    async () => {
+      const previous = rects[rects.length - 1]
+      const rect = await browser.getElementRect(elementId)
+      rects.push(rect)
+      return (
+        rect.x === previous.x &&
+        rect.y === previous.y &&
+        rect.width === previous.width &&
+        rect.height === previous.height
+      )
+    },
+    { timeout: 5000, interval: 50, timeoutMsg: 'The element to tap did not stop moving within 5s.' },
+  )
+  return rects[rects.length - 1]
+}
+
+/**
  * Tap a node with an optional text offset or x,y offset.
  * Uses the global browser object from WDIO.
  */
@@ -52,7 +77,7 @@ const tap = async (
     )
   }
 
-  const boundingBox = await browser.getElementRect(elementId)
+  const boundingBox = await getRestingRect(elementId)
   if (!boundingBox) throw new Error('Bounding box of editable not found.')
 
   const coordinate = !offset
