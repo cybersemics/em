@@ -16,10 +16,9 @@ interface Point {
  * @param y1 - Starting Y coordinate.
  * @param x2 - Ending X coordinate.
  * @param y2 - Ending Y coordinate.
+ * @param stepSize - Distance between successive touch points.
  */
-const getMovePoints = (x1: number, y1: number, x2: number, y2: number): Point[] => {
-  const stepSize = 10
-
+const getMovePoints = (x1: number, y1: number, x2: number, y2: number, stepSize: number): Point[] => {
   // Calculate total distance and number of steps
   const deltaX = x2 - x1
   const deltaY = y2 - y1
@@ -54,6 +53,8 @@ interface GesturePositionOptions {
 interface GestureMoveOptions {
   /** Distance in pixels to move for each direction in the gesture. */
   segmentLength?: number
+  /** Distance between successive touch events. Larger steps produce faster flicks with fewer browser round trips. */
+  stepSize?: number
 }
 
 interface ActiveGesture {
@@ -105,7 +106,7 @@ export const startGesture = async ({ target, xStart, yStart }: GesturePositionOp
   const touch = await page.touchscreen.touchStart(x, y)
 
   return {
-    move: async (gestureOrCommand, { segmentLength = 80 }: GestureMoveOptions = {}) => {
+    move: async (gestureOrCommand, { segmentLength = 80, stepSize = 10 }: GestureMoveOptions = {}) => {
       for (const direction of getDirections(gestureOrCommand)) {
         const previous = { x, y }
         switch (direction) {
@@ -123,12 +124,42 @@ export const startGesture = async ({ target, xStart, yStart }: GesturePositionOp
             break
         }
 
-        for (const point of getMovePoints(previous.x, previous.y, x, y)) {
+        for (const point of getMovePoints(previous.x, previous.y, x, y, stepSize)) {
           await touch.move(point.x, point.y)
         }
       }
     },
     end: () => touch.end(),
+  }
+}
+
+/**
+ * Swipes over the given milliseconds and returns the scroll position just before the finger lifts.
+ * Puppeteer's touch.move timestamps each step on arrival, so a slow CDP round trip can turn a flick into a pause.
+ */
+export const swipeWithDuration = async ({ from, to, duration }: { from: Point; to: Point; duration: number }) => {
+  const points = getMovePoints(from.x, from.y, to.x, to.y, 20)
+  const client = await page.createCDPSession()
+  // CDP expects epoch seconds. End at the current time so no input is dated in the future.
+  const start = Date.now() - duration
+  try {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from], timestamp: start / 1000 })
+    for (const [index, point] of points.entries()) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [point],
+        timestamp: (start + (duration * (index + 1)) / points.length) / 1000,
+      })
+    }
+    const scrollAtRelease = await page.evaluate(() => window.scrollY)
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+      timestamp: (start + duration) / 1000,
+    })
+    return scrollAtRelease
+  } finally {
+    await client.detach()
   }
 }
 

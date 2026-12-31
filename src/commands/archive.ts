@@ -1,21 +1,26 @@
-import pluralize from 'pluralize'
+import _ from 'lodash'
 import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
-import { errorActionCreator as error } from '../actions/error'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
-import { DELETE_VIBRATE_DURATION } from '../constants'
+import { DELETE_VIBRATE_DURATION, Settings } from '../constants'
+import archiveSelectionText from '../selectors/archiveSelectionText'
+import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
+import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import noteOwner from '../selectors/noteOwner'
+import orderForArchive from '../selectors/orderForArchive'
 import resolveNotePath from '../selectors/resolveNotePath'
-import ellipsize from '../util/ellipsize'
+import simplifyPath from '../selectors/simplifyPath'
+import willArchiveDelete from '../selectors/willArchiveDelete'
 import haptics from '../util/haptics'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
+import readOnlyAlertText from '../util/readOnlyAlertText'
 
 // eslint-disable-next-line jsdoc/require-jsdoc
 const exec: Command['exec'] = (dispatch, getState) => {
@@ -26,11 +31,13 @@ const exec: Command['exec'] = (dispatch, getState) => {
 
   if (cursor) {
     if (isEM(cursor) || isRoot(cursor)) {
-      dispatch(error({ value: `The "${isEM(cursor) ? 'em' : 'home'} context" cannot be archived.` }))
+      dispatch(alert(`The "${isEM(cursor) ? 'em' : 'home'} context" cannot be archived.`))
+      return false
     } else if (findDescendant(state, head(owner ?? cursor), '=readonly')) {
       const cursorThought = getThoughtById(state, head(owner ?? cursor))
       if (!cursorThought) return
-      dispatch(error({ value: `"${ellipsize(cursorThought.value)}" is read-only and cannot be archived.` }))
+      dispatch(alert(readOnlyAlertText([cursorThought.value], 'archived')))
+      return false
     } else if (owner) {
       // At a minimum, this resolves to a path when =note is present.
       // If =path is present, this resolves to a path with =note/=path structure.
@@ -46,6 +53,17 @@ const exec: Command['exec'] = (dispatch, getState) => {
 
       // archive the thought
       dispatch(archiveThought({ path: state.cursor ?? undefined }))
+
+      // archiveThought permanently deletes an empty thought without alerting.
+      // As in the delete command, only show the alert for an empty thought in training mode.
+      const thought = getThoughtById(state, head(simplifyPath(state, cursor)))
+      if (
+        thought?.value === '' &&
+        !getThoughtById(getState(), thought.id) &&
+        !getUserSetting(state, Settings.experienceMode)
+      ) {
+        dispatch(alert(deleteThoughtAlertText(state, cursor)))
+      }
     }
   }
 }
@@ -74,8 +92,35 @@ const archiveCommand = {
   multicursor: {
     preventSetCursor: true,
     clearMulticursor: true,
-    onComplete(filteredCursors, dispatch, getState) {
-      dispatch(alert(`Deleted ${pluralize('thought', filteredCursors.length, true)}.`))
+    order: (state, paths) => orderForArchive(state, paths, path => simplifyPath(state, path)),
+    onComplete(filteredCursors, dispatch, _getState, initialState) {
+      const [readOnly, affected] = _.partition(
+        filteredCursors,
+        path => !!findDescendant(initialState, head(path), '=readonly'),
+      )
+      const paths = affected.map(path => simplifyPath(initialState, path))
+      // Keep the alert from exec unless it permanently deleted a non-empty thought without alerting.
+      if (
+        filteredCursors.length === 1 &&
+        (readOnly.length ||
+          !willArchiveDelete(initialState, paths[0]) ||
+          getThoughtById(initialState, head(paths[0]))?.value === '')
+      )
+        return
+
+      const { message: affectedText } = archiveSelectionText(initialState, paths)
+
+      // Only one alert is shown at a time, so combine what was archived with what could not be. Overrides the alerts from exec.
+      if (readOnly.length === 0) {
+        if (affectedText) dispatch(alert(affectedText))
+      } else {
+        const readOnlyText = readOnlyAlertText(
+          readOnly.map(path => getThoughtById(initialState, head(path))?.value ?? ''),
+          'archived',
+        )
+        // The text ends in a period only when it counts deleted thoughts or subthoughts.
+        dispatch(alert(affectedText ? `${affectedText.replace(/\.$/, '')}. ${readOnlyText}` : readOnlyText))
+      }
     },
   },
   svg: ArchiveIcon,

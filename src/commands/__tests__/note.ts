@@ -239,10 +239,10 @@ describe('note', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6574
-  // Skipped until #6588 is merged in from main. Moving the caret back to the thought merges into the Add Note step,
-  // because the setCursor that ends that step is a navigation action, so redo restores the note without the caret.
-  // #6588 starts a new undo step for navigation that follows an undoable step.
-  it.skip('redoes creating a note with the caret in it after the caret moved back to the thought', () => {
+  // https://github.com/cybersemics/em/issues/6574
+  // The setCursor that moves the caret into the new note ends the Add Note step, so moving the caret back to the thought
+  // starts a new undo step rather than merging into it (#6588).
+  it('redoes creating a note with the caret in it after the caret moved back to the thought', () => {
     store.dispatch([importText({ text: '- a' }), setCursor(['a'])])
 
     executeCommandWithMulticursor(noteCommand, { store })

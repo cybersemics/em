@@ -185,6 +185,21 @@ jobs:
           VITE_AI_URL: ${{ steps.deploy-ai.outputs.url }}/ai
         run: vercel build --token="$VERCEL_TOKEN"
 
+      # The preview checkout may predate the generator. Use the same revision as this workflow.
+      - name: Check out the build manifest generator
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: .manifest-tools
+          persist-credentials: false
+          sparse-checkout: scripts/test-shell-manifest.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Generate em build manifest
+        env:
+          EM_PREVIEW_PR: ${{ github.event.pull_request.number }}
+        run: node .manifest-tools/scripts/test-shell-manifest.mjs .vercel/output/static
+
       - name: Deploy em
         id: deploy
         env:

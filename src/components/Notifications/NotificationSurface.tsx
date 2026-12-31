@@ -184,7 +184,11 @@ const NotificationSurface = ({
         </motion.div>
       </div>
       <motion.div data-notification-opacity-wrapper='' style={{ opacity }}>
-        <motion.div className={cx(slots.glow, glowClassName)} style={{ opacity: dimOpacity }} />
+        <motion.div
+          data-testid='notification-glow'
+          className={cx(slots.glow, glowClassName)}
+          style={{ opacity: dimOpacity }}
+        />
         <div
           className={slots.content}
           style={{ pointerEvents: isVisible && !pointerEventsPassThrough ? 'auto' : 'none' }}
