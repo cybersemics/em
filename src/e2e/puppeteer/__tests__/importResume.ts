@@ -8,6 +8,7 @@ import setClipboard from '../helpers/setClipboard'
 import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForThoughtspaceIdle from '../helpers/waitForThoughtspaceIdle'
+import { page } from '../session'
 import { usePersistentTreecrdtStorage } from '../setup'
 
 vi.setConfig({ testTimeout: 60000 })
@@ -68,6 +69,85 @@ it('imports a paste made as soon as the app loads only once', async () => {
   await waitForEditable('t10', { timeout: 30000 })
 
   expect(await exportThoughts()).toBe(`
+${outline(values)}
+`)
+})
+
+// https://github.com/cybersemics/em/issues/6297
+it('resumes a paste into an empty thought before its next sibling', async () => {
+  const children = Array.from({ length: 10 }, (_, i) => `t${i + 1}`)
+
+  await paste(`
+    - x
+    - y
+  `)
+  await clickThought('x')
+  await press('Enter')
+  await waitForEditable('')
+  // The refresh drops writes still in flight, so save the starting thoughts before the import.
+  await waitForThoughtspaceIdle()
+
+  // Only a is imported before y ahead of the refresh, and its sibling b after it. Importing several thoughts before the
+  // same sibling ahead of the refresh would put them in reverse order (#5471).
+  // Refresh partway through the children of a, once a, t1 and t2 are imported, so that both the rest of them and b are
+  // imported after the refresh. An import interrupted after its first thought is covered by the #6298 test.
+  const paused = await pauseImportAfter(3)
+  await setClipboard({ text: `- a\n${outline(children, 1)}\n- b` })
+  await press('Insert', { shift: true })
+  await paused()
+
+  // Reload on a slow CPU, so that the import resumes before a is loaded. The resumed import then has to load a itself
+  // to put the remaining children into it. The resume starts on a timer, which the throttling does not slow down.
+  await page.emulateCPUThrottling(10)
+  try {
+    // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
+    await refresh({ immediate: true })
+    await waitForAlert('Importing from clipboard', { timeout: 60000 })
+    // The few thoughts left import quickly enough that the final progress alert can be cleared before it is seen, so
+    // wait for the last thought instead.
+    await waitForEditable('b', { timeout: 90000 })
+  } finally {
+    await page.emulateCPUThrottling(null)
+  }
+
+  expect(await exportThoughts()).toBe(`
+- x
+- a
+${outline(children, 1)}
+- b
+- y
+`)
+  // the throttled reload and import take longer than the other tests
+}, 180000)
+
+// https://github.com/cybersemics/em/issues/6298
+it('resumes a paste interrupted after its first thought into the thought it was pasted into', async () => {
+  const values = Array.from({ length: 10 }, (_, i) => `t${i + 1}`)
+
+  await paste(`
+    - x
+  `)
+  await clickThought('x')
+  await press('Enter')
+  await waitForEditable('')
+  // The refresh drops writes still in flight, so save the starting thoughts before the import.
+  await waitForThoughtspaceIdle()
+
+  // interrupt the import after its first thought
+  const paused = await pauseImportAfter(1)
+  await setClipboard({ text: outline(values) })
+  await press('Insert', { shift: true })
+  await paused()
+
+  // The thoughtspace is not idle until the import finishes, so a refresh that waits for idle would land after it.
+  await refresh({ immediate: true })
+  await waitForAlert('Importing from clipboard', { timeout: 20000 })
+  // The few thoughts left import quickly enough that the final progress alert can be cleared before it is seen, so
+  // wait for the last thought instead.
+  await waitForEditable('t10', { timeout: 30000 })
+
+  expect(await exportThoughts()).toBe(`
+- x
 ${outline(values)}
 `)
 })
