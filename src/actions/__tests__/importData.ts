@@ -2123,26 +2123,209 @@ it('strip formatting from single-line HTML copied from a web page', async () => 
   expect(value).toBe('aHello world of beautiful people')
 })
 
+// https://github.com/cybersemics/em/issues/6375
+it('import each paragraph of pasted HTML as its own thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  store.dispatch([
+    newThought({ value: '' }),
+    importDataAtFirstMatch([''], { html: '<p>a</p>\n<p>b</p>\n<p>c</p>', text: 'a\nb\nc' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+  - b
+  - c`)
+})
+
+// https://github.com/cybersemics/em/issues/6375
+it('import each paragraph of pasted HTML without newlines as its own thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // the text/html that Chrome on macOS writes to the clipboard, which matches the single-line HTML regex
+  store.dispatch([
+    newThought({ value: '' }),
+    importDataAtFirstMatch([''], { html: "<meta charset='utf-8'><p>a</p><p>b</p>", text: 'a\nb' }),
+  ])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(exported).toBe(`- ${HOME_TOKEN}
+  - a
+  - b`)
+})
+
+// https://github.com/cybersemics/em/pull/6542#issuecomment-7695115337
+it('import nothing from pasted HTML that only holds blank lines', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // the text/html that WebKit converts three blank lines copied from Notes into, the first in the bold title style
+  const html = `<p style="margin: 0.0px; font: 20.0px 'Helvetica Neue'"><b><br></b></p>
+<p style="margin: 0.0px; font: 13.0px 'Helvetica Neue'"><br></p>
+<p style="margin: 0.0px; font: 13.0px 'Helvetica Neue'"><br></p>
+<br class="Apple-interchange-newline">`
+
+  store.dispatch([newThought({ value: '' }), importDataAtFirstMatch([''], { html, text: '\n\n\n' })])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(exported).toBe(`- ${HOME_TOKEN}
+  - `)
+})
+
+// https://github.com/cybersemics/em/pull/6542#issuecomment-7695115337
+it('clear the import alert after importing pasted HTML that only holds blank lines', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // a <meta> tag sends the paste to importFiles, which shows an alert while it imports
+  const html = `<meta charset="utf-8"><p style="margin: 0.0px"><b><br></b></p>
+<p style="margin: 0.0px"><br></p>
+<p style="margin: 0.0px"><br></p>`
+
+  store.dispatch([newThought({ value: '' }), importDataAtFirstMatch([''], { html, text: '\n\n\n' })])
+
+  await vi.runAllTimersAsync()
+
+  const alert = store.getState().alert
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/plain')
+
+  cleanup()
+
+  expect(alert).toBeFalsy()
+  expect(exported).toBe(`- ${HOME_TOKEN}
+  - `)
+})
+
+// https://github.com/cybersemics/em/pull/6542#issuecomment-7695115337
+it('skip the blank lines between pasted HTML paragraphs', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // Safari writes a blank line within italic text as <i><br></i>, and Chrome as <i></i><br>
+  const html = `<p style="margin: 0.0px"><i>a</i></p>
+<p style="margin: 0.0px"><i><br></i></p>
+<p style="margin: 0.0px"><i>b</i></p>
+<p class="p3"><i></i><br></p>
+<p style="margin: 0.0px"><i>c</i></p>`
+
+  store.dispatch([newThought({ value: '' }), importDataAtFirstMatch([''], { html, text: 'a\n\nb\n\nc' })])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+
+  cleanup()
+
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li><i>a</i></li>
+      <li><i>b</i></li>
+      <li><i>c</i></li>
+    </ul>
+  </li>
+</ul>`)
+})
+
+// https://github.com/cybersemics/em/pull/6542#issuecomment-7695743463
+it('skip the blank paragraphs that Safari writes when copying from iCloud Notes', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // the text/html that Safari writes when copying a note on icloud.com, with its inline styles shortened
+  const html = `<head><meta charset="UTF-8"></head><p style="font-weight: 400;"><span style="white-space: pre-wrap;"><br class="Apple-interchange-newline">
+</span></p><p style="font-weight: 400;"><span style="white-space: pre-wrap;">
+</span></p><p style="font-weight: 400;"><span style="font-style: italic; white-space: pre-wrap;">a</span></p><p style="font-weight: 400;"><span style="font-style: italic; white-space: pre-wrap;"> </span></p><p style="font-weight: 400;"><span style="font-style: italic; white-space: pre-wrap;">b</span></p>`
+
+  store.dispatch([newThought({ value: '' }), importDataAtFirstMatch([''], { html, text: '\n\na\n \nb' })])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+
+  cleanup()
+
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li><span style="font-style: italic;">a</span></li>
+      <li><span style="font-style: italic;">b</span></li>
+    </ul>
+  </li>
+</ul>`)
+})
+
+// https://github.com/cybersemics/em/pull/6542#issuecomment-7695743463
+it('import each paragraph of pasted HTML within a formatting tag as its own thought', async () => {
+  vi.useFakeTimers()
+  const { cleanup } = await initialize({ storage: 'memory' })
+
+  // the text/html that Google Docs writes to the clipboard, which wraps every copy in a <b> that resets the weight
+  const html = `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr" style="line-height:1.38;margin-top:0pt;"><span style="font-size:11pt;font-weight:400;">a</span></p><p dir="ltr" style="line-height:1.38;margin-top:0pt;"><span style="font-size:11pt;font-weight:700;">b</span><span style="font-size:11pt;font-weight:400;"> c</span></p></b>`
+
+  store.dispatch([newThought({ value: '' }), importDataAtFirstMatch([''], { html, text: 'a\nb c' })])
+
+  await vi.runOnlyPendingTimersAsync()
+
+  const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+
+  cleanup()
+
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li>a</li>
+      <li><span style="font-weight: 700;">b</span> c</li>
+    </ul>
+  </li>
+</ul>`)
+})
+
 // https://github.com/cybersemics/em/issues/4161
-it('separate the text of adjacent block elements when stripping formatting from single-line HTML', async () => {
+// https://github.com/cybersemics/em/issues/6375
+it('import adjacent block elements of pasted HTML as separate thoughts with the formatting within them', async () => {
   // the text/html that Chrome writes to the clipboard when a heading and paragraph on a web page are copied
   const html = `<h2 style="color: rgb(31, 35, 40); font-family: sans-serif;">Heading here</h2><p style="color: rgb(31, 35, 40); font-family: sans-serif;">Some<span> </span><b>para</b><span> </span>text</p>`
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
 
   store.dispatch(newThought({ value: 'a' }))
-  // capture the path before the import, since the pasted text changes the value of the thought
   const path = contextToPath(store.getState(), ['a'])!
   store.dispatch(importDataActionCreator({ path, html, text: 'Heading here\nSome para text' }))
 
   await vi.runOnlyPendingTimersAsync()
 
-  // read the raw value, since exporting as text/plain would strip the formatting
-  const value = getThoughtById(store.getState(), head(path))!.value
+  // export as text/html, since exporting as text/plain would strip the formatting
+  const exported = exportContext(store.getState(), ['a'], 'text/html')
 
   cleanup()
 
-  expect(value).toBe('aHeading here Some <b>para</b> text')
+  expect(exported).toBe(`<ul>
+  <li>a${EMPTY_SPACE}
+    <ul>
+      <li>Heading here</li>
+      <li>Some <b>para</b> text</li>
+    </ul>
+  </li>
+</ul>`)
 })
 
 // https://github.com/cybersemics/em/issues/4161
