@@ -197,12 +197,15 @@ function expandThoughts(state: State, path: Path | null): Index<Path | Context> 
   }
 
   // A selected thought expands only its ancestors, never itself, so that it stays collapsed while
-  // remaining visible. This applies to the cursor too when it is part of the multicursor, which is the
-  // case while a multiselect is being extended with Shift+ArrowUp/ArrowDown. A cursor that is not
-  // selected expands normally.
+  // remaining visible. This applies to the cursor too when it is selected along with other thoughts, which
+  // is the case while a multiselect is being extended with Shift+ArrowUp/ArrowDown.
   // https://github.com/cybersemics/em/issues/4738
+  // A cursor that is not selected expands normally, as does a cursor that is the only selected thought.
+  // Opening the Command Center selects the cursor, which must not hide its subthoughts.
+  // https://github.com/cybersemics/em/issues/6650
   const rootPath = getRootPath(state)
-  const cursorExpansionPath = path && isMulticursorPath(state, path) ? rootedParentOf(state, path) : path || rootPath
+  const isCursorCollapsed = path && isMulticursorPath(state, path) && Object.keys(state.multicursors).length > 1
+  const cursorExpansionPath = isCursorCollapsed ? rootedParentOf(state, path) : path || rootPath
 
   return [
     cursorExpansionPath,
