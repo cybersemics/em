@@ -14,7 +14,7 @@ import press from '../helpers/press'
 import screenshot from '../helpers/screenshot'
 import setTheme from '../helpers/setTheme'
 import useTestFlags from '../helpers/useTestFlags'
-import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
+import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForSelector from '../helpers/waitForSelector'
 
 expect.extend({
@@ -91,10 +91,8 @@ describe('GestureMenu', () => {
       // wait for the gesture menu to appear
       await waitForSelector('[data-testid=popup-value]')
 
-      // wait for the glow background image to be decoded and painted before taking the snapshot. The element is in the
-      // DOM before its image is available to the renderer, so a screenshot taken as soon as it appears can be missing
-      // the glow entirely.
-      await waitForBackgroundImage('[data-testid=glow-background]')
+      // wait for the fade and the glow to be painted before taking the snapshot
+      await waitForBrowserSettled()
 
       // Hide the gesture trace before taking the snapshot. Its glow is drawn on a canvas and can render slightly
       // differently across environments, causing flaky snapshot diffs. The trace is not relevant to this snapshot,
@@ -126,10 +124,8 @@ describe('GestureMenu', () => {
       // wait for the gesture menu to appear
       await waitForSelector('[data-testid=popup-value]')
 
-      // wait for the glow background image to be decoded and painted before taking the snapshot. The element is in the
-      // DOM before its image is available to the renderer, so a screenshot taken as soon as it appears can be missing
-      // the glow entirely.
-      await waitForBackgroundImage('[data-testid=glow-background]')
+      // wait for the fade and the glow to be painted before taking the snapshot
+      await waitForBrowserSettled()
 
       // Hide the gesture trace before taking the snapshot. Its glow is drawn on a canvas and can render slightly
       // differently across environments, causing flaky snapshot diffs. The trace is not relevant to this snapshot,
