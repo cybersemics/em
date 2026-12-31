@@ -1,7 +1,7 @@
 /* eslint-disable import/prefer-default-export */
 import Thunk from '../@types/Thunk'
 import { AlertType } from '../constants'
-import getLatestActionLabel from '../util/getLatestActionLabel'
+import undoLabel from '../selectors/undoLabel'
 import { alertActionCreator as alert } from './alert'
 
 /** Action-creator for undo.
@@ -12,14 +12,14 @@ import { alertActionCreator as alert } from './alert'
 export const undoActionCreator =
   ({ cursorAtEnd, count }: { cursorAtEnd?: boolean; count?: number } = {}): Thunk =>
   (dispatch, getState) => {
-    const lastActionLabel = getLatestActionLabel(getState().undoPatches)
+    const label = undoLabel(getState(), { count })
 
     dispatch({ type: 'undo', cursorAtEnd, count })
 
-    if (!lastActionLabel) return
+    if (!label) return
 
     dispatch(
-      alert(`Undo: ${lastActionLabel}`, {
+      alert(`Undo: ${label}`, {
         alertType: AlertType.Undo,
       }),
     )

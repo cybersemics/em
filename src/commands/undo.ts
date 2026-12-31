@@ -3,17 +3,17 @@ import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggle
 import { undoActionCreator as undo } from '../actions/undo'
 import UndoIcon from '../components/UndoIcon'
 import isUndoEnabled from '../selectors/isUndoEnabled'
-import getLatestActionLabel from '../util/getLatestActionLabel'
+import undoLabel from '../selectors/undoLabel'
 
 const undoCommand = {
   id: 'undo',
   label: 'Undo' as const,
   multicursor: false,
   description: state => {
-    const lastActionLabel = getLatestActionLabel(state.undoPatches)
+    const label = undoLabel(state)
 
-    if (lastActionLabel) {
-      return `Undo ${lastActionLabel}`
+    if (label) {
+      return `Undo ${label}`
     }
 
     return 'Undo.'
