@@ -9,6 +9,7 @@ import { initUserToolbarActionCreator as initUserToolbar } from '../initUserTool
 import { newThoughtActionCreator as newThought } from '../newThought'
 import { redoActionCreator as redo } from '../redo'
 import { removeToolbarButtonActionCreator as removeToolbarButton } from '../removeToolbarButton'
+import { setCursorActionCreator as setCursor } from '../setCursor'
 import { undoActionCreator as undo } from '../undo'
 
 beforeEach(initStore)
@@ -107,7 +108,13 @@ it('names removing a button in the undo and redo alerts', () => {
 
 // https://github.com/cybersemics/em/issues/4609
 it('names creating and resetting the user toolbar in the undo alerts', () => {
-  store.dispatch([newThought({ value: 'a' }), initUserToolbar(), initUserToolbar({ force: true })])
+  store.dispatch([
+    newThought({ value: 'a' }),
+    // Move the cursor, since a change that directly follows a new thought is undone together with it (#6648).
+    setCursor({ path: null }),
+    initUserToolbar(),
+    initUserToolbar({ force: true }),
+  ])
 
   store.dispatch(undo())
   expect(store.getState().alert?.value).toBe('Undo: Customize Toolbar')
