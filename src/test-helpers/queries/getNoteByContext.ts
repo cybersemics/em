@@ -3,7 +3,7 @@ import store from '../../stores/app'
 import hashPath from '../../util/hashPath'
 import contextToPathOrThrow from '../contextToPathOrThrow'
 
-/** Gets the editable of the note of the thought with the context, whether the note is literal or path-based. */
+/** Gets the editable of the note of the thought with the context. */
 const getNoteByContext = (context: string[]): HTMLElement =>
   screen.getByTestId('note-' + hashPath(contextToPathOrThrow(store.getState(), context, 'getNoteByContext')))
 

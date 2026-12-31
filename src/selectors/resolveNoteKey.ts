@@ -1,35 +1,21 @@
 import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import findDescendant from './findDescendant'
-import { anyChild } from './getChildren'
 import getThoughtById from './getThoughtById'
 
 interface NoteKeyResult {
-  noteKey: string
   noteId?: ThoughtId
-  notePathId?: ThoughtId
 }
 
 /**
- * Resolves the note key and note id of a thought's own =note. A =note under a parent's =children does not give its
- * children a note until shared notes are rebuilt as a query (#6719).
+ * Resolves the id of a thought's own =note. A =note that is still pending counts as no note until it is pulled, since
+ * until then its text is not known. A =note under a parent's =children does not give its children a note until shared
+ * notes are rebuilt as a query (#6719), and a =note/=path is not read as a reference to another thought until path
+ * notes are rebuilt (#6704).
  */
 const resolveNoteKey = (state: State, thoughtId: ThoughtId): NoteKeyResult => {
   const noteId = findDescendant(state, thoughtId, '=note')
-
-  if (!noteId) return { noteKey: '=note' }
-
-  const noteThought = getThoughtById(state, noteId)
-
-  if (noteThought?.pending) return { noteKey: '=note' }
-
-  const notePathId = findDescendant(state, noteId, '=path')
-  const noteKey = anyChild(state, notePathId)?.value ?? '=note'
-
-  return {
-    noteKey,
-    ...(notePathId ? { notePathId } : { noteId }),
-  }
+  return noteId && !getThoughtById(state, noteId)?.pending ? { noteId } : {}
 }
 
 export default resolveNoteKey

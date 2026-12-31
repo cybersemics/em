@@ -7,22 +7,16 @@ import { ColorToken } from '../colors.config'
 import * as selection from '../device/selection'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
-import noteComponentOwner from '../selectors/noteComponentOwner'
 import noteOwner from '../selectors/noteOwner'
-import noteValue from '../selectors/noteValue'
 import pathToThought from '../selectors/pathToThought'
-import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
 import themeColors from '../selectors/themeColors'
 import { updateCommandState } from '../stores/commandStateStore'
 import editableSyncStore from '../stores/editableSyncStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import formatSelectionHtml, { FormatCommand } from '../util/formatSelectionHtml'
-import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
 import editThought from './editThought'
-import editableRender from './editableRender'
-import setDescendant from './setDescendant'
 import updateThoughts from './updateThoughts'
 
 /** The single placeholder character that carries the formatting applied to an empty thought, whose own value has no
@@ -112,44 +106,30 @@ const formatSelection = (state: State, { command, color, range, cursorOffset }: 
   const thought = pathToThought(state, state.cursor)
   if (!thought) return state
 
-  // Every note has the default color of a note, but only a path-based note is edited by the Note component, with its
-  // cursor on the =note that holds its =path (see noteCursorPath). A literal note is formatted like any thought.
-  // Formatting a path-based note can overwrite the children it is assembled from (#6453).
+  // Every note has the default color of a note. A note is a thought the cursor is on, so it is otherwise formatted like
+  // any thought.
   const isNote = !!noteOwner(state, state.cursor)
-  const noteComponentPath = noteComponentOwner(state, state.cursor)
 
-  // The current value of the note or thought being formatted (#3901).
-  const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
+  // The current value of the thought being formatted (#3901).
+  const value = thought.value
   const options = formatOptions(state, { command, color, note: isNote })
 
-  if (value.length === 0) {
-    // A path-based note is assembled from the children of another thought, so it has nowhere to hold the formatting.
-    return noteComponentPath ? state : holdFormat(state, thought.id, options)
-  }
+  if (value.length === 0) return holdFormat(state, thought.id, options)
 
   const newValue = formatSelectionHtml(value, { ...range, ...options })
-  const path = noteComponentPath ? resolveNotePath(state, noteComponentPath) : state.cursor
-  if (newValue === value || !path) return state
+  if (newValue === value) return state
 
-  return reducerFlow(
-    noteComponentPath
-      ? [
-          setDescendant({ path, values: [newValue] }),
-          // Have the Note component place the caret back, since overwriting the note's value drops it (#4630).
-          (state: State) => editableRender(state, { cursorOffset: cursorOffset ?? undefined }),
-        ]
-      : [
-          editThought({
-            cursorOffset: cursorOffset ?? undefined,
-            oldValue: value,
-            newValue,
-            path: simplifyPath(state, path),
-            // Force the ContentEditable to update when formatting the whole thought. Partial thought formatting is
-            // applied to the live DOM by the action-creator without a forced render.
-            force: !range,
-          }),
-        ],
-  )(state)
+  return reducerFlow([
+    editThought({
+      cursorOffset: cursorOffset ?? undefined,
+      oldValue: value,
+      newValue,
+      path: simplifyPath(state, state.cursor),
+      // Force the ContentEditable to update when formatting the whole thought. Partial thought formatting is
+      // applied to the live DOM by the action-creator without a forced render.
+      force: !range,
+    }),
+  ])(state)
 }
 
 /**
@@ -215,17 +195,14 @@ export const formatSelectionActionCreator =
     const thought = pathToThought(state, state.cursor)
     if (!thought) return
 
-    // Every note has the default color of a note, but only a path-based note is edited by the Note component.
+    // Every note has the default color of a note.
     const isNote = !!noteOwner(state, state.cursor)
-    const noteComponentPath = noteComponentOwner(state, state.cursor)
     const contentEditable = document.querySelector(
-      noteComponentPath
-        ? `[aria-label="note-editable"][data-thought-id="${head(noteComponentPath)}"]`
-        : `[data-editable][data-thought-id="${thought.id}"]`,
+      `[data-editable][data-thought-id="${thought.id}"]`,
     ) as HTMLElement | null
     if (!contentEditable) return
 
-    const value = noteComponentPath ? (noteValue(state, noteComponentPath) ?? '') : thought.value
+    const value = thought.value
 
     // An empty thought has no selection to read, and the reducer holds the formatting rather than changing the value.
     if (value.length === 0) {
@@ -252,10 +229,7 @@ export const formatSelectionActionCreator =
     })
     if (newValue === value) return
 
-    // Capture the caret's plain-text offset within a path-based note before overwriting its value.
-    // Overwriting re-renders the note's ContentEditable, which drops the caret; restoring the offset places it back
-    // where the user left off instead of jumping to the start/end of the note (#4630).
-    const cursorOffset = noteComponentPath ? selection.offsetFromNode(contentEditable) : offsets?.end
+    const cursorOffset = offsets?.end
 
     // Only call document.execCommand when the keyboard is open and the caret is on a thought.
     // This avoids messy and buggy focus-management logic.
@@ -263,7 +237,7 @@ export const formatSelectionActionCreator =
 
     // Keep partial thought formatting synchronous with the live editable. Restoring the range immediately after the
     // write preserves the logical selection.
-    if (range && !noteComponentPath) {
+    if (range) {
       contentEditable.innerHTML = newValue
       selection.setRange(contentEditable, range)
     }

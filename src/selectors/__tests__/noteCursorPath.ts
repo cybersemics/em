@@ -33,18 +33,6 @@ describe('noteCursorPath', () => {
     expect(noteCursorPath(state, path(['a']))).toEqual(path(['a', '=note', 'Note']))
   })
 
-  it("returns the =note for a note that reads another thought's children through =path", () => {
-    const { state, path } = setup(`
-      - a
-        - =note
-          - =path
-            - b
-        - b
-          - Note
-    `)
-    expect(noteCursorPath(state, path(['a']))).toEqual(path(['a', '=note']))
-  })
-
   it('returns null for a =note with no text', () => {
     const { state, path } = setup(`
       - a

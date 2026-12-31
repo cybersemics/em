@@ -14,13 +14,10 @@ import lastTouch from './lastTouch'
 const useCaretRestore = ({
   editableRef,
   enabled,
-  end,
 }: {
   editableRef: React.RefObject<HTMLElement | null>
-  /** Restore only while this editable is the one being edited, i.e. the cursor thought or its focused note. */
+  /** Restore only while this editable is the one being edited, i.e. the cursor thought. */
   enabled: boolean
-  /** Restore the caret to the end of the text rather than the start. */
-  end?: boolean
 }) => {
   const pressingRef = useRef(false)
   const scrubbingRef = useRef(false)
@@ -43,7 +40,7 @@ const useCaretRestore = ({
     const restore = () => {
       // selectionchange is queued rather than dispatched synchronously, so this cannot recurse; and a set that
       // the browser declines fires no event at all, so it cannot spin either.
-      selection.set(editable, { end })
+      selection.set(editable, { offset: 0 })
       scrubbingRef.current = true
     }
 
@@ -75,7 +72,7 @@ const useCaretRestore = ({
       editable.removeEventListener('touchcancel', onTouchEnd)
       document.removeEventListener('selectionchange', onSelectionChange)
     }
-  }, [editableRef, enabled, end])
+  }, [editableRef, enabled])
 }
 
 export default useCaretRestore

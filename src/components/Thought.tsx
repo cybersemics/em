@@ -60,7 +60,6 @@ import Bullet from './Bullet'
 import Byline from './Byline'
 import ContextBreadcrumbs from './ContextBreadcrumbs'
 import DropHover from './DropHover'
-import Note from './Note'
 import StaticThought from './StaticThought'
 import ThoughtPositioner from './ThoughtPositioner'
 
@@ -760,7 +759,6 @@ const ThoughtContainer = ({
             view={view}
           />
         </div>
-        <Note path={path} disabled={!isVisible} />
       </ThoughtPositioner>
 
       {publish && simplePath.length === 0 && <Byline id={head(parentOf(simplePath))} />}

@@ -49,24 +49,6 @@ describe('cursor in a note', () => {
     expect(cursor).toEqual(['Note'])
     expect(belowCursor).toEqual(['c'])
   })
-
-  // A path-based note is rendered by the Note component within its thought's row, so that row is the cursor.
-  it('is the row of the thought for a path-based note', () => {
-    const { cursor, belowCursor } = cursorNodes(
-      `
-      - a
-        - =note
-          - =path
-            - b
-        - b
-          - Note
-      - c
-    `,
-      setCursor(['a', '=note']),
-    )
-    expect(cursor).toEqual(['a'])
-    expect(belowCursor).toContain('c')
-  })
 })
 
 // https://github.com/cybersemics/em/issues/5491

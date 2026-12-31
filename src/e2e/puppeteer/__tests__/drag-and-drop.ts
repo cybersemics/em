@@ -125,45 +125,13 @@ describe('drag', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6504
-  it.each([
-    [
-      'a literal note',
-      `
+  it('drags a thought after the caret was in a note', async () => {
+    await paste(`
       - a
         - =note
           - Note
       - b
-    `,
-      `
-- b
-- a
-  - =note
-    - Note
-`,
-    ],
-    [
-      'a path-based note',
-      `
-      - a
-        - =note
-          - =path
-            - c
-        - c
-          - Note
-      - b
-    `,
-      `
-- b
-- a
-  - =note
-    - =path
-      - c
-  - c
-    - Note
-`,
-    ],
-  ])('drags a thought after the caret was in %s', async (_description, text, expected) => {
-    await paste(text)
+    `)
     await clickNote('Note')
     // Move the caret with a second click, inside the note that already has it.
     await click('[aria-label="note-editable"]', { offset: 1 })
@@ -171,7 +139,12 @@ describe('drag', () => {
 
     await dragAndDropThought('b', 'a', { position: 'before' })
 
-    expect(await exportThoughts()).toBe(expected)
+    expect(await exportThoughts()).toBe(`
+- b
+- a
+  - =note
+    - Note
+`)
 
     // A drag does not leave the note, so the caret returns to where it was in the note once the drag ends.
     await page.waitForFunction(() => document.activeElement?.matches('[contenteditable="true"]'))

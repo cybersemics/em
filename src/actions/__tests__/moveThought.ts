@@ -1086,16 +1086,9 @@ describe('cursor in a note', () => {
     return state.cursor && pathToContext(state, state.cursor)
   }
 
-  it.each([
-    ['a literal note', '- b\n- p\n  - a\n    - =note\n      - Note', ['b', 'a', '=note', 'Note']],
-    [
-      'a path note',
-      '- b\n- p\n  - a\n    - =note\n      - =path\n        - c\n    - c\n      - Note',
-      ['b', 'a', '=note'],
-    ],
-  ])('keeps the caret in %s when its thought moves to another context', (_description, text, expected) => {
-    executeFromNote(text, ['p', 'a'], moveThoughtUpCommand)
+  it('keeps the caret in a note when its thought moves to another context', () => {
+    executeFromNote('- b\n- p\n  - a\n    - =note\n      - Note', ['p', 'a'], moveThoughtUpCommand)
 
-    expect(cursorContext()).toEqual(expected)
+    expect(cursorContext()).toEqual(['b', 'a', '=note', 'Note'])
   })
 })

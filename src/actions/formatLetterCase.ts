@@ -5,15 +5,11 @@ import { commandEmitter } from '../commands'
 import * as selection from '../device/selection'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
-import noteComponentOwner from '../selectors/noteComponentOwner'
-import noteValue from '../selectors/noteValue'
-import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
 import applyLetterCase from '../util/applyLetterCase'
 import head from '../util/head'
 import { editThoughtActionCreator as editThought } from './editThought'
 import { setCursorActionCreator as setCursor } from './setCursor'
-import { setDescendantActionCreator as setDescendant } from './setDescendant'
 import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } from './setIsMulticursorExecuting'
 
 /** Returns the plain text of an HTML value, i.e. what the editable renders it as. */
@@ -35,12 +31,8 @@ export const formatLetterCaseActionCreator =
     // thoughts can be selected without a cursor, e.g. by Cmd/Ctrl + Clicking a thought after dismissing the cursor with the Home button (#4844)
     if (!cursor && !isMulticursor) return
 
-    // A literal note is a thought of its own, so it is letter-cased like any thought. A path-based note is edited by the
-    // Note component, and its cursor is the =note that holds its =path (see noteCursorPath), so its text is letter-cased
-    // through the thought it belongs to (#4469). resolveNotePath returns null if there is no note.
-    const noteComponentPath = noteComponentOwner(state, cursor)
-    const targetPath = !cursor ? null : noteComponentPath ? resolveNotePath(state, noteComponentPath) : cursor
-    const paths = isMulticursor ? Object.values(state.multicursors) : targetPath ? [targetPath] : []
+    // A note is a thought of its own, so it is letter-cased like any thought.
+    const paths = isMulticursor ? Object.values(state.multicursors) : cursor ? [cursor] : []
     // a multicursor may exclude the cursor thought, in which case its value is not letter-cased and its offsets do not move
     const isCursorEdited = !!cursor && paths.some(path => head(path) === head(cursor))
     const offset = selection.offsetThought()
@@ -49,10 +41,9 @@ export const formatLetterCaseActionCreator =
     // The plain-text offsets of the selected text within the cursor thought, so that it can be re-selected after the
     // edit (#4840). There is no caret to restore when the selected thoughts have no cursor.
     const cursorEditableSelector = cursor ? `[data-editable][data-thought-id="${head(cursor)}"]` : null
-    const cursorEditable =
-      cursorEditableSelector && !noteComponentPath
-        ? (document.querySelector(cursorEditableSelector) as HTMLElement | null)
-        : null
+    const cursorEditable = cursorEditableSelector
+      ? (document.querySelector(cursorEditableSelector) as HTMLElement | null)
+      : null
     const cursorText = cursorEditable?.textContent ?? null
     const selectedRange = cursorEditable ? selection.offsetRange(cursorEditable) : null
 
@@ -106,10 +97,10 @@ export const formatLetterCaseActionCreator =
       restoreRange &&
       restoreRange.end > restoreRange.start
     )
-    const cursorThoughtId = cursor && !noteComponentPath ? head(cursor) : null
+    const cursorThoughtId = cursor ? head(cursor) : null
 
     const editActions = paths.flatMap(path => {
-      const value = noteComponentPath ? noteValue(state, noteComponentPath) : getThoughtById(state, head(path))?.value
+      const value = getThoughtById(state, head(path))?.value
 
       if (!value) return []
 
@@ -121,22 +112,15 @@ export const formatLetterCaseActionCreator =
         selection.setRange(cursorEditable!, restoreRange!)
       }
 
-      return noteComponentPath
-        ? [
-            setDescendant({
-              path,
-              values: [newValue],
-            }),
-          ]
-        : [
-            editThought({
-              ...(restoreSynchronously && isCursorThought ? { cursorOffset: cursorOffset ?? undefined } : null),
-              oldValue: value,
-              newValue,
-              path: simplifyPath(state, path),
-              force: !(restoreSynchronously && isCursorThought),
-            }),
-          ]
+      return [
+        editThought({
+          ...(restoreSynchronously && isCursorThought ? { cursorOffset: cursorOffset ?? undefined } : null),
+          oldValue: value,
+          newValue,
+          path: simplifyPath(state, path),
+          force: !(restoreSynchronously && isCursorThought),
+        }),
+      ]
     })
 
     // Bracket the per-thought edits with setIsMulticursorExecuting so that they collapse into a single undo step, as
@@ -147,12 +131,11 @@ export const formatLetterCaseActionCreator =
 
       ...editActions,
 
-      // A path-based note keeps its cursor, which is not a thought the caret can be placed in (#4469).
       // preserveMulticursor keeps the multiselected thoughts selected, otherwise setCursor clears them (#4840).
       // Skipped when the caret was restored synchronously: the edit already carries the offset, and setCursor
       // recomputes expanded and resets cursorCleared, whose re-render re-runs useEditMode — which would place the
       // caret at cursorOffset on top of the restored range. As in formatSelection, which dispatches no setCursor.
-      !noteComponentPath && cursorSimplePath && !restoreSynchronously
+      cursorSimplePath && !restoreSynchronously
         ? setCursor({ path: cursorSimplePath, offset: cursorOffset, preserveMulticursor: true })
         : null,
 

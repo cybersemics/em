@@ -39,8 +39,7 @@ const exec: Command['exec'] = (dispatch, getState) => {
       dispatch(alert(readOnlyAlertText([cursorThought.value], 'archived')))
       return false
     } else if (owner) {
-      // At a minimum, this resolves to a path when =note is present.
-      // If =path is present, this resolves to a path with =note/=path structure.
+      // the thought's =note, which holds the note's text
       const targetPath = resolveNotePath(state, owner)
       if (!targetPath) return
 
