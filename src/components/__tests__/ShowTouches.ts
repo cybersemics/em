@@ -10,12 +10,13 @@ import storage from '../../util/storage'
 const setShowTouches = (value: boolean) => act(() => showTouchesStore.update({ enabled: value }))
 
 /** Returns the Show Touches canvas, or null while the setting is off. */
-const canvas = () => document.querySelector('[data-testid="show-touches"]')
+const canvas = () => document.querySelector<HTMLCanvasElement>('[data-testid="show-touches"]')
 
 const finger = { identifier: 0, clientX: 10, clientY: 20 }
 
 beforeEach(createTestApp)
 afterEach(cleanupTestApp)
+afterEach(() => vi.restoreAllMocks())
 
 it('draws nothing while the setting is off', () => {
   dispatchTouchEvent('touchstart', [finger])
@@ -63,4 +64,32 @@ it('does not prevent or stop the touch events it draws', async () => {
 
   expect(received).toEqual(['touchstart', 'touchmove', 'touchend'])
   expect(events.map(e => e.defaultPrevented)).toEqual([false, false, false])
+})
+
+// jsdom has no layout, so the browser's measurements are stubbed. What a touch is drawn at is only right on the screen
+// when the canvas is drawn at the size it is displayed at.
+it('is drawn at the size it is displayed at after the address bar of a mobile browser collapses', async () => {
+  const displayed = { height: 775 }
+  // the document element keeps its height when the address bar collapses, while the fixed canvas grows
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+    return this === canvas() ? displayed.height : 775
+  })
+
+  /** Reports a new size to the page as a browser does, through the canvas's ResizeObserver and a window resize. */
+  const resizeViewport = () =>
+    act(() => {
+      const { calls, instances } = vi.mocked(ResizeObserver).mock
+      instances.forEach((observer, i) => {
+        if (vi.mocked(observer.observe).mock.calls.some(([target]) => target === canvas())) calls[i][0]([], observer)
+      })
+      window.dispatchEvent(new Event('resize'))
+    })
+
+  await setShowTouches(true)
+  await resizeViewport()
+  expect(canvas()!.height).toBe(775 * window.devicePixelRatio)
+
+  displayed.height = 815
+  await resizeViewport()
+  expect(canvas()!.height).toBe(815 * window.devicePixelRatio)
 })
