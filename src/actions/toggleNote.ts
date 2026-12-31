@@ -1,5 +1,6 @@
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
+import * as selection from '../device/selection'
 import { anyChild, getAllChildren } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import noteCursorPath from '../selectors/noteCursorPath'
@@ -78,6 +79,8 @@ export const toggleNoteActionCreator =
           ? setDescendant({
               ...(notePathId && targetPath ? { path: targetPath, values: [''] } : { path, values: [noteKey, ''] }),
               undoLabel: 'Add Note',
+              // Arrow keys can move the caret without updating state.cursorOffset.
+              undoCursorOffset: selection.offsetRangeThought(head(path))?.start,
             })
           : null,
         isNew

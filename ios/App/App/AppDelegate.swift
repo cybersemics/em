@@ -52,6 +52,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         let config = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
+        #if TEST_SHELL
+        // Wait for the selected deployment before the storyboard can construct a Capacitor bridge.
+        config.storyboard = nil
+        #endif
         return config
     }
 

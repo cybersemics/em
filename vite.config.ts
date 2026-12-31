@@ -1,8 +1,10 @@
 import { treecrdt } from '@treecrdt/wa-sqlite/vite-plugin'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import react from '@vitejs/plugin-react'
+import { Bonjour } from 'bonjour-service'
 import { execSync } from 'child_process'
 import { randomBytes } from 'crypto'
+import os from 'os'
 import path from 'path'
 import { type Plugin, defineConfig } from 'vite'
 import checker from 'vite-plugin-checker'
@@ -62,6 +64,71 @@ function tunnelTokenGate(): Plugin {
   }
 }
 
+/** Vite plugin that names the build's commit in a `<meta name="em-commit">` tag, so a native test shell can read which commit is running (ios/App/App/ShellSwitcher.swift). */
+function commitMeta(): Plugin {
+  return {
+    name: 'em-commit-meta',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'em-commit', content: commitHash }, injectTo: 'head' }],
+  }
+}
+
+/**
+ * Vite plugin that advertises the dev server on the local network over Bonjour (mDNS), with the service type
+ * `_em-dev._tcp`, so the native test shells list it under Nearby Dev Servers (docs/capacitor.md). It publishes from
+ * Node, so it works on macOS, Linux and Windows alike, and only once the server is listening, with the port it
+ * actually got. A server bound to localhost alone is unreachable from a phone, so it is not advertised, and nothing is
+ * advertised under Vitest, Puppeteer or CI.
+ *
+ * The advertisement must never claim a name another responder owns. Answering for the computer's own `.local` name
+ * contests it with the system's responder (mDNSResponder, Avahi, Windows), and macOS then renames the computer. So the
+ * service points at a host name of its own, `<computer>-em-<port>.local`, which only this server answers for. The
+ * service name includes the computer and port too, so servers on the same branch, on one computer or several, never
+ * collide; the shells read the branch from it.
+ */
+function advertiseDevServer(): Plugin {
+  return {
+    name: 'em-advertise-dev-server',
+    apply: 'serve',
+    configureServer(server) {
+      const host = server.config.server.host
+      const exposed = host === true || (typeof host === 'string' && !['localhost', '127.0.0.1', '::1'].includes(host))
+      if (!exposed || process.env.VITEST || process.env.PUPPETEER || process.env.CI || !server.httpServer) return
+      const httpServer = server.httpServer
+      // The branch names the server in the switcher; a detached checkout falls back to its commit.
+      const branch = (() => {
+        try {
+          return execSync('git branch --show-current').toString().trim() || commitHash
+        } catch {
+          return commitHash
+        }
+      })()
+      // The computer's name as a DNS label: lowercase letters, digits and hyphens, without a .local suffix.
+      const computer =
+        os
+          .hostname()
+          .replace(/\.local$/, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'computer'
+      const bonjour = new Bonjour()
+      httpServer.once('listening', () => {
+        const address = httpServer.address()
+        if (!address || typeof address === 'string') return
+        const suffix = `) on ${computer}:${address.port}`
+        bonjour.publish({
+          // "em (<branch>) on <computer>:<port>". A DNS-SD service name is at most 63 bytes, so a long branch is cut.
+          name: `em (${branch.slice(0, Math.max(8, 63 - 4 - suffix.length))}${suffix}`,
+          type: 'em-dev',
+          protocol: 'tcp',
+          port: address.port,
+          host: `${computer}-em-${address.port}.local`,
+        })
+      })
+      httpServer.once('close', () => bonjour.unpublishAll(() => bonjour.destroy()))
+    },
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
@@ -85,6 +152,8 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    commitMeta(),
+    advertiseDevServer(),
     treecrdt({ outDir: 'public/wa-sqlite' }),
     // Do not run vite-plugin-checker during tests, as it will clear the test output.
     // The dev server is usually running anyway, and tsc is run in lint:tsc which is triggered prepush.

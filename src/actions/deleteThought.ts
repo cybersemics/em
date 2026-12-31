@@ -275,6 +275,10 @@ const deleteThought = (state: State, { local = true, pathParent, thoughtId, remo
       local,
       remote,
       overwritePending: !persist,
+      // Deallocating thoughts does not change the thoughtspace, so it must not expand or collapse anything.
+      // freeThoughts preserves every expanded thought and its children, so the existing expansion remains valid.
+      // https://github.com/cybersemics/em/issues/6650
+      preventExpandThoughts: !persist,
     }),
   ])(state)
 }

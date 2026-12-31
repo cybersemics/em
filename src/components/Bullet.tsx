@@ -7,7 +7,6 @@ import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import ThoughtId from '../@types/ThoughtId'
 import { isMac, isSafari, isTouch, isiPhone } from '../browser'
-import { AlertType } from '../constants'
 import { LongPressProps } from '../hooks/useLongPress'
 import attribute from '../selectors/attribute'
 import attributeEquals from '../selectors/attributeEquals'
@@ -34,6 +33,7 @@ interface BulletProps {
   // See: ThoughtProps['isContextPending']
   isContextPending?: boolean
   isDragging?: boolean
+  showGutterPreview: boolean
   isEditing: boolean
   leaf?: boolean
   publish?: boolean
@@ -272,6 +272,7 @@ const Bullet = ({
   longPressProps,
   isContextPending,
   isDragging,
+  showGutterPreview,
   isEditing,
   leaf,
   path,
@@ -297,11 +298,6 @@ const Bullet = ({
     const isHolding = state.draggedSimplePath && head(state.draggedSimplePath) === head(simplePath)
     return isHolding || isDragging || isMulticursor
   })
-
-  /** True if the the user is dragging the thought and hovering over the DeleteDrop DropGutter icon. */
-  const isDropGutterDeleteHovering = useSelector(
-    state => isDragging && state.alert?.alertType === AlertType.DeleteDropHint,
-  )
 
   /** Returns true if the thought is pending. */
   const pending = useSelector(state => {
@@ -393,7 +389,7 @@ const Bullet = ({
       ref={svgElement}
     >
       <g>
-        {!(publish && (isRoot || isRootChildLeaf)) && isHighlighted && !isDropGutterDeleteHovering && (
+        {!(publish && (isRoot || isRootChildLeaf)) && isHighlighted && !showGutterPreview && (
           <BulletHighlightOverlay isHighlighted={isHighlighted} leaf={leaf} publish={publish} simplePath={simplePath} />
         )}
         {ordered != null ? (
@@ -403,7 +399,7 @@ const Bullet = ({
             done={isDone}
             fill={fill}
             isHighlighted={isHighlighted}
-            dimmed={isDropGutterDeleteHovering}
+            dimmed={showGutterPreview}
             missing={missing}
             pending={pending}
             showContexts={showContexts}
