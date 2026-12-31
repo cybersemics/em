@@ -345,6 +345,32 @@ export const commandById = (id: CommandId): Command => commandIdIndex[id]
 /** Gets the command that a keydown activates, if any. */
 export const commandByKeyDown = (e: KeyboardEvent): Command | undefined => commandKeyIndex[hashKeyDown(e)]
 
+/** Resolves the selection and per-thought active check shared by gesture previews and multicursor execution. */
+const getMulticursorTargets = (state: State, command: Command) => {
+  const multicursor = typeof command.multicursor === 'boolean' ? {} : command.multicursor
+  const paths = documentSort(state, Object.values(state.multicursors))
+  const filteredPaths = filterCursors(state, paths, multicursor.filter)
+
+  /** Checks the thought alone, as exec sees it after setCursor clears the multicursors. */
+  const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
+
+  return { multicursor, paths, filteredPaths, isActiveOnPath }
+}
+
+/** Checks whether a command would turn off for every thought it acts on. */
+const isActiveForSelection = (state: State, command: Command) => {
+  if (!command.multicursor || !hasMulticursor(state)) return !!command.isActive?.(state)
+  const { filteredPaths, isActiveOnPath } = getMulticursorTargets(state, command)
+  return filteredPaths.every(isActiveOnPath)
+}
+
+/** Previews the state the second command runs in, or null if the chain cannot run (#5874). */
+const getChainedState = (state: State, first: Command, second: Command) => {
+  // The first command is skipped when it is already active.
+  const preview = first.chainedState && !first.isActive?.(state) ? first.chainedState(state) : state
+  return !second.canExecute || second.canExecute(preview) ? preview : null
+}
+
 /** Generates a synthetic Command object that is the result of chaining two commands together. Prefixes gesture and label. */
 export const chainCommand = (command1: Command, command2: Command): Command => {
   const command1GestureString = gestureString(command1)
@@ -353,15 +379,12 @@ export const chainCommand = (command1: Command, command2: Command): Command => {
   const chainedGesture =
     command1GestureString +
     command2GestureString.slice(command1GestureString.endsWith(command2GestureString[0]) ? 1 : 0)
+
   const chainedCommand: Command = {
     ...command2,
     gesture: chainedGesture,
     label: `${command1.label} + ${command2.label}`,
-    // Evaluate the second command against the state it will run in, so that a chain that can never do anything is shown disabled in the gesture menu (#5874).
-    // The first command runs first unless it is already active (see handleGestureEnd).
-    canExecute: state =>
-      !command2.canExecute ||
-      command2.canExecute(command1.chainedState && !command1.isActive?.(state) ? command1.chainedState(state) : state),
+    canExecute: state => !command2.canExecute || !!getChainedState(state, command1, command2),
   }
   return chainedCommand
 }
@@ -434,10 +457,13 @@ const recordLastCommand = (command: Command, metadata: CommandPatchMetadata, sta
 const createCommandMetadata = (
   command: Command,
   {
+    isActive,
     type,
     event,
     keyboardIndex,
   }: {
+    /** Whether the command is active before it executes, i.e. whether executing it turns it off. */
+    isActive: boolean
     type?: CommandType
     event: Event | GestureResponderEvent | KeyboardEvent | React.MouseEvent | React.TouchEvent
     keyboardIndex?: number
@@ -446,7 +472,7 @@ const createCommandMetadata = (
   source: 'command',
   invocationId: createId(),
   commandId: command.id,
-  label: command.label,
+  label: (isActive && command.labelInverse) || command.label,
   type,
   keyboardIndex: keyboardIndex ?? keyboardIndexOf(command, type, event),
 })
@@ -484,7 +510,12 @@ export const executeCommand = (
 
   // A repeated command takes the keyboardIndex that was recorded with it, since the repeat keypress matches none of its own keyboard shortcuts. Otherwise it is derived from the event.
   const keyboardIndex = keyboardIndexArg ?? resolved.keyboardIndex
-  const commandMetadata = createCommandMetadata(command, { type: inputMethod, event, keyboardIndex })
+  const commandMetadata = createCommandMetadata(command, {
+    isActive: !!command.isActive?.(commandStore.getState()),
+    type: inputMethod,
+    event,
+    keyboardIndex,
+  })
   debugLog.log('command', { id: command.id, commandType })
 
   return commandStore.dispatch(
@@ -566,13 +597,7 @@ export const executeCommandWithMulticursor = (
     return result
   }
 
-  /** The value of Command['multicursor'] resolved to an object. That is, bare false has already short circuited, and bare true resolves to an empty object so that we don't need to make existential checks everywhere. */
-  const multicursor = typeof command.multicursor === 'boolean' ? {} : command.multicursor
-
-  const paths = documentSort(state, Object.values(state.multicursors))
-
-  // For each multicursor, place the cursor on the path and execute the command by calling executeCommand.
-  const filteredPaths = filterCursors(state, paths, multicursor.filter)
+  const { multicursor, paths, filteredPaths, isActiveOnPath } = getMulticursorTargets(state, command)
 
   // Exit early if the command cannot execute on any of the filtered paths, naming the selected thoughts that block it
   const canExecute = filteredPaths.every(path => !command.canExecute || command.canExecute({ ...state, cursor: path }))
@@ -581,17 +606,19 @@ export const executeCommandWithMulticursor = (
     return
   }
 
-  /** Whether the command is active on the thought alone, i.e. in the state that exec will see after setCursor clears the multicursors. */
-  const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
+  const isActiveOnEveryPath = filteredPaths.every(isActiveOnPath)
 
   // Toggle all selected thoughts in the same direction by skipping the ones that are already in the target state.
   const activePaths =
-    multicursor.toggle && !filteredPaths.every(isActiveOnPath)
-      ? filteredPaths.filter(path => !isActiveOnPath(path))
-      : filteredPaths
+    multicursor.toggle && !isActiveOnEveryPath ? filteredPaths.filter(path => !isActiveOnPath(path)) : filteredPaths
   const execPaths = multicursor.order ? multicursor.order(state, activePaths) : activePaths
 
-  const commandMetadata = createCommandMetadata(command, { type: inputMethod, event, keyboardIndex })
+  const commandMetadata = createCommandMetadata(command, {
+    isActive: isActiveOnEveryPath,
+    type: inputMethod,
+    event,
+    keyboardIndex,
+  })
   // Whether exec ran on at least one cursor, i.e. the invocation counts as a success.
   let didExecute = false
   const result = commandStore.dispatch(
@@ -936,28 +963,33 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
   // do not execute when modal is displayed or a drag is in progress
   if (command && !state.showModal && !state.showCommandUniverse && state.longPress !== LongPressState.DragInProgress) {
     commandEmitter.trigger('command', command)
-    if (chainableCommandInProgressExclusive && secondCommand) {
+    const firstCommand = chainableCommandInProgressExclusive
+    if (firstCommand && secondCommand) {
+      const preview = getChainedState(state, firstCommand, secondCommand)
       // Run neither command when the chain cannot run, so that Select All does not leave an empty step in the undo history.
-      if (!command.canExecute || command.canExecute(state)) {
-        const commandMetadata = createCommandMetadata(command, { type: 'gesture', event: e })
+      if (preview) {
+        // Name the chain before either command runs, using the same selection as the second command.
+        const isActive = !!secondCommand.labelInverse && isActiveForSelection(preview, secondCommand)
+        const metadata = createCommandMetadata(secondCommand, { isActive, type: 'gesture', event: e })
+        const commandMetadata = { ...metadata, label: `${firstCommand.label} + ${metadata.label}` }
         store.dispatch(
           commandTransaction(commandMetadata, dispatch => {
             const scopedStore = { ...store, dispatch }
             // Running a command that is already active would toggle it off, e.g. Select All would deselect all on touch.
-            if (!chainableCommandInProgressExclusive.isActive?.(state)) {
-              executeCommandWithMulticursor(chainableCommandInProgressExclusive, {
+            if (!firstCommand.isActive?.(state)) {
+              executeCommandWithMulticursor(firstCommand, {
                 event: e,
                 type: 'gesture',
                 store: scopedStore,
               })
             }
-            // The combined predicate previews the chain. Execution and Repeat use the second command's own predicate.
+            // Execution and Repeat use the second command's own predicate.
             executeCommandWithMulticursor(secondCommand, {
               event: e,
               type: 'gesture',
               store: scopedStore,
             })
-            chainableCommandInProgressExclusive.afterChain?.(dispatch)
+            firstCommand.afterChain?.(dispatch)
           }),
         )
         recordLastCommand(secondCommand, commandMetadata, store.getState())

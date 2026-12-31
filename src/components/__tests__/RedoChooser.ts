@@ -304,7 +304,7 @@ it('names the action of each option whose text looks the same as another, so bra
   await dispatch({ type: 'formatSelection', command: 'bold' })
   await dispatch(undo())
   act(() => vi.advanceTimersByTime(60_000))
-  await dispatch({ type: 'formatSelection', command: 'foreColor', color: 'orange', undoLabel: 'textColor' })
+  await dispatch({ type: 'formatSelection', command: 'foreColor', color: 'orange', undoLabel: 'Text Color' })
   await dispatch(undo())
 
   await pressRedo()

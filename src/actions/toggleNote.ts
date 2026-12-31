@@ -56,7 +56,9 @@ export const toggleNoteActionCreator = (): Thunk => (dispatch, getState) => {
           { type: 'setNoteFocus', value: true, offset: 0 },
         ]
       : [
-          isEmpty && targetThought ? deleteThought({ pathParent: path, thoughtId: targetThought.id }) : null,
+          isEmpty && targetThought
+            ? deleteThought({ pathParent: path, thoughtId: targetThought.id, undoLabel: 'Delete Note' })
+            : null,
           { type: 'toggleNote' },
         ],
   )

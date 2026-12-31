@@ -88,7 +88,7 @@ describe('alert', () => {
     expect(store.getState().alert?.value).toBe('Archived 2 thoughts')
 
     await dispatch(undo())
-    expect(store.getState().alert?.value).toBe('Undo: Archived 2 Thoughts')
+    expect(store.getState().alert?.value).toBe('Undo: Archived 2 thoughts')
   })
 
   it('counts the subthoughts of a single thought', async () => {
@@ -152,7 +152,7 @@ describe('alert', () => {
 
     await dispatch(undo())
     await dispatch(redo())
-    expect(store.getState().alert?.value).toBe('Redo: Deleted 2 Thoughts')
+    expect(store.getState().alert?.value).toBe('Redo: Deleted 2 thoughts')
   })
 
   it.each([
@@ -235,7 +235,7 @@ describe('read-only', () => {
     expect(store.getState().alert?.value).toBe('Archived 2 thoughts. 2 thoughts are read-only and cannot be archived.')
 
     await dispatch(undo())
-    expect(store.getState().alert?.value).toBe('Undo: Archived 2 Thoughts')
+    expect(store.getState().alert?.value).toBe('Undo: Archived 2 thoughts')
   })
 
   it('leaves out the subthoughts of a read-only thought', async () => {

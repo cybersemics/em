@@ -60,7 +60,7 @@ const exec: Command['exec'] = (dispatch, getState, e, { type }: { type: string }
     dispatch(
       thought && uneditable
         ? errorActionCreator({ value: `"${ellipsize(thought?.value)}" is uneditable and cannot be split.` })
-        : splitThought({ splitResult }),
+        : splitThought({ splitResult, undoLabel: 'Split Thought' }),
     )
   } else {
     dispatch(newThought({ value: '' }))
