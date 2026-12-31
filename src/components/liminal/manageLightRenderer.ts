@@ -12,10 +12,10 @@ const manageLightRenderer = <T extends HTMLCanvasElement | OffscreenCanvas>(
     renderer?.draw({
       width: 1,
       height: 1,
-      area: { x: 0, y: 0, width: 1, height: 1 },
+      areas: [],
       mask: [0, 0, 1, 1],
       pixelRatio: 1,
-      settings: { lights: [], variants: [''], strength: 1 },
+      settings: { layers: [], variants: [''], strength: 1 },
       weights: [1],
     })
     onChange(renderer)
