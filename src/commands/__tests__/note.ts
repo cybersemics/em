@@ -5,7 +5,6 @@ import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
-import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import initStore from '../../test-helpers/initStore'
 import multicursorValues from '../../test-helpers/multicursorValues'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
@@ -15,7 +14,7 @@ beforeEach(initStore)
 
 describe('note', () => {
   // https://github.com/cybersemics/em/issues/5303
-  it.each(['Names', '*Names*'])('focuses the existing path target %s without creating a duplicate', target => {
+  it.each(['Names', '*Names*'])('enters the existing path target %s without creating a duplicate', target => {
     store.dispatch([
       importText({
         text: `
@@ -40,7 +39,6 @@ describe('note', () => {
     - ${target}
       - Bind Thought
       - Canonize`)
-    expect(store.getState().noteFocus).toBe(true)
   })
 
   it.each(['Names', '*Names*'])(
@@ -67,11 +65,10 @@ describe('note', () => {
         - names
     - ${target}
       - `)
-      expect(store.getState().noteFocus).toBe(true)
     },
   )
 
-  it('creates an empty note on the cursor thought and focuses it', () => {
+  it('creates an empty note on the cursor thought', () => {
     store.dispatch([
       importText({
         text: `
@@ -89,8 +86,6 @@ describe('note', () => {
   - a
     - =note
       - `)
-
-    expect(store.getState().noteFocus).toBe(true)
   })
 
   it.each(['Names', 'names'])('preserves later children when entering and leaving the path note %s', key => {
@@ -109,7 +104,6 @@ describe('note', () => {
     ])
 
     executeCommandWithMulticursor(noteCommand, { store })
-    expect(store.getState().noteFocus).toBe(true)
     executeCommandWithMulticursor(noteCommand, { store })
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
@@ -120,7 +114,6 @@ describe('note', () => {
     - Names
       - ${''}
       - Keep`)
-    expect(store.getState().noteFocus).toBe(false)
   })
 
   it('preserves descendants of an empty child when leaving a path note', () => {
@@ -139,7 +132,6 @@ describe('note', () => {
     ])
 
     executeCommandWithMulticursor(noteCommand, { store })
-    expect(store.getState().noteFocus).toBe(true)
     executeCommandWithMulticursor(noteCommand, { store })
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
@@ -150,7 +142,6 @@ describe('note', () => {
     - Names
       - ${''}
         - Keep`)
-    expect(store.getState().noteFocus).toBe(false)
   })
 
   it('still removes an empty path target when leaving the note', () => {
@@ -167,7 +158,16 @@ describe('note', () => {
     ])
 
     executeCommandWithMulticursor(noteCommand, { store })
-    expect(store.getState().noteFocus).toBe(true)
+
+    // entering the note gives the empty target a child to hold the note text
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Reify
+    - =note
+      - =path
+        - names
+    - Names
+      - `)
+
     executeCommandWithMulticursor(noteCommand, { store })
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
@@ -175,7 +175,6 @@ describe('note', () => {
     - =note
       - =path
         - names`)
-    expect(store.getState().noteFocus).toBe(false)
   })
 
   it('creates a local note when an inherited literal note is empty', () => {
@@ -219,8 +218,6 @@ describe('note', () => {
 
     expect(exported).toEqual(`- ${HOME_TOKEN}
   - a`)
-
-    expect(store.getState().noteFocus).toBe(false)
   })
 
   describe('multicursor', () => {
@@ -289,7 +286,8 @@ describe('note', () => {
       - `)
     })
 
-    it('places the caret in the note of the last selected thought in document order', () => {
+    // The caret placement is covered by the multicursor tests in components/__tests__/Note.ts.
+    it('keeps the selection after creating notes on thoughts selected out of document order', () => {
       store.dispatch([
         importText({
           text: `
@@ -306,14 +304,18 @@ describe('note', () => {
 
       executeCommandWithMulticursor(noteCommand, { store })
 
-      const state = store.getState()
-
-      expectPathToEqual(state, state.cursor, ['c'])
-      expect(state.noteFocus).toBe(true)
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - 
+  - b
+  - c
+    - =note
+      - `)
       expect(multicursorValues()).toEqual(['a', 'c'])
     })
 
-    it('creates and focuses a note on a single selected thought like direct execution', () => {
+    it('creates a note on a single selected thought like direct execution', () => {
       store.dispatch([
         importText({
           text: `
@@ -335,10 +337,6 @@ describe('note', () => {
       - 
   - b`)
 
-      const state = store.getState()
-
-      expectPathToEqual(state, state.cursor, ['a'])
-      expect(state.noteFocus).toBe(true)
       expect(multicursorValues()).toEqual(['a'])
     })
 
