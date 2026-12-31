@@ -4,7 +4,6 @@ import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import { alertActionCreator } from '../../actions/alert'
 import { clearMulticursorsActionCreator as clearMulticursors } from '../../actions/clearMulticursors'
-import { deleteResumableFile } from '../../actions/importFiles'
 import { isTouch } from '../../browser'
 import { AlertType, LongPressState } from '../../constants'
 import useBreakpoint from '../../hooks/useBreakpoint'
@@ -12,6 +11,7 @@ import useTimeout from '../../hooks/useTimeout'
 import alertStore from '../../stores/alertStore'
 import syncStatusStore from '../../stores/syncStatusStore'
 import fastClick from '../../util/fastClick'
+import resumeImports from '../../util/resumeImports'
 import RedoIcon from '../RedoIcon'
 import TextBackdrop from '../TextBackdrop'
 import UndoIcon from '../UndoIcon'
@@ -134,7 +134,7 @@ const Alert: FC = () => {
     ? {
         label: 'Cancel',
         onClick: () => {
-          deleteResumableFile(importFileId)
+          resumeImports.delete(importFileId)
           syncStatusStore.update({ importProgress: 1 })
           onClose()
         },
