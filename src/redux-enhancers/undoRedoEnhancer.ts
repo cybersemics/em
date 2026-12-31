@@ -664,7 +664,8 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       // An action may carry the caret position from before it, when state.cursorOffset may be stale, e.g. after the
       // arrow keys moved the caret, so the inverse patch restores the caret there.
       const undoCursorOffset = (action as UnknownAction).undoCursorOffset
-      const stateBeforeAction = typeof undoCursorOffset === 'number' ? { ...state, cursorOffset: undoCursorOffset } : state
+      const stateBeforeAction =
+        typeof undoCursorOffset === 'number' ? { ...state, cursorOffset: undoCursorOffset } : state
       const undoPatch = diffState(newState as Index, stateBeforeAction)
       return undoPatch.length
         ? {

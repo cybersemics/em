@@ -71,7 +71,7 @@ describe('delete', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
   - b`)
-    expect(store.getState().alert?.value).toBe('Permanently deleted a')
+    expect(store.getState().alert?.value).toBe('Deleted "a" and 1 subthought.')
   })
 
   // https://github.com/cybersemics/em/issues/5491
@@ -98,7 +98,8 @@ describe('delete', () => {
     - =note
       - n
   - b`)
-    expect(store.getState().error).toBe('"a" is read-only and cannot be deleted.')
+    expect(store.getState().alert?.value).toBe('"a" is read-only and cannot be deleted.')
+    expect(store.getState().error).toBeNull()
   })
 
   // https://github.com/cybersemics/em/issues/5491

@@ -238,47 +238,44 @@ const Note = React.memo(
     )
 
     /** Trims the saved note and updates focus and keyboard state when editing ends. */
-    const onBlur = useFreshCallback(
-      () => {
-        if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
+    const onBlur = useFreshCallback(() => {
+      if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
 
-        // Input saves synchronously. Trim fresh state rather than replaying the DOM, which may be stale after a
-        // command or undo. Only update an existing note so blur cannot recreate one that was just deleted.
-        dispatch((dispatch, getState) => {
-          const state = getState()
-          const targetPath = resolveNotePath(state, path)
-          if (!targetPath) return
+      // Input saves synchronously. Trim fresh state rather than replaying the DOM, which may be stale after a
+      // command or undo. Only update an existing note so blur cannot recreate one that was just deleted.
+      dispatch((dispatch, getState) => {
+        const state = getState()
+        const targetPath = resolveNotePath(state, path)
+        if (!targetPath) return
 
-          const { noteId } = resolveNoteKey(state, head(path))
-          if (noteId) {
-            const thought = firstVisibleChild(state, head(targetPath))
-            if (!thought) return
-            const value = trimHtml(thought.value)
-            if (value !== thought.value) {
-              dispatch(
-                editThought({
-                  path: appendToPath(targetPath, thought.id) as SimplePath,
-                  oldValue: thought.value,
-                  newValue: value,
-                  undoLabel: 'Edit Note',
-                }),
-              )
-            }
-          } else {
-            const children = getChildrenSorted(state, head(targetPath))
-            const values = children.map(child => trimHtml(child.value))
-            if (values.some((value, index) => value !== children[index].value)) {
-              dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
-            }
+        const { noteId } = resolveNoteKey(state, head(path))
+        if (noteId) {
+          const thought = firstVisibleChild(state, head(targetPath))
+          if (!thought) return
+          const value = trimHtml(thought.value)
+          if (value !== thought.value) {
+            dispatch(
+              editThought({
+                path: appendToPath(targetPath, thought.id) as SimplePath,
+                oldValue: thought.value,
+                newValue: value,
+                undoLabel: 'Edit Note',
+              }),
+            )
           }
-        })
-        setNoteDraft(null)
-        if (isTouch && !selection.isThought()) {
-          dispatch(keyboardOpen({ value: false }))
+        } else {
+          const children = getChildrenSorted(state, head(targetPath))
+          const values = children.map(child => trimHtml(child.value))
+          if (values.some((value, index) => value !== children[index].value)) {
+            dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
+          }
         }
-      },
-      [dispatch, path],
-    )
+      })
+      setNoteDraft(null)
+      if (isTouch && !selection.isThought()) {
+        dispatch(keyboardOpen({ value: false }))
+      }
+    }, [dispatch, path])
 
     const onMouseDown = useCallback(
       (e: React.MouseEvent) => {
