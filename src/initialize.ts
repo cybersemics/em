@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { Device } from '@capacitor/device'
+import { isTauri } from '@tauri-apps/api/core'
 import moize from 'moize'
 import backgroundImages from '../styled-system/background-images.json'
 import CommandId from './@types/CommandId'
@@ -15,6 +16,7 @@ import { setCursorActionCreator as setCursor } from './actions/setCursor'
 import { updateThoughtsActionCreator } from './actions/updateThoughts'
 import { commandById, executeCommand } from './commands'
 import { type ThoughtspaceStorage, thoughtspaceRuntime } from './data-providers/thoughtspace'
+import globalQuickAdd from './device/globalQuickAdd'
 import scrollTo from './device/scrollTo'
 import testFlags from './e2e/testFlags'
 import contextToThoughtId from './selectors/contextToThoughtId'
@@ -126,6 +128,12 @@ const initializeInternal = async ({ storage }: InitializeOptions) => {
   })
 
   await thoughtsLocalPromise
+
+  // Add the thoughts captured with Global Quick Add to the absolute context. They are stored as soon as they are taken,
+  // so this waits for the thoughtspace.
+  if (isTauri()) {
+    globalQuickAdd.init()
+  }
 
   await initializeCursor()
 
