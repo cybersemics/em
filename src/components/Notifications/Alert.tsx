@@ -1,5 +1,6 @@
 import { FC, PropsWithChildren, ReactNode, useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { SwitchTransition } from 'react-transition-group'
 import { css } from '../../../styled-system/css'
 import { token } from '../../../styled-system/tokens'
 import { alertActionCreator } from '../../actions/alert'
@@ -12,6 +13,7 @@ import useTimeout from '../../hooks/useTimeout'
 import alertStore from '../../stores/alertStore'
 import syncStatusStore from '../../stores/syncStatusStore'
 import fastClick from '../../util/fastClick'
+import FadeTransition from '../FadeTransition'
 import RedoIcon from '../RedoIcon'
 import TextBackdrop from '../TextBackdrop'
 import UndoIcon from '../UndoIcon'
@@ -196,40 +198,55 @@ const Alert: FC = () => {
             onTouchEnd={startTimer}
             onTouchCancel={startTimer}
           >
-            <AlertTitle
-              icon={
-                Icon && (
-                  <Icon
-                    className={css({ cursor: 'default', opacity: 0.7 })}
-                    size={iconSize}
-                    fill={token('colors.fg')}
-                  />
-                )
-              }
-            >
-              {value}
-            </AlertTitle>
+            {/* Fade the old text out and the new text in between a message, such as "Added 2 thoughts to favorites", and a
+            status that the app clears itself, such as the number of selected thoughts. Alerts of the same kind share a key,
+            so a count, a drag hint or import progress updates instantly. */}
+            <SwitchTransition>
+              <FadeTransition key={alert.userCanDismiss ? 'message' : 'status'} in type='fast'>
+                <div
+                  className={css({
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: { base: 'center', lg: 'flex-start' },
+                  })}
+                >
+                  <AlertTitle
+                    icon={
+                      Icon && (
+                        <Icon
+                          className={css({ cursor: 'default', opacity: 0.7 })}
+                          size={iconSize}
+                          fill={token('colors.fg')}
+                        />
+                      )
+                    }
+                  >
+                    {value}
+                  </AlertTitle>
 
-            {isLargeDevice ? (
-              <>
-                {alert.subtitle && <AlertSubtitle>{alert.subtitle}</AlertSubtitle>}
-                {action && (
-                  <NotificationClearButton
-                    label={action.label}
-                    onClick={action.onClick}
-                    className={css({ marginTop: '0.4375rem' })}
-                  />
-                )}
-              </>
-            ) : (
-              (alert.subtitle || action) && (
-                <AlertSubtitle>
-                  {alert.subtitle}
-                  {alert.subtitle && action && ' · '}
-                  {action && <AlertActionLink action={action} />}
-                </AlertSubtitle>
-              )
-            )}
+                  {isLargeDevice ? (
+                    <>
+                      {alert.subtitle && <AlertSubtitle>{alert.subtitle}</AlertSubtitle>}
+                      {action && (
+                        <NotificationClearButton
+                          label={action.label}
+                          onClick={action.onClick}
+                          className={css({ marginTop: '0.4375rem' })}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    (alert.subtitle || action) && (
+                      <AlertSubtitle>
+                        {alert.subtitle}
+                        {alert.subtitle && action && ' · '}
+                        {action && <AlertActionLink action={action} />}
+                      </AlertSubtitle>
+                    )
+                  )}
+                </div>
+              </FadeTransition>
+            </SwitchTransition>
           </div>
         )}
       </NotificationSurface>
