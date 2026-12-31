@@ -28,6 +28,8 @@ const ErrorMessage: FC = () => {
               textAlign: 'center',
               zIndex: 'popup',
               wordBreak: 'break-word',
+              // Let the message be copied, though the rest of the page cannot be selected on mobile.
+              userSelect: 'text',
             })}
             style={{
               ...positionFixedStyles,
