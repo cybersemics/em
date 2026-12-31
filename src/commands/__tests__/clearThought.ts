@@ -129,6 +129,33 @@ describe('clearThought', () => {
     expect(document.activeElement).toBe(editable)
   })
 
+  it.each(['=readonly', '=uneditable'])('does not mirror typing into a %s thought', async attribute => {
+    await act(async () => {
+      store.dispatch([
+        importText({ text: `- a\n- b\n  - ${attribute}\n- c` }),
+        setCursorFirstMatchActionCreator(['a']),
+        addMulticursor(['a']),
+        addMulticursor(['b']),
+        addMulticursor(['c']),
+      ])
+    })
+
+    const protectedEditable = await findThoughtByText('b')
+    const paths = Object.values(store.getState().multicursors)
+    await act(async () => {
+      executeCommandWithMulticursor(clearThoughtCommand, { store })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(protectedEditable).toHaveTextContent('b')
+
+    const user = userEvent.setup({ delay: null })
+    await user.keyboard('new')
+    await act(vi.runAllTimersAsync)
+
+    expect(paths.map(path => headValue(store.getState(), path))).toEqual(['new', 'b', 'new'])
+    expect(protectedEditable).toHaveTextContent('b')
+  })
+
   // Typing into a cleared thought re-applies the formatting of the original value. Every mark must be transferred, not
   // just the outermost one.
   // https://github.com/cybersemics/em/issues/4629

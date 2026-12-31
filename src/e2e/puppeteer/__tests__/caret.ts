@@ -13,12 +13,14 @@ import dismissAlert from '../helpers/dismissAlert'
 import doubleTapWord from '../helpers/doubleTapWord'
 import exportThoughts from '../helpers/exportThoughts'
 import gesture from '../helpers/gesture'
+import getCaretOffset from '../helpers/getCaretOffset'
 import getEditingText from '../helpers/getEditingText'
 import getSelection from '../helpers/getSelection'
 import keyboard from '../helpers/keyboard'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
 import refresh from '../helpers/refresh'
+import waitForAlert from '../helpers/waitForAlert'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForHiddenEditable from '../helpers/waitForHiddenEditable'
 import waitForSelector from '../helpers/waitForSelector'
@@ -364,6 +366,31 @@ describe('all platforms', () => {
 - CCC
 - AAAx
 `)
+  })
+
+  // https://github.com/cybersemics/em/issues/6625
+  it('the caret should not move when an edit to a =readonly thought is rejected', async () => {
+    await paste(`
+      - hello
+        - =readonly
+    `)
+
+    const editableNodeHandle = await waitForEditable('hello')
+    await click(editableNodeHandle, { edge: 'right' })
+    await press('ArrowLeft')
+    await press('ArrowLeft')
+
+    await keyboard.type('x')
+    await waitForAlert('"hello" is read-only and cannot be edited.')
+    expect(await getCaretOffset()).toBe(3)
+
+    await press('Backspace')
+    expect(await getCaretOffset()).toBe(3)
+
+    await press('Delete')
+    expect(await getCaretOffset()).toBe(3)
+
+    expect(await getEditingText()).toBe('hello')
   })
 })
 
