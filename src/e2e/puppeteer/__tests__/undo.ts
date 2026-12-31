@@ -329,6 +329,9 @@ it('returns the caret to the note when Add Note is redone', async () => {
   await press('z', { meta: true, shift: true })
   await waitForNoteText('')
   await keyboard.type('b')
+  await waitForNoteText('b')
+  // Leave the note, which saves what was typed, as leaving a thought does.
+  await press('Escape')
 
   const exported = (await exportThoughts()).trimEnd()
   expect(exported).toBe(`
@@ -353,6 +356,9 @@ it('returns the caret to the note when Add Note is redone after the caret moved 
   await press('z', { meta: true, shift: true })
   await waitForNoteText('')
   await keyboard.type('b')
+  await waitForNoteText('b')
+  // Leave the note, which saves what was typed, as leaving a thought does.
+  await press('Escape')
 
   const exported = (await exportThoughts()).trimEnd()
   expect(exported).toBe(`
@@ -374,6 +380,9 @@ it('puts the caret in the note when Add Note is repeated after it was undone', a
   await press('n', { meta: true, alt: true })
   await waitForNoteText('')
   await keyboard.type('b')
+  await waitForNoteText('b')
+  // Leave the note, which saves what was typed, as leaving a thought does.
+  await press('Escape')
 
   const exported = (await exportThoughts()).trimEnd()
   expect(exported).toBe(`
