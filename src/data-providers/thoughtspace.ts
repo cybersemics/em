@@ -38,6 +38,8 @@ export interface ThoughtspaceRuntime {
   acquireAccess: () => Promise<ThoughtspaceAccessResult>
   init: (options: ThoughtspaceRuntimeInitOptions) => Promise<{ clientId: string; storage: string }>
   drop: () => Promise<unknown>
+  /** Returns true while a write to the thoughtspace is queued or in progress. */
+  isSaving: () => boolean
   waitForIdle: () => Promise<void>
   persistPushQueueBatches: (batches: readonly PersistThoughtspaceBatch[]) => Promise<void>
 }

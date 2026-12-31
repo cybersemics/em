@@ -256,6 +256,8 @@ The exception is an edit typed while there is nothing to undo, such as the first
 - **Toolbar, Command Center, Command Universe, system menu** — `executeCommandWithMulticursor` triggers it for every type other than keyboard and gesture, which have already flushed.
 - **Pickers** — a swatch dispatches its action creator directly rather than executing a command, so [`formatSelectionColor`](../src/actions/formatSelectionColor.ts) and [`formatLetterCase`](../src/actions/formatLetterCase.ts) trigger it themselves.
 
+Leaving the page is not a command, but it would lose the pending edit too, since the page unloads without a blur. `onBeforeUnload` in [`initEvents`](../src/util/initEvents.ts) triggers `command` without a command to commit the edit, then warns the user if it is still being saved. See [Runtime lifecycle](persistence.md#runtime-lifecycle).
+
 Notes are not part of this. [`Note`](../src/components/Note.tsx) commits through a plain `react-contenteditable` `onChange` that dispatches `editThought` / `setDescendant` immediately, with no throttle and no `commandEmitter` subscription, so a note edit is already in Redux by the time any command runs and there is nothing to flush.
 
 ### Multicursor

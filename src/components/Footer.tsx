@@ -38,10 +38,7 @@ const Status = () => {
   const replicationPercentage = syncStatusStore.useSelector(({ replicationProgress }) =>
     replicationProgress !== null ? Math.floor(replicationProgress * 100) : null,
   )
-  // shows import progress or saving progress
-  const savingPercentage = syncStatusStore.useSelector(({ importProgress, savingProgress }) =>
-    Math.floor((importProgress < 1 ? importProgress : savingProgress) * 100),
-  )
+  const importPercentage = syncStatusStore.useSelector(({ importProgress }) => Math.floor(importProgress * 100))
   const status = offlineStatusStore.useState()
   return (
     <span
@@ -56,8 +53,8 @@ const Status = () => {
                 : 'red',
       })}
     >
-      {savingPercentage < 100
-        ? `Saving ${savingPercentage}%`
+      {importPercentage < 100
+        ? `Saving ${importPercentage}%`
         : status === 'preconnecting'
           ? 'Initializing'
           : status === 'connecting' || status === 'reconnecting'

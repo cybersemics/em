@@ -21,6 +21,7 @@ import dispatch from '../../test-helpers/dispatch'
 import { moveThoughtAtFirstMatchActionCreator as moveThought } from '../../test-helpers/moveThoughtAtFirstMatch'
 import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
 import windowEvent from '../../test-helpers/windowEvent'
 import { acknowledgeAiDisclosure, clearAiDisclosureAcknowledgement } from '../../util/aiDisclosure'
 import Editable from '../Editable'
@@ -845,4 +846,35 @@ describe('Generate Emoji', () => {
     expect(editable).not.toHaveAttribute('data-generating')
     expect(document.querySelector('[placeholder="Generating Emoji"]')).toBeNull()
   })
+})
+
+it('saves a held edit and warns when the page is about to unload', async () => {
+  act(() => {
+    windowEvent('keydown', { key: 'Enter' })
+  })
+
+  const editable = (await findThoughtByText(''))!
+  const user = userEvent.setup({ delay: null })
+  await user.type(editable, 'a')
+  await act(vi.runAllTimersAsync)
+  await user.type(editable, 'b')
+
+  const unloadWhileSaving = new Event('beforeunload', { cancelable: true })
+  act(() => {
+    window.dispatchEvent(unloadWhileSaving)
+  })
+
+  expect(unloadWhileSaving.defaultPrevented).toBe(true)
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - ab`)
+
+  await act(vi.runAllTimersAsync)
+  await waitForThoughtspaceIdle()
+
+  const unloadAfterSaving = new Event('beforeunload', { cancelable: true })
+  act(() => {
+    window.dispatchEvent(unloadAfterSaving)
+  })
+
+  expect(unloadAfterSaving.defaultPrevented).toBe(false)
 })

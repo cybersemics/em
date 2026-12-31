@@ -13,7 +13,12 @@ import acquireTreecrdtSessionLock from './sessionLock'
 import { getMaterializedThoughtsToStoreVersion, waitForMaterializedThoughtsToStore } from './sync/materializationQueue'
 import createTreecrdtWebSocketSync from './sync/treecrdtWebSocketSync'
 import createTreecrdtDataProvider from './thoughtspace'
-import { getTreecrdtWriteBarrierVersion, waitForTreecrdtWriteBarrier, withTreecrdtWriteBarrier } from './writeBarrier'
+import {
+  getTreecrdtWriteBarrierVersion,
+  isTreecrdtWritePending,
+  waitForTreecrdtWriteBarrier,
+  withTreecrdtWriteBarrier,
+} from './writeBarrier'
 
 type PersistTreecrdtBatch = Parameters<DataProvider['updateThoughts']>[0] & {
   local?: boolean
@@ -223,6 +228,7 @@ const createTreecrdtThoughtspace = (): TreecrdtThoughtspace => {
     acquireAccess,
     init,
     drop,
+    isSaving: isTreecrdtWritePending,
     waitForIdle: (): Promise<void> => withIdleTimeout(waitForStableIdle()),
     persistPushQueueBatches,
   }
