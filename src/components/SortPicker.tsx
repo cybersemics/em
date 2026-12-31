@@ -6,12 +6,14 @@ import SortPreference from '../@types/SortPreference'
 import { setSortPreferenceActionCreator as setSortPreference } from '../actions/setSortPreference'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
 import { isTouch } from '../browser'
+import { SORT_DIRECTION_ARROWS } from '../constants'
 import getSortPreference from '../selectors/getSortPreference'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import fastClick from '../util/fastClick'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
+import sortLabel from '../util/sortLabel'
 import Popover from './Popover'
 
 // Define the type for sort options
@@ -59,8 +61,7 @@ const SortOption: FC<SortOptionProps> = ({ type, supportsDirection, label, sortP
     >
       {isSelected && supportsDirection && (
         <span className={css({ marginRight: '4px' })}>
-          {sortPreference.direction === 'Asc' && '↓ '}
-          {sortPreference.direction === 'Desc' && '↑ '}
+          {sortPreference.direction && `${SORT_DIRECTION_ARROWS[sortPreference.direction]} `}
         </span>
       )}
       <span>{label}</span>
@@ -92,18 +93,14 @@ const SortPicker: FC<{ size?: number }> = memo(({ size }) => {
       const state = getState()
       if (!state.cursor) return
 
+      const direction =
+        type === 'None' ? null : sortPreference.type === type && sortPreference.direction === 'Asc' ? 'Desc' : 'Asc'
+
       dispatch([
         setSortPreference({
           simplePath: simplifyPath(state, rootedParentOf(state, state.cursor)),
-          sortPreference: {
-            type,
-            direction:
-              type === 'None'
-                ? null
-                : sortPreference.type === type && sortPreference.direction === 'Asc'
-                  ? 'Desc'
-                  : 'Asc',
-          },
+          sortPreference: { type, direction },
+          undoLabel: sortLabel({ type, direction }),
         }),
         toggleDropdown({ dropDownType: 'sortPicker', value: false }),
       ])

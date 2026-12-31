@@ -11,6 +11,7 @@ import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 import keyValueBy from '../util/keyValueBy'
 import reducerFlow from '../util/reducerFlow'
+import sortLabel from '../util/sortLabel'
 import unroot from '../util/unroot'
 import alert from './alert'
 import deleteAttribute from './deleteAttribute'
@@ -144,8 +145,17 @@ const toggleSort = (
 /** Action-creator for toggleSort. */
 export const toggleSortActionCreator =
   (payload: Parameters<typeof toggleSort>[1]): Thunk =>
-  dispatch =>
-    dispatch({ type: 'toggleSort', ...payload })
+  (dispatch, getState) => {
+    const state = getState()
+    dispatch({
+      type: 'toggleSort',
+      ...payload,
+      // Several contexts are sorted in a single undo step, and each may be sorted differently, so the step keeps the label of the command.
+      undoLabel: state.isMulticursorExecuting
+        ? undefined
+        : sortLabel(decideNextSortPreference(getSortPreference(state, head(payload.simplePath)))),
+    })
+  }
 
 export default _.curryRight(toggleSort, 2)
 

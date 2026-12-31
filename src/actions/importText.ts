@@ -136,6 +136,9 @@ export interface ImportTextPayload {
   /** Text or HTML that will be inserted below the thought (if multiline) or inside the thought (singl line only). */
   text: string
 
+  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+  undoLabel?: string
+
   /** A user session id to associate with the update. Defaults to the current session. */
   updatedBy?: string
 }

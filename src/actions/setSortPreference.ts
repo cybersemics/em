@@ -33,6 +33,8 @@ const setSortPreference = (
     showAlert?: boolean
     simplePath: SimplePath
     sortPreference: SortPreference
+    /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
+    undoLabel?: string
   },
 ): State => {
   const id = head(simplePath)

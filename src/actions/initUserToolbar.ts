@@ -20,7 +20,11 @@ export const initUserToolbarActionCreator =
     const userToolbarThoughtId = findDescendant(state, settingsId, 'Toolbar')
     dispatch([
       force && userToolbarThoughtId
-        ? deleteThought({ thoughtId: userToolbarThoughtId, pathParent: [EM_TOKEN, settingsId] as Path })
+        ? deleteThought({
+            thoughtId: userToolbarThoughtId,
+            pathParent: [EM_TOKEN, settingsId] as Path,
+            undoLabel: 'Customize Toolbar',
+          })
         : null,
       force || !userToolbarThoughtId
         ? importText({
@@ -31,6 +35,7 @@ export const initUserToolbarActionCreator =
 ${TOOLBAR_DEFAULT_COMMANDS.map(commandId => '              - ' + commandId).join('\n')}
         `,
             preventSetCursor: true,
+            undoLabel: 'Customize Toolbar',
           })
         : null,
     ])

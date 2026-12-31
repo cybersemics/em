@@ -1,9 +1,13 @@
+import { screen } from '@testing-library/dom'
 import { fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { redoActionCreator as redo } from '../../actions/redo'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
+import { undoActionCreator as undo } from '../../actions/undo'
 import { isMac } from '../../browser'
 import { HOME_TOKEN, TIMEOUT_LONG_PRESS_THOUGHT } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
@@ -15,6 +19,7 @@ import dispatch from '../../test-helpers/dispatch'
 import findCursor from '../../test-helpers/queries/findCursor'
 import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
 import getBulletByContext from '../../test-helpers/queries/getBulletByContext'
+import queryThoughtByText from '../../test-helpers/queries/queryThoughtByText'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import hashPath from '../../util/hashPath'
 
@@ -798,5 +803,161 @@ describe('multiselect', () => {
 
     expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'true')
     expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'false')
+  })
+})
+
+// https://github.com/cybersemics/em/issues/4609
+describe('undo and redo alerts', () => {
+  it('names pinning an expanded thought closed', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - a
+            - b
+              - c
+        `,
+      }),
+      setCursor(null),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await userEvent.setup({ delay: null }).click(getBulletByContext(['a', 'b']))
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toContain('=pin')
+
+    await dispatch(undo())
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Pin Closed')
+
+    await dispatch(redo())
+    expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Pin Closed')
+  })
+
+  it.each(['true', 'false'])('names removing =pin/%s', async value => {
+    await dispatch([
+      importText({
+        text: `
+          - x
+            - a
+              - =pin
+                - ${value}
+              - b
+            - c
+        `,
+      }),
+      setCursor(['x']),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await userEvent.setup({ delay: null }).click(getBulletByContext(['x', 'a']))
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).not.toContain('=pin')
+
+    await dispatch(undo())
+    expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Unpin')
+
+    await dispatch(redo())
+    expect(screen.getByTestId('alert-content').textContent).toBe('Redo: Unpin')
+  })
+
+  it.each([[['a', 'b']], [['a', 'b', 'c']]])(
+    'redo collapses a thought pinned closed while the cursor is on %s',
+    async cursor => {
+      await dispatch([
+        importText({
+          text: `
+          - a
+            - b
+              - c
+        `,
+        }),
+        setCursor(cursor),
+      ])
+      await act(vi.runAllTimersAsync)
+
+      await userEvent.setup({ delay: null }).click(getBulletByContext(['a', 'b']))
+      await act(vi.runAllTimersAsync)
+      expect(await queryThoughtByText('c')).toBeNull()
+
+      await dispatch(undo())
+      await act(vi.runAllTimersAsync)
+      expect(await queryThoughtByText('c')).not.toBeNull()
+      expect(await findCursor()).toHaveTextContent(cursor[cursor.length - 1])
+
+      await dispatch(redo())
+      await act(vi.runAllTimersAsync)
+      expect(await queryThoughtByText('c')).toBeNull()
+      expect(await findCursor()).toHaveTextContent('a')
+
+      // the thought is collapsed, so the next tap opens it
+      await userEvent.setup({ delay: null }).click(getBulletByContext(['a', 'b']))
+      await act(vi.runAllTimersAsync)
+      expect(await queryThoughtByText('c')).not.toBeNull()
+
+      await dispatch(undo())
+      expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Unpin')
+      await act(vi.runAllTimersAsync)
+      expect(await queryThoughtByText('c')).toBeNull()
+    },
+  )
+
+  it('undoes a change made after tapping a bullet on its own', async () => {
+    await dispatch([
+      importText({
+        text: `
+          - a
+            - b
+              - c
+        `,
+      }),
+      setCursor(['a']),
+    ])
+    await act(vi.runAllTimersAsync)
+
+    // the cursor is already where the tap moves it
+    await userEvent.setup({ delay: null }).click(getBulletByContext(['a', 'b']))
+    await act(vi.runAllTimersAsync)
+
+    await dispatch(newThought({ value: 'd' }))
+    await dispatch(undo())
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - b
+      - =pin
+        - false
+      - c`)
+  })
+
+  it('undoes a tap without the thought that was created before it, e.g. by pasting', async () => {
+    await dispatch([
+      importText({ text: '- a\n  - b' }),
+      setCursor(['a', 'b']),
+      newThought({ value: 'c', insertNewSubthought: true, preventSetCursor: true }),
+    ])
+    await act(vi.runAllTimersAsync)
+
+    await userEvent.setup({ delay: null }).click(getBulletByContext(['a', 'b']))
+    await act(vi.runAllTimersAsync)
+
+    await dispatch(undo())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - b
+      - c`)
+
+    // redoing the creation of the thought does not redo the tap
+    await dispatch([undo(), redo()])
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - b
+      - c`)
+
+    await dispatch(redo())
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - b
+      - =pin
+        - false
+      - c`)
   })
 })

@@ -13,7 +13,7 @@ const ThemeSwitch: FC = () => {
     <Checkbox
       checked={light}
       title={`Toggle Theme to ${light ? 'Dark' : 'Light'}`}
-      onChange={() => dispatch(setting({ key: 'Theme', value: light ? 'Dark' : 'Light' }))}
+      onChange={() => dispatch(setting({ key: 'Theme', value: light ? 'Dark' : 'Light', undoLabel: 'Theme' }))}
     >
       {'Switch between Light and Dark themes.'}
     </Checkbox>

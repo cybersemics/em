@@ -23,12 +23,16 @@ const getUndoStepCount = (
         (patch.metadata.isNavigation ||
           (patch.metadata.actionTypes[0] === 'newThought' &&
             !adjacent?.metadata.isNavigation &&
-            !isPendingFormat(adjacent)))
+            !isPendingFormat(adjacent) &&
+            !adjacent?.metadata.preventGroup))
       : !!patch &&
         !!adjacent &&
         (patch.metadata.isNavigation
           ? adjacent.metadata.actionTypes.some(isUndoable)
-          : adjacent.metadata.actionTypes[0] === 'newThought' && !isFormatting && !isPendingFormat(patch))
+          : adjacent.metadata.actionTypes[0] === 'newThought' &&
+            !isFormatting &&
+            !isPendingFormat(patch) &&
+            !patch.metadata.preventGroup)
   return grouped ? 2 : 1
 }
 
