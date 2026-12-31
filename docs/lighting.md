@@ -12,6 +12,7 @@ The soft glows of the Liminal UI are written as lights in JSX. `LightGroup` draw
 The components are in [`src/components/liminal`](../src/components/liminal). They light:
 
 - The desktop Command Universe in [`CommandUniverseBackLights.tsx`](../src/components/dialog/CommandUniverseBackLights.tsx) and [`CommandUniverseFrontLights.tsx`](../src/components/dialog/CommandUniverseFrontLights.tsx)
+- The Sidebar in [`SidebarGlow.tsx`](../src/components/Sidebar/SidebarGlow.tsx)
 
 To turn a Figma design into lights, see [Converting Figma designs to lights](liminal-ui/figma-to-lights.md).
 
@@ -34,7 +35,7 @@ Layers undo this. When each gradient or image is its own layer, the browser roun
 A light is a soft ellipse, brightest at its centre and gone at its edge.
 
 ```text
-┌─ group ────────────────────────────────┐
+┌─ area ─────────────────────────────────┐
 │                    ┆                   │
 │                    ┆ y                 │
 │               .----┆----.              │
@@ -48,13 +49,13 @@ A light is a soft ellipse, brightest at its centre and gone at its edge.
 
 | Prop | Meaning |
 | --- | --- |
-| `x`, `y` | Where the centre is, from the left and the top of the group. |
+| `x`, `y` | Where the centre is, from the left and the top of the area. |
 | `rx`, `ry` | The horizontal and vertical radius: how far the light reaches from its centre. The names are those of an SVG `<ellipse>`. |
 | `rotate` | Turns the ellipse clockwise around its centre, in degrees. Optional. |
 | `color` | The colour of the light. |
 | `peak` | The opacity at the centre, from 0 to 1. |
 
-`x` and `rx` are percentages of the group's width, and `y` and `ry` of its height. Any of them can also be a number of CSS pixels. A centre can be outside the group, and a radius can be larger than it. Later lights are drawn on top, like elements in a page.
+`x` and `rx` are percentages of the area's width, and `y` and `ry` of its height. Any of them can also be a number of CSS pixels. A centre can be outside the area, and a radius can be larger than it. Later lights are drawn on top, like elements in a page.
 
 ### How a light fades
 
@@ -72,9 +73,20 @@ The 4.5 sets how the curve fits inside the radius. A bell curve is usually writt
 
 - **`strength`** is a fixed opacity for the whole group. Use it instead of CSS opacity, which the browser applies after dithering, bringing the bands back.
 - **`opacity`** is a `MotionValue`, for fading the group in and out.
+- **`mask`** fades the group out towards one edge. Use it instead of a CSS mask, for the same reason as `strength`.
 - **Position, size and blend mode** go in `className`. A group is one absolutely positioned element, so it is stacked by its place in the JSX, or by a z-index.
 
 A group reads its lights directly from its children, so a component that returns lights does not work inside one. A group can have up to 16 lights.
+
+### Moving lights
+
+`area` is the box that lights are measured from. It defaults to the whole group. Given a pair of boxes, the lights stretch from the first to the second as `progress`, a `MotionValue`, goes from 0 to 1. Write the lengths as percentages, so that the lights stretch with the box. The Sidebar's header light grows this way when its dropdown opens. The surface owns `progress` and animates it.
+
+A rotated light stretches the way a picture would, which skews it. `aspectRatio` is the shape of the area in which the lights were drawn, and so the shape in which their rotation is exact.
+
+### Changing colour
+
+A light's `color` can be an object with a colour for each variant, such as `{ favorites: 'rgb(114, 104, 255)', recentlyEdited: 'rgb(5, 138, 217)' }`. The group's `variant` picks one, and changing it crossfades. A group can have up to three variants.
 
 ## Drawing with WebGL
 
@@ -84,16 +96,22 @@ The hidden canvas is resized to fit each picture, except on Android. Resizing it
 
 A group is only drawn when its picture changes: when a light changes, or the group's size, the window or the screen's pixel density does. Rendering the component again or fading it does not draw. The last few pictures are kept after their groups unmount, so reopening a surface does not draw either.
 
+A group with `progress` is drawn by [`movingLightRenderer.ts`](../src/components/liminal/movingLightRenderer.ts) while it moves. That renderer has its own canvas in the page, which on an iPhone used about half the power of handing over every frame. It draws once per frame while something changes. When the lights stop, they are swapped for a finished picture and drawing stops.
+
+A change of `variant` is mixed in the shader when the group has `progress`. Otherwise each variant is its own finished picture, and the browser fades between them.
+
 Two things keep the dithering intact:
 
 - Each pixel of the canvas is exactly one pixel of the screen, and the canvas covers whole CSS pixels. Chrome and Safari both blur the noise of a canvas that ends partway through a CSS pixel, even when its pixels otherwise match the screen's.
-- Only the part of the group that is on screen is drawn, with a small margin for dialogs that scale as they open.
+- Only the part of the group that is on screen, and that its lights can reach, is drawn, with a small margin for dialogs that scale as they open.
 
 ### Animating several surfaces at once
 
 One hidden canvas does not limit how many groups can be on screen or animate together. It draws groups one after another, and each keeps its own picture.
 
 Most animation does not draw at all. Any number of groups can fade, slide or scale together, because the browser only moves finished pictures.
+
+Groups whose lights change shape or colour are drawn on every frame. The first group with `progress` to appear reserves the canvas in `movingLightRenderer`, and keeps it until it unmounts. Any others are drawn by the shared renderer, one after another in the same frame. They look the same, but use more power, since each frame is handed over. The number of canvases is a choice in `movingLightRenderer`, not part of how lights are written, so giving it more would not change any surface.
 
 ## Drawing with CSS
 

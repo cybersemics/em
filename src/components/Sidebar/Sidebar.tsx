@@ -6,14 +6,13 @@
  * - Uses Radix UI Dialog for accessibility (focus trapping, screen reader support)
  * - Uses Framer Motion for animations and gesture handling (see Animation model)
  * - Implements custom touch/swipe handling adapted from MUI's SwipeableDrawer pattern
- * - SidebarGlow layers the primary and secondary overlays to create
- * a liminal glow/lighting effects behind the sidebar content
+ * - SidebarGlow draws the lights behind the sidebar content (see docs/lighting.md)
  * - Responsive: full-width on small screens (<600px), fixed size determined by SIDEBAR_WIDTH_PX on landscape mobile and larger ("large devices").
  *
  * Component hierarchy:
  * Sidebar (root)
  * ├── SidebarBackground (dimming overlay + progressive blur + gradient)
- * ├── SidebarGlow (primary glow effect + secondary glow effect)
+ * ├── SidebarGlow (light behind the header + dimmer light over the full height)
  * └── SidebarDrawer (the drawer panel: Dialog.Content + slide animation + close gestures)
  * ├── SidebarHeader (section picker with animated dropdown)
  * │ └── SidebarSectionRow (icon + label)
@@ -28,7 +27,7 @@
  * There are four independent animation systems:
  * 1. Drawer slide. Triggered by `showSidebar`. This animates `MotionValue` `x`. Manual swipes drive
  * the `x` value directly. The position and opacity of sidebar layers derive from `x`.
- * 2. Section color tint. `sectionId` crossfades pre-tinted images and gradients.
+ * 2. Section color tint. `sectionId` crossfades the colors of the lights and gradients.
  * 3. Sidebar dropdown. Triggered by `dropdownOpen`. Animates four values over MEDIUM_DURATION:
  * the opacity of dropdown item rows, the opacity of the chevron, the intensity of the sidebar headers' glow
  * (intensified when the dropdown is open), and a mask that dims the content of the sidebar underneath.
@@ -264,12 +263,7 @@ const Sidebar = () => {
             />
 
             {/* Primary and secondary glow overlays */}
-            <SidebarGlow
-              widthAsCssString={widthAsCssString}
-              opacity={contentOpacity}
-              expanded={dropdownOpen}
-              sectionId={sectionId}
-            />
+            <SidebarGlow width={width} opacity={contentOpacity} expanded={dropdownOpen} sectionId={sectionId} />
 
             {/* The sliding drawer panel — header and masked scrollable content */}
             <SidebarDrawer

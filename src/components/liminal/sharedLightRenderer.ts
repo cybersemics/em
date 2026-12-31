@@ -1,6 +1,8 @@
 import { isAndroid } from '../../browser'
 import liminalStore from '../../stores/liminalStore'
-import createLightRenderer, { LightPicture } from './createLightRenderer'
+import createLightRenderer from './createLightRenderer'
+import { LightPicture } from './lightPicture'
+import manageLightRenderer from './manageLightRenderer'
 
 /** The most pictures to keep after their light groups unmount, so reopening a surface does not draw its lights again. */
 const MAX_IDLE = 4
@@ -15,7 +17,7 @@ export interface FinishedPicture {
   key: string
 }
 
-/** The one renderer that draws every light group, on a hidden canvas. */
+/** The one renderer that draws every light group that is not moving, on a hidden canvas. */
 let renderer: ReturnType<typeof createLightRenderer<OffscreenCanvas>> = null
 
 /** Whether setting up the renderer has been tried. After that, it only changes when the GPU context is lost or restored. */
@@ -37,32 +39,16 @@ const prepare = () => {
   const isCopied = isAndroid
   /** Converts a side of the screen to the longest picture it needs, in device pixels. */
   const longest = (side: number) => (isCopied ? Math.ceil(side * MAX_PICTURE * devicePixelRatio) : 1)
-  const canvas = new OffscreenCanvas(longest(window.innerWidth), longest(window.innerHeight))
-
-  /** Compiles the shader. Drawing once makes the browser finish compiling now rather than when a surface opens. */
-  const setUp = () => {
-    renderer = createLightRenderer(canvas, { growOnly: isCopied })
-    renderer?.draw({
-      width: 1,
-      height: 1,
-      box: { left: 0, top: 0, width: 1, height: 1 },
-      pixelRatio: 1,
-      lights: [],
-      strength: 1,
-    })
-    liminalStore.update({ renderer: renderer ? 'webgl' : 'css' })
-  }
-
-  canvas.addEventListener('webglcontextlost', event => {
-    // Without this, the browser never restores the context.
-    event.preventDefault()
-    renderer = null
-    // The pictures may have been lost along with the context.
-    idle = []
-    liminalStore.update({ renderer: 'css' })
-  })
-  canvas.addEventListener('webglcontextrestored', setUp)
-  setUp()
+  manageLightRenderer(
+    new OffscreenCanvas(longest(window.innerWidth), longest(window.innerHeight)),
+    next => {
+      renderer = next
+      // The pictures may have been lost along with the context.
+      if (!next) idle = []
+      liminalStore.update({ renderer: next ? 'webgl' : 'css' })
+    },
+    { growOnly: isCopied },
+  )
 }
 
 /** Moves the picture that was just drawn to a canvas that can be put in the page. */
