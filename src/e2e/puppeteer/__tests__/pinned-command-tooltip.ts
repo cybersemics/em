@@ -4,6 +4,7 @@ import configureSnapshots from '../configureSnapshots'
 import click from '../helpers/click'
 import hideHUD from '../helpers/hideHUD'
 import screenshot from '../helpers/screenshot'
+import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
 import { page } from '../session'
 
 expect.extend({
@@ -18,6 +19,8 @@ const openPinnedCommandTooltip = async () => {
   await page.evaluate(() => window.em.store.dispatch({ type: 'pinCommand', commandId: 'toggleContextView' }))
   await click('[data-testid="pinned-command"]')
   await page.waitForSelector('[role="dialog"][aria-label="Gesture for Open Portal"]:not([aria-hidden="true"])')
+  // The tooltip opens before its glow image has been decoded, so a screenshot taken as soon as the dialog appears can be missing the glow.
+  await waitForBackgroundImage('[data-testid="notification-glow"]')
   await hideHUD()
 }
 

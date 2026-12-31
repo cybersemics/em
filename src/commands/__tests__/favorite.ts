@@ -1,3 +1,4 @@
+import { addAllMulticursorActionCreator as addAllMulticursor } from '../../actions/addAllMulticursor'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
@@ -128,20 +129,19 @@ describe('favorite', () => {
       expect(exported).toEqual(expectedOutput)
     })
 
-    it('handles mixed scenarios correctly', async () => {
+    // https://github.com/cybersemics/em/issues/3719
+    it('adds only the thoughts that are not favorites when some of the selected thoughts are favorites', () => {
       store.dispatch([
         importText({
           text: `
             - A
-            - B
               - =favorite
+            - B
             - C
           `,
         }),
         setCursor(['A']),
-        addMulticursor(['A']),
-        addMulticursor(['B']),
-        addMulticursor(['C']),
+        addAllMulticursor(),
       ])
 
       executeCommandWithMulticursor(favorite, { store })
@@ -151,10 +151,73 @@ describe('favorite', () => {
   - A
     - =favorite
   - B
+    - =favorite
   - C
     - =favorite`
 
       expect(exported).toEqual(expectedOutput)
+      expect(store.getState().alert?.value).toBe('Added 2 thoughts to favorites.')
+    })
+
+    it('removes all of the selected thoughts when they are all favorites', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - A
+              - =favorite
+            - B
+              - =favorite
+            - C
+              - =favorite
+          `,
+        }),
+        setCursor(['A']),
+        addAllMulticursor(),
+      ])
+
+      executeCommandWithMulticursor(favorite, { store })
+
+      const exported = exportContext(store.getState(), [HOME_TOKEN], 'text/plain')
+      const expectedOutput = `- ${HOME_TOKEN}
+  - A
+  - B
+  - C`
+
+      expect(exported).toEqual(expectedOutput)
+      expect(store.getState().alert?.value).toBe('Removed 3 thoughts from favorites.')
+    })
+
+    it('is not active when the cursor is a favorite but another selected thought is not', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - A
+              - =favorite
+            - B
+          `,
+        }),
+        setCursor(['A']),
+        addAllMulticursor(),
+      ])
+
+      expect(favorite.isActive(store.getState())).toBe(false)
+    })
+
+    it('is active when all of the selected thoughts are favorites', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - A
+              - =favorite
+            - B
+              - =favorite
+          `,
+        }),
+        setCursor(['A']),
+        addAllMulticursor(),
+      ])
+
+      expect(favorite.isActive(store.getState())).toBe(true)
     })
   })
 })

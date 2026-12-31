@@ -68,6 +68,8 @@ Three companion fields ride alongside it:
 
 These are what `DropHover` and other UI components subscribe to.
 
+Dragging near a screen edge starts frame-driven autoscrolling in [`initEvents`](../src/util/initEvents.ts), even while long press prevents native touch scrolling. When the target is the window, each edge scroll emits `em-scroll` first so the iOS elastic controller yields instead of pinning the viewport. Scrolling a nested container leaves the window's elastic controller alone.
+
 Each drop target element (the thought rows, `DropChild`, `DropEnd` and `DropUncle`) renders `data-drop-over`: react-dnd's `isOver({ shallow: true })` for that target, which is true even on a target that rejects the drop. It names the target a drop lands on, and it is set in the same commit as the target's `isHovering`, from which `DropChild`, `DropEnd` and `DropUncle` draw their drop hover. A thought row's drop hover also needs `state.hoveringPath`, which the same hover writes first, but only when the pointer has moved (`throttleByMousePosition`). react-dnd itself moves its hover only on a `dragover`, and a drag driven by Puppeteer dispatches `dragover` only when the pointer moves. So when a hover changes the layout under a stationary pointer, e.g. by expanding a thought, the drop target that ends up under the pointer is not hovered until the pointer moves again. The Puppeteer helper [`dragAndDropThought`](../src/e2e/puppeteer/helpers/dragAndDropThought.ts) therefore records `data-drop-over` on the drop target under the pointer as it is rendered, and waits for that record before it holds or drops.
 
 ### Drag sources
@@ -98,7 +100,7 @@ The drop targets in the UI are:
 - [`DropCliff`](../src/components/DropCliff.tsx) — renders one `DropEnd` per cliff level when depth decreases by more than 1, so a thought can be dropped at any of the intermediate levels exposed by the cliff.
 - [`DropUncle`](../src/components/DropUncle.tsx) — a `SubthoughtsDrop` zone for inserting before the next hidden uncle, when the immediate parent is hidden by autofocus.
 - [`Favorites`](../src/components/Favorites.tsx) — its own zone, handled by `useDragDropFavorites`.
-- [`DropGutter`](../src/components/DropGutter.tsx) — the right-edge invisible quick-delete panel; see [Quick drops](#quick-drops).
+- [`DropGutter`](../src/components/DropGutter.tsx) — the right-edge invisible quick-archive panel; see [Quick drops](#quick-drops).
 
 ## Hooks
 
@@ -210,12 +212,12 @@ When [`useDragHold`](../src/hooks/useDragHold.ts) recognizes a hold, the favorit
 
 When a thought is dropped on the gutter:
 
-- If dragged from the main thoughts area (`zone: Thoughts`), the thought is archived via [`archiveThought`](../src/actions/archiveThought.ts) with a haptic vibration of `DELETE_VIBRATE_DURATION` (80 ms).
+- If dragged from the main thoughts area (`zone: Thoughts`), the thought is archived via [`archiveThought`](../src/actions/archiveThought.ts) with a haptic vibration of `DELETE_VIBRATE_DURATION` (80 ms). A thought with `=readonly` is skipped. `canDrag` prevents it from being dragged itself, but it can be part of a multiselect that is dragged by another thought.
 - If dragged from favorites (`zone: Favorites`), the `=favorite` attribute is toggled off via `toggleAttribute`.
 
-When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to delete cat"*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *empty thought*, without quotes, since quotes mark literal thought text.
+When the user hovers the gutter without dropping, a contextual alert is shown (e.g. *"Drop to archive "cat""*, or *"Drop to remove cat from favorites"* when dragged from favorites). An empty thought is named *"Empty thought"* when archiving, and *empty thought* when removing from favorites. After the drop, the alert says what happened: *"Archived "cat""* for one thought, *"Archived 2 thoughts"* for several, or *"Removed 1 thought from favorites"*. When the archived thoughts have subthoughts, it counts them at all levels, e.g. *"Archived "cat" and 2 subthoughts."* If some of them are not loaded yet, it leaves out the number: *"Archived "cat" and its subthoughts."* For an already archived thought, the hint says *Drop to delete "cat"* and the alert says *Deleted 1 thought.* If the selection includes an existing `=archive`, the gutter deletes it before archiving its siblings. Mixed drops count archives and deletions separately in the hint, confirmation, and undo history. Merging into an existing archive entry counts as archiving. A single empty thought without children is reported as *Deleted empty thought*. Read-only thoughts keep their normal text and bullet styling during hover. They are left out of the count in both alerts, and the alert after the drop adds that they were not archived: *"Archived "o". "n" is read-only and cannot be archived."*
 
-The previous `QuickDropIcon` / `DeleteDrop` / `CopyOneDrop` / `ExportDrop` icon stack has been removed; only the delete gutter remains.
+The previous `QuickDropIcon` / `DeleteDrop` / `CopyOneDrop` / `ExportDrop` icon stack has been removed; only the archive gutter remains.
 
 ### Helpers
 
