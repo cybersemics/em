@@ -1,3 +1,4 @@
+import { escape as escapeHtml } from 'html-escaper'
 import Block from '../@types/Block'
 import SimplePath from '../@types/SimplePath'
 import Thunk from '../@types/Thunk'
@@ -73,7 +74,7 @@ const htmlContent = (html: string): string => {
  *
  * @param payload - Configuration object for importing data.
  * @param payload.path - The path where the data should be imported. Defaults to the root of the current root context.
- * @param payload.text - The plain text content to be imported.
+ * @param payload.text - The plain text to be imported, as it is rather than HTML-escaped. It is escaped here, unless it is a Roam JSON export.
  * @param payload.html - HTML content to be imported, or null if importing plain text.
  * @param payload.rawDestValue - The untrimmed destination value to preserve whitespace when combining with existing content.
  * @param payload.isEmText - If true, the HTML was copied from em and its formatting is preserved. Otherwise, HTML that is inserted inside a thought is sanitized to basic formatting within the text. Default: false.
@@ -92,11 +93,14 @@ export const importDataActionCreator = ({
     const state = getState()
 
     const plainText = text?.trim() ?? ''
+    // Callers pass the plain text as it is. It is HTML-escaped here, since it is text rather than markup, except for a
+    // Roam JSON export, whose quotes the escaping would break (#6514).
+    const plainTextContent = validateRoam(plainText) ? plainText : escapeHtml(plainText)
     const threshold = testFlags.importResumableThreshold ?? IMPORT_RESUMABLE_THRESHOLD
 
     // The HTML flavor is used when there is one, since it carries formatting. HTML that only wraps lines of text is
     // parsed as text by textToBlocks (#3067).
-    const content = html ? html.replace(/\n\s*\n+/g, '\n') : plainText
+    const content = html ? html.replace(/\n\s*\n+/g, '\n') : plainTextContent
     // Content too large to parse in one pass is imported resumably, unparsed.
     const blocks = content.length < threshold ? textToBlocks(content) : null
 
@@ -113,7 +117,7 @@ export const importDataActionCreator = ({
           // This is necessary because rawDestValue is stripped of HTML tags, so a plain text offset is needed.
           caretPosition: (selection.isText() ? selection.offsetThought() || 0 : state.cursorOffset) || 0,
           path,
-          text: html ? htmlContent(html) : plainText,
+          text: html ? htmlContent(html) : plainTextContent,
           isEmText,
           isHtml: !!html,
           // pass the untrimmed old value to importText so that the whitespace is not loss when combining the existing value with the pasted value

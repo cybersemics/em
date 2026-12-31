@@ -15,13 +15,16 @@ const isRoamBlock = (children: RoamBlock[] = []): boolean =>
   )
 
 /**
- * Validates if a given string can be parsed as a Roam JSON.
+ * Validates if a given string can be parsed as a Roam JSON. An export has at least one page, so an empty array, such as
+ * the text [], is not one.
  */
 const validateRoam = (input: string) => {
   try {
     const json = JSON.parse(input) as RoamPage[]
-    return json.every(
-      ({ title, children }) => typeof title === 'string' && Array.isArray(children) && isRoamBlock(children),
+    return (
+      Array.isArray(json) &&
+      json.length > 0 &&
+      json.every(({ title, children }) => typeof title === 'string' && Array.isArray(children) && isRoamBlock(children))
     )
   } catch {
     return false
