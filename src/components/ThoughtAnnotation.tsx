@@ -28,7 +28,6 @@ import isVisibleContext from '../util/isVisibleContext'
 import lastURL from '../util/lastURL'
 import parentOf from '../util/parentOf'
 import publishMode from '../util/publishMode'
-import resolveArray from '../util/resolveArray'
 import stripTags from '../util/stripTags'
 import FauxCaret from './FauxCaret'
 import StaticSuperscript from './StaticSuperscript'
@@ -169,18 +168,15 @@ const ThoughtAnnotation = React.memo(
           url && !(publishMode() && simplePath.length === 1) && <UrlIconLink url={url} />
         }
         {email && <EmailIconLink email={email} />}
-        {
-          // with real time context update we increase context length by 1 // with the default minContexts of 2, do not count the whole thought
-          showSuperscript ? (
-            <StaticSuperscript
-              absolute
-              n={numContexts}
-              style={style}
-              className={className}
-              thoughtId={head(simplePath)}
-            />
-          ) : null
-        }
+        {showSuperscript ? (
+          <StaticSuperscript
+            absolute
+            n={numContexts}
+            style={style}
+            className={className}
+            thoughtId={head(simplePath)}
+          />
+        ) : null}
         <span className={css({ fontSize: '1.25em', margin: '-0.3625em 0 0 -0.0875em', position: 'absolute' })}>
           <FauxCaret caretType='thoughtEnd' />
         </span>
@@ -197,7 +193,6 @@ const ThoughtAnnotationContainer = React.memo(
     multiline,
     ellipsizedUrl,
     placeholder,
-    invalidState,
     className,
     style,
     // only applied to the .subthought container
@@ -205,7 +200,6 @@ const ThoughtAnnotationContainer = React.memo(
   }: {
     env?: LazyEnv
     focusOffset?: number
-    invalidState?: boolean
     minContexts?: number
     multiline?: boolean
     ellipsizedUrl?: boolean
@@ -228,11 +222,6 @@ const ThoughtAnnotationContainer = React.memo(
     })
 
     const isEditing = useSelector(state => equalPath(state.cursor, path))
-    const invalidStateIfEditing = useMemo(() => isEditing && invalidState, [isEditing, invalidState])
-
-    const liveValueIfEditing = editingValueStore.useSelector((editingValue: string | null) =>
-      isEditing ? editingValue : null,
-    )
 
     // if a thought has the same value as editValue, re-render its ThoughtAnnotation in order to get the correct number of contexts
     editingValueStore.useSelector((editingValue: string | null) => value === editingValue)
@@ -241,30 +230,33 @@ const ThoughtAnnotationContainer = React.memo(
 
     const isExpanded = useSelector(state => !!state.expanded[hashPath(simplePath)])
 
-    const numContexts = useSelector(
-      moize(
-        (state: State): number => {
-          if (!calculateContexts || hideSuperscriptsSetting) return 0
-
-          // only show real time update if being edited while having meta validation error
-          // do not increase numContexts when in an invalid state since the thought has not been updated in state
-          const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-
-          const contexts = getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value)
-          return value === ''
-            ? 0
-            : contexts.filter(id => isVisibleContext(state, id)).length + (isRealTimeContextUpdate ? 1 : 0)
-        },
-        {
-          maxSize: 1000,
-          profileName: 'numContexts',
-          transformArgs: ([state]) => {
-            const isRealTimeContextUpdate = isEditing && invalidStateIfEditing && liveValueIfEditing !== null
-            return [resolveArray(getContexts(state, isRealTimeContextUpdate ? liveValueIfEditing! : value))]
+    // Walking loaded ancestors is only necessary when their tree or the occurrence list changes.
+    const countVisible = useMemo(
+      () =>
+        moize(
+          (state: State, value: string) => {
+            const contexts = getContexts(state, value)
+            return state.showHiddenThoughts
+              ? contexts.length
+              : contexts.filter(id => isVisibleContext(state, id)).length
           },
-        },
-      ),
+          {
+            maxSize: 1,
+            profileName: 'numContexts',
+            transformArgs: ([state, value]) => [
+              getContexts(state, value),
+              state.showHiddenThoughts,
+              state.thoughts.thoughtIndex,
+            ],
+          },
+        ),
+      [],
     )
+
+    const numContexts = useSelector(state => {
+      if (!calculateContexts || hideSuperscriptsSetting || value === '') return 0
+      return countVisible(state, value)
+    })
 
     const showSuperscript =
       !hideSuperscriptsSetting &&
@@ -285,9 +277,6 @@ const ThoughtAnnotationContainer = React.memo(
     // Strip formatting tags (e.g. the font/span tags added by foreColor and backColor) before testing for an email address, otherwise the annotation disappears as soon as the thought is colored.
     const emailValue = stripTags(value)
     const email = isEmail(emailValue) ? emailValue : undefined
-
-    // if a thought has the same value as editValue, re-render its ThoughtAnnotation in order to get the correct number of contexts
-    editingValueStore.useSelector((editingValue: string | null) => value === editingValue)
 
     useEffect(() => {
       setCalculateContexts(true)

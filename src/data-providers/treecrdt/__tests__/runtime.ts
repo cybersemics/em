@@ -1,5 +1,6 @@
 import { EM_TOKEN } from '../../../constants'
 import { tsid } from '../../thoughtspaceSession'
+import lexemes from '../lexemes'
 import createTreecrdtThoughtspace from '../runtime'
 
 const { mockAcquireTreecrdtSessionLock, mockCreateTreecrdtClient } = vi.hoisted(() => ({
@@ -60,6 +61,7 @@ it('maps em persistent storage to TreeCRDT OPFS client options', async () => {
   ).rejects.toBe(stopAfterOptions)
   expect(mockCreateTreecrdtClient).toHaveBeenNthCalledWith(1, {
     docId: tsid,
+    payloadSchema: lexemes.payloadSchema,
     persistent: true,
     filename: `/treecrdt-em-${tsid}.db`,
   })
@@ -74,7 +76,7 @@ it('falls back to memory when persistent storage fails to open', async () => {
     clientId: expect.any(String),
     storage: 'memory',
   })
-  expect(mockCreateTreecrdtClient).toHaveBeenLastCalledWith({ docId: tsid })
+  expect(mockCreateTreecrdtClient).toHaveBeenLastCalledWith({ docId: tsid, payloadSchema: lexemes.payloadSchema })
   expect(warn).toHaveBeenCalledWith(
     'Persistent thoughtspace storage is unavailable. em is using temporary in-memory storage; changes will be lost when this page reloads or closes.',
   )
@@ -93,7 +95,7 @@ it('creates the client lazily', async () => {
 
   await treecrdtThoughtspace.init({ storage: 'memory' })
   expect(mockCreateTreecrdtClient).toHaveBeenCalledTimes(1)
-  expect(mockCreateTreecrdtClient).toHaveBeenCalledWith({ docId: tsid })
+  expect(mockCreateTreecrdtClient).toHaveBeenCalledWith({ docId: tsid, payloadSchema: lexemes.payloadSchema })
 
   await treecrdtThoughtspace.drop()
 })
@@ -178,7 +180,7 @@ it('rejects writes queued before each settled drop and creates a fresh gate for 
 })
 
 it('discards a terminal client when drop reports an error', async () => {
-  const client = await createRealTreecrdtClient({ docId: tsid })
+  const client = await createRealTreecrdtClient({ docId: tsid, payloadSchema: lexemes.payloadSchema })
   const dropError = new Error('client drop failed')
   const originalDrop = client.drop.bind(client)
   // Model wa-sqlite 0.4: drop may report an error after making the client terminal.

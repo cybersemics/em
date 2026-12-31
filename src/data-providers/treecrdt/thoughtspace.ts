@@ -1,6 +1,8 @@
 import type { Operation } from '@treecrdt/interface'
 import type { TreecrdtClient } from '@treecrdt/wa-sqlite'
+import _ from 'lodash'
 import type Index from '../../@types/IndexType'
+import type Lexeme from '../../@types/Lexeme'
 import type Thought from '../../@types/Thought'
 import type ThoughtId from '../../@types/ThoughtId'
 import type Timestamp from '../../@types/Timestamp'
@@ -16,18 +18,16 @@ import {
   getAttributeChildrenByParent,
   refreshAttributeChildrenFromChanges,
 } from './attributeChildren'
-import {
-  deleteLexeme as deleteLexemeRow,
-  ensureLexemesSchema,
-  getLexemeById as getLexemeByIdSql,
-  getLexemesByIds as getLexemesByIdsSql,
-  upsertLexeme,
-} from './lexemes'
+import lexemes from './lexemes'
 import { decodeThoughtPayload, encodeThoughtPayload } from './payload'
 import { enqueueMaterializedThoughtsToStore } from './sync'
 import { enqueueMaterializedThoughtsToStoreWork } from './sync/materializationQueue'
-import { SYSTEM_ROOT_THOUGHT_IDS } from './systemThoughtIds'
-import { createTreecrdtLocalWriteOptions, isTreecrdtLocalMaterialization } from './writeBarrier'
+import systemThoughtIds from './systemThoughtIds'
+import {
+  createTreecrdtLocalWriteOptions,
+  isTreecrdtLocalMaterialization,
+  waitForTreecrdtWriteBarrier,
+} from './writeBarrier'
 
 type TreecrdtPlacement = { type: 'first' } | { type: 'last' } | { type: 'after'; after: ThoughtId }
 
@@ -162,16 +162,9 @@ const getTreecrdtPlacement = async (
 const updateThoughtsForClient = async (
   { client, replicaId }: TreecrdtClientIdentity,
   { thoughtIndexUpdates, lexemeIndexUpdates, movePlacements }: Parameters<DataProvider['updateThoughts']>[0],
-): Promise<readonly Operation[]> => {
+) => {
   const ops: Operation[] = []
-
-  for (const [id, lexeme] of Object.entries(lexemeIndexUpdates)) {
-    if (lexeme === null) {
-      await deleteLexemeRow(client, id)
-    } else {
-      await upsertLexeme(client, id, lexeme)
-    }
-  }
+  let movedSubtree = false
 
   const updates: Index<Thought> = {}
   const deletes: ThoughtId[] = []
@@ -189,6 +182,7 @@ const updateThoughtsForClient = async (
     const thoughtId = id as ThoughtId
     const payloadBytes = encodeThoughtPayload({
       value: thought.value,
+      valueHash: systemThoughtIds.ROOT_THOUGHT_IDS.has(thoughtId) ? undefined : hashThought(thought.value),
       created: thought.created,
       lastUpdated: thought.lastUpdated,
       updatedBy: thought.updatedBy,
@@ -216,6 +210,7 @@ const updateThoughtsForClient = async (
 
       const parentChanged = existing.parentId !== thought.parentId
       const orderChanged = thoughtId in (movePlacements || {})
+      if (parentChanged) movedSubtree = true
       if (parentChanged || orderChanged) {
         const placement = await getTreecrdtPlacement(client, thoughtId, thought, movePlacements, {
           requireExplicit: true,
@@ -241,7 +236,12 @@ const updateThoughtsForClient = async (
     ops.push(await client.local.delete(replicaId, id, createTreecrdtLocalWriteOptions()))
   }
 
-  return ops
+  if (lexemes.favoritesKey in lexemeIndexUpdates) {
+    await client.runner.run('INSERT OR REPLACE INTO em_favorites_order VALUES (1, ?1)', [
+      JSON.stringify(lexemeIndexUpdates[lexemes.favoritesKey]?.contexts ?? []),
+    ])
+  }
+  return { ops, refreshSubtrees: movedSubtree || deletes.length > 0 }
 }
 
 const ROOT_PAYLOAD = encodeThoughtPayload({
@@ -253,12 +253,11 @@ const ROOT_PAYLOAD = encodeThoughtPayload({
 
 /** Seeds TreeCRDT storage for an em thoughtspace. */
 const initializeThoughtspaceStorage = async (client: TreecrdtClient, replicaId: Uint8Array): Promise<void> => {
-  await ensureLexemesSchema(client)
   // Ensure root has payload so getThoughtById can use the generic path.
   if ((await client.tree.root.payload()) === null) {
     await client.local.payload(replicaId, GLOBAL_ROOT_TOKEN, ROOT_PAYLOAD, createTreecrdtLocalWriteOptions())
   }
-  for (const id of SYSTEM_ROOT_THOUGHT_IDS) {
+  for (const id of systemThoughtIds.SYSTEM_ROOT_THOUGHT_IDS) {
     if (!(await client.tree.get(id))) {
       const now = Date.now()
       await client.local.insert(
@@ -277,61 +276,89 @@ const initializeThoughtspaceStorage = async (client: TreecrdtClient, replicaId: 
     }
   }
 
-  let settingsId: ThoughtId | null = null
+  if ((await client.tree.node(SETTINGS_TOKEN).parent())?.id === EM_TOKEN) return
+
   for (const child of await client.tree.node(EM_TOKEN).children()) {
-    const payloadBytes = await child.payload()
-    if (!payloadBytes) continue
-    const payload = decodeThoughtPayload(payloadBytes)
-    if (payload.value === SETTINGS_VALUE) {
-      settingsId = child.id as ThoughtId
-      break
-    }
+    const payload = await child.payload()
+    if (payload && decodeThoughtPayload(payload).value === SETTINGS_VALUE) return
   }
 
-  if (!settingsId && (await client.tree.node(SETTINGS_TOKEN).parent())?.id === EM_TOKEN) {
-    settingsId = SETTINGS_TOKEN
-  }
-
-  if (!settingsId) {
-    const now = Date.now()
-    await client.local.insert(
-      replicaId,
-      EM_TOKEN,
-      SETTINGS_TOKEN,
-      { type: 'last' },
-      encodeThoughtPayload({
-        value: SETTINGS_VALUE,
-        created: now,
-        lastUpdated: now,
-        updatedBy: '',
-      }),
-      createTreecrdtLocalWriteOptions(),
-    )
-    settingsId = SETTINGS_TOKEN
-  }
-
-  if (settingsId) {
-    const now = Date.now()
-    await upsertLexeme(client, hashThought(SETTINGS_VALUE), {
-      contexts: [settingsId],
-      created: now as Timestamp,
-      lastUpdated: now as Timestamp,
+  const now = Date.now()
+  await client.local.insert(
+    replicaId,
+    EM_TOKEN,
+    SETTINGS_TOKEN,
+    { type: 'last' },
+    encodeThoughtPayload({
+      value: SETTINGS_VALUE,
+      valueHash: hashThought(SETTINGS_VALUE),
+      created: now,
+      lastUpdated: now,
       updatedBy: '',
-    })
-  }
+    }),
+    createTreecrdtLocalWriteOptions(),
+  )
 }
 
 /** Creates a data provider whose operations are permanently bound to one TreeCRDT client. */
-const createClientDataProvider = ({ client, replicaId }: TreecrdtClientIdentity): TreecrdtClientDataProvider => ({
-  getLexemeById: key => getLexemeByIdSql(client, key),
-  getLexemesByIds: keys => getLexemesByIdsSql(client, keys),
-  getThoughtById: id => getThoughtByIdFromClient(client, id),
-  getThoughtsByIds: async ids => {
-    await waitForTestReplicationDelay()
-    return Promise.all(ids.map(id => getThoughtByIdFromClient(client, id)))
-  },
-  updateThoughts: updates => updateThoughtsForClient({ client, replicaId }, updates),
-})
+const createClientDataProvider = (
+  identity: TreecrdtClientIdentity,
+  bridge?: ThoughtspaceMaterializationBridge,
+): TreecrdtClientDataProvider => {
+  const { client } = identity
+  const pendingKeys = new Set<string>()
+  let refreshQueued = false
+
+  /** Refreshes optimistic lexemes from all live occurrences after local writes settle. */
+  const refreshLexemes = async () => {
+    try {
+      await waitForTreecrdtWriteBarrier()
+    } finally {
+      refreshQueued = false
+    }
+    const keys = [...pendingKeys]
+    pendingKeys.clear()
+    if (!bridge || !keys.length) return
+
+    const before = bridge.getSnapshot().lexemeIndex
+    const result = await lexemes.getLexemesByIds(client, keys)
+    const current = bridge.getSnapshot().lexemeIndex
+    const changes: Index<Lexeme | null> = {}
+    keys.forEach((key, i) => {
+      const previous = before[key]
+      const next = result[i]
+      // A newer optimistic edit owns its key until its own write settles.
+      if (previous === current[key] && !_.isEqual(previous, next)) changes[key] = next ?? null
+    })
+    if (Object.keys(changes).length) await bridge.apply({ thoughtIndex: {}, lexemeIndex: changes })
+  }
+
+  return {
+    getLexemeById: async key => (await lexemes.getLexemesByIds(client, [key]))[0],
+    getLexemesByIds: keys => lexemes.getLexemesByIds(client, keys),
+    getThoughtById: id => getThoughtByIdFromClient(client, id),
+    getThoughtsByIds: async ids => {
+      await waitForTestReplicationDelay()
+      return Promise.all(ids.map(id => getThoughtByIdFromClient(client, id)))
+    },
+    updateThoughts: async updates => {
+      const { ops, refreshSubtrees } = await updateThoughtsForClient(identity, updates)
+      if (bridge && ops.length) {
+        for (const key of Object.keys(updates.lexemeIndexUpdates)) pendingKeys.add(key)
+        if (refreshSubtrees) {
+          for (const key of Object.keys(bridge.getSnapshot().lexemeIndex)) pendingKeys.add(key)
+        }
+        if (pendingKeys.size && !refreshQueued) {
+          refreshQueued = true
+          void enqueueMaterializedThoughtsToStoreWork(refreshLexemes).catch(err =>
+            console.error('TreeCRDT lexeme refresh failed', err),
+          )
+        }
+      }
+      return ops
+    },
+  }
+}
 
 /** Bump when an index is added or changes, so databases indexed by an older version are rebuilt once. */
 const INDEX_VERSION = 1
@@ -397,7 +424,7 @@ const createTreecrdtDataProvider = () => {
     )
     /** Resolves once every change materialized so far is indexed. A failed update is logged and retried, not thrown. */
     const indexed = () => indexes.settled().catch(err => console.error('TreeCRDT derived indexing failed', err))
-    const clientDb = createClientDataProvider({ client, replicaId })
+    const clientDb = createClientDataProvider({ client, replicaId }, materialization)
     const materializationContext = materialization ? { bridge: materialization, db: clientDb, indexed } : null
 
     const unsubscribeMaterialized = client.onMaterialized(event => {
