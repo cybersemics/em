@@ -10,7 +10,6 @@ import {
 } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../../styled-system/css'
-import { dialogRecipe } from '../../../styled-system/recipes'
 import Command from '../../@types/Command'
 import CommandId from '../../@types/CommandId'
 import State from '../../@types/State'
@@ -32,6 +31,8 @@ import CommandUniverseSortButton from '../CommandUniverseSortButton'
 import Kbd from '../Kbd'
 import RowGlow from '../RowGlow'
 import ScaleFadeTransition from '../ScaleFadeTransition'
+import CommandUniverseBackLights from './CommandUniverseBackLights'
+import CommandUniverseFrontLights from './CommandUniverseFrontLights'
 import CommandUniverseGlassBackdrop from './CommandUniverseGlassBackdrop'
 import Dialog from './Dialog'
 import DialogFooter from './DialogFooter'
@@ -148,7 +149,6 @@ const CommandUniverseSession = ({
   animation: ComponentProps<typeof Dialog>['animation']
 }) => {
   const dispatch = useDispatch()
-  const dialog = dialogRecipe()
   const [focusedRow, setFocusedRow] = useState<HTMLLIElement | null>(null)
   const isDesktop = useBreakpoint('lg')
   const restoreSelection = useCommandUniverseSelection({ enabled: isDesktop })
@@ -218,15 +218,7 @@ const CommandUniverseSession = ({
           '& > *': { gridArea: '1 / 1' },
         })}
       >
-        {/* will-change gives the light layers their own compositor layer, so the fade changes only how they are
-            composited. Without it Chrome repainted these large gradients every frame and the open ran at 60fps. */}
-        <motion.div
-          className={css({ position: 'absolute', inset: 0, pointerEvents: 'none', willChange: 'opacity' })}
-          style={{ opacity: animation.opacity }}
-        >
-          <div className={dialog.roomLight} />
-          <div className={dialog.shellHalo} />
-        </motion.div>
+        <CommandUniverseBackLights opacity={animation.opacity} />
         <DialogGlass opacity={isDesktop ? animation.opacity : undefined}>
           <CommandUniverseHeader
             onClose={onClose}
@@ -266,14 +258,7 @@ const CommandUniverseSession = ({
             />
           </div>
         </DialogGlass>
-        {/* Its own compositor layer, like the room light above: topLight was the largest per-frame repaint. */}
-        <motion.div
-          className={css({ position: 'absolute', inset: 0, pointerEvents: 'none', willChange: 'opacity' })}
-          style={{ opacity: animation.opacity }}
-        >
-          <div className={dialog.topLight} />
-          <div className={dialog.topStreak} />
-        </motion.div>
+        <CommandUniverseFrontLights opacity={animation.opacity} />
         {isDesktop && (
           <SelectionGlow surfaceOpacity={animation.opacity} row={focusedRow} isActive={isOpen && isCommandsPage} />
         )}
