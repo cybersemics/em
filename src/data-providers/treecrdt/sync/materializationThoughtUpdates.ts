@@ -160,18 +160,9 @@ export async function refreshThoughtsFromMaterializationChanges(
     await addLexemeContext(lexemeIndexUpdates, snapshot, db, thought)
   }
 
-  // Current em selectors still sort by numeric rank. For remote/order-only TreeCRDT changes, derive a local rank
-  // projection from the authoritative TreeCRDT child order without exposing TreeCRDT's internal order keys.
-  // TODO: Remove when read-side selectors consume provider-backed sibling order instead of rank projection.
+  // Use the parents to find siblings. A move between reads can make the siblings' own ranks more recent.
   await readThoughts(orderParents)
-  const siblingGroups = [...orderParents].map(id => Object.values(thoughts[id]?.childrenMap ?? {}))
-  await readThoughts(siblingGroups.flat())
-  for (const siblings of siblingGroups) {
-    for (const [rank, id] of siblings.entries()) {
-      const child = thoughts[id]
-      if (child && child.rank !== rank) thoughts[id] = { ...child, rank }
-    }
-  }
+  await readThoughts([...orderParents].flatMap(id => Object.values(thoughts[id]?.childrenMap ?? {})))
 
   for (const id of deleted) {
     delete thoughts[id]

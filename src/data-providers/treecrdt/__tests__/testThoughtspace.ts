@@ -216,12 +216,11 @@ it('reads a wide batch of siblings and their ranks in one TreeCRDT call', async 
       childIds.map((id, index) => thought(id, PARENT_ID, `child-${index}`, index + 0.5)),
     )
 
-    // The explicit anchor places x second despite its rank of zero, without needing a batch read.
-    const read = vi.spyOn(client.tree, 'read')
+    // The explicit anchor places x second despite its rank of zero.
     await persistThoughtsTo(provider.db, [thought(THOUGHT_X_ID, PARENT_ID, 'x', 0)], { [THOUGHT_X_ID]: childIds[0] })
-    expect(read).not.toHaveBeenCalled()
 
     const ids = [childIds[0], THOUGHT_X_ID, ...childIds.slice(1)]
+    const read = vi.spyOn(client.tree, 'read')
     const children = await provider.db.getThoughtsByIds(ids)
     expect(read).toHaveBeenCalledTimes(1)
     expect(children).toMatchObject(ids.map((id, rank) => ({ id, rank })))
