@@ -73,21 +73,27 @@ const Subthought = ({
       isContextViewActive(state, simplePath) &&
       getContexts(state, thought.value).length <= 1,
   )
-  const grandparentId = simplePath[simplePath.length - 3]
+  // A note has no bullet, but its text lines up with its thought's text, so its bullet is that of the thought it belongs
+  // to, decided by the =children and =grandchildren of the thought's parent and grandparent. A note's path is
+  // [thought, =note, text].
+  const bulletPath = useMemo(() => (isNote ? parentOf(parentOf(path)) : path), [isNote, path])
+  const bulletSimplePath = useMemo(() => (isNote ? parentOf(parentOf(simplePath)) : simplePath), [isNote, simplePath])
+  const bulletThought = useSelector(state => getThoughtById(state, head(bulletSimplePath)), shallowEqual)
+  const grandparentId = bulletSimplePath[bulletSimplePath.length - 3]
   const isVisible = autofocus === 'show' || autofocus === 'dim'
   const autofocusChanged = useChangeRef(autofocus)
 
   const childrenAttributeId = useSelector(
     state =>
-      (thought &&
-        thought.value !== '=children' &&
-        findAnyChild(state, thought.parentId, child => child.value === '=children')?.id) ||
+      (bulletThought &&
+        bulletThought.value !== '=children' &&
+        findAnyChild(state, bulletThought.parentId, child => child.value === '=children')?.id) ||
       null,
   )
   const grandchildrenAttributeId = useSelector(
     state =>
-      (thought &&
-        thought.value !== '=style' &&
+      (bulletThought &&
+        bulletThought.value !== '=style' &&
         findAnyChild(state, grandparentId, child => child.value === '=grandchildren')?.id) ||
       null,
   )
@@ -96,11 +102,13 @@ const Subthought = ({
   )
   const hideBullet = useSelector(state => {
     // A context view entry is rendered in place of its context, so the =children/=bullet of its real parent must not hide its bullet.
-    if (isContextViewActive(state, parentOf(path))) return false
+    if (isContextViewActive(state, parentOf(bulletPath))) return false
     const hideBulletsChildren = attributeEquals(state, childrenAttributeId, '=bullet', 'None')
     if (hideBulletsChildren) return true
     const hideBulletsGrandchildren =
-      thought && thought.value !== '=bullet' && attributeEquals(state, grandchildrenAttributeId, '=bullet', 'None')
+      bulletThought &&
+      bulletThought.value !== '=bullet' &&
+      attributeEquals(state, grandchildrenAttributeId, '=bullet', 'None')
     if (hideBulletsGrandchildren) return true
     return false
   })
