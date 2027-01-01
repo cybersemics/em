@@ -19,7 +19,7 @@ const useOnCopy = ({ thoughtId }: { thoughtId: ThoughtId }) => {
       const clipboardData = event.clipboardData
 
       // When a multicursor is active, copy all selected thoughts, not just the focused one.
-      // The Copy Cursor command also writes the full selection to the clipboard, but copyCursor uses
+      // The Copy Cursor command also writes the full selection to the clipboard, but outside Safari copyCursor uses
       // permitDefault, so this native copy event fires afterward and would otherwise clobber it with
       // only the focused thought (#3993).
       const ids = hasMulticursor(state) ? getMulticursorThoughtIds(state) : null
