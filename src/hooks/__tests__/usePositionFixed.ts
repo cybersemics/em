@@ -59,7 +59,7 @@ it('keeps ordinary styles for top-anchored consumers', () => {
   unmount()
 })
 
-it('keeps the absolute-position fallback on mobile Safari and updates its top without rendering', () => {
+it('keeps the absolute-position fallback on mobile Safari and translates without moving the anchor or rendering', () => {
   platform.safari = true
   vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1000)
   viewportStore.update({ innerHeight: 800 })
@@ -70,14 +70,26 @@ it('keeps the absolute-position fallback on mobile Safari and updates its top wi
     return usePositionFixed({ fromBottom: true, height: 48, offset: 12 })
   })
   expect(result.current.position).toBe('absolute')
-  expect((result.current.top as MotionValue<string>).get()).toBe(
-    'calc(min(1000px, 800px - 100px) - 60px - env(safe-area-inset-bottom))',
-  )
+  const top = result.current.top as MotionValue<string>
+  expect(top.get()).toBe('calc(740px - env(safe-area-inset-bottom))')
+  expect(result.current.translate!.get()).toBe('0 -100px')
   act(() => virtualKeyboardStore.update({ height: 200 }))
-  expect((result.current.top as MotionValue<string>).get()).toBe(
-    'calc(min(1000px, 800px - 200px) - 60px - env(safe-area-inset-bottom))',
-  )
+  expect(top.get()).toBe('calc(740px - env(safe-area-inset-bottom))')
+  expect(result.current.translate!.get()).toBe('0 -200px')
   expect(rendered).toHaveBeenCalledOnce()
+  unmount()
+})
+
+it('only moves the popup once the Safari keyboard reaches the bottom of a short document', () => {
+  platform.safari = true
+  vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(650)
+  viewportStore.update({ innerHeight: 800 })
+  virtualKeyboardStore.update({ open: true, height: 100 })
+  const { result, unmount } = renderHook(() => usePositionFixed({ fromBottom: true, height: 48, offset: 12 }))
+  expect((result.current.top as MotionValue<string>).get()).toBe('calc(590px - env(safe-area-inset-bottom))')
+  expect(result.current.translate!.get()).toBe('0 0px')
+  act(() => virtualKeyboardStore.update({ height: 200 }))
+  expect(result.current.translate!.get()).toBe('0 -50px')
   unmount()
 })
 
