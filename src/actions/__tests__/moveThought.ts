@@ -1,11 +1,9 @@
-import Command from '../../@types/Command'
 import State from '../../@types/State'
 import { importTextActionCreator as importTextAction } from '../../actions/importText'
 import importText from '../../actions/importText'
 import moveThought from '../../actions/moveThought'
 import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
-import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
 import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
 import { executeCommandWithMulticursor } from '../../commands'
@@ -16,7 +14,6 @@ import exportContext from '../../selectors/exportContext'
 import getContexts from '../../selectors/getContexts'
 import getLexeme from '../../selectors/getLexeme'
 import getRankAfter from '../../selectors/getRankAfter'
-import noteCursorPath from '../../selectors/noteCursorPath'
 import pathToThought from '../../selectors/pathToThought'
 import store from '../../stores/app'
 import addMulticursorAtFirstMatch from '../../test-helpers/addMulticursorAtFirstMatch'
@@ -28,7 +25,7 @@ import getChildrenRankedByContext from '../../test-helpers/getChildrenRankedByCo
 import initStore from '../../test-helpers/initStore'
 import moveThoughtAtFirstMatch from '../../test-helpers/moveThoughtAtFirstMatch'
 import newThoughtAtFirstMatch from '../../test-helpers/newThoughtAtFirstMatch'
-import setCursor from '../../test-helpers/setCursorFirstMatch'
+import setCursor, { setCursorFirstMatchActionCreator as setCursorAction } from '../../test-helpers/setCursorFirstMatch'
 import appendToPath from '../../util/appendToPath'
 import head from '../../util/head'
 import initialState from '../../util/initialState'
@@ -1072,14 +1069,6 @@ it('disable sort on move within context', () => {
 describe('cursor in a note', () => {
   beforeEach(initStore)
 
-  /** Imports the text, sets the caret in the note of the thought in the given context, and executes the command. */
-  const executeFromNote = (text: string, context: string[], command: Command) => {
-    store.dispatch(importTextAction({ text }))
-    const state = store.getState()
-    store.dispatch(setCursorByPath({ path: noteCursorPath(state, contextToPathOrThrow(state, context, 'note')) }))
-    executeCommandWithMulticursor(command, { store })
-  }
-
   /** Returns the context of the cursor. */
   const cursorContext = () => {
     const state = store.getState()
@@ -1087,14 +1076,23 @@ describe('cursor in a note', () => {
   }
 
   it.each([
-    ['a literal note', '- b\n- p\n  - a\n    - =note\n      - Note', ['b', 'a', '=note', 'Note']],
+    [
+      'a literal note',
+      '- b\n- p\n  - a\n    - =note\n      - Note',
+      ['p', 'a', '=note', 'Note'],
+      ['b', 'a', '=note', 'Note'],
+    ],
     [
       'a path note',
       '- b\n- p\n  - a\n    - =note\n      - =path\n        - c\n    - c\n      - Note',
+      // a path note has no thought of its own, so the caret is on the =note it is read from
+      ['p', 'a', '=note'],
       ['b', 'a', '=note'],
     ],
-  ])('keeps the caret in %s when its thought moves to another context', (_description, text, expected) => {
-    executeFromNote(text, ['p', 'a'], moveThoughtUpCommand)
+  ])('keeps the caret in %s when its thought moves to another context', (_description, text, cursor, expected) => {
+    store.dispatch([importTextAction({ text }), setCursorAction(cursor)])
+
+    executeCommandWithMulticursor(moveThoughtUpCommand, { store })
 
     expect(cursorContext()).toEqual(expected)
   })
