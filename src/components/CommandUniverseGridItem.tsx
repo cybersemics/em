@@ -1,5 +1,5 @@
 import { useInView } from 'motion/react'
-import { FC, RefObject, useEffect, useRef, useState } from 'react'
+import { FC, RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { css } from '../../styled-system/css'
 import { token } from '../../styled-system/tokens'
@@ -23,8 +23,34 @@ const isExecutable = (state: State, command: Command) =>
   (!command.canExecute || command.canExecute(state)) &&
   (command.allowExecuteFromModal || !state.showModal || !state.showCommandUniverse)
 
+/** Lazily renders near-view content, retaining it across observer exits while its page is inactive. */
+const useRetainedInView = ({
+  targetRef,
+  scrollRootRef,
+  retain,
+}: {
+  targetRef: RefObject<HTMLDivElement | null>
+  scrollRootRef: RefObject<HTMLDivElement | null>
+  retain: boolean
+}) => {
+  const isNearViewport = useInView(targetRef, { root: scrollRootRef, margin: '180px 0px', once: false })
+  const [show, setShow] = useState(false)
+  const updateVisibility = useEffectEvent(() => {
+    if (isNearViewport || !retain) setShow(isNearViewport)
+  })
+
+  // Presentation changes alone must not evict a diagram using a stale observer result from the zoom.
+  useEffect(() => {
+    updateVisibility()
+  }, [isNearViewport])
+
+  return show
+}
+
 interface CommandUniverseGridItemProps {
   command: Command
+  /** Keep mounted diagrams when the owning grid surface is inactive. */
+  retainGesture: boolean
   /** Search text that will be highlighted within the matched command title. */
   search?: string
   /** The inner dialog scroller used to decide when this cell's gesture is near view. */
@@ -36,13 +62,14 @@ interface CommandUniverseGridItemProps {
 /** Renders a single command as a cell in CommandUniverseGrid. */
 const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
   command,
+  retainGesture,
   search = '',
   scrollRootRef,
   pageRef,
 }) => {
   const dispatch = useDispatch()
   const gestureBoxRef = useRef<HTMLDivElement>(null)
-  const [showGesture, setShowGesture] = useState(false)
+  const showGesture = useRetainedInView({ targetRef: gestureBoxRef, scrollRootRef, retain: retainGesture })
   const isActive = useSelector(state => command.isActive?.(state))
   const disabled = useSelector(state => !isExecutable(state, command))
   const label = command.labelInverse && isActive ? command.labelInverse : command.label
@@ -54,14 +81,6 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
   })
 
   const Icon = command.svg ?? SettingsIcon
-
-  const isNearViewport = useInView(gestureBoxRef, { root: scrollRootRef, margin: '180px 0px', once: false })
-  useEffect(() => {
-    const page = gestureBoxRef.current?.closest('[data-entry-id]')
-    // Retain rendered diagrams while the grid is hidden or zooming so Back has a complete surface to animate.
-    if (!isNearViewport && (page?.getAttribute('aria-hidden') === 'true' || page?.hasAttribute('inert'))) return
-    setShowGesture(isNearViewport)
-  }, [isNearViewport])
 
   return (
     <tr>
@@ -136,6 +155,7 @@ const CommandUniverseGridItem: FC<CommandUniverseGridItemProps> = ({
             >
               <div
                 ref={gestureBoxRef}
+                data-testid='command-gesture'
                 className={css({
                   width: '100%',
                   aspectRatio: '1 / 1',

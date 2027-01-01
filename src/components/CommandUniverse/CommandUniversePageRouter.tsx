@@ -20,6 +20,7 @@ const CommandUniversePageRouter = ({
           <Fragment key={entryId}>
             {page.pageId === 'commands' ? (
               <CommandUniverseCommandPage
+                entryId={entryId}
                 listRef={listRef}
                 onFocusedRowChange={onFocusedRowChange}
                 onBeforeExecute={onBeforeExecute}

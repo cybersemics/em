@@ -33,10 +33,12 @@ const isExecutable = (state: State, command: Command) =>
  * gestures are inputted.
  */
 const CommandUniverseCommandPage = ({
+  entryId,
   listRef,
   onFocusedRowChange,
   onBeforeExecute,
 }: {
+  entryId: string
   listRef?: React.RefObject<React.ComponentRef<typeof CommandUniverseList> | null>
   onFocusedRowChange?: ComponentProps<typeof CommandUniverseList>['onFocusedRowChange']
   onBeforeExecute?: () => void
@@ -207,6 +209,7 @@ const CommandUniverseCommandPage = ({
                       />
                     </div>
                     <CommandUniverseGrid
+                      entryId={entryId}
                       commands={section.commands}
                       search={search}
                       scrollRootRef={scrollRef}
