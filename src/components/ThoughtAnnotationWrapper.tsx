@@ -20,6 +20,8 @@ const ThoughtAnnotationWrapper: FC<
     className?: string
     style?: React.CSSProperties
     isTableCol1?: boolean
+    /** True for the annotation of a note's text, which takes the note's spacing (see editableRecipe). */
+    isNote?: boolean
     textMarkup?: string
     placeholder?: string
   }>
@@ -32,6 +34,7 @@ const ThoughtAnnotationWrapper: FC<
   style,
   children,
   isTableCol1,
+  isNote,
   textMarkup,
   placeholder,
 }) => {
@@ -56,7 +59,7 @@ const ThoughtAnnotationWrapper: FC<
       <div
         className={
           cx(
-            editableRecipe(),
+            editableRecipe({ note: isNote }),
             css({
               ...(value &&
                 isAttribute(value) && {
