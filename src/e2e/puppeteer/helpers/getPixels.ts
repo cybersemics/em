@@ -2,8 +2,11 @@ import { page } from '../session'
 import screenshot from './screenshot'
 
 /** Reads the painted pixels inside a region of the page as [r, g, b] triples, using the shared screenshot stabilization. An offscreen canvas decodes the image without changing the page DOM. */
-const getPixels = async (clip: { x: number; y: number; width: number; height: number }): Promise<number[][]> => {
-  const png = await screenshot({ clip })
+const getPixels = async (
+  clip: { x: number; y: number; width: number; height: number },
+  options: { preserveFilters?: boolean; captureBeyondViewport?: boolean } = {},
+): Promise<number[][]> => {
+  const png = await screenshot({ clip, ...options })
 
   return page.evaluate(async png => {
     const blob = await (await fetch(`data:image/png;base64,${png}`)).blob()

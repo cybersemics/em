@@ -10,10 +10,13 @@ import clickToolbar from '../helpers/clickToolbar'
 import closeKeyboard from '../helpers/closeKeyboard'
 import deviceEmulation from '../helpers/deviceEmulation'
 import gesture from '../helpers/gesture'
+import getAlertGlow from '../helpers/getAlertGlow'
+import getPixels from '../helpers/getPixels'
 import keyboard from '../helpers/keyboard'
 import longPressThought from '../helpers/longPressThought'
 import paste from '../helpers/paste'
 import waitForAlert from '../helpers/waitForAlert'
+import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
 import waitForBrowserSettled from '../helpers/waitForBrowserSettled'
 import waitForCommandCenterClosed from '../helpers/waitForCommandCenterClosed'
 import waitForCommandCenterOpen from '../helpers/waitForCommandCenterOpen'
@@ -308,5 +311,31 @@ describe('command center', () => {
     expect(await page.$('[aria-label="note-editable"]:focus')).toBeNull()
     expect(await page.$$('[aria-label="bullet"][data-highlighted="true"]')).toHaveLength(1)
     await waitForCommandCenterOpen()
+  })
+
+  // https://github.com/cybersemics/em/issues/6587
+  it('keeps the Favorite alert glow unchanged when closing in landscape', async () => {
+    await page.setViewport({ width: 852, height: 393, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
+    await paste('- a')
+    await clickThought('a')
+
+    await gesture(openCommandCenterCommand)
+    await waitForCommandCenterOpen()
+    await click('[data-testid="command-center-panel"] [aria-label="Favorite"]')
+    await waitForAlert('Added')
+    await waitForBackgroundImage('[data-sheet-state="open"]', 'command-center/overlay.webp')
+    const open = await getAlertGlow()
+
+    // The start of the menu button, which the alert covers, extends to the left of the alert's text.
+    const menuButton = (
+      await getPixels({ x: 14, y: 12, width: 8, height: 26 }, { preserveFilters: true, captureBeyondViewport: false })
+    ).map(([r, g, b]) => (r + g + b) / 3)
+    expect(Math.max(...menuButton) - Math.min(...menuButton)).toBeLessThan(40)
+
+    await click('[data-testid="command-center-done"]')
+    await waitForCommandCenterClosed()
+    await waitForAlert('Added')
+    const closed = await getAlertGlow()
+    expect(Math.max(...open.map((value, i) => Math.abs(value - closed[i])))).toBeLessThan(10)
   })
 })

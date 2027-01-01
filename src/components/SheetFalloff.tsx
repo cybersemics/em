@@ -1,7 +1,8 @@
-import { MotionValue, motion, useMotionTemplate } from 'motion/react'
+import { MotionValue, motion, useMotionTemplate, useTransform } from 'motion/react'
 import { FC } from 'react'
 import { css, cx } from '../../styled-system/css'
 import backgroundGlowStore from '../stores/backgroundGlowStore'
+import cornerAlertOpacity from '../stores/cornerAlertOpacity'
 import backgroundGlowImageClassName from './backgroundGlowImageClassName'
 
 /** The falloff that softly cuts off the content behind a bottom sheet, and the glow over it. Placed inside the Sheet, before its container. */
@@ -10,6 +11,11 @@ const SheetFalloff: FC<{ height: MotionValue<number>; opacity: MotionValue<numbe
 
   // Reveals the glow-mode falloff only within the sheet area, with the same soft 2.5rem top edge as the plain falloff gradient. Anchored to the bottom of the viewport since the sheet is bottom-anchored.
   const backgroundGlowMask = useMotionTemplate`linear-gradient(to top, black calc(${height}px - 2.5rem), transparent ${height}px)`
+
+  // Keep the sheet's light out of the alert band, fading it back in below the toolbar.
+  const glowMask = useTransform(cornerAlertOpacity, value =>
+    value === 0 ? 'none' : `linear-gradient(to bottom, rgb(0 0 0 / ${1 - value}) 5rem, black 11rem)`,
+  )
 
   return (
     <>
@@ -68,7 +74,7 @@ const SheetFalloff: FC<{ height: MotionValue<number>; opacity: MotionValue<numbe
           width: '100%',
           bottom: 0,
         })}
-        style={{ opacity }}
+        style={{ opacity, maskImage: glowMask, WebkitMaskImage: glowMask }}
       />
     </>
   )
