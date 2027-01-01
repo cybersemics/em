@@ -7,6 +7,7 @@ import CommandUniverseGridItem from './CommandUniverseGridItem'
 
 interface CommandUniverseGridProps {
   commands: Command[]
+  entryId: string
   /** Search text that will be highlighted within the matched command title. */
   search?: string
   /** The inner dialog scroller used to decide which gesture diagrams are near view. */
@@ -15,9 +16,13 @@ interface CommandUniverseGridProps {
   pageRef: RefObject<HTMLDivElement | null>
 }
 
-/** Renders a 2-column grid of commands for the Command Universe surfaces. Pure presentation: receives pre-filtered commands and renders them. Chrome (search bar, sort button) lives in the parent. */
-const CommandUniverseGrid = ({ commands, search, scrollRootRef, pageRef }: CommandUniverseGridProps) => {
+/** Renders a 2-column grid of commands for the Command Universe surfaces. Keeps rendered gestures mounted while the page is inactive so Back can reveal them immediately. */
+const CommandUniverseGrid = ({ commands, entryId, search, scrollRootRef, pageRef }: CommandUniverseGridProps) => {
   const fontSize = useSelector(state => state.fontSize)
+  const isActivePage = useSelector(state => {
+    const { entries, index } = state.commandUniverseNavigation
+    return !!state.showCommandUniverse && entries[index].entryId === entryId
+  })
   return (
     <table className={css({ fontSize: '14px' })}>
       <tbody
@@ -33,6 +38,7 @@ const CommandUniverseGrid = ({ commands, search, scrollRootRef, pageRef }: Comma
           <CommandUniverseGridItem
             key={command.id}
             command={command}
+            retainGesture={!isActivePage}
             search={search}
             scrollRootRef={scrollRootRef}
             pageRef={pageRef}
