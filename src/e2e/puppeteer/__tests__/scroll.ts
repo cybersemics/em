@@ -763,9 +763,8 @@ describe('iOS momentum', () => {
     await resumed.move('u', { segmentLength: 220, stepSize: 40 })
     const topBeforeFlick = await getThoughtTop('1')
     expect(topBeforeFlick).toBeLessThan(topInDocument - minScrollY - 20)
-    // Measure before the final flick so page round trips cannot turn its release into a pause.
-    await resumed.move('u', { segmentLength: 80, stepSize: 40 })
-    await resumed.end()
+    // flick dates its moves and release explicitly, so the measurement above and page round trips cannot turn the release into a pause.
+    await resumed.flick('u', { segmentLength: 80, duration: 60 })
     await page.waitForFunction(
       top => {
         const thought = Array.from(document.querySelectorAll('[data-editable]')).find(

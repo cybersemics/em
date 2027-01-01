@@ -1,3 +1,4 @@
+import type { CDPSession, Page } from 'puppeteer'
 import Command from '../../../@types/Command'
 import Direction from '../../../@types/Direction'
 import Gesture from '../../../@types/Gesture'
@@ -57,12 +58,29 @@ interface GestureMoveOptions {
   stepSize?: number
 }
 
+interface GestureFlickOptions {
+  /** Distance in pixels to move for each direction in the gesture. */
+  segmentLength?: number
+  /** Distance between successive touch events. */
+  stepSize?: number
+  /** Milliseconds from the start of the flick to the release. */
+  duration: number
+}
+
 interface ActiveGesture {
   /** Move the active touch through a gesture path. */
   move: (gestureOrCommand: Gesture | Command, options?: GestureMoveOptions) => Promise<void>
+  /** Move the active touch through a gesture path over the given duration and lift it at the end of the path without pausing. */
+  flick: (gestureOrCommand: Gesture | Command, options: GestureFlickOptions) => Promise<void>
   /** End the active touch. */
   end: () => Promise<void>
 }
+
+/** One DevTools session per page carries every touch started by startGesture. Chromium tracks active touch points per session, so fingers that share a session form one multi-touch sequence. */
+const touchSessions = new WeakMap<Page, Promise<CDPSession>>()
+
+/** Identifies each touch point within its session, as Puppeteer's touchscreen does. */
+let nextTouchId = 0
 
 /** Resolve a gesture or command to its sequence of directions. */
 const getDirections = (gestureOrCommand: Gesture | Command): Direction[] => {
@@ -103,33 +121,66 @@ export const startGesture = async ({ target, xStart, yStart }: GesturePositionOp
     y = rect.top + rect.height / 2
   }
 
-  const touch = await page.touchscreen.touchStart(x, y)
+  if (!touchSessions.has(page)) touchSessions.set(page, page.createCDPSession())
+  const client = await touchSessions.get(page)!
+  const id = nextTouchId++
+  // Every event carries an explicit timestamp so a flick can be dated before the current time without going backwards.
+  let lastTimestamp = Date.now()
+
+  /** Dispatches a touch event for this finger at the given epoch milliseconds. */
+  const dispatch = (type: 'touchStart' | 'touchMove' | 'touchEnd', timestamp: number) => {
+    lastTimestamp = timestamp
+    return client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [{ x: Math.round(x), y: Math.round(y), radiusX: 0.5, radiusY: 0.5, force: 0.5, id }],
+      timestamp: timestamp / 1000,
+    })
+  }
+
+  /** Lists the points along a gesture path from the current position, and advances the current position to its end. */
+  const advance = (gestureOrCommand: Gesture | Command, segmentLength: number, stepSize: number): Point[] =>
+    getDirections(gestureOrCommand).flatMap(direction => {
+      const previous = { x, y }
+      switch (direction) {
+        case 'r':
+          x += segmentLength
+          break
+        case 'l':
+          x -= segmentLength
+          break
+        case 'd':
+          y += segmentLength
+          break
+        case 'u':
+          y -= segmentLength
+          break
+      }
+      return getMovePoints(previous.x, previous.y, x, y, stepSize)
+    })
+
+  await dispatch('touchStart', lastTimestamp)
 
   return {
     move: async (gestureOrCommand, { segmentLength = 80, stepSize = 10 }: GestureMoveOptions = {}) => {
-      for (const direction of getDirections(gestureOrCommand)) {
-        const previous = { x, y }
-        switch (direction) {
-          case 'r':
-            x += segmentLength
-            break
-          case 'l':
-            x -= segmentLength
-            break
-          case 'd':
-            y += segmentLength
-            break
-          case 'u':
-            y -= segmentLength
-            break
-        }
-
-        for (const point of getMovePoints(previous.x, previous.y, x, y, stepSize)) {
-          await touch.move(point.x, point.y)
-        }
+      for (const point of advance(gestureOrCommand, segmentLength, stepSize)) {
+        x = point.x
+        y = point.y
+        await dispatch('touchMove', Date.now())
       }
     },
-    end: () => touch.end(),
+    flick: async (gestureOrCommand, { segmentLength = 80, stepSize = 40, duration }) => {
+      const points = advance(gestureOrCommand, segmentLength, stepSize)
+      // Date the flick to end now, as swipeWithDuration does, so CDP round trips cannot insert a pause before the release.
+      const end = Date.now()
+      const start = Math.max(end - duration, lastTimestamp)
+      for (const [index, point] of points.entries()) {
+        x = point.x
+        y = point.y
+        await dispatch('touchMove', start + ((end - start) * (index + 1)) / points.length)
+      }
+      await dispatch('touchEnd', end)
+    },
+    end: () => dispatch('touchEnd', Date.now()).then(() => undefined),
   }
 }
 
