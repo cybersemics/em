@@ -417,7 +417,7 @@ const restoreNoteCaret =
       : state
 
 /**
- * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows a newThought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
+ * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows the newThought that created the edited thought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
  */
 const undoReducer = (
   state: State,
@@ -457,7 +457,7 @@ const undoReducer = (
 }
 
 /**
- * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action, or a newThought followed by a patch that is not navigation alone, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
+ * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action other than Quick Add, or a newThought followed by an edit of the new thought, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
  */
 const redoReducer = (
   state: State,
@@ -593,6 +593,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
 
       // Some actions are merged together into a single undo/redo patch.
       // - Navigation actions are merged with the previous non-navigation action. This matches the behavior of most word processors where undo will revert the last destructive action, and the cursor will be restored to where it was before. For example, if the user edits 'a' to 'aa', moves the cursor to 'b', and then undoes, the cursor will be restored to 'aa' then the edit will be undone.
+      //   Opening or closing Quick Add is the exception: it is never merged with the navigation on either side, so that it is an undo step of its own.
       // - Contiguous edits in the same direction are merged into a single edit action. For example, if the user edits 'a' to 'ab' and then 'ab' to 'abc', the undo will revert to 'a' in one step. Formatting edits (None direction) are never merged with any other edits — each formatting change (bold, italic, color) gets its own separate undo step. Edits marked preventMerge (e.g. a generated thought) are likewise never merged on either side.
       // - The closeAlert action is merged with the previous action so that the alert can be undone.
       // - All actions within an explicit command transaction are merged under that command's metadata.
@@ -610,8 +611,13 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       // ends an undoable step, such as the setNoteFocus that focuses a note that Add Note created, is part of that
       // step, so the navigation that follows it starts a new patch. Merging it would fold a later caret move into the
       // step and cancel out the step's own navigation, so redo would no longer restore it (#6574).
+      // Opening or closing Quick Add is never merged with the navigation on either side, so that it is a step of its own.
       const continuesNavigation =
-        isNavigation(actionType) && isNavigation(lastAction?.type) && !!lastUndoPatch?.metadata.isNavigation
+        isNavigation(actionType) &&
+        isNavigation(lastAction?.type) &&
+        !!lastUndoPatch?.metadata.isNavigation &&
+        actionType !== 'toggleAbsoluteContext' &&
+        lastAction?.type !== 'toggleAbsoluteContext'
       const shouldMerge = commandMetadata
         ? continuesCommand || state.isMulticursorExecuting || continuesNavigation
         : continuesNavigation ||

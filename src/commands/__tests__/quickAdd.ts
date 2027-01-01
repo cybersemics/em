@@ -1,11 +1,16 @@
+import { importDataActionCreator as importData } from '../../actions/importData'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { redoActionCreator as redo } from '../../actions/redo'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommand, keyDown } from '../../commands'
-import { ABSOLUTE_PATH, HOME_PATH } from '../../constants'
+import { ABSOLUTE_PATH, ABSOLUTE_TOKEN, HOME_PATH, HOME_TOKEN } from '../../constants'
+import contextToPath from '../../selectors/contextToPath'
+import exportContext from '../../selectors/exportContext'
 import getRootPath from '../../selectors/getRootPath'
 import store from '../../stores/app'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import initStore from '../../test-helpers/initStore'
+import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import cursorBackCommand from '../cursorBack'
 import homeCommand from '../home'
 import quickAddCommand from '../quickAdd'
@@ -24,15 +29,78 @@ describe('quickAdd', () => {
     expect(quickAddCommand.isActive(store.getState())).toBe(false)
   })
 
-  it('Undo after opening Quick Add returns to the home context', () => {
-    store.dispatch([newThought({ value: 'a' }), newThought({ value: 'b' })])
+  // https://github.com/cybersemics/em/issues/6648
+  it('Undo after opening Quick Add after a paste closes it and keeps the pasted thoughts', async () => {
+    store.dispatch(newThought({}))
+    store.dispatch(
+      importData({
+        path: contextToPath(store.getState(), [''])!,
+        text: '- one two three\n- four five six',
+      }),
+    )
+    await vi.runAllTimersAsync()
     executeCommand(quickAddCommand, { store })
 
     store.dispatch(undo())
 
-    // Undo groups the navigation with the edit before it, so it also undoes the creation of b
+    expect(getRootPath(store.getState())).toEqual(HOME_PATH)
+    expectPathToEqual(store.getState(), store.getState().cursor, ['one two three'])
+    expect(exportContext(store.getState(), HOME_PATH, 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - one two three
+  - four five six`)
+    expect(store.getState().alert?.value).toBe('Undo: Quick Add')
+  })
+
+  it('Undo after moving the cursor and opening Quick Add keeps the thoughts', () => {
+    store.dispatch([newThought({ value: 'a' }), newThought({ value: 'b' }), setCursor(['a'])])
+    executeCommand(quickAddCommand, { store })
+
+    store.dispatch(undo())
+
     expect(getRootPath(store.getState())).toEqual(HOME_PATH)
     expectPathToEqual(store.getState(), store.getState().cursor, ['a'])
+    expect(exportContext(store.getState(), HOME_PATH, 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+  - b`)
+  })
+
+  it('Undo after closing Quick Add reopens it and keeps the thoughts', () => {
+    store.dispatch([newThought({ value: 'a' }), newThought({ value: 'b' })])
+    executeCommand(quickAddCommand, { store })
+    executeCommand(quickAddCommand, { store })
+
+    store.dispatch(undo())
+
+    expect(getRootPath(store.getState())).toEqual(ABSOLUTE_PATH)
+    expect(exportContext(store.getState(), HOME_PATH, 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+  - b`)
+  })
+
+  it('Undo and Redo treat Quick Add as a step of its own', () => {
+    store.dispatch([newThought({ value: 'a' }), newThought({ value: 'b' })])
+    executeCommand(quickAddCommand, { store })
+    store.dispatch(newThought({ value: 'x' }))
+    store.dispatch([undo(), undo(), undo()])
+
+    expect(exportContext(store.getState(), HOME_PATH, 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a`)
+
+    // b is restored without opening Quick Add
+    store.dispatch(redo())
+    expect(getRootPath(store.getState())).toEqual(HOME_PATH)
+    expect(exportContext(store.getState(), HOME_PATH, 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+  - b`)
+
+    // Quick Add is opened without restoring x
+    store.dispatch(redo())
+    expect(getRootPath(store.getState())).toEqual(ABSOLUTE_PATH)
+    expect(exportContext(store.getState(), ABSOLUTE_PATH, 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}`)
+
+    store.dispatch(redo())
+    expect(exportContext(store.getState(), ABSOLUTE_PATH, 'text/plain')).toBe(`- ${ABSOLUTE_TOKEN}
+  - x`)
   })
 
   it('Back leaves the absolute context once there is no cursor', () => {
