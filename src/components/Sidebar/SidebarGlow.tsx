@@ -1,7 +1,8 @@
-import { MotionValue, motion } from 'framer-motion'
+import { MotionValue, motion, useTransform } from 'framer-motion'
 import { css, cx } from '../../../styled-system/css'
 import { isAndroid, isSafari } from '../../browser'
 import useBreakpoint from '../../hooks/useBreakpoint'
+import alertOpacity from '../../stores/alertOpacity'
 import safeY from '../../util/safeY'
 import { EASE_OUT, SLOW_DURATION, cssEaseOut } from './constants'
 import { SECTIONS, SidebarSectionId } from './sidebarSections'
@@ -214,10 +215,19 @@ const SidebarOverlay2 = ({
   )
 }
 
+/** How much of the sidebar's glow shows at each distance from the top of the screen while an alert is showing. */
+const ALERT_MASK_STOPS = [
+  { rem: 2.5, light: 0 },
+  { rem: 3.5, light: 0.15 },
+  { rem: 4.5, light: 0.5 },
+  { rem: 5.5, light: 0.85 },
+  { rem: 6.5, light: 1 },
+]
+
 /**
  * The sidebar's glow: the primary overlay behind the header (which resizes with the dropdown) layered
- * with the static secondary overlay. Together they produce the per-section tinted glow. Rendered as
- * siblings so each keeps its own stacking position behind the drawer panel.
+ * with the static secondary overlay. Together they produce the per-section tinted glow. The glow is
+ * masked out behind an alert.
  */
 const SidebarGlow = ({
   widthAsCssString,
@@ -233,13 +243,28 @@ const SidebarGlow = ({
   expanded: boolean
   /** Active section. */
   sectionId: SidebarSectionId
-}) => (
-  <>
-    {/* Primary glow overlay – responds to dropdown expansion */}
-    <SidebarOverlay1 opacity={opacity} expanded={expanded} sectionId={sectionId} />
-    {/* Secondary glow overlay – adds middle tones */}
-    <SidebarOverlay2 widthAsCssString={widthAsCssString} opacity={opacity} sectionId={sectionId} />
-  </>
-)
+}) => {
+  // Keep the sidebar's light out from behind the alert's text, fading it back in over the sidebar's heading. The stops ease in and out, since a straight ramp shows as an edge where it
+  // starts. The overlays have masks of their own, so this one goes on an element around them.
+  const alertMask = useTransform(alertOpacity, value =>
+    value === 0
+      ? 'none'
+      : `linear-gradient(to bottom, ${ALERT_MASK_STOPS.map(
+          ({ rem, light }) => `rgb(0 0 0 / ${1 - value * (1 - light)}) calc(env(safe-area-inset-top) + ${rem}rem)`,
+        ).join(', ')})`,
+  )
+
+  return (
+    <motion.div
+      style={{ maskImage: alertMask, WebkitMaskImage: alertMask }}
+      className={css({ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 'sidebar' })}
+    >
+      {/* Primary glow overlay – responds to dropdown expansion */}
+      <SidebarOverlay1 opacity={opacity} expanded={expanded} sectionId={sectionId} />
+      {/* Secondary glow overlay – adds middle tones */}
+      <SidebarOverlay2 widthAsCssString={widthAsCssString} opacity={opacity} sectionId={sectionId} />
+    </motion.div>
+  )
+}
 
 export default SidebarGlow

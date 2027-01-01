@@ -128,6 +128,8 @@ const notificationRecipe = defineSlotRecipe({
           '& [data-notification-gradient]': {
             bottom: '-3rem',
             background: 'linear-gradient(180deg, {colors.bg} 65%, {colors.bgTransparent} 100%)',
+            // Set by the alert to end the scrim early.
+            maskImage: 'var(--notification-scrim-mask, none)',
           },
           '--notification-glow-flip': 'none',
           '--notification-glow-width': 'calc(100vw + 16px)',

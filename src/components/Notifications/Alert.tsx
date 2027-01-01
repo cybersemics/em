@@ -10,8 +10,8 @@ import { isTouch } from '../../browser'
 import { AlertType, LongPressState } from '../../constants'
 import useBreakpoint from '../../hooks/useBreakpoint'
 import useTimeout from '../../hooks/useTimeout'
+import alertOpacity from '../../stores/alertOpacity'
 import alertStore from '../../stores/alertStore'
-import cornerAlertOpacity from '../../stores/cornerAlertOpacity'
 import syncStatusStore from '../../stores/syncStatusStore'
 import fastClick from '../../util/fastClick'
 import FadeTransition from '../FadeTransition'
@@ -93,6 +93,9 @@ const AlertActionLink = ({ action }: { action: AlertAction }) => (
   </a>
 )
 
+/** Shares the alert's opacity with the glows that make way for it. */
+const setAlertOpacity = (opacity: number) => alertOpacity.set(opacity)
+
 /**
  * An alert at the top of the screen, with a title, an optional subtitle, and a link to clear or cancel it. On a tablet
  * or larger it sits in the top-left corner beside the toolbar, with the link on its own row; on a phone it is centred
@@ -111,11 +114,7 @@ const Alert: FC = () => {
   // From the lg breakpoint the toolbar stays in view and usable, so the alert sits in the top-left corner beside it,
   // where the Tip and the pinned command also move to their corner.
   const isLargeDevice = useBreakpoint('lg')
-  /** Only the corner alert needs the sheet glow masked. The phone alert has an opaque scrim. */
-  const trackOpacity = useCallback(
-    (opacity: number) => cornerAlertOpacity.set(isLargeDevice ? opacity : 0),
-    [isLargeDevice],
-  )
+  const showSidebar = useSelector(state => state.showSidebar)
   const textRef = useRef<HTMLDivElement>(null)
   const dispatch = useDispatch()
 
@@ -163,7 +162,15 @@ const Alert: FC = () => {
   return (
     // The surface is fixed to the viewport, so this wrapper takes no part in layout. It gives tests one element to find
     // or hide the whole alert by.
-    <div data-testid='alert'>
+    <div
+      data-testid='alert'
+      className={css({
+        // While the sidebar is open, the phone alert's scrim fades out above the sidebar's heading rather than over it.
+        '--notification-scrim-mask': showSidebar
+          ? 'linear-gradient(to bottom, black calc({spacing.safeAreaTop} + 2.5rem), transparent calc({spacing.safeAreaTop} + 3.75rem))'
+          : undefined,
+      })}
+    >
       <NotificationSurface
         anchor={isLargeDevice ? 'top-left' : 'top'}
         glow='rainbow'
@@ -173,7 +180,7 @@ const Alert: FC = () => {
           animation: alertType === AlertType.ImportFile ? 'pulseLight 2s ease-in-out infinite alternate' : undefined,
         })}
         isVisible={!!alert && !!value}
-        onOpacityChange={trackOpacity}
+        onOpacityChange={setAlertOpacity}
         // Fade out as slowly as the alert did before its redesign: 750ms, ease-out.
         slowFadeOut
         // An alert that the app clears itself, such as a drag hint or the multiselect count, cannot be swiped away.
@@ -184,7 +191,25 @@ const Alert: FC = () => {
         // and the thoughts without darkening the rest of the corner.
         // The shape reaches 22px above and below each line, rather than hugging it, so that it covers the toolbar icons
         // behind the title, which are taller than its line.
-        backdrop={isLargeDevice && <TextBackdrop target={textRef} padding={{ x: 48, y: 22 }} />}
+        backdrop={
+          isLargeDevice && (
+            <div
+              className={css({
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100vw',
+                // The top of the sidebar's heading.
+                height: 'calc({spacing.safeAreaTop} + 3.75rem)',
+                // While the sidebar is open, the shape fades out above its heading so that it does not darken it. The mask
+                // also clips the shape to this element, which the shape otherwise overflows.
+                maskImage: showSidebar ? 'linear-gradient(to top, transparent, black 1.25rem)' : undefined,
+              })}
+            >
+              <TextBackdrop target={textRef} padding={{ x: 48, y: 22 }} />
+            </div>
+          )
+        }
       >
         {/* Once the alert is cleared there is nothing to show; the surface fades out the alert it last showed. */}
         {alert && value && (

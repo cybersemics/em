@@ -1,8 +1,9 @@
 import { MotionValue, motion, useMotionTemplate, useTransform } from 'motion/react'
 import { FC } from 'react'
 import { css, cx } from '../../styled-system/css'
+import useBreakpoint from '../hooks/useBreakpoint'
+import alertOpacity from '../stores/alertOpacity'
 import backgroundGlowStore from '../stores/backgroundGlowStore'
-import cornerAlertOpacity from '../stores/cornerAlertOpacity'
 import backgroundGlowImageClassName from './backgroundGlowImageClassName'
 
 /** The falloff that softly cuts off the content behind a bottom sheet, and the glow over it. Placed inside the Sheet, before its container. */
@@ -13,8 +14,10 @@ const SheetFalloff: FC<{ height: MotionValue<number>; opacity: MotionValue<numbe
   const backgroundGlowMask = useMotionTemplate`linear-gradient(to top, black calc(${height}px - 2.5rem), transparent ${height}px)`
 
   // Keep the sheet's light out of the alert band, fading it back in below the toolbar.
-  const glowMask = useTransform(cornerAlertOpacity, value =>
-    value === 0 ? 'none' : `linear-gradient(to bottom, rgb(0 0 0 / ${1 - value}) 5rem, black 11rem)`,
+  // Only the corner alert needs this. The phone alert has an opaque scrim.
+  const isLargeDevice = useBreakpoint('lg')
+  const glowMask = useTransform(alertOpacity, value =>
+    value === 0 || !isLargeDevice ? 'none' : `linear-gradient(to bottom, rgb(0 0 0 / ${1 - value}) 5rem, black 11rem)`,
   )
 
   return (
