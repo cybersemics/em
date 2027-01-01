@@ -2,6 +2,7 @@ import { escape as escapeHtml } from 'html-escaper'
 import React, { useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import SimplePath from '../../@types/SimplePath'
+import { alertActionCreator as alert } from '../../actions/alert'
 import { importDataActionCreator as importData } from '../../actions/importData'
 import { HOME_TOKEN } from '../../constants'
 import store from '../../stores/app'
@@ -61,6 +62,11 @@ const useOnPaste = ({
             isEmText,
           }),
         )
+      }
+      // An image with no text cannot be imported, and the browser would insert it as an img element (#6726)
+      else if (Array.from(e.clipboardData.files).some(file => file.type.startsWith('image/'))) {
+        e.preventDefault()
+        dispatch(alert('Clipboard images cannot be imported.'))
       }
     },
     [simplePath, contentRef, dispatch],
