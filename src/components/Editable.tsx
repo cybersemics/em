@@ -1310,7 +1310,16 @@ const Editable = ({
       data-placeholder-strikethrough={placeholderCommandState?.strikethrough || undefined}
       data-placeholder-underline={placeholderCommandState?.underline || undefined}
       className={cx(
-        editableRecipe(),
+        editableRecipe({ note: isNote }),
+        isNote &&
+          css({
+            boxSizing: 'content-box',
+            // Not inline-block, or Chrome lets a dragged caret leave the note (#6393).
+            display: 'block',
+            // A note wraps between words only, so in a narrow table column it is as wide as its longest word.
+            minWidth: 'min-content',
+            wordBreak: 'normal',
+          }),
         // While a multiselect is active, a click toggles the thought's selection rather than placing the caret in its
         // text (see handleTapBehavior), so the text advertises a pointer rather than the text cursor.
         // A click on a note edits it rather than toggling its selection, so it keeps the text cursor (#5491).

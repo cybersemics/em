@@ -2,8 +2,7 @@ import { unescape } from 'html-escaper'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { css, cx } from '../../styled-system/css'
-import { textNoteRecipe } from '../../styled-system/recipes'
-import { childRecipe, invalidOptionRecipe } from '../../styled-system/recipes'
+import { childRecipe, invalidOptionRecipe, textNoteRecipe } from '../../styled-system/recipes'
 import { token } from '../../styled-system/tokens'
 import DragThoughtZone from '../@types/DragThoughtZone'
 import DropThoughtZone from '../@types/DropThoughtZone'
@@ -698,33 +697,6 @@ const ThoughtContainer = ({
                     top: -3,
                     marginBottom: '2px',
                     paddingBottom: '1px',
-                    // A note's text sits tight beneath its thought, without the vertical spacing of a thought's text.
-                    '& [data-editable]': {
-                      boxSizing: 'content-box',
-                      // Not inline-block, or Chrome lets a dragged caret leave the note (#6393). See Note.
-                      display: 'block',
-                      marginBottom: 0,
-                      marginLeft: 0,
-                      marginRight: 0,
-                      marginTop: 0,
-                      // A note wraps between words only, so in a narrow table column it is as wide as its longest word.
-                      minWidth: 'min-content',
-                      paddingBottom: 0,
-                      paddingTop: 0,
-                      wordBreak: 'normal',
-                    },
-                    // The thought annotation lays out a copy of the text over the editable, for the faux caret on iOS
-                    // Safari and for a style annotation, so it takes the editable's spacing. Otherwise it keeps the vertical
-                    // spacing of a thought's text, and since VirtualThought measures the taller of the two, the row is 7px
-                    // too tall.
-                    '& [aria-label="thought-annotation"] > div': {
-                      marginBottom: 0,
-                      marginLeft: 0,
-                      marginRight: 0,
-                      marginTop: 0,
-                      paddingBottom: 0,
-                      paddingTop: 0,
-                    },
                   }),
                 ),
               }
