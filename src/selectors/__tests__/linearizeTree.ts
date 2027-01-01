@@ -1,5 +1,3 @@
-import State from '../../@types/State'
-import TreeThought from '../../@types/TreeThought'
 import { importText } from '../../actions'
 import { HOME_PATH } from '../../constants'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
@@ -24,48 +22,50 @@ it('reads cursor children once to calculate autofocus for a traversal', () => {
 })
 
 describe('cursor in a note', () => {
-  /** Returns the values of the thoughts in the tree that are the cursor, and of those below the cursor. */
-  const cursorNodes = (text: string, setCursorReducer: (state: State) => State) => {
-    const state = reducerFlow([importText({ text }), setCursorReducer])(initialState())
-    const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
-    /** Returns the value of a node's thought. */
-    const value = (node: TreeThought) => getThoughtById(state, node.thoughtId)?.value
-    return {
-      cursor: tree.filter(node => node.isCursor).map(value),
-      belowCursor: tree.filter(node => node.belowCursor && !node.isCursor).map(value),
-    }
-  }
-
   it('is the note row for a literal note', () => {
-    const { cursor, belowCursor } = cursorNodes(
-      `
-      - a
-        - =note
-          - Note
-      - c
-    `,
+    const state = reducerFlow([
+      importText({
+        text: `
+        - a
+          - =note
+            - Note
+        - c
+      `,
+      }),
       setCursor(['a', '=note', 'Note']),
-    )
-    expect(cursor).toEqual(['Note'])
-    expect(belowCursor).toEqual(['c'])
+    ])(initialState())
+    const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+    expect(tree.filter(node => node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual([
+      'Note',
+    ])
+    expect(
+      tree.filter(node => node.belowCursor && !node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value),
+    ).toEqual(['c'])
   })
 
   // A path-based note is rendered by the Note component within its thought's row, so that row is the cursor.
   it('is the row of the thought for a path-based note', () => {
-    const { cursor, belowCursor } = cursorNodes(
-      `
-      - a
-        - =note
-          - =path
-            - b
-        - b
-          - Note
-      - c
-    `,
+    const state = reducerFlow([
+      importText({
+        text: `
+        - a
+          - =note
+            - =path
+              - b
+          - b
+            - Note
+        - c
+      `,
+      }),
       setCursor(['a', '=note']),
-    )
-    expect(cursor).toEqual(['a'])
-    expect(belowCursor).toContain('c')
+    ])(initialState())
+    const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+    expect(tree.filter(node => node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual(['a'])
+    expect(
+      tree.filter(node => node.belowCursor && !node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value),
+    ).toContain('c')
   })
 })
 
