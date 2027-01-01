@@ -6,6 +6,7 @@ import State from '../@types/State'
 import Thought from '../@types/Thought'
 import ThoughtId from '../@types/ThoughtId'
 import Thunk from '../@types/Thunk'
+import UndoPayload from '../@types/UndoPayload'
 import { clientId } from '../data-providers/thoughtspaceSession'
 import findDescendant from '../selectors/findDescendant'
 import { getAllChildren } from '../selectors/getChildren'
@@ -32,7 +33,7 @@ import deleteThought from './deleteThought'
 import setCursor from './setCursor'
 import updateThoughts from './updateThoughts'
 
-export interface editThoughtPayload {
+export interface editThoughtPayload extends UndoPayload {
   cursorOffset?: number
   /** Force the Editable to re-render. */
   // TODO: This is used to force the Editable to re-render on generateThought, which co-opts clearThought during its pending state. Is there a better way to do this?
@@ -44,8 +45,6 @@ export interface editThoughtPayload {
   path: SimplePath
   /** Isolate the edit in the undo history: it never merges with a contiguous edit on either side, so it is always its own undo step. Set on programmatic edits such as a generated thought, which are not part of the user's typing stream. */
   preventMerge?: boolean
-  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
-  undoLabel?: string
 }
 
 /** Changes the text of an existing thought. */

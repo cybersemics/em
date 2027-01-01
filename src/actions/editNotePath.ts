@@ -3,6 +3,7 @@ import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
+import UndoPayload from '../@types/UndoPayload'
 import { getChildrenSorted } from '../selectors/getChildren'
 import getNextRank from '../selectors/getNextRank'
 import getThoughtById from '../selectors/getThoughtById'
@@ -14,12 +15,10 @@ import createThought from './createThought'
 import deleteThought from './deleteThought'
 import editThought from './editThought'
 
-interface Payload {
+interface Payload extends UndoPayload {
   noteOffset?: number
   path: Path
   values: string[]
-  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
-  undoLabel?: string
 }
 
 /** Reconciles the visible children referenced by a path-based note in a single undoable action. */
