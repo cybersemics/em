@@ -6,7 +6,11 @@ import { isMac } from '../../browser'
 import store from '../../stores/app'
 import commandUniverseSearchSortStore from '../../stores/commandUniverseSearchSortStore'
 import storageModel from '../../stores/storageModel'
+import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import importToContext from '../../test-helpers/importToContext'
+import getBulletByContext from '../../test-helpers/queries/getBulletByContext'
+import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import durations from '../../util/durations'
 
 // Real Motion retains its lifecycle while page transitions complete immediately in these interaction tests.
@@ -53,6 +57,60 @@ it('opens with the desktop shortcut and navigates a disabled command to details,
   await act(vi.runAllTimersAsync)
   expect(screen.getByRole('textbox', { name: 'Search for a command' })).toHaveValue('indent')
   expect(screen.getByRole('textbox', { name: 'Search for a command' })).toHaveFocus()
+})
+
+it('retains search and command selection for both unavailable Redo and thought-blocked Indent', async () => {
+  await act(async () => {
+    store.dispatch(importToContext('- a'))
+    store.dispatch(setCursor(['a']))
+    store.dispatch(toggleCommandUniverse({ value: true }))
+    await vi.runAllTimersAsync()
+  })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const search = screen.getByRole('textbox', { name: 'Search for a command' })
+  await user.type(search, 'redo')
+  await user.keyboard('{Enter}')
+  await act(() => vi.advanceTimersByTimeAsync(durations.get('medium')))
+  expect(screen.getByText("Redo isn't available right now")).toBeVisible()
+  expect(search).toHaveValue('redo')
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName('Redo')
+
+  await user.clear(search)
+  await user.type(search, 'indent')
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName('Indent')
+
+  await user.keyboard('{Enter}')
+  await act(() => vi.advanceTimersByTimeAsync(durations.get('medium')))
+
+  expect(screen.queryByRole('textbox', { name: 'Search for a command' })).toBeInTheDocument()
+  expect(search).toHaveValue('indent')
+  expect(search).toHaveFocus()
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName('Indent')
+  expect(screen.getByText('Indent cannot be executed on "a"')).toBeVisible()
+})
+
+it('retains selected thoughts and the command after a blocked row click', async () => {
+  await act(async () => {
+    store.dispatch(importToContext('- a\n- b'))
+    store.dispatch(setCursor(['a']))
+    store.dispatch(addMulticursor(['a']))
+    store.dispatch(addMulticursor(['b']))
+    store.dispatch(toggleCommandUniverse({ value: true }))
+    await vi.runAllTimersAsync()
+  })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await user.type(screen.getByRole('textbox', { name: 'Search for a command' }), 'new grandchild')
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName('New Grandchild')
+
+  await user.click(screen.getByRole('option', { name: 'New Grandchild' }))
+  await act(() => vi.advanceTimersByTimeAsync(durations.get('medium')))
+
+  expect(screen.queryByRole('textbox', { name: 'Search for a command' })).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: 'Search for a command' })).toHaveValue('new grandchild')
+  expect(screen.getByText('New Grandchild cannot be executed on 2 of the selected thoughts: "a", "b"')).toBeVisible()
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName('New Grandchild')
+  expect(getBulletByContext(['a'])).toHaveAttribute('data-highlighted', 'true')
+  expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
 })
 
 it('executes a command from the list and refreshes recent commands on a fresh open', async () => {
