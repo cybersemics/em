@@ -110,6 +110,8 @@ const Alert: FC = () => {
   // From the lg breakpoint the toolbar stays in view and usable, so the alert sits in the top-left corner beside it,
   // where the Tip and the pinned command also move to their corner.
   const isLargeDevice = useBreakpoint('lg')
+  const showCommandUniverse = useSelector(state => state.showCommandUniverse)
+  const aboveCommandUniverse = isLargeDevice && showCommandUniverse
   const textRef = useRef<HTMLDivElement>(null)
   const dispatch = useDispatch()
 
@@ -157,7 +159,13 @@ const Alert: FC = () => {
   return (
     // The surface is fixed to the viewport, so this wrapper takes no part in layout. It gives tests one element to find
     // or hide the whole alert by.
-    <div data-testid='alert'>
+    <div
+      data-testid='alert'
+      // Keep the alert's entire surface above the dialog's scrim, including its glow and Clear control. The marker
+      // tells the dialog's outside-press handler that clearing this foreground surface is still part of its session.
+      data-above-dialog={aboveCommandUniverse || undefined}
+      className={aboveCommandUniverse ? css({ position: 'relative', zIndex: 'dialog' }) : undefined}
+    >
       <NotificationSurface
         anchor={isLargeDevice ? 'top-left' : 'top'}
         glow='rainbow'
