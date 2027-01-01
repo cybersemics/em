@@ -289,6 +289,112 @@ describe('Generate Thought', () => {
     expect(editable).not.toHaveAttribute('data-generating')
     expect(document.querySelector('[placeholder="Generating Thought"]')).toBeNull()
   })
+
+  it('keeps text that is typed into another thought when Generate Thought completes', async () => {
+    vi.stubEnv('VITE_AI_URL', 'http://test-ai-url')
+    acknowledgeAiDisclosure()
+
+    /** Resolves the pending AI request. */
+    let resolveAiRequest: (response: { json: () => Promise<unknown> }) => void = () => {}
+    mockFetch.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveAiRequest = resolve
+        }),
+    )
+
+    await dispatch([importText({ text: '- a\n- b' }), setCursor(['a'])])
+    await act(async () => {
+      executeCommand(generateThought)
+    })
+
+    // type into b, and complete the request before the edit is saved
+    const editable = (await findThoughtByText('b'))!
+    await dispatch(setCursor(['b']))
+    await act(async () => editable.focus())
+    editable.innerHTML = 'bc'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => {
+      resolveAiRequest({ json: () => Promise.resolve({ thoughts: ['generated'] }) })
+    })
+    expect(editable.textContent).toBe('bc')
+
+    await act(vi.runAllTimersAsync)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - generated
+  - bc`)
+  })
+
+  it('shows the generated value after the cursor is moved when it equals the text from before an edit', async () => {
+    vi.stubEnv('VITE_AI_URL', 'http://test-ai-url')
+    acknowledgeAiDisclosure()
+
+    /** Resolves the pending AI request. */
+    let resolveAiRequest: (response: { json: () => Promise<unknown> }) => void = () => {}
+    mockFetch.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveAiRequest = resolve
+        }),
+    )
+
+    await dispatch([importText({ text: '- apple\n- b' }), setCursor(['apple'])])
+    const editable = (await findThoughtByText('apple'))!
+    await act(async () => editable.focus())
+    editable.innerHTML = 'aple'
+    fireEvent.input(editable, { bubbles: true })
+    await act(vi.runAllTimersAsync)
+
+    await act(async () => {
+      executeCommand(generateThought)
+    })
+    const editableOther = (await findThoughtByText('b'))!
+    await dispatch(setCursor(['b']))
+    await act(async () => editableOther.focus())
+    await act(async () => {
+      resolveAiRequest({ json: () => Promise.resolve({ thoughts: ['apple'] }) })
+    })
+
+    expect(editable.textContent).toBe('apple')
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - apple
+  - b`)
+  })
+
+  it('keeps text that is typed into another thought when Generate Emoji completes', async () => {
+    vi.stubEnv('VITE_AI_URL', 'http://test-ai-url')
+    acknowledgeAiDisclosure()
+
+    /** Resolves the pending AI request. */
+    let resolveAiRequest: (response: { json: () => Promise<unknown> }) => void = () => {}
+    mockFetch.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveAiRequest = resolve
+        }),
+    )
+
+    await dispatch([importText({ text: '- a\n- b' }), setCursor(['a'])])
+    await act(async () => {
+      executeCommand(generateEmoji)
+    })
+
+    // type into b, and complete the request before the edit is saved
+    const editable = (await findThoughtByText('b'))!
+    await dispatch(setCursor(['b']))
+    await act(async () => editable.focus())
+    editable.innerHTML = 'bc'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => {
+      resolveAiRequest({ json: () => Promise.resolve({ emojis: [Array(10).fill('🐦')] }) })
+    })
+    expect(editable.textContent).toBe('bc')
+
+    await act(vi.runAllTimersAsync)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - 🐦 a
+  - bc`)
+  })
 })
 
 describe('Organize Thoughts', () => {
@@ -394,6 +500,41 @@ describe('Organize Thoughts', () => {
     const editable = (await findThoughtByText('apples'))!
     expect(editable).not.toHaveAttribute('data-generating')
     expect(document.querySelector('[placeholder="Reorganizing Thought"]')).toBeNull()
+  })
+
+  it('keeps text that is typed into another thought when Organize Thoughts completes', async () => {
+    vi.stubEnv('VITE_AI_URL', 'http://test-ai-url')
+    acknowledgeAiDisclosure()
+
+    /** Resolves the pending AI request. */
+    let resolveAiRequest: (response: { json: () => Promise<unknown> }) => void = () => {}
+    mockFetch.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveAiRequest = resolve
+        }),
+    )
+
+    await dispatch([importText({ text: '- a\n- b' }), setCursor(['a'])])
+    await act(async () => {
+      executeCommand(organizeThought)
+    })
+
+    // type into b, and complete the request before the edit is saved
+    const editable = (await findThoughtByText('b'))!
+    await dispatch(setCursor(['b']))
+    await act(async () => editable.focus())
+    editable.innerHTML = 'bc'
+    fireEvent.input(editable, { bubbles: true })
+    await act(async () => {
+      resolveAiRequest({ json: () => Promise.resolve({ outline: [{ id: '1', text: 'organized', children: [] }] }) })
+    })
+    expect(editable.textContent).toBe('bc')
+
+    await act(vi.runAllTimersAsync)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - organized
+  - bc`)
   })
 })
 

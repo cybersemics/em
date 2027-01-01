@@ -1286,3 +1286,37 @@ describe('multicursor', () => {
     vi.unstubAllEnvs()
   })
 })
+
+test('keep the cursor on another thought that it was moved to while the thought was being generated', async () => {
+  /** Responds to the pending request. */
+  let respond: (response: { ok: boolean; text: () => Promise<string> }) => void = () => {}
+  mockFetch.mockReturnValueOnce(
+    new Promise(resolve => {
+      respond = resolve
+    }),
+  )
+
+  const text = `
+      -${' '}
+        - https://example.com
+      - b
+    `
+  await dispatch([importText({ text }), setCursor([''])])
+  await act(async () => {
+    executeCommand(generateThought)
+  })
+  await dispatch(setCursor(['b']))
+  const { cursorOffset } = store.getState()
+
+  await act(async () => {
+    respond({ ok: true, text: () => Promise.resolve('<title>Example</title>') })
+  })
+
+  const state = store.getState()
+  expect(exportContext(state, [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - Example
+    - https://example.com
+  - b`)
+  expectPathToEqual(state, state.cursor, ['b'])
+  expect(state.cursorOffset).toBe(cursorOffset)
+})

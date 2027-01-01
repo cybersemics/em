@@ -355,13 +355,31 @@ describe('handleGestureEnd alert', () => {
     // Archive
     handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
 
     // Cursor Back
     handleGestureEnd({ sequence: 'r', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
 
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
+  })
+
+  it('replace the gesture label when Archive deletes an empty thought', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - ${'' /* prevent trim_trailing_whitespace */}
+        `,
+      }),
+      setCursor(['']),
+    ])
+
+    // Archive
+    handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert?.value).toBe('Deleted empty thought')
   })
 
   it('dismiss the gesture label of a previous command on Cursor Back', async () => {
@@ -400,13 +418,13 @@ describe('handleGestureEnd alert', () => {
     // Archive
     handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
 
     // a gesture that matches no command
     handleGestureEnd({ sequence: 'ululul', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
 
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
   })
 
   it('dismiss the gesture label of a previous command on a cancelled gesture', async () => {

@@ -16,6 +16,8 @@ import editableRender from '../actions/editableRender'
 import updateThoughts from '../actions/updateThoughts'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
+import isLastUndoFormatting from '../selectors/isLastUndoFormatting'
+import noteValue from '../selectors/noteValue'
 import { isNavigation, isUndoable } from '../util/actionMetadata.registry'
 import debugLog from '../util/debugLog'
 import equalArrays from '../util/equalArrays'
@@ -311,6 +313,51 @@ const multicursorActionTypes: Set<ActionType> = new Set(['addMulticursor', 'clea
 const nthLast = <T>(arr: T[], n: number) => arr[arr.length - n]
 
 /**
+ * Returns the redo history that is kept when an action is recorded in the undo history. An action that changes thoughts discards it, as in any editor. A navigation action keeps it, so that moving the caret or the cursor after an undo leaves Redo available (#6575). The next patch to redo was recorded against the state before the navigation, so it is rebased onto the state after it: redoing still restores the undone state, cursor included. The patches deeper in the redo history start from that restored state, so they stay valid as they are.
+ */
+const redoPatchesAfterAction = (state: State, newState: State, actionType: ActionType): Patch[] => {
+  const { redoPatches } = state
+  if (!redoPatches.length || !isNavigation(actionType)) return []
+
+  const nextRedoPatch = nthLast(redoPatches, 1)
+  let redoneState: State
+  try {
+    redoneState = produce(state, (state: State) => applyPatch(state, nextRedoPatch.ops).newDocument)
+  } catch (e) {
+    if (!(e instanceof Error)) throw e
+    // A redo patch that no longer applies could not be redone either, so the redo history is discarded as it would be after an edit.
+    console.error(e.message, { state, nextRedoPatch })
+    debugLog.log('redoPatchError', () => ({
+      actionType,
+      message: e.message,
+      patchActionTypes: nextRedoPatch.metadata.actionTypes,
+      opPaths: nextRedoPatch.ops.map(op => `${op.op} ${op.path}`),
+    }))
+    return []
+  }
+
+  const ops = diffState(newState as Index, redoneState as Index)
+  return [...redoPatches.slice(0, -1), ...(ops.length ? [{ ...nextRedoPatch, ops }] : [])]
+}
+
+/**
+ * Returns the redo history and redo branches after an action adds a new patch to the undo history. A navigation action keeps the redo history (see redoPatchesAfterAction). The forks deeper than the current point belong to that redo history and are reached by redoing it, which now happens on top of the navigation's patch, so they move one patch deeper. If the redo history could not be kept, they are dropped with it. Any other action sets the redo history aside as a branch (see setAsideRedoPatches).
+ */
+const redoHistoryAfterNewPatch = (
+  state: State,
+  newState: State,
+  actionType: ActionType,
+): Pick<State, 'redoBranches' | 'redoPatches'> => {
+  if (!state.redoPatches.length || !isNavigation(actionType)) return setAsideRedoPatches(state)
+  const depth = state.undoPatches.length
+  const redoPatches = redoPatchesAfterAction(state, newState, actionType)
+  const redoBranches = redoPatches.length
+    ? state.redoBranches.map(branch => (branch.depth > depth ? { ...branch, depth: branch.depth + 1 } : branch))
+    : state.redoBranches.filter(branch => branch.depth <= depth)
+  return { redoBranches, redoPatches }
+}
+
+/**
  * Undoes a single action. Applies the last inverse-patch to get the next state and adds a corresponding reverse-patch for the same.
  */
 const undoOneReducer = (state: State): State => {
@@ -361,6 +408,14 @@ const cursorOffsetAtEnd = (state: State): State => ({
   cursorOffset: state.cursor ? stripTags(headValue(state, state.cursor) ?? '').length : null,
 })
 
+/** Returns a reducer that places the caret at the end of the note when undo/redo moves the caret into a note without restoring its offset. A patch can restore noteFocus without noteOffset, because the Note clears its one-shot noteOffset as soon as it has placed the caret, and that clear is not recorded. Undoing the removal of a note, or redoing Add Note, would then turn note focus on with no caret in the note (#6574). */
+const restoreNoteCaret =
+  (prevState: State) =>
+  (state: State): State =>
+    state.noteFocus && !prevState.noteFocus && state.noteOffset === null && state.cursor
+      ? { ...state, noteOffset: stripTags(noteValue(state, state.cursor) ?? '').length }
+      : state
+
 /**
  * Undoes one step of the undo history, which spans two patches when a navigation action follows an undoable action or an edit follows a newThought. With count, reverts exactly that many patches instead. The undo slider passes a count so that it can move through the history by whole steps in either direction (see selectors/undoSteps, which mirrors the grouping below).
  */
@@ -373,22 +428,7 @@ const undoReducer = (
   const penultimateUndoPatch = nthLast(undoPatches, 2)
   if (!undoPatches.length) return state
 
-  // Infer whether the last patch is a formatting-only edit by examining the diff operations.
-  // A formatting patch changes a thought's value without changing its plain text content.
-  // This is detected by finding an operation that restores a thoughtIndex value where
-  // stripTags(restored_value) === stripTags(current_value) — same plain text, different HTML.
-  // Letter case changes (e.g. "hello" → "HELLO") are also treated as formatting since they do not
-  // add or remove content, only change its presentation.
-  const lastPatchIsFormatting = !!lastUndoPatch?.ops.some(op => {
-    const match = op.path.match(/^\/thoughts\/thoughtIndex\/([^/]+)\/value$/)
-    if (!match) return false
-    const id = match[1]
-    const currentValue = state.thoughts.thoughtIndex[id]?.value
-    if (currentValue === undefined || !('value' in op) || op.value === undefined) return false
-    const restoredPlain = stripTags(op.value as string)
-    const currentPlain = stripTags(currentValue)
-    return restoredPlain === currentPlain || restoredPlain.toLowerCase() === currentPlain.toLowerCase()
-  })
+  const lastPatchIsFormatting = isLastUndoFormatting(state)
 
   const undoCount =
     count ?? getUndoStepCount(lastUndoPatch, penultimateUndoPatch, { isFormatting: lastPatchIsFormatting })
@@ -411,12 +451,13 @@ const undoReducer = (
       ),
     undoCount === 1 && lastPatchIsFormatting ? (s: State) => ({ ...s, cursorOffset: priorCursorOffset }) : null,
     cursorAtEnd ? cursorOffsetAtEnd : null,
+    restoreNoteCaret(state),
     editableRender,
   ])(state)
 }
 
 /**
- * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action or a newThought, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
+ * Redoes one step of the redo history, which spans two patches when the next patch is a navigation action, or a newThought followed by a patch that is not navigation alone, stopping early at a fork of the redo history. With count, restores exactly that many patches instead (see undoReducer).
  */
 const redoReducer = (
   state: State,
@@ -443,6 +484,7 @@ const redoReducer = (
         poppedRedoPatches.flatMap(patch => patch.ops),
       ),
     cursorAtEnd ? cursorOffsetAtEnd : null,
+    restoreNoteCaret(state),
     editableRender,
   ])(state)
 }
@@ -564,11 +606,15 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         commandMetadata &&
         lastUndoPatch?.metadata.source === 'command' &&
         lastUndoPatch.metadata.invocationId === commandMetadata.invocationId
+      // Consecutive navigation actions share a patch only while it is a navigation patch. A navigation action that
+      // ends an undoable step, such as the setNoteFocus that focuses a note that Add Note created, is part of that
+      // step, so the navigation that follows it starts a new patch. Merging it would fold a later caret move into the
+      // step and cancel out the step's own navigation, so redo would no longer restore it (#6574).
+      const continuesNavigation =
+        isNavigation(actionType) && isNavigation(lastAction?.type) && !!lastUndoPatch?.metadata.isNavigation
       const shouldMerge = commandMetadata
-        ? continuesCommand ||
-          state.isMulticursorExecuting ||
-          (isNavigation(actionType) && isNavigation(lastAction?.type))
-        : (isNavigation(actionType) && isNavigation(lastAction?.type)) ||
+        ? continuesCommand || state.isMulticursorExecuting || continuesNavigation
+        : continuesNavigation ||
           shouldMergeWithLastEditThought ||
           actionType === 'closeAlert' ||
           state.isMulticursorExecuting ||
@@ -613,6 +659,7 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
         return {
           ...newState,
           lastUndoableActionType: actionType,
+          redoPatches: redoPatchesAfterAction(state, newState, actionType),
           // Drop a merged patch when its actions net to no change, mirroring the non-merge branch's
           // `undoPatch.length` guard below. Patch metadata survives empty replay diffs, but a new no-op transaction
           // should not add history.
@@ -647,13 +694,19 @@ const undoRedoReducerEnhancer: StoreEnhancer<any> =
       // Note focus intentionally does not dispatch on every caret movement. For the first note edit after focus,
       // infer the pre-edit caret so the inverse patch can restore it instead of leaving the caret at the end.
       const noteOffsetBeforeEdit = getNoteOffsetBeforeEdit(action)
-      const stateBeforeAction = noteOffsetBeforeEdit == null ? state : { ...state, noteOffset: noteOffsetBeforeEdit }
+      const undoCursorOffset = (action as UnknownAction).undoCursorOffset
+      const stateBeforeAction =
+        typeof undoCursorOffset === 'number'
+          ? { ...state, cursorOffset: undoCursorOffset }
+          : noteOffsetBeforeEdit == null
+            ? state
+            : { ...state, noteOffset: noteOffsetBeforeEdit }
       const undoPatch = diffState(newState as Index, stateBeforeAction)
       return undoPatch.length
         ? {
             ...newState,
             lastUndoableActionType: actionType,
-            ...setAsideRedoPatches(state),
+            ...redoHistoryAfterNewPatch(state, newState, actionType),
             undoPatches: [
               ...newState.undoPatches,
               createPatch(

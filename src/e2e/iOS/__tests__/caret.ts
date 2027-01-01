@@ -127,6 +127,9 @@ describe('Caret', () => {
       - b
         - c
       - d`
+    // Moving the cursor down to c slides d into a new place, and a tap aimed at d mid-slide lands on whatever has moved
+    // under it.
+    await disableTransitions()
     await newThought()
     await paste([''], importText)
     await clickThought('a')

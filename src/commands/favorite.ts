@@ -18,30 +18,22 @@ const favorite = {
   description: 'Add the current thought to your Favorites list.',
   descriptionInverse: 'Remove the current thought from your Favorites list.',
   multicursor: {
+    toggle: true,
     onComplete(filteredCursors, dispatch, getState) {
       const state = getState()
-      const cursorFavorites = filteredCursors.filter(cursor => findDescendant(state, head(cursor), '=favorite')).length
-
-      dispatch(
-        alert(
-          cursorFavorites === filteredCursors.length
-            ? `Added ${pluralize('thought', filteredCursors.length, true)} to favorites.`
-            : cursorFavorites === 0
-              ? `Removed ${pluralize('thought', filteredCursors.length, true)} from favorites.`
-              : `Added ${pluralize('thought', filteredCursors.length - cursorFavorites, true)} and removed ${pluralize('thought', cursorFavorites, true)} from favorites.`,
-        ),
-      )
+      // toggle guarantees that every thought was toggled in the same direction, so the first one is representative
+      const added = !!findDescendant(state, head(filteredCursors[0]), '=favorite')
+      const thoughts = pluralize('thought', filteredCursors.length, true)
+      dispatch(alert(added ? `Added ${thoughts} to favorites.` : `Removed ${thoughts} from favorites.`))
     },
   },
   canExecute: state => {
     return isDocumentEditable() && (!!state.cursor || hasMulticursor(state))
   },
+  // When multiple thoughts are selected, the command is only active if all of them are favorites, i.e. when executing it would remove them.
   isActive: state => {
-    const cursor = state.cursor
-    if (!cursor) return false
-    const id = head(cursor)
-    const isFavorite = findDescendant(state, id, '=favorite')
-    return !!isFavorite
+    const paths = hasMulticursor(state) ? Object.values(state.multicursors) : state.cursor ? [state.cursor] : []
+    return paths.length > 0 && paths.every(path => !!findDescendant(state, head(path), '=favorite'))
   },
   svg: FavoritesIcon,
   exec: (dispatch, getState) => {
