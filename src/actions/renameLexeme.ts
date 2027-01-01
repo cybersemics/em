@@ -11,6 +11,7 @@ import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
+import ellipsize from '../util/ellipsize'
 import hashThought from '../util/hashThought'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
@@ -18,7 +19,6 @@ import isDivider from '../util/isDivider'
 import isVisibleContext from '../util/isVisibleContext'
 import reducerFlow from '../util/reducerFlow'
 import stripTags from '../util/stripTags'
-import toVisibleText from '../util/toVisibleText'
 import alert from './alert'
 import editThought from './editThought'
 
@@ -118,6 +118,10 @@ const getRenames = (
           return value === thought.value ? [] : [{ id, oldValue: thought.value, newValue: value }]
         })
 
+/** Describes a rename of the given number of thoughts, the edited one included, to a new value, shortened so that a long thought does not fill the screen. Used by the alert and as the label of the undo step. */
+const renamedLabel = (count: number, newValue: string) =>
+  `Renamed ${pluralize('thought', count, true)} to ${ellipsize(newValue)}`
+
 /** Edits a thought and renames every other thought that shares its Lexeme, keeping each one's variation. This is how a thought whose context view is open is edited. */
 const renameLexeme = (
   state: State,
@@ -151,17 +155,28 @@ const renameLexeme = (
     ),
     renames.length > 0
       ? alert({
-          value: `Renamed ${pluralize('thought', renames.length + 1, true)} to ${toVisibleText(newValue)}.`,
+          // Do not follow the ellipsis of a shortened thought with a period.
+          value: renamedLabel(renames.length + 1, newValue).replace(/(?<!\.\.\.)$/, '.'),
         })
       : null,
   ])(state)
 }
 
-/** Action-creator for renameLexeme. */
+/** Action-creator for renameLexeme. Labels the undo step with what the rename did, so that Undo and Redo say it as the alert did. */
 export const renameLexemeActionCreator =
   (payload: Parameters<typeof renameLexeme>[1]): Thunk =>
-  dispatch =>
-    dispatch({ type: 'renameLexeme', ...payload, undoLabel: 'Rename' })
+  (dispatch, getState) => {
+    const state = getState()
+    const thought = getThoughtById(state, head(payload.path))
+    const renames = thought
+      ? getRenames(state, { id: thought.id, oldValue: thought.value, newValue: payload.newValue })
+      : []
+    dispatch({
+      type: 'renameLexeme',
+      ...payload,
+      undoLabel: renames.length > 0 ? renamedLabel(renames.length + 1, payload.newValue) : 'Rename',
+    })
+  }
 
 export default _.curryRight(renameLexeme)
 

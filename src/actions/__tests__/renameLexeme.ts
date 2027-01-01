@@ -48,6 +48,17 @@ it('renames every thought that shares the Lexeme, keeping each one’s plurality
   expect(store.getState().alert?.value).toBe('Renamed 4 thoughts to Dove.')
 })
 
+it('shortens a long new value in the alert and the undo label', () => {
+  store.dispatch([
+    importText({ text: birds }),
+    setCursor(['Animals', 'Bird']),
+    rename('Lorem ipsum dolor sit amet, consectetur adipiscing elit'),
+  ])
+
+  expect(store.getState().alert?.value).toBe('Renamed 4 thoughts to Lorem ipsum do...')
+  expect(store.getState().undoPatches.at(-1)?.metadata.label).toBe('Renamed 4 thoughts to Lorem ipsum do...')
+})
+
 it('a single undo restores every renamed thought', () => {
   store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), rename('Dove'), undo()])
 
@@ -428,6 +439,16 @@ describe('scope', () => {
 })
 
 describe('undo history', () => {
+  it('labels the undo step with the rename, so that Undo and Redo say what it did', () => {
+    store.dispatch([importText({ text: birds }), setCursor(['Animals', 'Bird']), rename('Dove')])
+
+    expect(store.getState().undoPatches.at(-1)?.metadata.label).toBe('Renamed 4 thoughts to Dove')
+
+    store.dispatch(undo())
+
+    expect(store.getState().redoPatches.at(-1)?.metadata.label).toBe('Renamed 4 thoughts to Dove')
+  })
+
   it('redo renames every thought again', () => {
     store.dispatch([
       importText({ text: birds }),
