@@ -348,18 +348,25 @@ const ThoughtContainer = ({
 
   // A note shimmers while the thought it belongs to is generating, e.g. with Define Term.
   const isOwnerGenerating = useSelector(state => !!owner && !!getThoughtById(state, head(owner))?.generating)
+  // A note has no bullet, but its ThoughtPositioner takes the margin of its thought's bullet, so that the note's text
+  // lines up with its thought's text. So for a note, the bullet is decided from the thought it belongs to, with the same
+  // inputs as that thought's own row. Its hideBulletProp is resolved from the thought by Subthought.
+  const ownerChildren = useSelector<Thought[] | null>(
+    state => (owner ? getChildrenRanked(state, head(owner)) : null),
+    (a, b) => (a && b ? equalChildren(a, b) : a === b),
+  )
+  const isOwnerEditing = useSelector(state => !!owner && equalPath(state.cursor, owner))
+  const isOwnerInContextView = useSelector(state => !!owner && isContextViewActive(state, parentOf(owner)))
   const hideBulletOfThought = useHideBullet({
-    children,
+    children: ownerChildren ?? children,
     env,
     hideBulletProp,
-    isEditing,
-    owner,
-    path,
-    simplePath,
-    isInContextView,
-    thoughtId,
+    isEditing: owner ? isOwnerEditing : isEditing,
+    path: owner ?? path,
+    simplePath: ownerSimplePath,
+    isInContextView: owner ? isOwnerInContextView : isInContextView,
+    thoughtId: head(ownerSimplePath),
   })
-  // A note has no bullet. Its ThoughtPositioner still takes the margin of its thought's bullet (useHideBullet resolves a note to its thought), so that the note's text lines up with its thought's text.
   const hideBullet = hideBulletOfThought || isNote
   const fontSize = useSelector(state => state.fontSize)
   const style = useThoughtStyle({ children, env, styleProp, thoughtId })
