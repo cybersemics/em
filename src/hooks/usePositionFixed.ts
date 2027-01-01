@@ -1,5 +1,5 @@
 import { MotionValue, useMotionValue } from 'motion/react'
-import { useCallback, useLayoutEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { isCapacitor, isSafari } from '../browser'
 import viewportStore from '../stores/viewportStore'
 import virtualKeyboardStore from '../stores/virtualKeyboardStore'
@@ -19,7 +19,7 @@ type PositionFixedOptions = {
 /**
  * Safe-area-aware, keyboard-aware and iOS-safe fixed positioning for mobile.
  *
- * Returns `{ position, top, bottom }` styles that keep an element pinned to a viewport edge, while offsetting the
+ * Returns styles that keep an element pinned to a viewport edge, while offsetting the
  * position of the element to ensure it remains visible when the keyboard is open and avoids safe areas.
  * Bottom-anchored consumers receive MotionValues for their keyboard-dependent styles and must use a Motion element.
  * Scalar store subscriptions update those values without rendering the consumer on each keyboard frame.
@@ -59,49 +59,40 @@ function usePositionFixed({ fromBottom, offset = 0, height, paused }: PositionFi
   // On iOS Safari, emulate `position: fixed` using absolute positioning when the virtual keyboard is open.
   const position = keyboardOpen && isSafari() && !isCapacitor() ? 'absolute' : 'fixed'
 
-  // Only subscribe to scroll events when emulating with position: fixed. mode — in fixed mode, scroll position
+  // Only subscribe to scroll events when emulating fixed positioning — in fixed mode, scroll position
   // is irrelevant and listening would cause unnecessary re-renders.
   const scrollTop = useScrollTop({ disabled: position === 'fixed' })
   const { innerHeight } = viewportStore.useState()
 
-  const bodyHeight = position === 'absolute' && fromBottom ? document.body.scrollHeight : 0
-  const currentHeight = virtualKeyboardStore.getState().height
-  const keyboardTranslate = useMotionValue(`0 ${-currentHeight}px`)
+  // Changing top every keyboard frame can make Safari paint unrelated sticky elements at an
+  // old viewport offset. Anchor at the unoccluded bottom and animate only the translation.
+  const viewportBottom = scrollTop + innerHeight
+  const anchor =
+    position === 'absolute' && fromBottom ? Math.min(document.body.scrollHeight, viewportBottom) : viewportBottom
+  const top =
+    position === 'absolute' ? `calc(${anchor - (height ?? 0) - offset}px - env(safe-area-inset-bottom))` : 'auto'
+  // When the document ends above the viewport bottom, only the part of the keyboard that
+  // actually covers the document should move the popup.
+  const clearance = viewportBottom - anchor
+  const keyboardTop = useMotionValue(top)
+  const keyboardTranslate = useMotionValue(`0 ${Math.min(0, clearance - virtualKeyboardStore.getState().height)}px`)
 
-  /**
-   * Clamp the visible bottom to the document, then subtract the popup height and both offsets.
-   * Keep the same MotionValue bound when switching to fixed positioning. Removing it leaves the last
-   * document coordinate on the element, displacing the popup by the page's scroll distance.
-   */
-  const calculateKeyboardTop = useCallback(
-    (value: number) =>
-      position === 'absolute'
-        ? `calc(min(${bodyHeight}px, ${scrollTop + innerHeight}px - ${value}px) - ${(height ?? 0) + offset}px - env(safe-area-inset-bottom))`
-        : 'auto',
-    [position, bodyHeight, scrollTop, innerHeight, height, offset],
-  )
-  const keyboardTop = useMotionValue(calculateKeyboardTop(currentHeight))
   useLayoutEffect(() => {
     if (!fromBottom || paused) return
-    /** Maps scalar geometry directly to declarative styles, without another derived-value frame. */
-    const update = (value: number) => {
-      keyboardTranslate.set(`0 ${-value}px`)
-      keyboardTop.set(calculateKeyboardTop(value))
-    }
+    keyboardTop.set(top)
+    /** Move the popup without rendering its consumer on every keyboard frame. */
+    const update = (value: number) => keyboardTranslate.set(`0 ${Math.min(0, clearance - value)}px`)
     update(virtualKeyboardStore.getState().height)
     return virtualKeyboardStore.subscribeSelector(state => state.height, update)
-  }, [fromBottom, paused, calculateKeyboardTop, keyboardTranslate, keyboardTop])
+  }, [fromBottom, paused, top, clearance, keyboardTranslate, keyboardTop])
 
   if (fromBottom) {
-    return position === 'absolute'
-      ? { position, top: keyboardTop }
-      : {
-          position,
-          top: keyboardTop,
-          bottom: `calc(env(safe-area-inset-bottom) + ${offset}px)`,
-          // Moving by the keyboard height with translate avoids a layout on each frame.
-          translate: keyboardTranslate,
-        }
+    return {
+      position,
+      top: keyboardTop,
+      bottom: position === 'fixed' ? `calc(env(safe-area-inset-bottom) + ${offset}px)` : undefined,
+      translate: keyboardTranslate,
+    }
   }
 
   return {
