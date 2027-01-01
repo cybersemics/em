@@ -333,13 +333,12 @@ const useNativeTextDrag = () => {
           // are not merged on their own, so the source edit is flagged to merge the move into a single undo step.
           isSameThought
             ? null
-            : {
-                type: 'editThought',
+            : editThought({
                 oldValue: sourceThought.value,
                 newValue: sourceValue,
                 path: thoughtToPath(state, source.id),
                 mergeNext: true,
-              },
+              }),
           editThought({
             oldValue: targetThought.value,
             newValue: targetValue,

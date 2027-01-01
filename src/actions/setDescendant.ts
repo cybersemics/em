@@ -2,6 +2,7 @@ import _ from 'lodash'
 import Path from '../@types/Path'
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
+import UndoPayload from '../@types/UndoPayload'
 import createThought from '../actions/createThought'
 import setFirstSubthought from '../actions/setFirstSubthought'
 import findDescendant from '../selectors/findDescendant'
@@ -12,12 +13,10 @@ import createId from '../util/createId'
 import head from '../util/head'
 import isAttribute from '../util/isAttribute'
 
-interface setDescendantPayload {
+interface setDescendantPayload extends UndoPayload {
   path: Path
   value?: string
   values?: string[]
-  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
-  undoLabel?: string
   /** Caret position in the thought to restore on undo. */
   undoCursorOffset?: number
 }

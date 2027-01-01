@@ -1,11 +1,10 @@
 import State from '../@types/State'
 import Thunk from '../@types/Thunk'
+import UndoPayload from '../@types/UndoPayload'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 
-interface SetIsMulticursorExecutingPayload {
+interface SetIsMulticursorExecutingPayload extends UndoPayload {
   value: boolean
-  /** Label for the undo operation (typically the command name). */
-  undoLabel?: string
 }
 
 /** Sets the isMulticursorExecuting flag. */

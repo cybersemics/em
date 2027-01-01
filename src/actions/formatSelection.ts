@@ -2,6 +2,7 @@ import _ from 'lodash'
 import State from '../@types/State'
 import ThoughtId from '../@types/ThoughtId'
 import Thunk from '../@types/Thunk'
+import UndoPayload from '../@types/UndoPayload'
 import { isSafari, isTouch } from '../browser'
 import { ColorToken } from '../colors.config'
 import * as selection from '../device/selection'
@@ -27,7 +28,7 @@ import updateThoughts from './updateThoughts'
  * text for the formatting tags to wrap. */
 const PENDING_FORMAT_PLACEHOLDER = 'x'
 
-export interface formatSelectionPayload {
+export interface formatSelectionPayload extends UndoPayload {
   /** The formatting command to apply. */
   command: FormatCommand
   /** The color to apply, for foreColor and backColor. */
@@ -38,8 +39,6 @@ export interface formatSelectionPayload {
   cursorOffset?: number
   /** The caret offset to restore in the note after the edit, since overwriting its value drops the caret (#4630). */
   noteOffset?: number | null
-  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
-  undoLabel?: string
 }
 
 /** The options that apply a formatting command in the current theme. */

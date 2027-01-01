@@ -7,6 +7,7 @@ import State from '../@types/State'
 import Thought from '../@types/Thought'
 import ThoughtId from '../@types/ThoughtId'
 import Thunk from '../@types/Thunk'
+import UndoPayload from '../@types/UndoPayload'
 import updateThoughts from '../actions/updateThoughts'
 import { HOME_PATH } from '../constants'
 import { clientId } from '../data-providers/thoughtspaceSession'
@@ -33,14 +34,12 @@ import reducerFlow from '../util/reducerFlow'
 import removeContext from '../util/removeContext'
 import timestamp from '../util/timestamp'
 
-interface Payload {
+interface Payload extends UndoPayload {
   pathParent: Path
   thoughtId: ThoughtId
   /** If both local and remote are false, only deallocate thoughts from State, but do not delete them permanently. This is used by freeThoughts. The parent is marked as pending so that the thought will be automatically restored if it becomes visible again. */
   local?: boolean
   remote?: boolean
-  /** Names the undo step. Read by undoRedoEnhancer rather than by the reducer. */
-  undoLabel?: string
 }
 
 interface ThoughtUpdates {
