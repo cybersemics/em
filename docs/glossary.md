@@ -20,8 +20,6 @@ A flat reference of project-specific terms used in code and docs. For deeper con
 
 **attribute / meta-attribute** — A child thought whose value starts with `=` (e.g. `=pin`, `=style`, `=view`). Meta-attributes change app behaviour for their parent (or, with `=children`/`=grandchildren`, for descendants). Stored under their value in `childrenMap` for `O(1)` lookup. See [metaprogramming.md](metaprogramming.md).
 
-**attribute-child index** — `em_attribute_children`, an app-owned SQLite table mapping each `=attribute` child to its parent and value. It restores the value-keying half of *childrenMap*, which TreeCRDT itself does not store. Kept current by a durable subscription to TreeCRDT's change events, and rebuilt when its version changes. See [persistence.md → Derived tables](persistence.md#derived-tables).
-
 **autocrop** — Horizontal: see *indent*. Vertical empty space from hidden thoughts remains in document coordinates; the [visible-thought scroll clamp](layout-rendering.md#scroll-clamp-for-visible-thoughts) limits access to it.
 
 **autofocus** — Per-thought visibility classification (`show | dim | hide | hide-parent`) computed from depth relative to the cursor. The closer to the cursor, the more visible. `=focus/Zoom` overrides this by hiding everything outside the zoomed thought's subtree. See [`Autofocus.ts`](../src/@types/Autofocus.ts) and [`calculateAutofocus.ts`](../src/selectors/calculateAutofocus.ts).

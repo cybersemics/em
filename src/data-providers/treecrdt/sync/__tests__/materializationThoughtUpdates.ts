@@ -53,7 +53,7 @@ const materializationSnapshot = (state: ReturnType<typeof initialState>) => ({
   lexemeIndex: state.thoughts.lexemeIndex,
 })
 
-it('projects TreeCRDT sibling order into compatibility ranks', async () => {
+it('preserves sibling ranks when another move lands after the parent read', async () => {
   const oldParent = thought(HOME_TOKEN, HOME_TOKEN, 0, ROOT_PARENT_ID, [A_ID, B_ID, C_ID])
   const newParent = thought(HOME_TOKEN, HOME_TOKEN, 0, ROOT_PARENT_ID, [C_ID, A_ID, B_ID])
   const thoughtA = thought(A_ID, 'a', 0, HOME_TOKEN)
@@ -76,9 +76,10 @@ it('projects TreeCRDT sibling order into compatibility ranks', async () => {
     [{ kind: 'move', node: C_ID, parentBefore: HOME_TOKEN, parentAfter: HOME_TOKEN }],
     fakeProvider({
       [HOME_TOKEN]: newParent,
-      [A_ID]: thoughtA,
+      [C_ID]: { ...thoughtC, rank: 0 },
+      // The parent listed C, A, B. B moved ahead of A before the sibling read.
+      [A_ID]: { ...thoughtA, rank: 2 },
       [B_ID]: thoughtB,
-      [C_ID]: thoughtC,
     }),
     materializationSnapshot(state),
   )
@@ -87,11 +88,11 @@ it('projects TreeCRDT sibling order into compatibility ranks', async () => {
 
   expect(Object.values(updates[HOME_TOKEN].childrenMap)).toEqual([C_ID, A_ID, B_ID])
   expect(updates[C_ID].rank).toBe(0)
-  expect(updates[A_ID].rank).toBe(1)
-  expect(updates[B_ID].rank).toBe(2)
+  expect(updates[B_ID].rank).toBe(1)
+  expect(updates[A_ID].rank).toBe(2)
 })
 
-it('projects TreeCRDT sibling order for both parents after a cross-parent move', async () => {
+it('reads untouched siblings in one batch after a cross-parent move', async () => {
   const oldLeft = thought(LEFT_ID, 'left', 0, HOME_TOKEN, [A_ID, B_ID])
   const oldRight = thought(RIGHT_ID, 'right', 1, HOME_TOKEN, [C_ID])
   const newLeft = thought(LEFT_ID, 'left', 0, HOME_TOKEN, [B_ID])
@@ -114,15 +115,17 @@ it('projects TreeCRDT sibling order for both parents after a cross-parent move',
     },
   }
 
+  const db = fakeProvider({
+    [LEFT_ID]: newLeft,
+    [RIGHT_ID]: newRight,
+    [A_ID]: thoughtANew,
+    [B_ID]: { ...thoughtB, rank: 0 },
+    [C_ID]: thoughtC,
+  })
+  const read = vi.spyOn(db, 'getThoughtsByIds')
   const result = await refreshThoughtsFromMaterializationChanges(
     [{ kind: 'move', node: A_ID, parentBefore: LEFT_ID, parentAfter: RIGHT_ID }],
-    fakeProvider({
-      [LEFT_ID]: newLeft,
-      [RIGHT_ID]: newRight,
-      [A_ID]: thoughtANew,
-      [B_ID]: thoughtB,
-      [C_ID]: thoughtC,
-    }),
+    db,
     materializationSnapshot(state),
   )
 
@@ -130,6 +133,7 @@ it('projects TreeCRDT sibling order for both parents after a cross-parent move',
 
   expect(Object.values(updates[LEFT_ID].childrenMap)).toEqual([B_ID])
   expect(Object.values(updates[RIGHT_ID].childrenMap)).toEqual([C_ID, A_ID])
+  expect(read).toHaveBeenCalledWith(expect.arrayContaining([B_ID, C_ID]))
   expect(updates[B_ID].rank).toBe(0)
   expect(updates[C_ID].rank).toBe(0)
   expect(updates[A_ID]).toMatchObject({
