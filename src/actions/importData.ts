@@ -85,7 +85,9 @@ export const importDataActionCreator = ({
           // use caret position to correctly track the last navigated point for caret
           // offsetThought returns the offset relative to the entire thought's text content, not just the current text node.
           // This is necessary because rawDestValue is stripped of HTML tags, so a plain text offset is needed.
-          caretPosition: (selection.isText() ? selection.offsetThought() || 0 : state.cursorOffset) || 0,
+          // state.cursorOffset is only a fallback for when there is no caret, since it is not updated while an edit is pending.
+          caretPosition:
+            (selection.isText() || selection.isThought() ? selection.offsetThought() : state.cursorOffset) ?? 0,
           path,
           text: processedText,
           isEmText,

@@ -1,6 +1,7 @@
 import { fireEvent } from '@testing-library/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
+import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { HOME_TOKEN } from '../../constants'
 import exportContext from '../../selectors/exportContext'
@@ -8,6 +9,7 @@ import { getChildrenRanked } from '../../selectors/getChildren'
 import store from '../../stores/app'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import selectRange from '../../test-helpers/selectRange'
+import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 
 // The platform is read from the user agent when the browser module loads, so it must be set before any import. The
 // native text drag handlers in useNativeTextDrag are gated on isAndroid, which is true for both Android browsers and
@@ -535,4 +537,25 @@ it('reselects dragged text when the drag ends without a drop', async () => {
 
   expect(window.getSelection()!.toString()).toBe('fringilla')
   expect(document.body.dataset.nativeTextDrag).toBeUndefined()
+})
+
+it('moves text that was typed while the context view is open and is not saved yet', async () => {
+  await importOutline('- Sed et lacus')
+  await act(async () => {
+    store.dispatch([setCursor(['Sed et lacus']), toggleContextView()])
+  })
+  await act(vi.runOnlyPendingTimersAsync)
+
+  const editable = getEditable('Sed et lacus')
+  editable.innerHTML = 'Sed et fringilla lacus'
+  fireEvent.input(editable, { bubbles: true })
+
+  selectWord(editable, 'fringilla ')
+  layOutCaretBefore(editable, 'Sed')
+  await startDrag(editable)
+  await dropBelowCaret(editable)
+  await act(async () => fireEvent.focusOut(editable))
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - fringilla Sed et lacus`)
 })

@@ -13,6 +13,7 @@ import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import { anyChild, findAnyChild, getAllChildren } from '../selectors/getChildren'
 import getRootPath from '../selectors/getRootPath'
 import getThoughtById from '../selectors/getThoughtById'
+import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
@@ -35,6 +36,7 @@ import unroot from '../util/unroot'
 import validateRoam from '../util/validateRoam'
 import editableRender from './editableRender'
 import newThought from './newThought'
+import renameLexeme from './renameLexeme'
 import uncategorize from './uncategorize'
 
 // a list item tag
@@ -172,19 +174,18 @@ const importText = (
     throw new Error(`Thought does not exist: ${thoughtId}`)
   }
 
-  const destValue = rawDestValue || destThought.value
+  // rawDestValue is the live text, which is empty if it was deleted and may not be saved yet. Without it, a cleared
+  // thought (see clearThought) counts as empty, since its value is about to be replaced.
+  const destValue = rawDestValue ?? (state.cursorCleared ? '' : destThought.value)
 
   // if we are only importing a single line of html, then simply modify the current thought
   if (numLines <= 1 && !isRoam && !isRoot(path)) {
     // insert the text into the destValue in the correct place
-    // if cursorCleared is true i.e. clearThought is enabled we don't have to use existing thought to be appended
-
     // Both halves of the edit are addressed by plain text offset and resolved through the DOM. Indexing into the markup
     // instead cuts between two tag contexts, leaving a tag unclosed (#5154), and considers an entity to have as many characters
     // as its markup is long (#5297).
-    const replacedDestValue = state.cursorCleared
-      ? ''
-      : replaceStart != null && replaceEnd != null
+    const replacedDestValue =
+      replaceStart != null && replaceEnd != null
         ? mergeAdjacentTags(
             `${splitHtmlAtTextOffset(destValue, replaceStart).left}${splitHtmlAtTextOffset(destValue, replaceEnd).right}`,
           )
@@ -219,11 +220,18 @@ const importText = (
       // Otherwise on paste, innerHTML will be modified directly and the caret will move to the beginning of the thought due to default browser behavior.
       // See: https://github.com/cybersemics/em/issues/3277#issuecomment-3470718557
       editableRender,
-      editThought({
-        oldValue: destValue,
-        newValue,
-        path: simplePath,
-      }),
+      // Editing a thought whose context view is open renames every thought that shares its Lexeme. Check the cursor, since
+      // path is the SimplePath of a thought that is displayed within another context view, which has its own context view.
+      isContextViewActive(
+        state,
+        state.cursor && head(simplifyPath(state, state.cursor)) === head(simplePath) ? state.cursor : path,
+      )
+        ? renameLexeme({ newValue, path: simplePath })
+        : editThought({
+            oldValue: destThought.value,
+            newValue,
+            path: simplePath,
+          }),
 
       !preventSetCursor && path
         ? setCursor({

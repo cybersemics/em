@@ -375,6 +375,8 @@ The context view is gated by `state.contextViews`, an object keyed by `hashPath(
 
 **Usage tip:** [`getContexts(state, value)`](../src/selectors/getContexts.ts) returns the live list. Internally that's just the `Lexeme.contexts` array.
 
+Editing a thought while its context view is open renames every thought that shares its Lexeme. Typing does not change the thought in Redux: [`Editable`](../src/components/Editable.tsx) holds the edit, and only `editingValueStore` has the live value, so the superscript and the contexts, which come from the thought's value in Redux, stay as they are. When editing ends or a command executes, the edit is saved as a single [`renameLexeme`](../src/actions/renameLexeme.ts) action, which is one undo step. It edits the thought and every other listed thought, each of which keeps the form that made it a variation: its leading and trailing emoji, punctuation and formatting, its plurality (unless that would make it a different Lexeme), and its letter case. Thoughts under /EM, such as the user settings, and thoughts whose text the user cannot edit (`=readonly`, `=uneditable`, or a parent with `=options`) are not renamed. An alert reports how many thoughts were renamed. Text pasted within the thought is saved right away in the same way.
+
 #### Context view recursion
 
 Contexts under a context view can themselves render their own children (defaulting back to normal view). The mechanics:

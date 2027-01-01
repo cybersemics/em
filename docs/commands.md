@@ -250,6 +250,8 @@ Typing into a thought does not reach Redux on the keystroke. [`Editable`](../src
 
 The exception is an edit typed while there is nothing to undo, such as the first keystroke after a reload, which `Editable` commits immediately. Undo's `canExecute` reads the undo history, so the throttle would otherwise leave the Undo button disabled for the first 500 ms of typing, and a tap on it in that window would be dropped. The edits that follow are throttled as usual, and the undo history merges them with the immediate one into a single step.
 
+An edit to a thought whose context view is open is not throttled but held until it is flushed, however long that takes, since it renames every thought that shares its Lexeme (see [data-model.md → Context view](data-model.md#context-view-1)). `Editable`'s `command` subscriber ignores a key press that its command leaves to the browser while the edit is held, such as a Space or Backspace within the text or an arrow key that moves the caret within the thought. Otherwise each of them would save the rename halfway.
+
 `Editable` subscribes to `commandEmitter` and flushes the throttle on `command`, so any activation surface can force the pending edit to commit first by triggering it. Every surface does, at the point where it knows a command is about to run:
 
 - **Keyboard and gesture** — `keyDown` and `handleGestureEnd` trigger it before they dispatch.
