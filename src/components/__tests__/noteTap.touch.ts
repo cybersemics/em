@@ -9,7 +9,6 @@ import initStore from '../../test-helpers/initStore'
 import findCursor from '../../test-helpers/queries/findCursor'
 import findThoughtByText from '../../test-helpers/queries/findThoughtByText'
 import getBulletByContext from '../../test-helpers/queries/getBulletByContext'
-import getNoteByContext from '../../test-helpers/queries/getNoteByContext'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import DragAndDropContext from '../DragAndDropContext'
 import LayoutTree from '../LayoutTree'
@@ -78,7 +77,7 @@ it('leaves a tap on a note to the browser', async () => {
   ])
   await act(vi.runOnlyPendingTimersAsync)
 
-  const note = getNoteByContext(['a'])
+  const note = (await findThoughtByText('Note'))!
   const touch = { clientX: 0, clientY: 0, target: note }
   let touchEndAllowed = false
   let mouseDownAllowed = false
@@ -113,7 +112,7 @@ it('a tap on a note during a multiselection ends the multiselection and is left 
   expect(getBulletByContext(['b'])).toHaveAttribute('data-highlighted', 'true')
   expect(getBulletByContext(['c'])).toHaveAttribute('data-highlighted', 'true')
 
-  const note = getNoteByContext(['a'])
+  const note = (await findThoughtByText('Note'))!
   const touch = { clientX: 0, clientY: 0, target: note }
   let touchEndAllowed = false
   let mouseDownAllowed = false

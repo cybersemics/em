@@ -43,30 +43,6 @@ describe('cursor in a note', () => {
       tree.filter(node => node.belowCursor && !node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value),
     ).toEqual(['c'])
   })
-
-  // A path-based note is rendered by the Note component within its thought's row, so that row is the cursor.
-  it('is the row of the thought for a path-based note', () => {
-    const state = reducerFlow([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - Note
-        - c
-      `,
-      }),
-      setCursor(['a', '=note']),
-    ])(initialState())
-    const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
-
-    expect(tree.filter(node => node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual(['a'])
-    expect(
-      tree.filter(node => node.belowCursor && !node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value),
-    ).toContain('c')
-  })
 })
 
 // https://github.com/cybersemics/em/issues/5491

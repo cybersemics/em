@@ -8,7 +8,6 @@ import { isSafari, isTouch } from '../browser'
 import { getBoundingClientRect } from '../device/selection'
 import useLayoutAnimationFrameEffect from '../hooks/useLayoutAnimationFrameEffect'
 import attributeEquals from '../selectors/attributeEquals'
-import noteComponentOwner from '../selectors/noteComponentOwner'
 import editingValueStore from '../stores/editingValueStore'
 import equalPath from '../util/equalPath'
 
@@ -24,7 +23,7 @@ import equalPath from '../util/equalPath'
  * `getBoundingClientRect` in selection.ts for implementation details).
  *
  * Additionally, there are line start and end faux carets defined in ThoughtAnnotation.tsx and
- * Note.tsx to cover cases where the client rect is not available because the selection is
+ * ThoughtAnnotationWrapper.tsx to cover cases where the client rect is not available because the selection is
  * not a text node (see `isStartOfElementNode` in selection.ts for implementation details).
  */
 const FauxCaret = ({
@@ -46,10 +45,7 @@ const FauxCaret = ({
     left?: CSSProperties['left']
   }>(() => (isTouch && isSafari() && caretType === 'positioned' ? { display: 'none' } : {}))
 
-  // The caret in a path-based note is shown by the node of the thought it belongs to (see noteComponentOwner).
-  const isEditingCursor = useSelector(
-    state => state.isKeyboardOpen && equalPath(path, noteComponentOwner(state, state.cursor) ?? state.cursor),
-  )
+  const isEditingCursor = useSelector(state => state.isKeyboardOpen && equalPath(path, state.cursor))
   const isTableCol1 = useSelector(state => path && attributeEquals(state, head(path), '=view', 'Table'))
 
   // Hide the positioned faux caret when typing occurs.
@@ -101,8 +97,6 @@ const FauxCaret = ({
         opacity: {
           none: '',
           multicursorStart: '1',
-          noteEnd: 'var(--faux-caret-note-line-end-opacity)',
-          noteStart: 'var(--faux-caret-note-line-start-opacity)',
           positioned: 'var(--faux-caret-opacity)',
           thoughtEnd: 'var(--faux-caret-line-end-opacity)',
           thoughtStart: 'var(--faux-caret-line-start-opacity)',

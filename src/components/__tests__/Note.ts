@@ -2,18 +2,13 @@ import { fireEvent, getByLabelText, queryByLabelText, screen } from '@testing-li
 import { act } from 'react'
 import { formatLetterCaseActionCreator as formatLetterCase } from '../../actions/formatLetterCase'
 import { importTextActionCreator as importText } from '../../actions/importText'
-import { redoActionCreator as redo } from '../../actions/redo'
 import { toggleContextViewActionCreator as toggleContextView } from '../../actions/toggleContextView'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
-import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommandWithMulticursor } from '../../commands'
 import noteCommand from '../../commands/note'
 import { HOME_TOKEN } from '../../constants'
-import contextToThoughtId from '../../selectors/contextToThoughtId'
 import exportContext from '../../selectors/exportContext'
-import { getChildrenSorted } from '../../selectors/getChildren'
 import store from '../../stores/app'
-import editableSyncStore from '../../stores/editableSyncStore'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
 import dispatch from '../../test-helpers/dispatch'
@@ -536,37 +531,8 @@ describe('=note', () => {
   })
 
   // https://github.com/cybersemics/em/issues/5491
-  test.each([
-    [
-      'literal',
-      `
-      - a
-        - =note
-          - n`,
-      `- ${HOME_TOKEN}
-  - a
-    - =note
-      - n`,
-    ],
-    [
-      'path',
-      `
-      - a
-        - =note
-          - =path
-            - b
-        - b
-          - n`,
-      `- ${HOME_TOKEN}
-  - a
-    - =note
-      - =path
-        - b
-    - b
-      - n`,
-    ],
-  ])('the Note command in a %s note returns the caret to the thought', async (_description, text, expected) => {
-    await dispatch([importText({ text }), setCursor(['a']), toggleNote()])
+  test('the Note command in a note returns the caret to the thought', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - n' }), setCursor(['a']), toggleNote()])
     await act(vi.runOnlyPendingTimersAsync)
     expect(getCaretEditable()).toBe(screen.getByLabelText('note-editable'))
 
@@ -576,7 +542,10 @@ describe('=note', () => {
     await act(vi.runOnlyPendingTimersAsync)
 
     expect(getCaretEditable()).toBe(await findThoughtByText('a'))
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(expected)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - n`)
   })
 
   // https://github.com/cybersemics/em/issues/5491
@@ -699,486 +668,26 @@ describe('=note', () => {
   })
 })
 
+// A =note/=path showed the children of another thought as the note, until the conversion of notes to thoughts (#5491).
+// Remove when path notes are rebuilt as a query (#6704).
 describe('=note/=path', () => {
-  // https://github.com/cybersemics/em/issues/5084
-  // A path note trims whitespace within formatting when it blurs, which a temporary blur must leave alone.
-  test.each(['suppressBlurSync', 'suppressChange'] as const)(
-    'leaves temporary blur untouched while %s is active',
-    async flag => {
-      await dispatch([
-        importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
-        setCursor(['a']),
-        toggleNote(),
-      ])
-      await act(vi.runOnlyPendingTimersAsync)
-      const noteEditor = screen.getByLabelText('note-editable')
-      await act(async () => {
-        fireEvent.input(noteEditor, { target: { innerHTML: '<b>  hello  </b>' } })
-        editableSyncStore.update({ [flag]: true })
-        fireEvent.focusOut(noteEditor)
-        await vi.runOnlyPendingTimersAsync()
-      })
-      expect(noteEditor.innerHTML).toBe('<b>  hello  </b>')
-
-      await act(async () => {
-        editableSyncStore.update({ [flag]: false })
-        fireEvent.focusOut(noteEditor)
-        await vi.runOnlyPendingTimersAsync()
-      })
-      expect(noteEditor.innerHTML).toBe('<b>hello</b>')
-      expect(exportContext(store.getState(), ['a'], 'text/plain')).toContain('**hello**')
-    },
-  )
-
-  // https://github.com/cybersemics/em/issues/5491
-  test('a click inside a path note that has the caret records where it put the caret', async () => {
-    await dispatch([
-      importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
-      setCursor(['a']),
-      toggleNote(),
-    ])
-    await act(vi.runOnlyPendingTimersAsync)
-    const noteEditor = screen.getByLabelText('note-editable')
-
-    await act(async () => {
-      selectRange(noteEditor, 2, 2)
-      fireEvent.click(noteEditor)
-      await vi.runOnlyPendingTimersAsync()
-    })
-
-    expect(store.getState().cursorOffset).toBe(2)
-  })
-
-  // https://github.com/cybersemics/em/issues/5491
-  test.each([
-    ['an existing target', '- Names\n    - Bind Thought\n    - Canonize', 'Bind Thought, Canonize'],
-    ['an existing formatted target', '- *Names*\n    - Bind Thought\n    - Canonize', 'Bind Thought, Canonize'],
-    ['an existing empty target', '- Names', ''],
-  ])('the Note command puts the caret in a path note to %s', async (_description, target, expected) => {
-    await dispatch([
-      importText({ text: `- Reify\n  - =note\n    - =path\n      - names\n  ${target}` }),
-      setCursor(['Reify']),
-    ])
-    await act(vi.runOnlyPendingTimersAsync)
-
-    await act(async () => {
-      executeCommandWithMulticursor(noteCommand, { store })
-    })
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const note = screen.getByLabelText('note-editable')
-    expect(note.textContent).toBe(expected)
-    expect(getCaretEditable()).toBe(note)
-  })
-
-  // https://github.com/cybersemics/em/issues/5084
-  test('trims each referenced value on blur without losing its descendants', async () => {
+  test('does not show a =note/=path as a note', async () => {
     await dispatch([
       importText({
-        text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - c\n      - child of c\n    - d\n      - child of d',
+        text: `
+        - a
+          - =note
+            - =path
+              - b
+          - b
+            - Note`,
       }),
       setCursor(['a']),
-      toggleNote(),
     ])
     await act(vi.runOnlyPendingTimersAsync)
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => {
-      fireEvent.input(noteEditor, { target: { innerHTML: '<b> c </b>,  d  ' } })
-    })
-    expect(noteEditor.innerHTML).toBe('<b> c </b>,  d  ')
-    await act(async () => {
-      fireEvent.focusOut(noteEditor)
-      await vi.runOnlyPendingTimersAsync()
-    })
-    expect(noteEditor.innerHTML).toBe('<b>c</b>, d')
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
-  - a
-    - =note
-      - =path
-        - b
-    - b
-      - **c**
-        - child of c
-      - d
-        - child of d`)
-  })
 
-  test('preserves both referenced subtrees when trimming creates duplicate values', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - **c**
-              - first subtree
-            - **c**
-              - second subtree`,
-      }),
-      setCursor(['a']),
-      toggleNote(),
-    ])
-    await act(vi.runOnlyPendingTimersAsync)
-    const noteEditor = screen.getByLabelText('note-editable')
-    // Input and blur are separate events in the browser, each rendered on its own. In one act, the trim returns the
-    // note to the value it started with, so nothing renders and the typed spaces stay in the DOM.
-    await act(async () => {
-      fireEvent.input(noteEditor, { target: { innerHTML: '<b> c </b>, <b>c</b>' } })
-    })
-    await act(async () => {
-      fireEvent.focusOut(noteEditor)
-      await vi.runOnlyPendingTimersAsync()
-    })
-    expect(noteEditor.innerHTML).toBe('<b>c</b>, <b>c</b>')
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
-  - a
-    - =note
-      - =path
-        - b
-    - b
-      - **c**
-        - first subtree
-      - **c**
-        - second subtree`)
-  })
-
-  // https://github.com/cybersemics/em/issues/4845
-  test('renders all path target children as comma-delimited note text', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - =sort
-              - Alphabetical
-            - c
-            - d
-            - e`,
-      }),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    expect(screen.getByLabelText('note-editable').innerHTML).toBe('c, d, e')
-  })
-
-  test('edits the corresponding target children while alphabetical sorting changes', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - =sort
-              - Alphabetical
-            - c
-              - child of c
-            - d
-              - child of d
-            - e`,
-      }),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => {
-      fireEvent.focus(noteEditor)
-      fireEvent.input(noteEditor, { target: { innerHTML: 'z, d, e' } })
-      fireEvent.input(noteEditor, { target: { innerHTML: 'zz, d, e' } })
-    })
-    await act(vi.runOnlyPendingTimersAsync)
-
-    expect(noteEditor.innerHTML).toBe('zz, d, e')
-
-    const state = store.getState()
-    const targetId = contextToThoughtId(state, ['a', 'b'])!
-    const children = getChildrenSorted(state, targetId)
-    const zz = children.find(child => child.value === 'zz')!
-    const d = children.find(child => child.value === 'd')!
-
-    expect(children.map(child => child.value)).toEqual(['d', 'e', 'zz'])
-    expect(getChildrenSorted(state, zz.id).map(child => child.value)).toEqual(['child of c'])
-    expect(getChildrenSorted(state, d.id).map(child => child.value)).toEqual(['child of d'])
-
-    await act(vi.runAllTimersAsync)
-  })
-
-  test('preserves child identity when duplicate values are edited', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - c
-              - child of first c
-            - c
-              - child of second c
-            - d`,
-      }),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => {
-      fireEvent.focus(noteEditor)
-      fireEvent.input(noteEditor, { target: { innerHTML: 'x, c, d' } })
-    })
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const state = store.getState()
-    const targetId = contextToThoughtId(state, ['a', 'b'])!
-    const children = getChildrenSorted(state, targetId)
-    const x = children.find(child => child.value === 'x')!
-    const c = children.find(child => child.value === 'c')!
-
-    expect(getChildrenSorted(state, x.id).map(child => child.value)).toEqual(['child of first c'])
-    expect(getChildrenSorted(state, c.id).map(child => child.value)).toEqual(['child of second c'])
-
-    await act(vi.runAllTimersAsync)
-  })
-
-  test('safely adds and removes target children when commas change', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - c
-            - d
-            - e`,
-      }),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => {
-      fireEvent.focus(noteEditor)
-      fireEvent.input(noteEditor, { target: { innerHTML: 'c, d, e, f' } })
-    })
-    await act(vi.runOnlyPendingTimersAsync)
-
-    let state = store.getState()
-    const targetId = contextToThoughtId(state, ['a', 'b'])!
-    expect(getChildrenSorted(state, targetId).map(child => child.value)).toEqual(['c', 'd', 'e', 'f'])
-
-    await act(async () => {
-      fireEvent.input(noteEditor, { target: { innerHTML: 'c, de' } })
-    })
-    await act(vi.runOnlyPendingTimersAsync)
-
-    state = store.getState()
-    expect(noteEditor.innerHTML).toBe('c, de')
-    expect(getChildrenSorted(state, targetId).map(child => child.value)).toEqual(['c', 'de'])
-
-    await act(vi.runAllTimersAsync)
-  })
-
-  test('undoes and redoes a multi-child path note edit atomically', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - c
-            - d
-            - e`,
-      }),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const noteEditor = screen.getByLabelText('note-editable')
-    await act(async () => {
-      fireEvent.focus(noteEditor)
-      fireEvent.input(noteEditor, { target: { innerHTML: 'cc, dd, ee' } })
-    })
-    await act(vi.runOnlyPendingTimersAsync)
-
-    const targetId = contextToThoughtId(store.getState(), ['a', 'b'])!
-    expect(getChildrenSorted(store.getState(), targetId).map(child => child.value)).toEqual(['cc', 'dd', 'ee'])
-
-    await act(async () => {
-      store.dispatch(undo())
-      await vi.runOnlyPendingTimersAsync()
-    })
-    expect(getChildrenSorted(store.getState(), targetId).map(child => child.value)).toEqual(['c', 'd', 'e'])
-
-    await act(async () => {
-      store.dispatch(redo())
-      await vi.runOnlyPendingTimersAsync()
-    })
-    expect(getChildrenSorted(store.getState(), targetId).map(child => child.value)).toEqual(['cc', 'dd', 'ee'])
-
-    await act(vi.runAllTimersAsync)
-  })
-
-  test('renders a path-based note with correct content', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - x
-          - =note
-            - =path
-              - a
-          - a
-            - Test`,
-      }),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    // Verify note is rendered
-    const noteElement = screen.queryByLabelText('note')
-    expect(noteElement)
-
-    // The content should appear twice: once in the original thought and once in the note
-    const contentInstances = screen.getAllByText('Test')
-
-    // We expect two instances: one from the original thought and one from the note
-    expect(contentInstances).toHaveLength(2)
-  })
-
-  test('updates target thought when path-based note is edited', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - x
-          - =note
-            - =path
-              - a
-          - a
-            - Test`,
-      }),
-      // Focus the note for editing
-      setCursor(['x']),
-      toggleNote(),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    // Find the note elements - we expect two instances of the text
-    const noteElements = screen.getAllByText('Test')
-
-    // Target the first note element, even though both share the same text as it is the one that is part of the note
-    const noteElement = noteElements[0]
-
-    // Simulate editing the note
-    await act(async () => {
-      // Focus the element first
-      fireEvent.focus(noteElement)
-
-      // Clear the content and type new text
-      fireEvent.input(noteElement, { target: { innerHTML: 'Updated Test via ui note' } })
-    })
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    // Verify both the note and original thought now show the updated text
-    const updatedElements = screen.getAllByText('Updated Test via ui note')
-    expect(updatedElements).toHaveLength(2)
-
-    // Verify the original text is no longer present
-    expect(screen.queryByText('Test')).toBeNull()
-  })
-
-  test('creates missing thought if it does not exist when toggling note', async () => {
-    await dispatch([
-      importText({
-        text: `
-        - x
-          - =note
-            - =path
-              - a`,
-      }),
-      setCursor(['x']),
-      toggleNote(),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    // Verify the note editor is visible
-    const noteEditor = screen.queryByLabelText('note-editable')
-    expect(noteEditor)
-
-    // Verify the 'a' thought was created and is visible in the DOM
-    expect(screen.getByText('a'))
-
-    // Verify that the note is empty (since 'a' was just created)
-    expect(noteEditor?.innerHTML).toBe('')
-
-    // Test that editing the note updates the newly created thought
-    await act(async () => {
-      fireEvent.focus(noteEditor!)
-      fireEvent.input(noteEditor!, { target: { innerHTML: 'New content' } })
-    })
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    // Verify the content appears in both places: in the note and in the actual thought
-    const contentElements = screen.getAllByText('New content')
-    expect(contentElements).toHaveLength(2)
-  })
-
-  test('archives both note and target when archiving a note via user interaction', async () => {
-    await dispatch([
-      importText({
-        text: `
-            - x
-              - =note
-                - =path
-                  - a
-              - a
-                - Hello`,
-      }),
-      // Focus the note for editing
-      setCursor(['x']),
-      toggleNote(),
-    ])
-
-    await act(vi.runOnlyPendingTimersAsync)
-
-    expect(screen.getAllByText('Hello')).toHaveLength(2)
-
-    const noteElement = screen.getAllByText('Hello')[0]
-
-    // Simulate keyboard shortcut for archive/delete
-    await act(async () => {
-      // Focus the element first
-      fireEvent.focus(noteElement)
-
-      fireEvent.keyDown(noteElement, {
-        key: 'Backspace',
-        shiftKey: true,
-        metaKey: true,
-      })
-    })
-
-    await act(vi.runAllTimersAsync)
-
-    // Verify original note content is no longer visible
-    expect(screen.queryByText('Hello')).toBeNull()
-
-    // Verify the target thought is archived
-    expect(screen.queryByText('a')).toBeNull()
+    expect(await findThoughtByText('b')).toBeTruthy()
+    expect(screen.queryAllByLabelText('note-editable')).toHaveLength(0)
   })
 })
 
@@ -1210,15 +719,6 @@ describe('=children/=note', () => {
 describe('cursor bullet', () => {
   it('is shown on the thought while the caret is in its literal note', async () => {
     await dispatch([importText({ text: '- a\n  - =note\n    - Note\n- c' }), setCursor(['a', '=note', 'Note'])])
-    await act(vi.runOnlyPendingTimersAsync)
-    expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
-  })
-
-  it('is shown on the thought while the caret is in its path-based note', async () => {
-    await dispatch([
-      importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - Note\n- c' }),
-      setCursor(['a', '=note']),
-    ])
     await act(vi.runOnlyPendingTimersAsync)
     expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
   })

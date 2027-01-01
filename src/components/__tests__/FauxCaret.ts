@@ -46,25 +46,6 @@ beforeEach(initStore)
 
 // https://github.com/cybersemics/em/issues/5491
 describe('positioned faux caret', () => {
-  it('is shown on a thought when the caret is in its path-based note', async () => {
-    await dispatch([
-      importText({
-        text: `
-          - a
-            - =note
-              - =path
-                - b
-            - b
-              - Note
-        `,
-      }),
-      setCursor(['a', '=note']),
-      keyboardOpen({ value: true }),
-    ])
-
-    expect(await renderPositionedCaret(pathOf(['a']))).toBeVisible()
-  })
-
   describe('literal note', () => {
     beforeEach(async () => {
       await dispatch([

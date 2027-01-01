@@ -158,17 +158,5 @@ describe('openCommandCenter', () => {
 
       expect(selectedContexts()).toEqual([['a', '=note', 'n']])
     })
-
-    it('selects the thought a path-based note belongs to with hidden thoughts shown', () => {
-      store.dispatch([
-        importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
-        toggleHiddenThoughts(),
-      ])
-      setCaretInNote(['a'])
-
-      executeCommand(openCommandCenter, { store })
-
-      expect(selectedContexts()).toEqual([['a']])
-    })
   })
 })

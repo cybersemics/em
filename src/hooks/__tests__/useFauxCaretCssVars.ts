@@ -42,27 +42,6 @@ const pathOf = (context: string[]) => contextToPath(store.getState(), context)!
 
 beforeEach(initStore)
 
-describe('a note rendered by the Note component shows its faux caret through its thought', () => {
-  it('a path-based note', async () => {
-    await dispatch([
-      importText({
-        text: `
-          - a
-            - =note
-              - =path
-                - b
-            - b
-              - Note
-        `,
-      }),
-      setCursor(['a', '=note']),
-    ])
-
-    const styles = await fauxCaretStyles(pathOf(['a']), { isCursor: false })
-    expect(styles['--faux-caret-note-line-start-opacity']).toBeUndefined()
-  })
-})
-
 describe('a literal note', () => {
   beforeEach(async () => {
     await dispatch([
@@ -80,11 +59,5 @@ describe('a literal note', () => {
   it('shows the faux caret of a thought on its own node', async () => {
     const styles = await fauxCaretStyles(pathOf(['a', '=note', 'Note']), { isCursor: true })
     expect(styles['--faux-caret-line-start-opacity']).toBeUndefined()
-  })
-
-  // The Note component renders no literal note, so the node of the thought it belongs to has no note caret to show.
-  it('shows no note faux caret on the node of the thought it belongs to', async () => {
-    const styles = await fauxCaretStyles(pathOf(['a']), { isCursor: false })
-    expect(styles['--faux-caret-note-line-start-opacity']).toBe(0)
   })
 })

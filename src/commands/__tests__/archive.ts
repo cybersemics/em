@@ -39,36 +39,26 @@ describe('archive', () => {
         - Note`)
     })
 
-    it.each([
-      [
-        'a literal note',
-        `- ${HOME_TOKEN}
-  - a
-    - =readonly
-    - =note
-      - Note`,
-        ['a', '=note', 'Note'],
-      ],
-      [
-        'a path-based note',
-        `- ${HOME_TOKEN}
-  - a
-    - =readonly
-    - =note
-      - =path
-        - b
-    - b
-      - Note`,
-        // a path-based note has no thought of its own, so the caret is on the =note it is read from
-        ['a', '=note'],
-      ],
-    ])('does not archive %s of a read-only thought', (_description, text, cursor) => {
-      // Import the outline without its root, which is kept in the expected export.
-      store.dispatch([importText({ text: text.split('\n').slice(1).join('\n') }), setCursor(cursor)])
+    it('does not archive the note of a read-only thought', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =readonly
+              - =note
+                - Note
+          `,
+        }),
+        setCursor(['a', '=note', 'Note']),
+      ])
 
       executeCommandWithMulticursor(archiveCommand, { store })
 
-      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(text)
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - Note`)
       expect(store.getState().alert?.value).toBe('"a" is read-only and cannot be archived.')
     })
   })

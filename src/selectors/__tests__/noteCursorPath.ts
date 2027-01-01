@@ -31,22 +31,6 @@ describe('noteCursorPath', () => {
     )
   })
 
-  it("returns the =note for a note that reads another thought's children through =path", () => {
-    const state = importText(initialState(), {
-      text: `
-        - a
-          - =note
-            - =path
-              - b
-          - b
-            - Note
-      `,
-    })
-    expect(noteCursorPath(state, contextToPathOrThrow(state, ['a'], 'noteCursorPath'))).toEqual(
-      contextToPathOrThrow(state, ['a', '=note'], 'noteCursorPath'),
-    )
-  })
-
   it('returns null for a =note with no text', () => {
     const state = importText(initialState(), {
       text: `
@@ -67,8 +51,8 @@ describe('noteCursorPath', () => {
     expect(noteCursorPath(state, contextToPathOrThrow(state, ['a'], 'noteCursorPath'))).toBeNull()
   })
 
-  // Until a =note's children have been pulled, it cannot be told whether it holds text or a =path, so it is treated as
-  // no note at all, as resolveNoteKey treats it. The note is shown once the pull queue loads it.
+  // Until a =note's children have been pulled, its text is not known, even if a child has already loaded, so it is
+  // treated as no note at all, as resolveNoteKey treats it. The note is shown once the pull queue loads it.
   it('returns null while the =note is pending, even if its text has already been loaded', () => {
     const state = importText(initialState(), {
       text: `
