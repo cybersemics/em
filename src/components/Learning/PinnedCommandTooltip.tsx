@@ -7,6 +7,8 @@ import Command from '../../@types/Command'
 import { toggleHelpGenieActionCreator as toggleHelpGenie } from '../../actions/toggleHelpGenie'
 import { isTouch } from '../../browser'
 import { formatKeyboardShortcut, gestureString } from '../../commands'
+import { Settings } from '../../constants'
+import getUserSetting from '../../selectors/getUserSetting'
 import commandEmitter from '../../stores/commandEmitter'
 import gestureStore from '../../stores/gestureStore'
 import durations from '../../util/durations'
@@ -99,6 +101,7 @@ const useDismissOnOutsideTap = (isOpen: boolean, insideRefs: RefObject<HTMLEleme
  * so the blink plays under reduced motion too.
  */
 const PinnedCommandGestureDiagram = ({ gesture }: { gesture: string }) => {
+  const leftHanded = useSelector(getUserSetting(Settings.leftHanded))
   // One value drives both, from 0 (at rest) to 1 (dimmest), and each element maps it to its own opacity.
   const blink = useMotionValue(0)
   const diagramOpacity = useTransform(blink, value => 1 - 0.7 * value)
@@ -137,18 +140,20 @@ const PinnedCommandGestureDiagram = ({ gesture }: { gesture: string }) => {
         marginBottom: '40px',
         // Tuned against the design at 393pt: the diagram overhangs the content padding slightly.
         marginLeft: '21.33px',
-        translate: '0 14.22px',
+        // Mirror the box's position across the viewport, accounting for the surface's 1.5rem padding and
+        // the diagram's 21.33px inset on each side. The gesture itself keeps its canonical directions.
+        translate: leftHanded ? 'calc(100vw - 100% - 3rem - 42.66px) 14.22px' : '0 14.22px',
       })}
     >
       <motion.div
         className={css({
           position: 'absolute',
           zIndex: -1,
-          left: 'calc(50% + -33%)',
+          left: leftHanded ? 'calc(50% + 33%)' : 'calc(50% - 33%)',
           top: 'calc(50% + -17%)',
           width: '290%',
           aspectRatio: '1765 / 1459',
-          transform: 'translate(-50%, -50%)',
+          transform: leftHanded ? 'translate(-50%, -50%) scaleX(-1)' : 'translate(-50%, -50%)',
           backgroundImage: 'url(/img/pinned-command/pinned-command-gesture-glow.avif)',
           backgroundSize: '100% 100%',
           filter: 'blur(0px)',
@@ -162,9 +167,8 @@ const PinnedCommandGestureDiagram = ({ gesture }: { gesture: string }) => {
           // Inline rather than a className: GestureDiagram sets height: auto in its own class, and cx cannot make a
           // second class that sets height win over it.
           style={{ width: '100%', height: '100%' }}
-          // Each gesture has its own bounds, so anchor the drawing to the box's bottom-left rather than centering
-          // it; the left edge and the gap to the text then hold for every command.
-          preserveAspectRatio='xMinYMax meet'
+          // Anchor to the outer edge without mirroring the gesture's directions.
+          preserveAspectRatio={leftHanded ? 'xMaxYMax meet' : 'xMinYMax meet'}
           size={150}
           arrowSize={1}
           // Thinner than the Command Universe detail page's 12, which was tuned for a 130px box; at this size the
