@@ -112,7 +112,9 @@ const CommandUniverseCommandPage = ({
       <DialogContent scrollRef={scrollRef}>
         {isDesktop ? (
           sections.every(section => section.commands.length === 0) ? (
-            <div role='status'>No matching commands</div>
+            <div role='status' className={css({ fontSize: '1.125rem' })}>
+              No matching commands
+            </div>
           ) : (
             <CommandUniverseList
               ref={listRef}
