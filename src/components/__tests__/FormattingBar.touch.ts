@@ -122,10 +122,12 @@ it('slides away on Safari blur and returns if editing resumes before the keyboar
   act(() => virtualKeyboardStore.update({ height: 100 }))
   act(() => processFrame(time.now() + 20))
   expect(bar.style.top).toBe(keyboardTop)
+  expect(bar.style.translate).toContain('-300px')
 
   fireEvent.focus(editable)
   act(() => processFrame(time.now() + 40))
-  expect(bar.style.top).not.toBe(keyboardTop)
+  expect(bar.style.top).toBe(keyboardTop)
+  expect(bar.style.translate).toContain('-100px')
   expect(bar.style.getPropertyValue('--keyboard-height')).toBe('0px')
   expect(bar.hasAttribute('inert')).toBe(false)
 })
