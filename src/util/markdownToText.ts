@@ -1,4 +1,57 @@
-import { Token, Tokens, marked } from 'marked'
+import { Lexer, Token, Tokens, marked } from 'marked'
+
+/** Converts and combines inline tokens to a string. */
+const processInlineTokens = (tokens: Token[] | string) => {
+  // Convenience for allowing to pass in a string directly, allows skipping ternaries when calling recursively.
+  if (typeof tokens === 'string') return tokens
+
+  let str = ''
+
+  for (const token of tokens) {
+    switch (token.type) {
+      case 'text':
+        str += token.text.replace(/\n/g, '&#10;')
+        break
+      case 'em':
+        str += `<i>${processInlineTokens(token.tokens ?? token.text)}</i>`
+        break
+      case 'strong':
+        str += `<b>${processInlineTokens(token.tokens ?? token.text)}</b>`
+        break
+      case 'del':
+        str += `<strike>${processInlineTokens(token.tokens ?? token.text)}</strike>`
+        break
+      case 'link':
+        if (token.href === token.text) str += token.text
+        else str += `<a href="${token.href}">${processInlineTokens(token.tokens ?? token.text)}</a>`
+        break
+      case 'image':
+        str += `<img src="${token.href}" alt="${token.text}" title="${token.title}" />`
+        break
+      case 'codespan':
+        // & is left alone, since pasted text arrives already escaped
+        str += `<code>${token.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code>`
+        break
+      // An escaped character, such as \*, is kept as the character.
+      case 'escape':
+        str += token.text
+        break
+      // HTML within the text, such as a formatting tag, is kept as it is.
+      case 'html':
+        str += token.raw
+        break
+
+      default:
+        console.warn('Unknown inline token:', token.type)
+        break
+    }
+  }
+
+  return str
+}
+
+/** Converts the Markdown formatting in a line of text, such as **bold** and _italics_, to the formatting tags of em, following CommonMark. Blocks, such as headings and lists, are not read, since the line is the value of a single thought. */
+export const inlineMarkdownToHtml = (text: string): string => processInlineTokens(Lexer.lexInline(text))
 
 /** Converts markdown to text compatible with `importText`. */
 export default function markdownToText(markdown: string): string {
@@ -6,48 +59,6 @@ export default function markdownToText(markdown: string): string {
 
   // Accumulate the result
   let result = '\n'
-
-  /** Converts and combines inline tokens to a string. */
-  const processInlineTokens = (tokens: Token[] | string) => {
-    // Convenience for allowing to pass in a string directly, allows skipping ternaries when calling recursively.
-    if (typeof tokens === 'string') return tokens
-
-    let str = ''
-
-    for (const token of tokens) {
-      switch (token.type) {
-        case 'text':
-          str += token.text.replace(/\n/g, '&#10;')
-          break
-        case 'em':
-          str += `<i>${processInlineTokens(token.tokens ?? token.text)}</i>`
-          break
-        case 'strong':
-          str += `<b>${processInlineTokens(token.tokens ?? token.text)}</b>`
-          break
-        case 'del':
-          str += `<strike>${processInlineTokens(token.tokens ?? token.text)}</strike>`
-          break
-        case 'link':
-          if (token.href === token.text) str += token.text
-          else str += `<a href="${token.href}">${processInlineTokens(token.tokens ?? token.text)}</a>`
-          break
-        case 'image':
-          str += `<img src="${token.href}" alt="${token.text}" title="${token.title}" />`
-          break
-        case 'codespan':
-          // & is left alone, since pasted text arrives already escaped
-          str += `<code>${token.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code>`
-          break
-
-        default:
-          console.warn('Unknown inline token:', token.type)
-          break
-      }
-    }
-
-    return str
-  }
 
   /** Processes markdown tokens recursively and incrementally builds the result. */
   const processTokens = (tokens: Token[], parentDepth = 0) => {

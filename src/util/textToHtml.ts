@@ -5,19 +5,11 @@ import { parse } from 'text-block-parser'
 import Block from '../@types/Block'
 import { ALLOWED_ATTR, ALLOWED_TAGS, REGEX_NONFORMATTING_HTML, REGEX_PLAINTEXT_BULLET } from '../constants'
 import isMarkdown from './isMarkdown'
-import markdownToText from './markdownToText'
+import markdownToText, { inlineMarkdownToHtml } from './markdownToText'
 
 // regex that checks if the value starts with closed html tag
 // Note: This regex cannot check properly for a tag nested within itself. However for general cases it works properly.
 const REGEX_STARTS_WITH_CLOSED_TAG = /^<([A-Z][A-Z0-9]*)\b[^>]*>(.*?)<\/\1>/ims
-
-// Text content enclosed in double asterisks '**' representing markdown bold (non-greedy).
-// Example: **markdown bold**
-const REGEX_MARKDOWN_BOLD = /\*\*([^<]+?)\*\*/g
-
-// Text content enclosed in single asterisks '*' representing markdown italics (non-greedy).
-// Example: *markdown italics*
-const REGEX_MARKDOWN_ITALICS = /\*([^<]+?)\*/g
 
 /** Detects an RTF document. */
 const REGEX_RTF = /^\s*\{\\rtf/i
@@ -256,56 +248,47 @@ const rtfToTaggedText = (rtf: string) => {
  ...
  </ul></li>
  */
-const blocksToHtml = (parsedBlocks: Block[]): string =>
+const blocksToHtml = (parsedBlocks: Block[], { convertMarkdown }: { convertMarkdown: boolean }): string =>
   parsedBlocks
     .map(block => {
-      const value = DOMPurify.sanitize(block.scope.replace(REGEX_PLAINTEXT_BULLET, '').trim(), {
+      const scope = block.scope.replace(REGEX_PLAINTEXT_BULLET, '').trim()
+      // Markdown formatting in the value, such as the **bold** that em copies as plain text, is converted before the
+      // value is sanitized, so that the converted HTML is sanitized too.
+      const value = DOMPurify.sanitize(convertMarkdown ? inlineMarkdownToHtml(scope) : scope, {
         ALLOWED_TAGS,
         ALLOWED_ATTR,
       })
-      const childrenHtml = block.children.length > 0 ? `<ul>${blocksToHtml(block.children)}</ul>` : ''
+      const childrenHtml =
+        block.children.length > 0 ? `<ul>${blocksToHtml(block.children, { convertMarkdown })}</ul>` : ''
       // Preserve a bullet line whose value is empty (e.g. "- " within a copied series of thoughts) as an empty <li>.
       // Whitespace-only artifacts from indented input (no bullet) are still dropped. See https://github.com/cybersemics/em/issues/4448.
       const isBullet = REGEX_PLAINTEXT_BULLET.test(block.scope)
       return value || childrenHtml || isBullet ? `<li>${value}${childrenHtml}</li>` : ''
     })
-    .join('\n')
+    .join(' ')
 
 /** Parses plaintext, indented text, markdown, RTF, or HTML and converts it into HTML that himalaya can parse. */
 const textToHtml = (input: string) => {
   // marked discards block-level HTML up to the next blank line, so only markdown without any is converted here.
   // Markdown wrapped in HTML is left for parse-then-route (#5175) to unwrap after sanitizing, and convert as pure markdown.
-  const normalizedInput = REGEX_RTF.test(input)
-    ? rtfToTaggedText(input)
-    : isMarkdown(input) && !marked.lexer(input.trim()).some(token => token.type === 'html')
-      ? markdownToText(input)
-      : input
+  const isRtf = REGEX_RTF.test(input)
+  const isMarkdownDocument =
+    !isRtf && isMarkdown(input) && !marked.lexer(input.trim()).some(token => token.type === 'html')
+  const normalizedInput = isRtf ? rtfToTaggedText(input) : isMarkdownDocument ? markdownToText(input) : input
 
-  // if the input text starts with a closed html tag
+  // If the input text starts with a closed html tag. RTF is converted to lines of text with formatting tags inside them,
+  // so it is never HTML, even when its first line starts with a formatting tag (#6576).
   const isHtml =
-    REGEX_NONFORMATTING_HTML.test(normalizedInput) || REGEX_STARTS_WITH_CLOSED_TAG.test(normalizedInput.trim())
+    !isRtf &&
+    (REGEX_NONFORMATTING_HTML.test(normalizedInput) || REGEX_STARTS_WITH_CLOSED_TAG.test(normalizedInput.trim()))
 
-  // if text is HTML page, return the innerHTML of the body tag
-  // otherwise use text-block-parser to convert indented plaintext into nested HTML lists
-  const html = isHtml ? normalizedInput : blocksToHtml(parse(normalizedInput, Infinity))
+  // HTML is returned as it is. htmlToJson joins the lines of its text as the browser does, and reading its source line
+  // by line as text would convert Markdown and strip bullets in the text of the HTML (#6571).
+  if (isHtml) return normalizedInput
 
-  return (
-    html
-      .split('\n')
-      .map(
-        line =>
-          `${line
-            .replace(REGEX_PLAINTEXT_BULLET, '')
-            .replace(REGEX_MARKDOWN_BOLD, '<b>$1</b>')
-            .replace(REGEX_MARKDOWN_ITALICS, '<i>$1</i>')
-            .trim()}`,
-      )
-      /* Join lines with space, otherwise words can become crunched together.
-       * e.g. The following is rendered with a space between "hello" and "world" in the browser, even though there is no space character present. The newline and tabs are collapsed into a single space and the words are rendered inline since they are part of the same text node
-       * \t\t<p>hello\n\t\tworld</p>
-       */
-      .join(' ')
-  )
+  // Use text-block-parser to convert indented plaintext into nested HTML lists. The Markdown formatting in each value
+  // is converted once. A Markdown document has already been converted by markdownToText, and RTF is not Markdown.
+  return blocksToHtml(parse(normalizedInput, Infinity), { convertMarkdown: !isRtf && !isMarkdownDocument })
 }
 
 export default textToHtml
