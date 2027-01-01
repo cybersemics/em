@@ -2,16 +2,13 @@ import { alertActionCreator as alert } from '../../actions/alert'
 import { clearActionCreator as clear } from '../../actions/clear'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { pullActionCreator as pull } from '../../actions/pull'
-import { setCursorActionCreator as setCursorByPath } from '../../actions/setCursor'
 import { toggleHiddenThoughtsActionCreator as toggleHiddenThoughts } from '../../actions/toggleHiddenThoughts'
 import { toggleUserSettingActionCreator as toggleUserSetting } from '../../actions/toggleUserSetting'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import { HOME_TOKEN, Settings } from '../../constants'
 import exportContext from '../../selectors/exportContext'
-import noteCursorPath from '../../selectors/noteCursorPath'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
-import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import waitForThoughtspaceIdle from '../../test-helpers/waitForThoughtspaceIdle'
@@ -21,23 +18,19 @@ beforeEach(initStore)
 
 describe('archive', () => {
   describe('caret in a note', () => {
-    /** Imports the text, moves the caret into the note of the thought in the given context, and executes Archive. */
-    const archiveFromNote = (text: string, context: string[]) => {
-      store.dispatch(importText({ text }))
-      const state = store.getState()
-      store.dispatch(setCursorByPath({ path: noteCursorPath(state, contextToPathOrThrow(state, context, 'archive')) }))
-      executeCommandWithMulticursor(archiveCommand, { store })
-    }
-
     it('archives the note rather than the thought it belongs to', () => {
-      archiveFromNote(
-        `
-          - a
-            - =note
-              - Note
-        `,
-        ['a'],
-      )
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - Note
+          `,
+        }),
+        setCursor(['a', '=note', 'Note']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
 
       expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - a
@@ -54,7 +47,7 @@ describe('archive', () => {
     - =readonly
     - =note
       - Note`,
-        ['a'],
+        ['a', '=note', 'Note'],
       ],
       [
         'a path-based note',
@@ -66,11 +59,14 @@ describe('archive', () => {
         - b
     - b
       - Note`,
-        ['a'],
+        // a path-based note has no thought of its own, so the caret is on the =note it is read from
+        ['a', '=note'],
       ],
-    ])('does not archive %s of a read-only thought', (_description, text, context) => {
+    ])('does not archive %s of a read-only thought', (_description, text, cursor) => {
       // Import the outline without its root, which is kept in the expected export.
-      archiveFromNote(text.split('\n').slice(1).join('\n'), context)
+      store.dispatch([importText({ text: text.split('\n').slice(1).join('\n') }), setCursor(cursor)])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
 
       expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(text)
       expect(store.getState().alert?.value).toBe('"a" is read-only and cannot be archived.')

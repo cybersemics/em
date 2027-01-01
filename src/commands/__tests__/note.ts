@@ -239,7 +239,6 @@ describe('note', () => {
   })
 
   // https://github.com/cybersemics/em/issues/6574
-  // https://github.com/cybersemics/em/issues/6574
   // The setCursor that moves the caret into the new note ends the Add Note step, so moving the caret back to the thought
   // starts a new undo step rather than merging into it (#6588).
   it('redoes creating a note with the caret in it after the caret moved back to the thought', () => {
