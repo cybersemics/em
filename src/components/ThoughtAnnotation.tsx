@@ -165,6 +165,7 @@ const ThoughtAnnotation = React.memo(
 
     return (
       <ThoughtAnnotationWrapper
+        isNote={isNote}
         isTableCol1={isTableCol1}
         ellipsizedUrl={ellipsizedUrl}
         value={value}
