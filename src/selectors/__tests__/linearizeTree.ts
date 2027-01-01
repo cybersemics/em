@@ -64,3 +64,37 @@ it('gives the note row a key of its own when the text of the note is also shown 
   expect(tree.map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual(['a', 'Note', '=note', 'Note', 'b'])
   expect(new Set(tree.map(node => node.key)).size).toBe(tree.length)
 })
+
+// https://github.com/cybersemics/em/issues/5491
+it("lays out a note's row as its thought's row, and identifies it by the note's text", () => {
+  const state = reducerFlow([
+    importText({
+      text: `
+      - a
+        - =children
+          - =style
+            - color
+              - red
+        - b
+          - =note
+            - Note
+    `,
+    }),
+    setCursor(['a']),
+  ])(initialState())
+  const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+  const thoughtRow = tree.find(node => getThoughtById(state, node.thoughtId)?.value === 'b')!
+  const noteRow = tree.find(node => node.isNote)!
+
+  // a note follows its thought for the layout and context it inherits
+  expect(noteRow.depth).toBe(thoughtRow.depth)
+  expect(noteRow.autofocus).toBe(thoughtRow.autofocus)
+  // a's =children/=style reaches b, and b's note with it
+  expect(thoughtRow.style?.color).toBeTruthy()
+  expect(noteRow.style).toEqual(thoughtRow.style)
+
+  // a note is identified by its own text
+  expect(noteRow.path).toEqual(contextToPathOrThrow(state, ['a', 'b', '=note', 'Note'], 'linearizeTree'))
+  expect(getThoughtById(state, noteRow.thoughtId)?.value).toBe('Note')
+  expect(noteRow.key).not.toBe(thoughtRow.key)
+})

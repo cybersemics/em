@@ -4,6 +4,7 @@ import LazyEnv from '../@types/LazyEnv'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
 import State from '../@types/State'
+import Thought from '../@types/Thought'
 import ThoughtId from '../@types/ThoughtId'
 import TreeThought from '../@types/TreeThought'
 import calculateAutofocus from '../selectors/calculateAutofocus'
@@ -42,6 +43,37 @@ const ACCUM_STYLE_PROPERTIES = ['marginLeft', 'paddingLeft']
 // include the head of each context view in the path in the key, otherwise there will be duplicate keys when the same thought is visible in normal view and context view
 const crossContextualKey = (contextChain: Path[] | undefined, id: ThoughtId) =>
   `${(contextChain || []).map(head).join('')}|${id}`
+
+/** Returns the fields of a row that identify the thought it renders. A note's row is identified by the note's text in the same way that a thought's row is identified by the thought. */
+const rowIdentity = (
+  state: State,
+  {
+    belowCursor,
+    key,
+    path,
+    prevChild,
+    simplePath,
+    thought,
+  }: {
+    belowCursor: boolean | undefined
+    key: string
+    path: Path
+    prevChild: Thought
+    simplePath: SimplePath
+    thought: Thought
+  },
+): Pick<TreeThought, 'isCursor' | 'isEmpty' | 'key' | 'path' | 'prevChild' | 'rank' | 'simplePath' | 'thoughtId'> => ({
+  // As soon as the cursor is found, belowCursor is set to true and propagated to every subsequent thought.
+  // See: TreeThought.belowCursor
+  isCursor: !belowCursor && equalPath(path, state.cursor),
+  isEmpty: thought.value === '',
+  key,
+  path,
+  prevChild,
+  rank: thought.rank,
+  simplePath,
+  thoughtId: thought.id,
+})
 
 /** Recursiveley calculates the tree of visible thoughts, in order, represented as a flat list of thoughts with tree layout information. */
 const linearizeTree = (
@@ -128,48 +160,56 @@ const linearizeTree = (
     const lastVirtualIndex = accum.length > 0 ? accum[accum.length - 1].indexDescendant : 0
     const virtualIndexNew = indexDescendant + lastVirtualIndex + (depth === 0 && i === 0 ? 0 : 1)
 
-    // As soon as the cursor is found, set belowCursor to true. It will be propagated to every subsequent thought.
-    // See: TreeThought.belowCursor
-    const isCursor = !belowCursor && equalPath(childPath, state.cursor)
-    if (isCursor || !state.cursor) {
-      belowCursor = true
-    }
-
-    const isEmpty = child.value === ''
-    const isTable = attributeEquals(state, child.id, '=view', 'Table')
-    const isTableCol1 = attributeEquals(state, head(simplePath), '=view', 'Table')
-    const isInSortedContext = attributeEquals(state, head(simplePath), '=sort', 'Alphabetical')
-    const isTableCol2 = attributeEquals(state, head(rootedParentOf(state, simplePath)), '=view', 'Table')
-    const isTableCol2Child = attributeEquals(state, head(rootedParentOf(state, parentOf(simplePath))), '=view', 'Table')
-    const autofocus = getAutofocus(childPath)
-
-    const node: TreeThought = {
-      belowCursor: !!belowCursor,
-      depth,
-      env: envNew,
-      indexChild: i,
-      childIndexNonAttribute: childIndexNonAttribute[i],
-      indexDescendant: virtualIndexNew,
-      isCursor,
-      isEmpty,
-      isInSortedContext,
-      isTableCol1,
-      isTableCol2,
-      isTableCol2Child,
-      autofocus,
+    const identity = rowIdentity(state, {
+      belowCursor,
       // In the context view, use filteredChild.id (the context) rather than child.id (the context parent), otherwise duplicate thoughts in the same context will have the same key.
       // For example, a/~m/cat and a/~m/cats need to use the ids of cat/cats rather than m.
       // filteredChild === child in normal view, so it does not matter in that case.
       key: crossContextualKey(contextChainNew, filteredChild.id),
-      // must filteredChild.id to work for both normal view and context view
-      leaf: !hasChildren(state, filteredChild.id),
       path: childPath,
       prevChild: filteredChildren[i - 1],
-      rank: child.rank,
-      showContexts: contextViewActive,
       simplePath: contextViewActive ? thoughtToPath(state, child.id) : appendToPathMemo(simplePath, child.id),
+      thought: child,
+    })
+    if (identity.isCursor || !state.cursor) {
+      belowCursor = true
+    }
+
+    // The layout a row takes from its place in the tree. A note is laid out as part of its thought, so the note's row
+    // takes its thought's layout (see below).
+    const layout: Pick<
+      TreeThought,
+      | 'autofocus'
+      | 'belowCursor'
+      | 'depth'
+      | 'env'
+      | 'indexChild'
+      | 'isTableCol1'
+      | 'isTableCol2'
+      | 'isTableCol2Child'
+      | 'style'
+    > = {
+      autofocus: getAutofocus(childPath),
+      belowCursor: !!belowCursor,
+      depth,
+      env: envNew,
+      indexChild: i,
+      isTableCol1: attributeEquals(state, head(simplePath), '=view', 'Table'),
+      isTableCol2: attributeEquals(state, head(rootedParentOf(state, simplePath)), '=view', 'Table'),
+      isTableCol2Child: attributeEquals(state, head(rootedParentOf(state, parentOf(simplePath))), '=view', 'Table'),
       style,
-      thoughtId: child.id,
+    }
+
+    const isTable = attributeEquals(state, child.id, '=view', 'Table')
+    const node: TreeThought = {
+      ...layout,
+      ...identity,
+      childIndexNonAttribute: childIndexNonAttribute[i],
+      indexDescendant: virtualIndexNew,
+      isInSortedContext: attributeEquals(state, head(simplePath), '=sort', 'Alphabetical'),
+      // must filteredChild.id to work for both normal view and context view
+      leaf: !hasChildren(state, filteredChild.id),
+      showContexts: contextViewActive,
       ...(isTable
         ? { visibleChildrenKeys: getChildren(state, child.id).map(child => crossContextualKey(contextChain, child.id)) }
         : null),
@@ -185,24 +225,25 @@ const linearizeTree = (
     const noteNode: TreeThought | null =
       noteText && notePath && noteOwner(state, notePath)
         ? {
-            ...node,
+            ...layout,
+            ...rowIdentity(state, {
+              belowCursor,
+              // With the cursor in a descendant of the note, its text is also rendered as a thought under =note, so the note row needs a key of its own.
+              key: `${crossContextualKey(contextChainNew, noteText.id)}|note`,
+              path: notePath,
+              prevChild: noteText,
+              simplePath: appendToPathMemo(appendToPathMemo(identity.simplePath, noteId!), noteText.id),
+              thought: noteText,
+            }),
+            // A note is not counted or sorted among its thought's siblings.
             childIndexNonAttribute: -1,
             indexDescendant: virtualIndexNew + 1,
-            isCursor: !belowCursor && equalPath(notePath, state.cursor),
-            isEmpty: noteText.value === '',
             isInSortedContext: false,
             isNote: true,
-            // With the cursor in a descendant of the note, its text is also rendered as a thought under =note, so the note row needs a key of its own.
-            key: `${crossContextualKey(contextChainNew, noteText.id)}|note`,
+            // A note's row has no rows of its own beneath it.
             leaf: true,
-            path: notePath,
-            prevChild: noteText,
-            rank: noteText.rank,
             // A note is not a context of its own, so it has no context breadcrumbs.
             showContexts: false,
-            simplePath: appendToPathMemo(appendToPathMemo(node.simplePath, noteId!), noteText.id),
-            thoughtId: noteText.id,
-            visibleChildrenKeys: undefined,
           }
         : null
     if (noteNode?.isCursor) {
