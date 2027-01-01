@@ -16,12 +16,16 @@ import getMovePlacement from '../selectors/getMovePlacement'
 import getSortPreference from '../selectors/getSortPreference'
 import getSortedRank from '../selectors/getSortedRank'
 import getThoughtById from '../selectors/getThoughtById'
+import noteCursorPath from '../selectors/noteCursorPath'
+import noteOwner from '../selectors/noteOwner'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
+import equalPath from '../util/equalPath'
 import hashPath from '../util/hashPath'
 import head from '../util/head'
+import headValue from '../util/headValue'
 import isAttribute from '../util/isAttribute'
 import isDescendantPath from '../util/isDescendantPath'
 import isEmptyOrEmojiOnly from '../util/isEmptyOrEmojiOnly'
@@ -182,6 +186,10 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
   // if move is used for archive then update the archived field to latest timestamp
   const archived = isArchived ? timestamp() : destinationThought.archived
 
+  // The thought whose note the caret is in, if it is in one, so that the cursor can be checked against the note's new
+  // location after the move.
+  const cursorNoteOwner = noteOwner(state, state.cursor)
+
   return reducerFlow([
     // disable sort when moving within the same context
     // skip if skipRerank is set (e.g. rerank) to avoid disabling sort during internal rank normalization
@@ -321,14 +329,26 @@ const moveThought = (state: State, payload: MoveThoughtPayload) => {
             })
           : paths
 
+      // A note's cursor ends in the =note it is read from. A literal or path-based note's =note is the thought's own and
+      // moves with it, but a note inherited from =children/=note belongs to the context, so a thought that leaves the
+      // context leaves the note behind. The rebased cursor would then name a note the thought no longer has, so the cursor
+      // returns to the thought, at the end of its text, as when an inherited note is archived (#5491).
+      const cursor = state.cursor && rebase(state.cursor)
+      const owner = cursorNoteOwner && rebase(cursorNoteOwner)
+      const leftNote = !!owner && !equalPath(noteCursorPath(state, owner), cursor)
+
       return {
         ...state,
-        cursor: state.cursor && rebase(state.cursor),
+        cursor: leftNote ? owner : cursor,
         multicursors: rebaseIndex(state.multicursors),
         multicursorRange: rebaseIndex(state.multicursorRange),
         multicursorAnchor: state.multicursorAnchor && rebase(state.multicursorAnchor),
         cursorBeforeQuickAdd: state.cursorBeforeQuickAdd && rebase(state.cursorBeforeQuickAdd),
-        ...(state.cursor && offset != null ? { cursorOffset: offset } : null),
+        ...(leftNote
+          ? { cursorOffset: headValue(state, owner)?.length ?? 0 }
+          : state.cursor && offset != null
+            ? { cursorOffset: offset }
+            : null),
       }
     },
     // expand thoughts after cursor has been updated

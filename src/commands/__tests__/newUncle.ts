@@ -31,6 +31,22 @@ describe('canExecute', () => {
 
     expect(newUncleCommand.canExecute!(store.getState())).toBe(false)
   })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('cannot execute when the caret is in the note of a thought at the root', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - =note
+              - Note
+        `,
+      }),
+      setCursor(['a', '=note', 'Note']),
+    ])
+
+    expect(newUncleCommand.canExecute!(store.getState())).toBe(false)
+  })
 })
 
 describe('multicursor', () => {

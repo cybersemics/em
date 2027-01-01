@@ -6,6 +6,7 @@ import { getAllChildren } from '../selectors/getChildren'
 import prevSibling from '../selectors/prevSibling'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
 
@@ -43,7 +44,7 @@ const moveCursorForward = {
     }),
   exec: (dispatch: Dispatch<CursorDown | NewThought | Indent>, getState) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const path = simplifyPath(state, cursor)

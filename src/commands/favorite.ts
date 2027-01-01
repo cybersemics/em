@@ -6,6 +6,7 @@ import FavoritesIcon from '../components/icons/FavoritesIcon'
 import findDescendant from '../selectors/findDescendant'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
+import thoughtCursor from '../selectors/thoughtCursor'
 import ellipsize from '../util/ellipsize'
 import head from '../util/head'
 import isDocumentEditable from '../util/isDocumentEditable'
@@ -32,13 +33,14 @@ const favorite = {
   },
   // When multiple thoughts are selected, the command is only active if all of them are favorites, i.e. when executing it would remove them.
   isActive: state => {
-    const paths = hasMulticursor(state) ? Object.values(state.multicursors) : state.cursor ? [state.cursor] : []
+    const cursor = thoughtCursor(state)
+    const paths = hasMulticursor(state) ? Object.values(state.multicursors) : cursor ? [cursor] : []
     return paths.length > 0 && paths.every(path => !!findDescendant(state, head(path), '=favorite'))
   },
   svg: FavoritesIcon,
   exec: (dispatch, getState) => {
     const state = getState()
-    const cursor = state.cursor!
+    const cursor = thoughtCursor(state)!
     const id = head(cursor)
     const thought = getThoughtById(state, id)
     if (!thought) return

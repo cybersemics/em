@@ -8,6 +8,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import keyValueBy from '../util/keyValueBy'
@@ -21,7 +22,7 @@ import setCursor from './setCursor'
  * tree and each adopts the other's children, while the parent in between keeps its position under the cursor thought.
  */
 const swapGrandparent = (state: State): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // If there is no cursor, do nothing.
   if (!cursor) return state

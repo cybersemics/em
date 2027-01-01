@@ -5,12 +5,13 @@ import setCursor from '../actions/setCursor'
 import { getChildrenSorted } from '../selectors/getChildren'
 import getRootPath from '../selectors/getRootPath'
 import prevThought from '../selectors/prevThought'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 
 /** Moves the cursor to the previous visible thought in visual order. If there is no cursor, sets the cursor on the last thought in the root context. */
 const cursorUp = (state: State, { preserveMulticursor }: { preserveMulticursor?: boolean } = {}) => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   // if there is no cursor, get the last thought in the root context
   const lastRootThought = !cursor ? getChildrenSorted(state, head(getRootPath(state))).at(-1) : undefined

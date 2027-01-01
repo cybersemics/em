@@ -3,6 +3,7 @@ import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import BackIcon from '../components/icons/BackIcon'
 import * as selection from '../device/selection'
 import isTableCol2 from '../selectors/isTableCol2'
+import thoughtCursor from '../selectors/thoughtCursor'
 import heldKeysStore from '../stores/heldKeysStore'
 import headValue from '../util/headValue'
 import parentOf from '../util/parentOf'
@@ -17,7 +18,7 @@ const cursorBackTableCommand = {
   multicursor: false,
   svg: BackIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return false
 
     // only applies to column-two thoughts, i.e. thoughts whose grandparent has =view/Table
@@ -33,7 +34,7 @@ const cursorBackTableCommand = {
     if (type === 'keyboard' && event.repeat) return
 
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     // the column-one parent of the current column-two thought

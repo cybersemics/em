@@ -40,30 +40,31 @@ afterEach(cleanupTestApp)
 
 describe('=note', () => {
   // https://github.com/cybersemics/em/issues/5084
+  // A note saves whitespace as a thought does: trimmed as it is typed, and shown trimmed once the note blurs.
   test.each([
     ['plain whitespace', '  hello  world  ', 'hello  world'],
     ['formatted whitespace', '<b>  hello <i>world  </i></b>', '<b>hello <i>world</i></b>'],
     ['only whitespace', '   ', ''],
-  ])('trims %s only after the note blurs', async (_description, input, expected) => {
+  ])('saves %s trimmed and shows it trimmed after the note blurs', async (_description, input, expected) => {
     await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
     await act(vi.runOnlyPendingTimersAsync)
     const noteEditor = screen.getByLabelText('note-editable')
 
     await act(async () => {
       fireEvent.input(noteEditor, { target: { innerHTML: input } })
+      await vi.runOnlyPendingTimersAsync()
     })
-    expect(noteEditor.innerHTML).toBe(input)
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain(`<li>${expected}</li>`)
 
     await act(async () => {
       fireEvent.focusOut(noteEditor)
       await vi.runOnlyPendingTimersAsync()
     })
     expect(noteEditor.innerHTML).toBe(expected)
-
-    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain(`<li>${expected}</li>`)
   })
 
-  test('preserves internal whitespace and line breaks when a note blurs', async () => {
+  // A note strips line breaks as a thought does. Neither import nor typing puts one into a note.
+  test('preserves internal whitespace and strips line breaks when a note blurs', async () => {
     await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
     await act(vi.runOnlyPendingTimersAsync)
     const noteEditor = screen.getByLabelText('note-editable')
@@ -72,10 +73,10 @@ describe('=note', () => {
       fireEvent.focusOut(noteEditor)
       await vi.runOnlyPendingTimersAsync()
     })
-    expect(noteEditor.innerHTML).toBe('<b>one&nbsp; two</b><br>three')
+    expect(noteEditor.innerHTML).toBe('<b>one&nbsp; two</b>three')
   })
 
-  test('undoes and redoes trimming without losing the note edit', async () => {
+  test('undoes and redoes a note edit typed with surrounding whitespace as one step', async () => {
     await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
     await act(vi.runOnlyPendingTimersAsync)
     const noteEditor = screen.getByLabelText('note-editable')
@@ -89,7 +90,7 @@ describe('=note', () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true })
       await vi.runOnlyPendingTimersAsync()
     })
-    expect(screen.getByLabelText('note-editable').innerHTML).toBe('  hello  ')
+    expect(screen.getByLabelText('note-editable').innerHTML).toBe('seed')
     await act(async () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
       await vi.runOnlyPendingTimersAsync()
@@ -113,31 +114,6 @@ describe('=note', () => {
     })
     expect(screen.getByLabelText('note-editable').innerHTML).toBe('seed')
   })
-
-  test.each(['suppressBlurSync', 'suppressChange'] as const)(
-    'leaves temporary blur untouched while %s is active',
-    async flag => {
-      await dispatch([importText({ text: '- a\n  - =note\n    - seed' }), setCursor(['a']), toggleNote()])
-      await act(vi.runOnlyPendingTimersAsync)
-      const noteEditor = screen.getByLabelText('note-editable')
-      await act(async () => {
-        fireEvent.input(noteEditor, { target: { innerHTML: '  hello  ' } })
-        editableSyncStore.update({ [flag]: true })
-        fireEvent.focusOut(noteEditor)
-        await vi.runOnlyPendingTimersAsync()
-      })
-      expect(noteEditor.innerHTML).toBe('  hello  ')
-      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<li>  hello  </li>')
-
-      await act(async () => {
-        editableSyncStore.update({ [flag]: false })
-        fireEvent.focusOut(noteEditor)
-        await vi.runOnlyPendingTimersAsync()
-      })
-      expect(noteEditor.innerHTML).toBe('hello')
-      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/html')).toContain('<li>hello</li>')
-    },
-  )
 
   test('does not recreate an empty note deleted immediately before blur', async () => {
     await dispatch([importText({ text: '- a\n  - =note\n    - ' }), setCursor(['a']), toggleNote()])
@@ -261,8 +237,9 @@ describe('=note', () => {
       fireEvent.input(noteEditor, { target: { innerHTML: 'abc' } })
     })
 
+    // Undo through its keyboard shortcut, which saves the typing that is still waiting on the edit throttle first.
     await act(async () => {
-      store.dispatch(undo())
+      fireEvent.keyDown(document, { key: 'z', metaKey: true })
       await vi.runOnlyPendingTimersAsync()
     })
 
@@ -272,7 +249,7 @@ describe('=note', () => {
       - `)
 
     await act(async () => {
-      store.dispatch(redo())
+      fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
       await vi.runOnlyPendingTimersAsync()
     })
 
@@ -375,9 +352,10 @@ describe('=note', () => {
     })
     expect(screen.getByTestId('alert-content').textContent).toBe('Undo: Add Note')
     expect(screen.getByTestId('alert-content')).toBeInTheDocument()
+    // The note is a thought of its own, which leaves with the exit transition of any removed thought.
+    await act(vi.runOnlyPendingTimersAsync)
     expect(screen.queryByLabelText('note-editable')).toBeNull()
     expect(screen.getByText('a', { selector: '[contenteditable="true"]' })).toBeVisible()
-    await act(vi.runOnlyPendingTimersAsync)
 
     await act(async () => {
       fireEvent.keyDown(document, { key: 'z', metaKey: true, shiftKey: true })
@@ -523,16 +501,23 @@ describe('=note', () => {
     ])
     await act(vi.runOnlyPendingTimersAsync)
 
-    // each context is rendered with breadcrumbs, which distinguishes it from a and b in the normal view
+    // Each context is rendered with breadcrumbs, which distinguishes it from a and b in the normal view. The note of a
+    // is rendered beneath the context a, and b, which has no note, follows it.
     const contexts = screen
       .getAllByLabelText('tree-node')
       .filter(node => queryByLabelText(node, 'context-breadcrumbs'))
-      .map(node => [
-        getByLabelText(node, /^editable-/).textContent,
-        queryByLabelText(node, 'note-editable')?.textContent ?? null,
-      ])
+      .map(node => getByLabelText(node, /^editable-/))
+    expect(contexts.map(editable => editable.textContent)).toEqual(['a', 'b'])
 
-    expect(Object.fromEntries(contexts)).toEqual({ a: 'note of a', b: null })
+    // a is also rendered with its note in the normal view, above the context view.
+    const notes = screen.getAllByLabelText('note-editable')
+    /** True if node comes after other in the document. */
+    const isAfter = (node: Node, other: Node) =>
+      !!(other.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const notesOfContextA = notes.filter(note => isAfter(note, contexts[0]) && isAfter(contexts[1], note))
+    const notesOfContextB = notes.filter(note => isAfter(note, contexts[1]))
+    expect(notesOfContextA.map(note => note.textContent)).toEqual(['note of a'])
+    expect(notesOfContextB).toEqual([])
   })
 
   // https://github.com/cybersemics/em/issues/5491
@@ -627,6 +612,48 @@ describe('=note', () => {
     expect(getCaretEditable()).toBe(note)
   })
 
+  // https://github.com/cybersemics/em/issues/5491
+  test('copying with only a caret in a note copies the thought it belongs to, as Copy Cursor does', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - n\n  - b' }), setCursor(['a'])])
+    await dispatch(toggleNote())
+    await act(vi.runOnlyPendingTimersAsync)
+
+    const note = screen.getByLabelText('note-editable')
+    expect(getCaretEditable()).toBe(note)
+
+    // The browser's own copy event fires after Copy Cursor, since Copy Cursor permits the default, so what it writes is
+    // what ends up on the clipboard.
+    const clipboard: Record<string, string> = {}
+    fireEvent.copy(note, {
+      clipboardData: {
+        setData: (type: string, value: string) => (clipboard[type] = value),
+        getData: (type: string) => clipboard[type] ?? '',
+      },
+    })
+
+    expect(clipboard['text/plain']).toBe(`- a
+  - =note
+    - n
+  - b`)
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  test('pasting several lines into a note keeps them in the note, joined on one line', async () => {
+    await dispatch([importText({ text: '- a' }), setCursor(['a'])])
+    await dispatch(toggleNote())
+    await act(vi.runOnlyPendingTimersAsync)
+
+    const note = screen.getByLabelText('note-editable')
+    const clipboard: Record<string, string> = { 'text/plain': 'first line\nsecond line' }
+    fireEvent.paste(note, { clipboardData: { getData: (type: string) => clipboard[type] ?? '' } })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - first line second line`)
+  })
+
   describe('multicursor', () => {
     // https://github.com/cybersemics/em/issues/5491
     test('the Note command puts the caret in the note of the last selected thought in document order', async () => {
@@ -673,6 +700,55 @@ describe('=note', () => {
 })
 
 describe('=note/=path', () => {
+  // https://github.com/cybersemics/em/issues/5084
+  // A path note trims whitespace within formatting when it blurs, which a temporary blur must leave alone.
+  test.each(['suppressBlurSync', 'suppressChange'] as const)(
+    'leaves temporary blur untouched while %s is active',
+    async flag => {
+      await dispatch([
+        importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
+        setCursor(['a']),
+        toggleNote(),
+      ])
+      await act(vi.runOnlyPendingTimersAsync)
+      const noteEditor = screen.getByLabelText('note-editable')
+      await act(async () => {
+        fireEvent.input(noteEditor, { target: { innerHTML: '<b>  hello  </b>' } })
+        editableSyncStore.update({ [flag]: true })
+        fireEvent.focusOut(noteEditor)
+        await vi.runOnlyPendingTimersAsync()
+      })
+      expect(noteEditor.innerHTML).toBe('<b>  hello  </b>')
+
+      await act(async () => {
+        editableSyncStore.update({ [flag]: false })
+        fireEvent.focusOut(noteEditor)
+        await vi.runOnlyPendingTimersAsync()
+      })
+      expect(noteEditor.innerHTML).toBe('<b>hello</b>')
+      expect(exportContext(store.getState(), ['a'], 'text/plain')).toContain('**hello**')
+    },
+  )
+
+  // https://github.com/cybersemics/em/issues/5491
+  test('a click inside a path note that has the caret records where it put the caret', async () => {
+    await dispatch([
+      importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - seed' }),
+      setCursor(['a']),
+      toggleNote(),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+    const noteEditor = screen.getByLabelText('note-editable')
+
+    await act(async () => {
+      selectRange(noteEditor, 2, 2)
+      fireEvent.click(noteEditor)
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    expect(store.getState().cursorOffset).toBe(2)
+  })
+
   // https://github.com/cybersemics/em/issues/5491
   test.each([
     ['an existing target', '- Names\n    - Bind Thought\n    - Canonize', 'Bind Thought, Canonize'],
@@ -746,8 +822,12 @@ describe('=note/=path', () => {
     ])
     await act(vi.runOnlyPendingTimersAsync)
     const noteEditor = screen.getByLabelText('note-editable')
+    // Input and blur are separate events in the browser, each rendered on its own. In one act, the trim returns the
+    // note to the value it started with, so nothing renders and the typed spaces stay in the DOM.
     await act(async () => {
       fireEvent.input(noteEditor, { target: { innerHTML: '<b> c </b>, <b>c</b>' } })
+    })
+    await act(async () => {
       fireEvent.focusOut(noteEditor)
       await vi.runOnlyPendingTimersAsync()
     })
@@ -1387,5 +1467,22 @@ describe('=children/=note/=path', () => {
     // Verify other notes are still present
     expect(screen.getByText('2009'))
     expect(screen.getByText('2011'))
+  })
+})
+
+describe('cursor bullet', () => {
+  it('is shown on the thought while the caret is in its literal note', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - Note\n- c' }), setCursor(['a', '=note', 'Note'])])
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
+  })
+
+  it('is shown on the thought while the caret is in its path-based note', async () => {
+    await dispatch([
+      importText({ text: '- a\n  - =note\n    - =path\n      - b\n  - b\n    - Note\n- c' }),
+      setCursor(['a', '=note']),
+    ])
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
   })
 })

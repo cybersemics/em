@@ -1,9 +1,11 @@
 import { importText } from '../../actions'
+import { HOME_PATH } from '../../constants'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import setCursor from '../../test-helpers/setCursorFirstMatch'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import * as getChildren from '../getChildren'
+import getThoughtById from '../getThoughtById'
 import linearizeTree from '../linearizeTree'
 
 afterEach(vi.restoreAllMocks)
@@ -17,4 +19,72 @@ it('reads cursor children once to calculate autofocus for a traversal', () => {
 
   expect(tree.map(node => node.autofocus)).toEqual(['show', 'show'])
   expect(hasChildren.mock.calls.filter(([, id]) => id === path[0])).toHaveLength(1)
+})
+
+describe('cursor in a note', () => {
+  it('is the note row for a literal note', () => {
+    const state = reducerFlow([
+      importText({
+        text: `
+        - a
+          - =note
+            - Note
+        - c
+      `,
+      }),
+      setCursor(['a', '=note', 'Note']),
+    ])(initialState())
+    const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+    expect(tree.filter(node => node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual([
+      'Note',
+    ])
+    expect(
+      tree.filter(node => node.belowCursor && !node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value),
+    ).toEqual(['c'])
+  })
+
+  // A path-based note is rendered by the Note component within its thought's row, so that row is the cursor.
+  it('is the row of the thought for a path-based note', () => {
+    const state = reducerFlow([
+      importText({
+        text: `
+        - a
+          - =note
+            - =path
+              - b
+          - b
+            - Note
+        - c
+      `,
+      }),
+      setCursor(['a', '=note']),
+    ])(initialState())
+    const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+    expect(tree.filter(node => node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual(['a'])
+    expect(
+      tree.filter(node => node.belowCursor && !node.isCursor).map(node => getThoughtById(state, node.thoughtId)?.value),
+    ).toContain('c')
+  })
+})
+
+// https://github.com/cybersemics/em/issues/5491
+it('gives the note row a key of its own when the text of the note is also shown as a thought', () => {
+  // With the cursor in a descendant of a note, =note and its text are rendered as thoughts, as well as the note row.
+  const state = reducerFlow([
+    importText({
+      text: `
+      - a
+        - =note
+          - Note
+            - b
+    `,
+    }),
+    setCursor(['a', '=note', 'Note', 'b']),
+  ])(initialState())
+  const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+  expect(tree.map(node => getThoughtById(state, node.thoughtId)?.value)).toEqual(['a', 'Note', '=note', 'Note', 'b'])
+  expect(new Set(tree.map(node => node.key)).size).toBe(tree.length)
 })

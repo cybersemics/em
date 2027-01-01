@@ -101,10 +101,18 @@ const EmailIconLink = React.memo(({ email }: { email: string }) => (
 ))
 EmailIconLink.displayName = 'EmailIconLink'
 /** A non-interactive annotation overlay that contains intrathought links (superscripts and underlining). */
+/** The line end faux caret of a thought, sized and placed for a thought's text. */
+const thoughtEndCaretClassName = css({ fontSize: '1.25em', margin: '-0.3625em 0 0 -0.0875em', position: 'absolute' })
+
+/** The line end faux caret of a literal note, sized and placed for the note's smaller text so that it covers the real
+ * caret: 1.1em of the note's text, raised as the note's own faux caret is in Note. */
+const noteEndCaretClassName = css({ fontSize: '1.1em', margin: '-0.15em 0 0 -0.0875em', position: 'absolute' })
+
 const ThoughtAnnotation = React.memo(
   ({
     email,
     isEditing,
+    isNote,
     ellipsizedUrl,
     numContexts,
     showSuperscript,
@@ -119,6 +127,8 @@ const ThoughtAnnotation = React.memo(
   }: {
     email?: string
     isEditing: boolean
+    /** The annotation is of a literal note, whose text is smaller than a thought's. */
+    isNote?: boolean
     ellipsizedUrl?: boolean
     numContexts: number
     showSuperscript?: boolean
@@ -155,6 +165,7 @@ const ThoughtAnnotation = React.memo(
 
     return (
       <ThoughtAnnotationWrapper
+        isNote={isNote}
         isTableCol1={isTableCol1}
         ellipsizedUrl={ellipsizedUrl}
         value={value}
@@ -181,7 +192,7 @@ const ThoughtAnnotation = React.memo(
             />
           ) : null
         }
-        <span className={css({ fontSize: '1.25em', margin: '-0.3625em 0 0 -0.0875em', position: 'absolute' })}>
+        <span className={isNote ? noteEndCaretClassName : thoughtEndCaretClassName}>
           <FauxCaret caretType='thoughtEnd' />
         </span>
       </ThoughtAnnotationWrapper>
@@ -198,6 +209,7 @@ const ThoughtAnnotationContainer = React.memo(
     ellipsizedUrl,
     placeholder,
     invalidState,
+    isNote,
     className,
     style,
     // only applied to the .subthought container
@@ -206,6 +218,8 @@ const ThoughtAnnotationContainer = React.memo(
     env?: LazyEnv
     focusOffset?: number
     invalidState?: boolean
+    /** A note row shows no link icon, email icon or superscript. Parity with main for the first #5491 PR. Remove when notes show link icons and superscripts (#6530). */
+    isNote?: boolean
     minContexts?: number
     multiline?: boolean
     ellipsizedUrl?: boolean
@@ -267,10 +281,12 @@ const ThoughtAnnotationContainer = React.memo(
     )
 
     const showSuperscript =
+      !isNote &&
       !hideSuperscriptsSetting &&
       (REGEX_PUNCTUATIONS.test(value.replace(REGEX_TAGS, '')) ? false : minContexts === 0 || numContexts > 1)
 
     const url = useSelector(state => {
+      if (isNote) return null
       const childrenUrls = filterAllChildren(state, head(simplePath), child => containsURL(child.value))
       return (
         // link the thought if it contains a url, e.g. "Deep work https://calnewport.com/deep-work is a great book"
@@ -284,7 +300,7 @@ const ThoughtAnnotationContainer = React.memo(
 
     // Strip formatting tags (e.g. the font/span tags added by foreColor and backColor) before testing for an email address, otherwise the annotation disappears as soon as the thought is colored.
     const emailValue = stripTags(value)
-    const email = isEmail(emailValue) ? emailValue : undefined
+    const email = !isNote && isEmail(emailValue) ? emailValue : undefined
 
     // if a thought has the same value as editValue, re-render its ThoughtAnnotation in order to get the correct number of contexts
     editingValueStore.useSelector((editingValue: string | null) => value === editingValue)
@@ -302,6 +318,7 @@ const ThoughtAnnotationContainer = React.memo(
         {...{
           simplePath,
           isEditing,
+          isNote,
           multiline,
           ellipsizedUrl: ellipsizedUrl,
           numContexts,

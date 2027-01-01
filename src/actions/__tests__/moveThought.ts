@@ -1,10 +1,13 @@
 import State from '../../@types/State'
+import { importTextActionCreator as importTextAction } from '../../actions/importText'
 import importText from '../../actions/importText'
 import moveThought from '../../actions/moveThought'
 import newSubthought from '../../actions/newSubthought'
 import newThought from '../../actions/newThought'
 import toggleAbsoluteContext from '../../actions/toggleAbsoluteContext'
 import toggleContextView from '../../actions/toggleContextView'
+import { executeCommandWithMulticursor } from '../../commands'
+import moveThoughtUpCommand from '../../commands/moveThoughtUp'
 import { HOME_TOKEN } from '../../constants'
 import contextToPath from '../../selectors/contextToPath'
 import exportContext from '../../selectors/exportContext'
@@ -12,18 +15,21 @@ import getContexts from '../../selectors/getContexts'
 import getLexeme from '../../selectors/getLexeme'
 import getRankAfter from '../../selectors/getRankAfter'
 import pathToThought from '../../selectors/pathToThought'
+import store from '../../stores/app'
 import addMulticursorAtFirstMatch from '../../test-helpers/addMulticursorAtFirstMatch'
 import contextToPathOrThrow from '../../test-helpers/contextToPathOrThrow'
 import contextToThought from '../../test-helpers/contextToThought'
 import expectPathToEqual from '../../test-helpers/expectPathToEqual'
 import getAllChildrenByContext from '../../test-helpers/getAllChildrenByContext'
 import getChildrenRankedByContext from '../../test-helpers/getChildrenRankedByContext'
+import initStore from '../../test-helpers/initStore'
 import moveThoughtAtFirstMatch from '../../test-helpers/moveThoughtAtFirstMatch'
 import newThoughtAtFirstMatch from '../../test-helpers/newThoughtAtFirstMatch'
-import setCursor from '../../test-helpers/setCursorFirstMatch'
+import setCursor, { setCursorFirstMatchActionCreator as setCursorAction } from '../../test-helpers/setCursorFirstMatch'
 import appendToPath from '../../util/appendToPath'
 import head from '../../util/head'
 import initialState from '../../util/initialState'
+import pathToContext from '../../util/pathToContext'
 import reducerFlow from '../../util/reducerFlow'
 
 // https://github.com/cybersemics/em/issues/5193
@@ -1057,4 +1063,37 @@ it('disable sort on move within context', () => {
   - b
   - c
   - a`)
+})
+
+// https://github.com/cybersemics/em/issues/5491
+describe('cursor in a note', () => {
+  beforeEach(initStore)
+
+  /** Returns the context of the cursor. */
+  const cursorContext = () => {
+    const state = store.getState()
+    return state.cursor && pathToContext(state, state.cursor)
+  }
+
+  it.each([
+    [
+      'a literal note',
+      '- b\n- p\n  - a\n    - =note\n      - Note',
+      ['p', 'a', '=note', 'Note'],
+      ['b', 'a', '=note', 'Note'],
+    ],
+    [
+      'a path note',
+      '- b\n- p\n  - a\n    - =note\n      - =path\n        - c\n    - c\n      - Note',
+      // a path note has no thought of its own, so the caret is on the =note it is read from
+      ['p', 'a', '=note'],
+      ['b', 'a', '=note'],
+    ],
+  ])('keeps the caret in %s when its thought moves to another context', (_description, text, cursor, expected) => {
+    store.dispatch([importTextAction({ text }), setCursorAction(cursor)])
+
+    executeCommandWithMulticursor(moveThoughtUpCommand, { store })
+
+    expect(cursorContext()).toEqual(expected)
+  })
 })

@@ -5,6 +5,7 @@ import { TUTORIAL_STEP_START } from '../constants'
 import { firstVisibleChild } from '../selectors/getChildren'
 import getRootPath from '../selectors/getRootPath'
 import getSetting from '../selectors/getSetting'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -19,7 +20,7 @@ const newGrandChild = (state: State): State => {
   // cancel if the tutorial has just started
   if (tutorial && tutorialStep === TUTORIAL_STEP_START) return state
 
-  const path = state.cursor || getRootPath(state)
+  const path = thoughtCursor(state) || getRootPath(state)
   const firstChild = firstVisibleChild(state, head(path))
 
   // stop if there is no visible children

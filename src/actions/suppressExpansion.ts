@@ -28,8 +28,7 @@ export const suppressExpansionActionCreator =
     /** Disables suppressExpansion and sets the cursor to re-trigger expandThoughts. */
     const unsuppress = () => {
       heldKeysStore.update({ suppressExpansion: false })
-      const { cursor, noteFocus } = getState()
-      dispatch(setCursor({ path: cursor, noteFocus })) // preserve noteFocus
+      dispatch(setCursor({ path: getState().cursor }))
     }
 
     /** Enables the global suppressExpansion flag. */

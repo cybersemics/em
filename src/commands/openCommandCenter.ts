@@ -6,6 +6,7 @@ import HelpIcon from '../components/icons/HelpIcon'
 import { AlertType } from '../constants'
 import hasMulticursor from '../selectors/hasMulticursor'
 import scrollZoneHelpMessage from '../selectors/scrollZoneHelpMessage'
+import thoughtCursor from '../selectors/thoughtCursor'
 
 /** If zero, then the Command Center was opened without a cursor recently and the default message can be shown. If non-zero, then Open Commmand Center was attempted within the last 10 second and a special alert should be shown that describes where the Scroll Zone is. */
 let scrollZoneHelpAlertTimeout = 0
@@ -54,10 +55,11 @@ const openCommandCenterCommand = {
     // The middleware ignores multiselection changes while a multicursor command is executing and declines to re-open
     // over an edit; neither should silence an explicit swipe, which is the user asking for the Command Center they can
     // see is closed.
-    // Opening from a note needs nothing extra: the note's editable, like a thought's, blurs itself once the selection
-    // starts, which closes the keyboard (see Note).
+    // From a note, select the thought the note belongs to. The note's editable, like a thought's, lets go of the caret
+    // once the selection starts, which closes the keyboard (see Editable and Note).
+    const cursor = thoughtCursor(state)
     dispatch([
-      state.cursor && !hasMulticursor(state) ? addMulticursor({ path: state.cursor }) : null,
+      cursor && !hasMulticursor(state) ? addMulticursor({ path: cursor }) : null,
       toggleDropdown({ dropDownType: 'commandCenter', value: true }),
     ])
 

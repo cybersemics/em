@@ -8,7 +8,8 @@ import waitUntil from '../helpers/waitUntil'
 import { page } from '../session'
 
 // https://github.com/cybersemics/em/issues/5084
-it('trims typed spaces on blur without stealing focus or breaking redo', async () => {
+// A note saves whitespace as a thought does: spaces typed at either end are never saved.
+it('does not save spaces typed at either end of a note, or steal focus from the thought clicked next', async () => {
   await paste(`
     - a
       - =note
@@ -29,12 +30,6 @@ it('trims typed spaces on blur without stealing focus or breaking redo', async (
   - =note
     - seed
 `)
-
-  await press('z', { meta: true })
-  await waitUntil(() => document.querySelector('[aria-label="note-editable"]')?.innerHTML === '  seed  ')
-  await press('z', { meta: true, shift: true })
-  await waitUntil(() => document.querySelector('[aria-label="note-editable"]')?.innerHTML === 'seed')
-  expect(await page.$eval('[aria-label="note-editable"]', element => element.innerHTML)).toBe('seed')
 })
 
 // https://github.com/cybersemics/em/issues/5084

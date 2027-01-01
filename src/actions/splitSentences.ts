@@ -9,6 +9,7 @@ import setCursor from '../actions/setCursor'
 import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
@@ -21,7 +22,7 @@ export interface splitSentencesPayload {
 
 /** Split thought by sentences. Create new thought for each sentence. Thought value, on which cursor is on, replace with first sentence. */
 const splitSentences = (state: State, { caretOffset }: splitSentencesPayload): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return state
   const cursorThought = getThoughtById(state, head(cursor))
   if (!cursorThought) return state

@@ -20,6 +20,8 @@ type TreeThought = {
   isCursor: boolean
   isEmpty: boolean
   isInSortedContext: boolean
+  /** True for the text of a thought's literal note, which is rendered right after the thought, at its depth, whether or not the thought is expanded. */
+  isNote?: boolean
   isTableCol1: boolean
   isTableCol2: boolean
   isTableCol2Child: boolean

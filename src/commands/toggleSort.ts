@@ -5,6 +5,7 @@ import Icon from '../components/icons/Sort'
 import getSortPreference from '../selectors/getSortPreference'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
 
@@ -22,9 +23,10 @@ const toggleSortCommand = {
   svg: Icon,
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    if (!state.cursor || isRoot(state.cursor)) return
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return
 
-    const path = rootedParentOf(state, state.cursor)
+    const path = rootedParentOf(state, cursor)
     const simplePath = simplifyPath(state, path)
     const id = head(simplePath)
 
@@ -40,9 +42,10 @@ const toggleSortCommand = {
     }
   },
   isActive: state => {
-    if (!state.cursor || isRoot(state.cursor)) return false
+    const cursor = thoughtCursor(state)
+    if (!cursor || isRoot(cursor)) return false
 
-    const path = simplifyPath(state, rootedParentOf(state, state.cursor))
+    const path = simplifyPath(state, rootedParentOf(state, cursor))
     return getSortPreference(state, head(path)).type === 'Alphabetical'
   },
   // Show an error if the ranks do not match the sort condition.

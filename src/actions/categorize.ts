@@ -11,6 +11,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import createId from '../util/createId'
@@ -36,7 +37,7 @@ export interface categorizePayload {
 
 /** Inserts a new thought and adds the given thought as a subthought. */
 const categorize = (state: State, { value = '' }: categorizePayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

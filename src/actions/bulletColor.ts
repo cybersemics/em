@@ -4,6 +4,7 @@ import Thunk from '../@types/Thunk'
 import setDescendant from '../actions/setDescendant'
 import * as selection from '../device/selection'
 import pathToThought from '../selectors/pathToThought'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import stripTags from '../util/stripTags'
 import deleteAttribute from './deleteAttribute'
@@ -17,8 +18,8 @@ const bulletColor = (
     fullySelected,
   }: { backgroundColor?: string; color?: string; shape?: 'bullet' | 'text'; fullySelected?: boolean },
 ) => {
-  if (!state.cursor) return state
-  const path = state.cursor
+  const path = thoughtCursor(state)
+  if (!path) return state
   // set bullet to text color when the entire thought selected
   return fullySelected && ((color && color !== 'default') || (backgroundColor && backgroundColor !== 'inverse'))
     ? setDescendant(state, { path, values: ['=bullet', '=style', 'color', backgroundColor! || color!] })
@@ -30,8 +31,9 @@ export const bulletColorActionCreator =
   (payload: Parameters<typeof bulletColor>[1]): Thunk =>
   (dispatch, getState) => {
     const state = getState()
-    if (!state.cursor) return
-    const thought = pathToThought(state, state.cursor)
+    const cursor = thoughtCursor(state)
+    if (!cursor) return
+    const thought = pathToThought(state, cursor)
     if (!thought) return
     const thoughtText = stripTags(thought.value)
     const fullySelected =

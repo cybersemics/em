@@ -29,6 +29,22 @@ const editableRecipe = defineRecipe({
     // Let useClampScroll handle the pan without cancelling small tap movements or native caret drags.
     '[data-clamp-scroll] &[contenteditable]:not(:focus)': { touchAction: 'none' },
   },
+  variants: {
+    /**
+     * A note's text sits tight beneath its thought, without the vertical spacing of a thought's text. The thought
+     * annotation that lays out a copy of the note's text takes the same spacing, since VirtualThought measures the taller
+     * of the two, and the row would otherwise be 7px too tall.
+     */
+    note: {
+      true: {
+        margin: 0,
+        paddingTop: 0,
+        paddingBottom: 0,
+      },
+    },
+  },
+  // Callers pass note at runtime, which Panda cannot extract, so generate every variant.
+  staticCss: ['*'],
 })
 
 export default editableRecipe

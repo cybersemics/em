@@ -12,6 +12,7 @@ import findFirstEnvContextWithZoom from '../selectors/findFirstEnvContextWithZoo
 import getThoughtById from '../selectors/getThoughtById'
 import isMulticursorPath from '../selectors/isMulticursorPath'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import equalPath from '../util/equalPath'
 import head from '../util/head'
 import stripTags from '../util/stripTags'
@@ -60,7 +61,8 @@ const useHideBullet = ({
     const hideBulletTable = () => {
       return (
         !isInContextView &&
-        !equalPath(simplePath, state.cursor) &&
+        // With the caret in a note, the bullet of the thought it belongs to is shown, as for the cursor.
+        !equalPath(simplePath, thoughtCursor(state)) &&
         !isMulticursorPath(state, path) &&
         attributeEquals(state, head(rootedParentOf(state, simplePath)), '=view', 'Table')
       )

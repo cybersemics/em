@@ -17,6 +17,62 @@ import archiveCommand from '../archive'
 beforeEach(initStore)
 
 describe('archive', () => {
+  describe('caret in a note', () => {
+    it('archives the note rather than the thought it belongs to', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - Note
+          `,
+        }),
+        setCursor(['a', '=note', 'Note']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - =archive
+      - =note
+        - Note`)
+    })
+
+    it.each([
+      [
+        'a literal note',
+        `- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - Note`,
+        ['a', '=note', 'Note'],
+      ],
+      [
+        'a path-based note',
+        `- ${HOME_TOKEN}
+  - a
+    - =readonly
+    - =note
+      - =path
+        - b
+    - b
+      - Note`,
+        // a path-based note has no thought of its own, so the caret is on the =note it is read from
+        ['a', '=note'],
+      ],
+    ])('does not archive %s of a read-only thought', (_description, text, cursor) => {
+      // Import the outline without its root, which is kept in the expected export.
+      store.dispatch([importText({ text: text.split('\n').slice(1).join('\n') }), setCursor(cursor)])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(text)
+      expect(store.getState().alert?.value).toBe('"a" is read-only and cannot be archived.')
+    })
+  })
+
   // https://github.com/cybersemics/em/issues/6390
   describe('alert', () => {
     it('names the archived thought', () => {

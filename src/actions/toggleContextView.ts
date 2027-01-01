@@ -6,6 +6,7 @@ import { TUTORIAL2_STEP_CONTEXT_VIEW_TOGGLE } from '../constants'
 import expandThoughts from '../selectors/expandThoughts'
 import getContexts from '../selectors/getContexts'
 import getSetting from '../selectors/getSetting'
+import thoughtCursor from '../selectors/thoughtCursor'
 import heldKeysStore from '../stores/heldKeysStore'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import hashPath from '../util/hashPath'
@@ -14,14 +15,15 @@ import reducerFlow from '../util/reducerFlow'
 
 /** Toggles the context view on a given thought. */
 const toggleContextView = (state: State): State => {
-  if (!state.cursor) return state
+  const cursor = thoughtCursor(state)
+  if (!cursor) return state
 
   return reducerFlow([
     // update contextViews
     state => ({
       ...state,
       contextViews: produce(state.contextViews, draft => {
-        const key = hashPath(state.cursor)
+        const key = hashPath(cursor)
         if (key in state.contextViews) {
           delete draft[key]
         } else {
@@ -34,13 +36,13 @@ const toggleContextView = (state: State): State => {
     // update context views and expanded
     state => ({
       ...state,
-      expanded: heldKeysStore.getState().suppressExpansion ? {} : expandThoughts(state, state.cursor),
+      expanded: heldKeysStore.getState().suppressExpansion ? {} : expandThoughts(state, cursor),
     }),
 
     // advance tutorial from context view toggle step
     state => {
       const tutorialStep = +(getSetting(state, 'Tutorial Step') || 0)
-      const cursorValue = state.cursor ? headValue(state, state.cursor) : undefined
+      const cursorValue = headValue(state, cursor)
       return Math.floor(tutorialStep) === TUTORIAL2_STEP_CONTEXT_VIEW_TOGGLE && cursorValue !== undefined
         ? settings(state, {
             key: 'Tutorial Step',

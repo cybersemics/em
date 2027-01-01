@@ -42,6 +42,7 @@ export interface ThoughtProps {
   isContextPending?: boolean
   isEditing: boolean
   ellipsizedUrl?: boolean
+  isNote?: boolean
   isPublishChild?: boolean
   // true if the thought is not hidden by autofocus, i.e. actualDistance < 2
   // currently this does not control visibility, but merely tracks it
@@ -101,6 +102,7 @@ const StaticThought = ({
   isContextPending,
   isEditing,
   ellipsizedUrl,
+  isNote,
   isVisible,
   onEdit,
   path,
@@ -159,6 +161,7 @@ const StaticThought = ({
         env={env}
         minContexts={allowSingleContext ? 0 : 2}
         ellipsizedUrl={ellipsizedUrl}
+        isNote={isNote}
         placeholder={placeholder}
         path={path}
         showContextBreadcrumbs={showContextBreadcrumbs}

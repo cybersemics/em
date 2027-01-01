@@ -3,6 +3,7 @@ import State from '../@types/State'
 import Thunk from '../@types/Thunk'
 import { getAllChildrenSorted } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
@@ -13,7 +14,7 @@ import mergeThoughts from './mergeThoughts'
 
 /** Merges all duplicate siblings at the same level as the cursor. The first duplicate of each value is kept and the children of the others are moved into it. */
 const mergeDuplicates = (state: State): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

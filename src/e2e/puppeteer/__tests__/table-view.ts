@@ -1,5 +1,6 @@
 import path from 'path'
 import configureSnapshots from '../configureSnapshots'
+import clickNote from '../helpers/clickNote'
 import clickThought from '../helpers/clickThought'
 import command from '../helpers/command'
 import getEditable from '../helpers/getEditable'
@@ -217,5 +218,28 @@ describe('Table View', () => {
 
     const image = await screenshot()
     expect(image).toMatchImageSnapshot()
+  })
+
+  // https://github.com/cybersemics/em/issues/5491
+  it('keeps the table in place when the caret moves into the note of a col2 thought', async () => {
+    await paste(`
+      - t
+        - =view
+          - Table
+        - Lorem ipsum dolor
+          - b
+            - =note
+              - n
+    `)
+
+    await clickThought('b')
+    await waitForLayout()
+    const col1OnThought = await (await getEditable('Lorem ipsum dolor')).boundingBox()
+
+    await clickNote('n')
+    await waitForLayout()
+    const col1InNote = await (await getEditable('Lorem ipsum dolor')).boundingBox()
+
+    expect(col1InNote!.x).toBe(col1OnThought!.x)
   })
 })

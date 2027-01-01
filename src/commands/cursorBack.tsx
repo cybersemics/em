@@ -8,6 +8,7 @@ import scrollTo from '../device/scrollTo'
 import * as selection from '../device/selection'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isMultiEditing from '../selectors/isMultiEditing'
+import thoughtCursor from '../selectors/thoughtCursor'
 import isAbsolute from '../util/isAbsolute'
 import throttleByAnimationFrame from '../util/throttleByAnimationFrame'
 
@@ -49,7 +50,8 @@ const cursorBackCommand = {
       return
     }
 
-    const { cursor, search } = state
+    const { search } = state
+    const cursor = thoughtCursor(state)
 
     // without a cursor, Back leaves the absolute context (Quick Add) and restores the cursor from before it was entered
     const leavesAbsoluteContext = !cursor && isAbsolute(state.rootContext)

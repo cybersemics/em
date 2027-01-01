@@ -8,6 +8,7 @@ import getNextRank from '../selectors/getNextRank'
 import getThoughtById from '../selectors/getThoughtById'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -24,7 +25,7 @@ const REGEX_HYPHEN = /-$/
 
 /** Join two or more thoughts split by spaces. Defaults to all non-attribute thoughts at the level of the cursor. */
 const join = (state: State, { paths }: { paths?: Path[] } = {}) => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

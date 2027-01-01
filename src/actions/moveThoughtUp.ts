@@ -11,6 +11,7 @@ import getRankBefore from '../selectors/getRankBefore'
 import getThoughtBefore from '../selectors/getThoughtBefore'
 import prevSibling from '../selectors/prevSibling'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import ellipsize from '../util/ellipsize'
@@ -25,7 +26,7 @@ export interface moveThoughtUpPayload {
 
 /** Swaps the thought with its previous siblings. */
 const moveThoughtUp = (state: State, { offset }: moveThoughtUpPayload = {}): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   if (!cursor) return state
 

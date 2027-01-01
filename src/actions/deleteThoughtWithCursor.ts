@@ -7,6 +7,7 @@ import getContexts from '../selectors/getContexts'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import hashPath from '../util/hashPath'
@@ -26,9 +27,9 @@ const getContext = (state: State, path: Path) => {
 
 /** Deletes a thought and moves the cursor to a nearby valid thought. Works in normal view and context view. */
 const deleteThoughtWithCursor = (state: State): State => {
-  if (!state.cursor) return state
-
-  const cursor = state.cursor
+  // With the caret in a note, the thought the note belongs to is deleted, as it always has been.
+  const cursor = thoughtCursor(state)
+  if (!cursor) return state
   const parentPath = rootedParentOf(state, cursor)
 
   // same as in newThought
@@ -71,7 +72,7 @@ const deleteThoughtWithCursor = (state: State): State => {
     ),
 
     // move cursor
-    stateNew => updateCursorAfterDelete(stateNew, state),
+    stateNew => updateCursorAfterDelete(stateNew, state, { path: cursor }),
 
     /* If the second-to-last context is deleted, and it is a tangential context, we need to manually close the context view.
        Other cases are handled by deleteThought.

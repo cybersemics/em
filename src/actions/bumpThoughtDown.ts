@@ -17,6 +17,7 @@ import getRankBefore from '../selectors/getRankBefore'
 import getSortedRank from '../selectors/getSortedRank'
 import getThoughtById from '../selectors/getThoughtById'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import thoughtToPath from '../selectors/thoughtToPath'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
@@ -45,7 +46,7 @@ const bumpThoughtDown = (state: State, { paths, simplePath }: { paths?: Path[]; 
   if (selection && parentOf(selection[0]).length === 0) return categorize(state)
 
   // Bump the parent of the selected thoughts down, otherwise bump the selected thought or the cursor down.
-  const path = simplePath || (selection ? parentOf(selection[0]) : paths?.[0]) || state.cursor
+  const path = simplePath || (selection ? parentOf(selection[0]) : paths?.[0]) || thoughtCursor(state)
 
   if (!path) return state
 

@@ -5,6 +5,7 @@ import { findAnyChild, getAllChildren } from '../selectors/getChildren'
 import isChildrenPinned from '../selectors/isChildrenPinned'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -16,7 +17,7 @@ import toggleAttribute from './toggleAttribute'
 
 /** Pins or unpins all thoughts at the current level by toggling =children/=pin on the cursor's parent. */
 const pinAll = (state: State): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor || isRoot(cursor)) return state
 
   const simplePath = simplifyPath(state, rootedParentOf(state, cursor))

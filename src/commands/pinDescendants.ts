@@ -16,6 +16,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isPinned from '../selectors/isPinned'
 import selectedPaths from '../selectors/selectedPaths'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
 
@@ -65,7 +66,7 @@ const pinDescendantsCommand = {
   },
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return
 
     const simplePath = simplifyPath(state, cursor)
@@ -117,6 +118,7 @@ const pinDescendantsCommand = {
   },
   // When multiple thoughts are selected, the command is only active if it is active on all of them, i.e. when executing it would unpin them.
   isActive: state => {
+    // selectedPaths reads the cursor in a note as the thought the note belongs to.
     const paths = selectedPaths(state)
     return (paths.length > 0 ? paths.map(path => simplifyPath(state, path)) : [getRootPath(state)]).every(
       path => !!isPinned(state, findDescendant(state, head(path), '=descendants')),

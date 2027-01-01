@@ -5,6 +5,7 @@ import getTextContentFromHTML from '../device/getTextContentFromHTML'
 import getThoughtById from '../selectors/getThoughtById'
 import selectionOffsets from '../selectors/selectionOffsets'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import head from '../util/head'
 import reducerFlow from '../util/reducerFlow'
@@ -23,7 +24,7 @@ export interface extractSubthoughtPayload {
 
 /** Extract the given range of the cursor thought as a subthought. */
 const extractSubthought = (state: State, { selectionStart, selectionEnd }: extractSubthoughtPayload): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   if (!cursor) return state
 
   if (selectionStart === selectionEnd) {

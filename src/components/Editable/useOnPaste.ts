@@ -11,9 +11,12 @@ import strip from '../../util/strip'
 /** Returns an onPaste handler that parses and inserts the pasted text or thoughts at the cursor. Handles plaintext and HTML, inline and nested paste. */
 const useOnPaste = ({
   contentRef,
+  isNote,
   simplePath,
 }: {
   contentRef: React.RefObject<HTMLInputElement | null>
+  /** The editable is a literal note, which keeps its text on one line. */
+  isNote?: boolean
   simplePath: SimplePath
 }) => {
   const dispatch = useDispatch()
@@ -51,19 +54,32 @@ const useOnPaste = ({
         // not sure exactly why, but it appears that the DOM node has been removed before the paste handler is called
         const { cursor } = store.getState()
         const path = (cursor && equalPath(cursor, simplePath) ? cursor : simplePath) as SimplePath
+        const rawDestValue = strip(contentRef.current!.innerHTML, { preserveFormatting: true, preventTrim: true })
+
+        // A note keeps its text on one line, so a paste into it is inserted at the caret as plain text, with its lines
+        // joined by a space, rather than imported as thoughts, which would add each line as a note of its own.
+        if (isNote) {
+          const text = (plainText || strip(htmlText))
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(Boolean)
+            .join(' ')
+          dispatch(importData({ path, text: escapeHtml(text), rawDestValue }))
+          return
+        }
 
         dispatch(
           importData({
             path,
             text: escapeHtml(plainText),
             html: htmlText,
-            rawDestValue: strip(contentRef.current!.innerHTML, { preserveFormatting: true, preventTrim: true }),
+            rawDestValue,
             isEmText,
           }),
         )
       }
     },
-    [simplePath, contentRef, dispatch],
+    [simplePath, contentRef, dispatch, isNote],
   )
 }
 

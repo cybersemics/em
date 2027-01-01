@@ -7,6 +7,7 @@ import tapToolbar, { toolbarTapOptions } from '../helpers/tapToolbar'
 import waitForCommandCenterClosed from '../helpers/waitForCommandCenterClosed'
 import waitForCommandCenterOpen from '../helpers/waitForCommandCenterOpen'
 import waitForElement from '../helpers/waitForElement'
+import waitForMulticursor from '../helpers/waitForMulticursor'
 
 /** Counts the thoughts whose rendered html matches exactly. */
 const editableCount = (html: string) =>
@@ -31,23 +32,6 @@ const waitForEditableCount = async (html: string, n: number): Promise<void> => {
     throw new Error(
       `Expected ${n} thoughts to render ${html}, but found ${await editableCount(html)}. Rendered: ${JSON.stringify(rendered)}`,
     )
-  }
-}
-
-/**
- * Waits for exactly the given number of thoughts to be selected by the multiselect. Reports how many were
- * highlighted on timeout, so a gesture that did not register is distinguishable from one that selected the
- * wrong range.
- */
-const waitForMulticursor = async (n: number): Promise<void> => {
-  /** Counts the bullets the multiselect has highlighted. */
-  const highlighted = () =>
-    browser.execute(() => document.querySelectorAll('[aria-label="bullet"][data-highlighted="true"]').length)
-
-  try {
-    await browser.waitUntil(async () => (await highlighted()) === n, { timeout: 10000, interval: 250 })
-  } catch {
-    throw new Error(`Expected ${n} thoughts to be selected, but ${await highlighted()} were.`)
   }
 }
 

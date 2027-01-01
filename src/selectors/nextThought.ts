@@ -13,6 +13,7 @@ import head from '../util/head'
 import isRoot from '../util/isRoot'
 import once from '../util/once'
 import parentOf from '../util/parentOf'
+import thoughtCursor from './thoughtCursor'
 
 /** Gets the next context in a context view. */
 const nextContext = (state: State, path: Path): Path | null => {
@@ -57,7 +58,7 @@ const nextUncle = (state: State, path: Path): Path | null => {
  * @param ignoreChildren Used to ignore the subthoughts if they have been traversed already. Useful for finding the next uncle.
  */
 const nextThought = (state: State, path?: Path, { ignoreChildren }: { ignoreChildren?: boolean } = {}): Path | null => {
-  path = path || state.cursor || getRootPath(state)
+  path = path || thoughtCursor(state) || getRootPath(state)
   const pathParent = rootedParentOf(state, path)
   const showContexts = isContextViewActive(state, path)
   const showContextsParent = isContextViewActive(state, pathParent)

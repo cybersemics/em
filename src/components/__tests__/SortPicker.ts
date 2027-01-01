@@ -3,9 +3,13 @@ import { fireEvent } from '@testing-library/react'
 import { act } from 'react'
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
+import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
+import { HOME_TOKEN } from '../../constants'
+import exportContext from '../../selectors/exportContext'
 import store from '../../stores/app'
 import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import dispatch from '../../test-helpers/dispatch'
 import { editThoughtByContextActionCreator as editThoughtByContext } from '../../test-helpers/editThoughtByContext'
 import getDescendantsOfContext from '../../test-helpers/queries/getDescendantsOfContext'
 import getThoughtByContext from '../../test-helpers/queries/getThoughtByContext'
@@ -528,6 +532,8 @@ describe('Created to Updated', () => {
   })
 })
 
+// A note is a row of its own (#5491), so the Sort by Note tests read the order from the thoughts' editables, which are
+// labelled editable-<id>. A note's editable is labelled note-editable, so where notes are drawn does not affect them.
 it('home: Note Asc', async () => {
   act(() => {
     store.dispatch([
@@ -554,8 +560,8 @@ it('home: Note Asc', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c1', 'a2', 'b3'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', 'a', 'b'])
 })
 
 it('home: Note Desc', async () => {
@@ -586,8 +592,8 @@ it('home: Note Desc', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['b3', 'a2', 'c1'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['b', 'a', 'c'])
 })
 
 it('home: Note Asc with edit', async () => {
@@ -629,8 +635,8 @@ it('home: Note Asc with edit', async () => {
 
   await act(vi.runAllTimersAsync)
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c1', 'b3', 'a4'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', 'b', 'a'])
 })
 
 it('home: Note Asc with mixed thoughts', async () => {
@@ -660,8 +666,8 @@ it('home: Note Asc with mixed thoughts', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c1', 'a2', 'd3', 'b'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['c', 'a', 'd', 'b'])
 })
 
 it('home: Note Desc with mixed thoughts', async () => {
@@ -693,6 +699,34 @@ it('home: Note Desc with mixed thoughts', async () => {
   await click('[aria-label="sort options"] [aria-label="Note"]')
   await act(() => vi.runAllTimersAsync())
 
-  const thoughts = screen.getAllByLabelText('thought-container')
-  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d3', 'a2', 'c1', 'b'])
+  const thoughts = screen.getAllByLabelText(/^editable-/)
+  expect(thoughts.map((child: HTMLElement) => child.textContent)).toMatchObject(['d', 'a', 'c', 'b'])
+})
+
+// https://github.com/cybersemics/em/issues/5491
+it('sorts the context of the thought whose note has the caret', async () => {
+  await dispatch([
+    importText({
+      text: `
+        - c
+          - =note
+            - Note
+        - a
+        - b
+      `,
+    }),
+    setCursor(['c']),
+    toggleNote(),
+  ])
+  await act(vi.runOnlyPendingTimersAsync)
+
+  await click('[data-testid="toolbar-icon"][aria-label="Sort Picker"]')
+  await click('[aria-label="sort options"] [aria-label="Alphabetical"]')
+  await act(vi.runAllTimersAsync)
+
+  expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain', { excludeMeta: true })).toBe(`- ${HOME_TOKEN}
+  - a
+  - b
+  - c
+    - Note`)
 })

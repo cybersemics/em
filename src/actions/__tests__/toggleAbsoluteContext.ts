@@ -12,6 +12,7 @@ import initStore from '../../test-helpers/initStore'
 import initialState from '../../util/initialState'
 import reducerFlow from '../../util/reducerFlow'
 import cursorBack from '../cursorBack'
+import importText from '../importText'
 import moveThought from '../moveThought'
 import newSubthought from '../newSubthought'
 import newThought from '../newThought'
@@ -33,6 +34,50 @@ describe('toggleAbsoluteContext', () => {
 
     expect(left.rootContext).toEqual([HOME_TOKEN])
     expectPathToEqual(left, left.cursor, ['b'])
+  })
+
+  // On main, the cursor with the caret in a note is the thought the note belongs to, and the caret is not restored into the note (#5491).
+  it('restore the thought whose note had the caret when leaving the absolute context', () => {
+    const entered = reducerFlow([
+      importText({
+        text: `
+        - a
+          - =note
+            - Note
+        - b
+      `,
+      }),
+      state => setCursor(state, { path: contextToPath(state, ['a', '=note', 'Note']) }),
+      toggleAbsoluteContext,
+    ])(initialState())
+
+    expectPathToEqual(toggleAbsoluteContext(entered), toggleAbsoluteContext(entered).cursor, ['a'])
+  })
+
+  it('restore the thought whose note had the caret when leaving the absolute context entered by moving the cursor into it', () => {
+    let xPath: Path | null = null
+    const entered = reducerFlow([
+      importText({
+        text: `
+        - a
+          - =note
+            - Note
+      `,
+      }),
+      toggleAbsoluteContext,
+      newThought('x'),
+      state => {
+        xPath = state.cursor
+        return state
+      },
+      toggleAbsoluteContext,
+      state => setCursor(state, { path: contextToPath(state, ['a', '=note', 'Note']) }),
+      state => setCursor(state, { path: xPath }),
+    ])(initialState())
+
+    expect(entered.rootContext).toEqual([ABSOLUTE_TOKEN])
+    const left = toggleAbsoluteContext(entered)
+    expectPathToEqual(left, left.cursor, ['a'])
   })
 
   it('add new thoughts to the absolute context', () => {

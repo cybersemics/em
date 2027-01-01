@@ -6,6 +6,7 @@ import attributeEquals from '../selectors/attributeEquals'
 import { firstVisibleChild } from '../selectors/getChildren'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import heldKeysStore from '../stores/heldKeysStore'
 import head from '../util/head'
 import headValue from '../util/headValue'
@@ -20,7 +21,7 @@ const cursorForwardTableCommand = {
   multicursor: false,
   svg: CursorForwardIcon,
   canExecute: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor) return false
 
     // only applies to column-one thoughts, i.e. thoughts whose parent has =view/Table

@@ -5,24 +5,23 @@ import { css, cx } from '../../styled-system/css'
 import { textNoteRecipe } from '../../styled-system/recipes'
 import Path from '../@types/Path'
 import SimplePath from '../@types/SimplePath'
-import { cursorDownActionCreator as cursorDown } from '../actions/cursorDown'
-import { deleteThoughtActionCreator as deleteThought } from '../actions/deleteThought'
 import { editNotePathActionCreator as editNotePath } from '../actions/editNotePath'
 import { editThoughtActionCreator as editThought } from '../actions/editThought'
 import { keyboardOpenActionCreator as keyboardOpen } from '../actions/keyboardOpen'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import { setDescendantActionCreator as setDescendant } from '../actions/setDescendant'
-import { setNoteFocusActionCreator as setNoteFocus } from '../actions/setNoteFocus'
-import { toggleNoteActionCreator as toggleNote } from '../actions/toggleNote'
 import { isTouch } from '../browser'
 import { LongPressState } from '../constants'
 import preventAutoscroll, { preventAutoscrollEnd } from '../device/preventAutoscroll'
 import * as selection from '../device/selection'
-import useAfterMousePress from '../hooks/useAfterMousePress'
 import useFreshCallback from '../hooks/useFreshCallback'
+import usePrevious from '../hooks/usePrevious'
+import findDescendant from '../selectors/findDescendant'
 import { firstVisibleChild, getChildrenSorted } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursorSelector from '../selectors/hasMulticursor'
+import noteCursorPath from '../selectors/noteCursorPath'
+import noteOwner from '../selectors/noteOwner'
 import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
 import resolveNoteKey from '../selectors/resolveNoteKey'
@@ -31,12 +30,15 @@ import store from '../stores/app'
 import editableSyncStore from '../stores/editableSyncStore'
 import appendToPath from '../util/appendToPath'
 import applyOuterTags from '../util/applyOuterTags'
-import equalPathHead from '../util/equalPathHead'
+import equalPath from '../util/equalPath'
 import getCommandState from '../util/getCommandState'
+import hashPath from '../util/hashPath'
 import head from '../util/head'
+import isCommandKey from '../util/isCommandKey'
 import strip from '../util/strip'
 import trimHtml from '../util/trimHtml'
 import useCaretRestore from './Editable/useCaretRestore'
+import useNoteKeyDown from './Editable/useNoteKeyDown'
 import useOnCut from './Editable/useOnCut'
 import FauxCaret from './FauxCaret'
 
@@ -60,23 +62,31 @@ const Note = React.memo(
     const noteRef: { current: HTMLElement | null } = useRef(null)
     const fontSize = useSelector(state => state.fontSize)
     const generating = useSelector(state => !!getThoughtById(state, head(path))?.generating)
-    const hasFocus = useSelector(state => state.noteFocus && equalPathHead(state.cursor, path))
+    // The cursor of a path-based or inherited note is the =note it is read from (see noteCursorPath).
+    const hasFocus = useSelector(state => {
+      const owner = noteOwner(state, state.cursor)
+      return !!owner && equalPath(owner, path)
+    })
     const hasMulticursor = useSelector(hasMulticursorSelector)
     const [justPasted, setJustPasted] = useState(false)
     // A draft preserves the user's comma spacing while typing. A forced editor refresh (e.g. undo/redo)
     // invalidates it in the same render, before the caret effect runs, so it cannot mask the restored value.
     const [noteDraft, setNoteDraft] = useState<{ value: string; editableNonce: number } | null>(null)
 
-    /** Gets the value of the note. Returns null if no note exists or if the context view is active. */
+    /** Gets the value of the note. Returns null if no note exists. */
     const note = useSelector(state => noteValue(state, path))
+    // The value at the previous render, so that the caret effect can tell whether a forced render replaced the note.
+    const previousNote = usePrevious(note)
+    // A literal note is rendered as a thought of its own, right after this thought (see linearizeTree), so this
+    // component only renders path-based notes and notes inherited from =children/=note (#5491).
+    const isLiteralNote = useSelector(state => {
+      const noteId = findDescendant(state, head(path), '=note')
+      const noteText = noteId ? firstVisibleChild(state, noteId) : undefined
+      return !!noteText && !!noteOwner(state, appendToPath(appendToPath(path, noteId!), noteText.id))
+    })
     const editableNonce = useSelector(state => state.editableNonce)
     const dragInProgress = useSelector(state => state.longPress === LongPressState.DragInProgress)
-    // Where the caret was when the note blurred during a press that may become a drag, or null if it did not. It is kept
-    // here rather than read from noteOffset, which is a one-time request to the caret effect rather than a record of the
-    // caret: focusing the note sets it to null, and moving the caret within the note leaves it unchanged. Nor is it written
-    // to state on blur, since that would change the cursor during the press, which the undo enhancer records as
-    // navigation, clearing Redo.
-    const pressBlurRef = useRef<{ offset: number | null } | null>(null)
+    const wasDragInProgress = usePrevious(dragInProgress)
 
     // Formatting applied to the note while it was empty is held on the note's thought until the user types (#3910).
     // Style the placeholder with it so that the empty note previews the formatting its text will take.
@@ -108,45 +118,41 @@ const Note = React.memo(
       if (targetPath && !noteId) {
         setNoteDraft({ value: noteValue(state, path) ?? '', editableNonce: state.editableNonce })
       }
-      // Bail if state already has the caret on this note. Then the focus did not come from the user: it came from the
-      // effect below placing the caret, which focuses the note as a side effect. There is no cursor to move, but
-      // setCursor would still clear the one-shot noteOffset the effect is in the middle of honoring and recompute
-      // cursorOffset, and the undo enhancer records those as a fresh navigation action — discarding the redo stack the
-      // moment an undo restores a note caret, so the note edit that was just undone has no redo step.
-      if (state.noteFocus && equalPathHead(state.cursor, path)) return
+      // Bail if state already has the caret in this note. Then the focus did not come from the user: it came from the
+      // effect below placing the caret, which focuses the note as a side effect. There is no cursor to move, and the
+      // undo enhancer would record setCursor as a fresh navigation action, discarding the redo stack the moment an undo
+      // restores a note caret, so the note edit that was just undone would have no redo step.
+      if (hasFocus) return
+      const noteCursor = noteCursorPath(state, path)
+      if (!noteCursor) return
       dispatch(
         setCursor({
-          path,
+          path: noteCursor,
           cursorHistoryClear: true,
           isKeyboardOpen: true,
-          noteOffset: null,
-          noteFocus: true,
+          offset: noteRef.current ? selection.offsetFromNode(noteRef.current) : null,
         }),
       )
     }, [dispatch, path])
 
-    // set the caret on the note if editing this thought and noteFocus is true
+    // Place the caret in the note at cursorOffset when state gives the note the caret (the Note command, undo, redo) or
+    // replaces its value while it has the caret (undo, redo, formatting), since either way the browser has no caret in
+    // the note to keep. A forced render that leaves the note unchanged, such as Generate Emoji, must not move the caret:
+    // cursorOffset is not updated as the caret moves, so it may be stale. cursorOffset is read from the store rather than
+    // subscribed to, so that recording it with each edit does not re-place the caret while typing.
+    // A drag that starts while the note has the caret does not leave the note, so the caret also returns to it when the
+    // drag ends, as useEditMode returns it to a thought.
     useEffect(() => {
-      const { noteOffset } = store.getState()
-      // cursor must be true if note is focused
-      if (hasFocus && noteOffset !== null) {
-        selection.set(noteRef.current!, { offset: noteOffset })
-        // Clear noteOffset after placing the caret so it acts as a one-shot request. Otherwise repeatedly
-        // restoring the caret to the same offset (e.g. applying a font color over a background color multiple
-        // times) would set noteOffset to an unchanged value, the effect would not re-run, and the caret would
-        // be left wherever the note's re-render dropped it instead of the requested offset (#4630).
-        dispatch(setNoteFocus({ value: true, offset: null }))
-      }
-    }, [dispatch, editableNonce, hasFocus])
-
-    // A drag does not leave the note, so the caret returns to where it was once the drag ends, as useEditMode returns
-    // it to a thought (#6504).
-    useEffect(() => {
-      if (dragInProgress || !pressBlurRef.current) return
-      const { offset } = pressBlurRef.current
-      pressBlurRef.current = null
-      if (hasFocus) selection.set(noteRef.current, offset !== null ? { offset } : { end: true })
-    }, [dragInProgress, hasFocus])
+      if (!hasFocus || !noteRef.current || dragInProgress) return
+      const { cursorOffset, isKeyboardOpen } = store.getState()
+      if (cursorOffset === null) return
+      // On touch, placing the caret opens the keyboard, and a drag ending is no request to edit, so as useEditMode does
+      // for a thought, the caret returns after a drag only while the keyboard is open.
+      if (wasDragInProgress && isTouch && !isKeyboardOpen) return
+      if (document.activeElement === noteRef.current && note === previousNote) return
+      selection.set(noteRef.current, { offset: cursorOffset })
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editableNonce, hasFocus, dragInProgress])
 
     // Clear the note caret when multiselection starts so the keyboard closes (#6413).
     // Chromium retains the range after blur alone, so Copy would restore it and refocus the note.
@@ -156,56 +162,7 @@ const Note = React.memo(
       }
     }, [hasMulticursor])
 
-    /** Handles note keyboard shortcuts. */
-    const onKeyDown = useCallback(
-      (e: React.KeyboardEvent) => {
-        // Only unmodified keys are note navigation. A chord that includes a command modifier belongs to a command
-        // (e.g. Cmd + Shift + ArrowDown is Move Thought Down), so let it propagate to the global keyDown handler
-        // instead of swallowing it as Cursor Down or Toggle Note (#4954).
-        if (e.metaKey || e.ctrlKey || e.altKey) return
-
-        // delete empty note
-        const note = noteValue(store.getState(), path)
-
-        // select thought
-        if (e.key === 'Escape' || e.key === 'ArrowUp') {
-          e.stopPropagation()
-          e.preventDefault()
-          dispatch(toggleNote())
-        }
-        // Backspace in a non-empty note only edits the note text, which the browser does natively. Keep it from reaching
-        // the global Backspace command, which only checks that the caret is at offset 0 and would otherwise merge,
-        // delete, or outdent the thought the note belongs to (#6345). Deleting a non-empty note is still handled by the
-        // delete command, which allows the mobile gesture to work.
-        else if (e.key === 'Backspace' && note) {
-          e.stopPropagation()
-        }
-        // delete empty note
-        // note may be '' or null if the attribute child was deleted
-        else if (e.key === 'Backspace') {
-          e.stopPropagation()
-          e.preventDefault()
-
-          // delete target thought if it exists
-          dispatch((dispatch, getState) => {
-            const state = getState()
-            const targetPath = resolveNotePath(state, path) ?? path
-            const targetThought = targetPath ? getThoughtById(state, head(targetPath)) : undefined
-
-            if (targetThought) {
-              dispatch(deleteThought({ pathParent: path, thoughtId: targetThought.id, undoLabel: 'Delete Note' }))
-            }
-          })
-
-          dispatch(setNoteFocus({ value: false }))
-        } else if (e.key === 'ArrowDown') {
-          e.stopPropagation()
-          e.preventDefault()
-          dispatch(cursorDown())
-        }
-      },
-      [dispatch, path],
-    )
+    const onKeyDown = useNoteKeyDown(path)
 
     /** Updates the =note attribute when the note text is edited. */
     const onChange = useCallback(
@@ -220,7 +177,7 @@ const Note = React.memo(
             // Strip <br> from beginning and end of text
             e.target.value.replace(/^<br>|<br>$/gi, '')
 
-        const noteOffset = noteRef.current ? selection.offsetFromNode(noteRef.current) : null
+        const cursorOffset = noteRef.current ? selection.offsetFromNode(noteRef.current) : null
 
         // update the referenced thought directly if it exists
         dispatch((dispatch, getState) => {
@@ -236,7 +193,7 @@ const Note = React.memo(
             setNoteDraft({ value, editableNonce: state.editableNonce })
             dispatch(
               editNotePath({
-                noteOffset: noteOffset ?? undefined,
+                cursorOffset: cursorOffset ?? undefined,
                 path: targetPath,
                 values,
                 undoLabel: 'Edit Note',
@@ -261,7 +218,7 @@ const Note = React.memo(
                 path: appendToPath(targetPath, noteThoughtValue.id) as SimplePath,
                 oldValue: noteThoughtValue.value,
                 newValue: wrappedValue,
-                noteOffset: noteOffset ?? undefined,
+                cursorOffset: cursorOffset ?? undefined,
                 force: wrappedValue !== value,
                 undoLabel: 'Edit Note',
               }),
@@ -281,67 +238,68 @@ const Note = React.memo(
     )
 
     /** Trims the saved note and updates focus and keyboard state when editing ends. */
-    const afterMousePress = useAfterMousePress(!!hasFocus)
+    const onBlur = useFreshCallback(() => {
+      if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
 
-    const onBlur = useFreshCallback(
-      (e: React.FocusEvent) => {
-        if (editableSyncStore.getState().suppressBlurSync || editableSyncStore.getState().suppressChange) return
+      // Input saves synchronously. Trim fresh state rather than replaying the DOM, which may be stale after a
+      // command or undo. Only update an existing note so blur cannot recreate one that was just deleted.
+      dispatch((dispatch, getState) => {
+        const state = getState()
+        const targetPath = resolveNotePath(state, path)
+        if (!targetPath) return
 
-        // Input saves synchronously. Trim fresh state rather than replaying the DOM, which may be stale after a
-        // command or undo. Only update an existing note so blur cannot recreate one that was just deleted.
-        dispatch((dispatch, getState) => {
-          const state = getState()
-          const targetPath = resolveNotePath(state, path)
-          if (!targetPath) return
-
-          const { noteId } = resolveNoteKey(state, head(path))
-          if (noteId) {
-            const thought = firstVisibleChild(state, head(targetPath))
-            if (!thought) return
-            const value = trimHtml(thought.value)
-            if (value !== thought.value) {
-              dispatch(
-                editThought({
-                  path: appendToPath(targetPath, thought.id) as SimplePath,
-                  oldValue: thought.value,
-                  newValue: value,
-                  undoLabel: 'Edit Note',
-                }),
-              )
-            }
-          } else {
-            const children = getChildrenSorted(state, head(targetPath))
-            const values = children.map(child => trimHtml(child.value))
-            if (values.some((value, index) => value !== children[index].value)) {
-              dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
-            }
+        const { noteId } = resolveNoteKey(state, head(path))
+        if (noteId) {
+          const thought = firstVisibleChild(state, head(targetPath))
+          if (!thought) return
+          const value = trimHtml(thought.value)
+          if (value !== thought.value) {
+            dispatch(
+              editThought({
+                path: appendToPath(targetPath, thought.id) as SimplePath,
+                oldValue: thought.value,
+                newValue: value,
+                undoLabel: 'Edit Note',
+              }),
+            )
           }
-        })
-        setNoteDraft(null)
-        if (!selection.isNote(e.relatedTarget)) {
-          // A press that moves the focus nowhere may still become either a click or a drag, such as a thought being
-          // dragged. Leaving note focus right away would have the cursor thought take the caret during the press, which
-          // keeps the drag from starting (#6504). Leave it once the press has ended, unless something else has already
-          // left it, e.g. a click that moved the cursor, since leaving it moves the caret to the end of the cursor thought.
-          if (e.relatedTarget) {
-            dispatch(setNoteFocus({ value: false }))
-          } else {
-            pressBlurRef.current = {
-              offset: noteRef.current ? (selection.offsetRange(noteRef.current)?.start ?? null) : null,
-            }
-            afterMousePress(() => {
-              if (store.getState().noteFocus) dispatch(setNoteFocus({ value: false }))
-            })
+        } else {
+          const children = getChildrenSorted(state, head(targetPath))
+          const values = children.map(child => trimHtml(child.value))
+          if (values.some((value, index) => value !== children[index].value)) {
+            dispatch(editNotePath({ path: targetPath, values, undoLabel: 'Edit Note' }))
           }
         }
-        if (isTouch && !selection.isThought()) {
-          dispatch(keyboardOpen({ value: false }))
+      })
+      setNoteDraft(null)
+      if (isTouch && !selection.isThought()) {
+        dispatch(keyboardOpen({ value: false }))
+      }
+    }, [dispatch, path])
+
+    const onMouseDown = useCallback(
+      (e: React.MouseEvent) => {
+        // Cmd/Ctrl + Click and Shift + Click select the thought the note belongs to (see handleMultiselect in Thought), so
+        // the note is not focused, which would set the cursor in it and end the multiselection (#6501).
+        if (e.shiftKey || isCommandKey(e)) {
+          e.preventDefault()
+          return
         }
+        preventAutoscroll(noteRef.current)
       },
-      [dispatch, path],
+      [noteRef],
     )
 
-    const onMouseDown = useCallback(() => preventAutoscroll(noteRef.current), [noteRef])
+    /** Records where a click inside the note put the caret, as a click in a thought does, so that state can return the caret there (e.g. after a drag). A click that focuses the note is recorded by onFocus. */
+    const onClick = useFreshCallback(() => {
+      if (!hasFocus || !noteRef.current) return
+      const offset = selection.offsetFromNode(noteRef.current)
+      const state = store.getState()
+      if (offset === null || offset === state.cursorOffset) return
+      const noteCursor = noteCursorPath(state, path)
+      if (!noteCursor) return
+      dispatch(setCursor({ path: noteCursor, offset }))
+    }, [dispatch, path])
 
     const onCopy = useCallback((e: React.ClipboardEvent) => {
       const html = selection.html()
@@ -357,7 +315,7 @@ const Note = React.memo(
 
     const onCut = useOnCut()
 
-    if (note === null) return null
+    if (note === null || isLiteralNote) return null
 
     return (
       <div
@@ -393,6 +351,7 @@ const Note = React.memo(
             html={(noteDraft?.editableNonce === editableNonce ? noteDraft.value : note) ?? ''}
             innerRef={noteRef as React.RefObject<HTMLElement>}
             aria-label='note-editable'
+            data-testid={'note-' + hashPath(path)}
             data-thought-id={head(path)}
             placeholder='Enter a note'
             data-placeholder-bold={placeholderCommandState?.bold || undefined}
@@ -443,6 +402,7 @@ const Note = React.memo(
               document.execCommand('insertText', false, text)
             }}
             onBlur={onBlur}
+            onClick={onClick}
             onFocus={onFocus}
             onMouseDown={onMouseDown}
             role='button'

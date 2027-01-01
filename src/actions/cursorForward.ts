@@ -12,6 +12,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isContextViewActive from '../selectors/isContextViewActive'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -55,7 +56,7 @@ const cursorForward = (state: State): State => {
   if (hasMulticursor(state)) return multicursorForward(state)
 
   const cursorFromHistory = last(state.cursorHistory)
-  const cursor = state.cursor || getRootPath(state)
+  const cursor = thoughtCursor(state) || getRootPath(state)
   const showContexts = isContextViewActive(state, cursor)
 
   // context view

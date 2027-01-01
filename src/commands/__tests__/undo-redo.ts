@@ -11,7 +11,6 @@ import { indentActionCreator as indent } from '../../actions/indent'
 import { moveThoughtDownActionCreator as moveThoughtDown } from '../../actions/moveThoughtDown'
 import { newThoughtActionCreator as newThought } from '../../actions/newThought'
 import { redoActionCreator as redo } from '../../actions/redo'
-import { setNoteFocusActionCreator as setNoteFocus } from '../../actions/setNoteFocus'
 import { toggleNoteActionCreator as toggleNote } from '../../actions/toggleNote'
 import { undoActionCreator as undo } from '../../actions/undo'
 import { executeCommandWithMulticursor } from '../../commands'
@@ -1254,21 +1253,6 @@ describe('grouping', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - One`)
-  })
-
-  // https://github.com/cybersemics/em/issues/6574
-  it('redoing Add Note after the caret left the note returns the caret to the note', () => {
-    store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
-
-    executeCommandWithMulticursor(noteCommand, { store })
-    // the keyboard is closed, which blurs the note
-    store.dispatch(setNoteFocus({ value: false }))
-    store.dispatch(undo())
-    const undone = store.getState().noteFocus
-    store.dispatch(redo())
-    const redone = store.getState().noteFocus
-
-    expect({ undone, redone }).toEqual({ undone: false, redone: true })
   })
 
   it('deleting an empty note should undo without reverting the previous edit', () => {

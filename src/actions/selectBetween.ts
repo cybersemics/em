@@ -4,6 +4,7 @@ import State from '../@types/State'
 import Thunk from '../@types/Thunk'
 import alert from '../actions/alert'
 import getSiblingPaths from '../selectors/getSiblingPaths'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import hashPath from '../util/hashPath'
 import reducerFlow from '../util/reducerFlow'
@@ -13,7 +14,7 @@ import toggleMulticursor from './toggleMulticursor'
 
 /** Selects all thoughts between two selected thoughts, or between the active anchor and a new endpoint. */
 const selectBetween = (state: State, payload?: { path?: Path }): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
   const multicursorPaths = Object.values(state.multicursors)
   const path = payload?.path
   // The last individually selected thought starts a range. Once active, the original anchor remains fixed.

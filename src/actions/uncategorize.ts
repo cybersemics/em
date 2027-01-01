@@ -14,6 +14,7 @@ import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import { registerActionMetadata } from '../util/actionMetadata.registry'
 import appendToPath from '../util/appendToPath'
 import head from '../util/head'
@@ -31,7 +32,7 @@ interface Options {
 
 /** Deletes a thought and moves all its children to its parent. */
 const uncategorize = (state: State, { at }: Options): State => {
-  const { cursor } = state
+  const cursor = thoughtCursor(state)
 
   const path = at || cursor
 

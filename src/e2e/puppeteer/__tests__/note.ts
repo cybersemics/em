@@ -5,8 +5,10 @@ import keyboard from '../helpers/keyboard'
 import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import waitForEditable from '../helpers/waitForEditable'
 import waitForEditingTextChange from '../helpers/waitForEditingTextChange'
 import waitForNoteFocus from '../helpers/waitForNoteFocus'
+import { page } from '../session'
 
 // https://github.com/cybersemics/em/issues/6001
 it('pressing Enter mid-note creates an empty sibling without changing the thought or the note', async () => {
@@ -92,4 +94,109 @@ it('pressing Enter mid-note with multiple thoughts multiselected creates an empt
     - hello world
 - 
 `)
+})
+
+// Parity with main for the first #5491 PR. Remove when notes show link icons and superscripts (#6530).
+it('wraps a note that contains a url rather than truncating it', async () => {
+  const url = `https://example.com/${'very-'.repeat(60)}long-path`
+  await paste(`
+    - a
+      - =note
+        - ${url}
+    - b
+  `)
+  await clickThought('b')
+
+  const note = await page.waitForSelector('[aria-label="note-editable"]')
+  const { height, lineHeight, overflows } = await note!.evaluate(el => ({
+    height: el.getBoundingClientRect().height,
+    lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+    overflows: el.scrollWidth > el.clientWidth,
+  }))
+
+  expect(height).toBeGreaterThan(lineHeight * 1.5)
+  expect(overflows).toBe(false)
+})
+
+// https://github.com/cybersemics/em/issues/5491
+// The thought annotation is drawn over the note when it has a style annotation, and always on iOS Safari for the faux caret.
+it('leaves the same space after a note with a thought annotation as after one without', async () => {
+  await paste(`
+    - a
+      - =note
+        - Plain note
+    - b
+      - =note
+        - Highlighted note
+          - =styleAnnotation
+            - backgroundColor
+              - rgb(0, 0, 255)
+    - c
+  `)
+  await clickThought('c')
+
+  const { afterPlain, afterHighlighted } = await page.evaluate(() => {
+    /** Returns the bounding rect of the editable with the given text. */
+    const rect = (text: string) =>
+      Array.from(document.querySelectorAll('[data-editable]'))
+        .find(el => (el as HTMLElement).innerText === text)!
+        .getBoundingClientRect()
+    return {
+      afterPlain: rect('b').top - rect('Plain note').bottom,
+      afterHighlighted: rect('c').top - rect('Highlighted note').bottom,
+    }
+  })
+
+  expect(afterHighlighted).toBeCloseTo(afterPlain, 0)
+})
+
+// https://github.com/cybersemics/em/issues/5491
+// A note's text lines up with its thought's text whether or not the thought's bullet is hidden. c is a thought whose
+// bullet is shown, for comparison.
+it.each([
+  [
+    'its parent hides its bullet with =children/=bullet',
+    `
+      - a
+        - =children
+          - =bullet
+            - None
+        - b
+          - =note
+            - Note b
+      - c
+        - =note
+          - Note c
+    `,
+  ],
+  [
+    'it hides the bullets of its grandchildren with =grandchildren/=bullet',
+    `
+      - a
+        - b
+          - =grandchildren
+            - =bullet
+              - None
+          - =note
+            - Note b
+      - c
+        - =note
+          - Note c
+    `,
+  ],
+])('lines up a note with its thought when %s', async (_description, text) => {
+  await paste(text)
+  await clickThought('a')
+  await waitForEditable('Note b')
+
+  const { offset, offsetOfControl } = await page.evaluate(() => {
+    /** Returns the left edge of the editable with the given text. */
+    const left = (text: string) =>
+      Array.from(document.querySelectorAll('[data-editable]'))
+        .find(el => (el as HTMLElement).innerText === text)!
+        .getBoundingClientRect().left
+    return { offset: left('Note b') - left('b'), offsetOfControl: left('Note c') - left('c') }
+  })
+
+  expect(offset).toBeCloseTo(offsetOfControl, 0)
 })

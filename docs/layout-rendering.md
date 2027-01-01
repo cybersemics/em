@@ -38,6 +38,8 @@ const crossContextualKey = (contextChain, id) =>
 
 So the key is the concatenation of every context-view boundary's `id` plus the thought's own `id`. The `heights` map and TreeThought entries are both keyed this way.
 
+The row of a literal note appends `|note` to the key of its text. With the cursor in a descendant of the note, `=note` and the note's text are also rendered as ordinary thoughts, and the two rows of the same thought need different keys.
+
 ## `linearizeTree` (the in-order traversal)
 
 [`linearizeTree`](../src/selectors/linearizeTree.ts) recursively walks the visible tree. For each visit it produces a `TreeThought` with everything the second pass needs.
@@ -50,6 +52,7 @@ Important behaviors:
 - **`belowCursor` propagation.** Once the cursor's `Path` is encountered during the walk, every subsequent `TreeThought` gets `belowCursor: true`. `LayoutTree` later uses this flag to exclude hidden-below-cursor thoughts from `totalHeight` so the document doesn't have a giant trailing dead zone.
 - **Style inheritance.** `=children/=style` and `=grandchildren/=style` are merged into `styleAccum` (current level) and `styleFromGrandparent` (skips one level). Specific positioning properties (`marginLeft`, `paddingLeft`) accumulate down the tree so descendants stay aligned with their ancestors.
 - **`=let` environment accumulation.** A context's `=let` bindings ([`parseLet`](../src/util/parseLet.ts)) are merged into the `env` that is passed down the recursion and carried on every `TreeThought`, so a descendant can name a binding defined by any ancestor and a nearer `=let` shadows an outer one. A level that defines no bindings passes the inherited `env` through by reference, so trees without `=let` never allocate one and `TreeNode`'s memoization is unaffected. See [metaprogramming.md → `=let`](metaprogramming.md#linking--cross-references).
+- **Note rows.** The text of a thought's literal note, the first child of its own `=note`, is emitted right after the thought and before its children, at the thought's depth and whether or not the thought is expanded, with `isNote` set. `usePositionedThoughts` places it from its thought's path, and in table column 1 it continues its thought's cell. A path-based or inherited note has no row: [`Note`](../src/components/Note.tsx) draws it inside its thought's row, and with the caret in it that row is the cursor. With hidden thoughts shown, `=note` and its text are emitted as ordinary rows instead.
 - **Table cell flags.** Each thought is tagged with `isTableCol1` / `isTableCol2` / `isTableCol2Child` based on `=view/Table` on its parent / grandparent / great-grandparent, plus `visibleChildrenKeys` is populated on table parents so col1 width can later be computed from the children's measured widths.
 
 The result is a flat array, in document order, with one entry per visible thought.
@@ -134,7 +137,7 @@ indent = indentDepth * 0.9 + indentCursorAncestorTables / fontSize
 
 `indentDepth` is `cursor.length` minus 2 or 3 (depending on whether the cursor is on a leaf), so the indent only kicks in once the cursor has descended past the second level. The `0.9` multiplier is intentionally less than 1 — it under-shifts the tree by 10% per level so the user keeps a visual sense of depth. (Going to 1.0 makes deep navigation feel completely flat.)
 
-`indentCursorAncestorTables` was captured during the position pass; it adjusts the indent based on whether the cursor is in col1 (extra 1em), col2 (offset by col1 width minus 3em), or a col2 child (offset by col1 width minus 4em).
+`indentCursorAncestorTables` was captured during the position pass; it adjusts the indent based on whether the cursor is in col1 (extra 1em), col2 (offset by col1 width minus 3em), or a col2 child (offset by col1 width minus 4em). With the caret in a literal note, the cursor node is the note's own row, so the adjustment is taken from the thought the note belongs to, the row just above it: the note's path is two levels deeper and a note is always a leaf, so neither would locate the table column, and the tree would shift left by the whole width of col1.
 
 The indent is applied as `transform: translateX(${1.5 - indent}em)` on the inner container with a slow CSS transition (`durations.layoutSlowShift`). A matching negative `marginRight` keeps thought widths from being clipped during the shift.
 

@@ -6,6 +6,7 @@ import hasMulticursor from '../selectors/hasMulticursor'
 import isChildrenPinned from '../selectors/isChildrenPinned'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
+import thoughtCursor from '../selectors/thoughtCursor'
 import head from '../util/head'
 import isRoot from '../util/isRoot'
 
@@ -24,7 +25,7 @@ const pinAllCommand = {
   },
   exec: (dispatch, getState, e, { type }) => {
     const state = getState()
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor || isRoot(cursor)) return
 
     // if the user used the keyboard to activate the command, show an alert describing the sort direction
@@ -37,7 +38,7 @@ const pinAllCommand = {
     dispatch(pinAll())
   },
   isActive: state => {
-    const { cursor } = state
+    const cursor = thoughtCursor(state)
     if (!cursor || isRoot(cursor)) return false
     return !!isChildrenPinned(state, head(simplifyPath(state, rootedParentOf(state, cursor))))
   },

@@ -23,8 +23,10 @@ import showEditMenu from '../helpers/showEditMenu'
 import tap from '../helpers/tap'
 import tapEditMenuItem from '../helpers/tapEditMenuItem'
 import waitForCaretOffset from '../helpers/waitForCaretOffset'
+import waitForCommandCenterOpen from '../helpers/waitForCommandCenterOpen'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForElement from '../helpers/waitForElement'
+import waitForMulticursor from '../helpers/waitForMulticursor'
 import waitUntil from '../helpers/waitUntil'
 
 /** Returns the caret's plain-text offset within the element, counted across any nested nodes, or null if the caret is not in it. Mirrors selection.offsetFromNode, which browser.execute cannot import. */
@@ -236,6 +238,30 @@ describe('Caret', () => {
     expect(await getTextContent(note)).toBe('Sed Ipsumtortor nunc')
     // measure the caret relative to the whole note, since the paste may leave the caret in a text node nested in it
     expect(await getCaretOffsetIn(note)).toBe('Sed Ipsum'.length)
+  })
+
+  // Parity with main for the first #5491 PR. Remove when notes become draggable, droppable and selectable (#5491).
+  it('a tap on a note during a multiselection edits the note and ends the multiselection', async () => {
+    // The note slides into place after the paste, and a tap aimed at it mid-slide lands on the parent thought.
+    await disableTransitions()
+    await paste(`
+    - a
+      - =note
+        - Note
+    - b
+    - c`)
+
+    // Select All (←↓→) from b, which selects a, b and c and opens the Command Center on the selection.
+    await clickThought('b')
+    await gesture('ldr')
+    await waitForMulticursor(3)
+    await waitForCommandCenterOpen()
+
+    await tap(await waitForElement('[aria-label="note-editable"]'), { pointerType: 'touch' })
+    await waitUntil(isKeyboardShown)
+
+    expect(await getSelection().focusNode?.textContent).toBe('Note')
+    await waitForMulticursor(0)
   })
 
   it.skip('Tap empty content while keyboard up', async () => {
