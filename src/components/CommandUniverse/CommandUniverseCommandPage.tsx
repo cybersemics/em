@@ -56,10 +56,8 @@ const CommandUniverseCommandPage = ({
   const activate = (command: Command) => {
     dispatch((dispatch, getState) => {
       if (!isExecutable(getState(), command)) {
-        // A command that the selected thoughts or the cursor thought block is refused with an alert naming them. Close the
-        // Command Universe so that the alert and the thoughts it refers to can be seen.
-        if (dispatch(alertCommandBlockers(command))) dispatch(toggleCommandUniverseActionCreator({ value: false }))
-        else dispatch(alert(`${command.label} isn't available right now`))
+        // Explain thought-specific blockers when possible. Every rejected attempt keeps the current browsing session.
+        if (!dispatch(alertCommandBlockers(command))) dispatch(alert(`${command.label} isn't available right now`))
         return
       }
       onBeforeExecute?.()

@@ -568,8 +568,6 @@ describe('multiselect', () => {
     await click('[role=listbox] ::-p-text(Create a thought within the first subthought)')
 
     await waitForAlert('New Grandchild cannot be executed on 1 of the selected thoughts: "c"')
-    // the Command Universe fades out before it unmounts, so it may still be in the DOM when the alert appears
-    await waitForSelector('input[aria-label="Search for a command"]', { hidden: true })
   })
 
   it('should delete all selected thoughts when Backspace is pressed with Select All active', async () => {
