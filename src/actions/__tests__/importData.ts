@@ -25,10 +25,14 @@ import { pullActionCreator as pull } from '../pull'
 import { setCursorActionCreator } from '../setCursor'
 
 /** Helper function that initializes the store, imports html into the root, and exports it as plaintext to make easily readable assertions. This is async because importFiles is async. */
-const importExport = async (html: string, outputFormat: MimeType = 'text/plain') => {
+const importExport = async (
+  html: string,
+  outputFormat: MimeType = 'text/plain',
+  { isEmText }: { isEmText?: boolean } = {},
+) => {
   vi.useFakeTimers()
   const { cleanup } = await initialize({ storage: 'memory' })
-  store.dispatch(importDataActionCreator({ html }))
+  store.dispatch(importDataActionCreator({ html, isEmText }))
   await vi.runOnlyPendingTimersAsync()
   const exported = exportContext(store.getState(), HOME_PATH, outputFormat)
   cleanup()
@@ -2090,19 +2094,31 @@ it('paste uncolored em text into colored text without taking on its color', asyn
   expect(exported).toContain('<font color="#00d26a">aaa </font>eee<font color="#00d26a">ccc</font>')
 })
 
+/** A copy em made of four formatted thoughts, as the iOS pasteboard returns it (#3960). */
+const IOS_PASTEBOARD_HTML = `<head><meta charset="UTF-8"></head><ul style="caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-weight: 400; text-align: start; white-space: normal; -webkit-text-stroke-width: 0px;"><li>a<span class="Apple-converted-space"> </span><ul><li><u>One</u></li><li><strike>Two</strike></li><li><span style="color: rgb(170, 128, 255);">Three</span></li><li><span style="background-color: rgb(0, 199, 230);">Four</span></li></ul></li></ul>`
+
 // https://github.com/cybersemics/em/issues/3960
 // Captured from the iOS pasteboard, which decorates what em wrote: a meta charset, an inline style block on
-// the outer list, and Apple-converted-space. isEmText is false because the text/em marker cannot ride the
-// async Clipboard API that WebKit requires, so none of that is cleaned up before the html is parsed.
+// the outer list, and Apple-converted-space. The copy is written through the async Clipboard API, where WebKit keeps
+// the name of the em marker for a paste from the same origin but not its value, so the paste is recognized as em's own.
 it('paste an iOS pasteboard copy of em thoughts, preserving formatting', async () => {
-  const html = `<head><meta charset="UTF-8"></head><ul style="caret-color: rgb(0, 0, 0); color: rgb(0, 0, 0); font-style: normal; font-weight: 400; text-align: start; white-space: normal; -webkit-text-stroke-width: 0px;"><li>a<span class="Apple-converted-space"> </span><ul><li><u>One</u></li><li><strike>Two</strike></li><li><span style="color: rgb(170, 128, 255);">Three</span></li><li><span style="background-color: rgb(0, 199, 230);">Four</span></li></ul></li></ul>`
-
-  const exported = await importExport(html, 'text/html')
+  const exported = await importExport(IOS_PASTEBOARD_HTML, 'text/html', { isEmText: true })
 
   expect(exported).toContain('<u>One</u>')
   expect(exported).toContain('<strike>Two</strike>')
   expect(exported).toContain('color: rgb(170, 128, 255)')
   expect(exported).toContain('background-color: rgb(0, 199, 230)')
+})
+
+// https://github.com/cybersemics/em/issues/2467
+// The same paste from another origin or app does not see the em marker, so it is external: its colors are dropped and
+// its formatting is kept.
+it("drop the colors of pasteboard html that is not em's own, keeping its formatting", async () => {
+  const exported = await importExport(IOS_PASTEBOARD_HTML, 'text/html')
+
+  expect(exported).toContain('<u>One</u>')
+  expect(exported).toContain('<strike>Two</strike>')
+  expect(exported).not.toContain('color')
 })
 
 it('insert single-line HTML copied from Windows desktop Chrome at end of thought', async () => {
@@ -2478,5 +2494,37 @@ describe('paste over a selection', () => {
     const state = store.getState()
     expect(getThoughtById(state, head(state.cursor!))!.value).toBe('&nbsp;BarBaz')
     expect(state.cursorOffset).toBe('\u00a0Bar'.length)
+  })
+})
+
+// https://github.com/cybersemics/em/issues/2467
+describe('colors of pasted HTML', () => {
+  const html = '<ul><li><span style="color: red">a</span></li><li>b</li></ul>'
+
+  it('drop the colors of HTML pasted from outside em as several thoughts', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, html, text: 'a\nb' }))
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+    cleanup()
+
+    expect(exported).not.toContain('color')
+    expect(exported).toContain('<li>a</li>')
+  })
+
+  it('keep the colors of HTML copied from em and pasted as several thoughts', async () => {
+    vi.useFakeTimers()
+    const { cleanup } = await initialize({ storage: 'memory' })
+
+    store.dispatch(importDataActionCreator({ path: HOME_PATH, html, text: 'a\nb', isEmText: true }))
+    await vi.runOnlyPendingTimersAsync()
+
+    const exported = exportContext(store.getState(), HOME_PATH, 'text/html')
+    cleanup()
+
+    expect(exported).toContain('<span style="color: red;">a</span>')
   })
 })

@@ -62,6 +62,8 @@ interface ResumeImport {
   id: string
   /** Insert the imported thoughts before the path instead of as children of the path. Creates a new empty thought to import into. */
   insertBefore?: boolean
+  /** The import is HTML pasted from outside em, so its colors and other attributes are dropped (see htmlToJson). */
+  external?: boolean
   lastModified: number
   /** Number of thoughts that have already been imported. */
   thoughtsImported: number
@@ -78,6 +80,8 @@ interface ImportFilesPayload {
   files?: VirtualFile[]
   /** Insert the imported thoughts before the path instead of as children of the path. Creates a new empty thought to import into. */
   insertBefore?: boolean
+  /** The files hold HTML pasted from outside em, so its colors and other attributes are dropped (see htmlToJson). Saved with each import so that a resumed import parses its text the same way. */
+  external?: boolean
   /** Import destination path. Ignored during resume import, where the path is stored in the ResumeImport manifest. */
   path?: Path
   /** If true, resumes unfinished imports. Either files or resume must be set. */
@@ -121,6 +125,7 @@ const resumeImportsManager = (file: ResumableFile) => {
           // use the original insertBefore for the first import of the first thought
           // See: insertBeforeNew
           insertBefore: thoughtsImported === 1 ? insertBefore : file.insertBefore,
+          ...(file.external ? { external: true } : null),
           lastModified: file.lastModified,
           thoughtsImported,
           name: file.name,
@@ -140,6 +145,7 @@ resumeImportsManager.getFiles = async (): Promise<ResumableFile[]> => {
   return Object.values(resumeImports).map(resumeImport => ({
     id: resumeImport.id,
     insertBefore: resumeImport.insertBefore,
+    external: resumeImport.external,
     lastModified: resumeImport.lastModified,
     thoughtsImported: resumeImport.thoughtsImported,
     name: resumeImport.name,
@@ -193,7 +199,7 @@ const descendantPath = (state: State, basePath: Path, values: string[]): Path | 
 
 /** Action-creator for importFiles. */
 export const importFilesActionCreator =
-  ({ files, path, resume }: ImportFilesPayload): Thunk<Promise<void>> =>
+  ({ external, files, path, resume }: ImportFilesPayload): Thunk<Promise<void>> =>
   async (dispatch, getState) => {
     if (!files && !resume) {
       throw new Error('importFiles must specify files or resume.')
@@ -221,6 +227,7 @@ export const importFilesActionCreator =
       ? files.map(file => ({
           id: nanoid(),
           insertBefore: insertBeforeNew,
+          external,
           lastModified: file.lastModified,
           thoughtsImported: 0,
           name: file.name,
@@ -447,7 +454,7 @@ export const importFilesActionCreator =
         manager.init(text)
       }
 
-      const json = htmlToJson(textToHtml(text))
+      const json = htmlToJson(textToHtml(text), { external: file.external })
       const numThoughts = numBlocks(json)
 
       syncStatusStore.update({ importProgress: 0 / numThoughts })

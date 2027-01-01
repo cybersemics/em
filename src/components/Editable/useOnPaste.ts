@@ -3,7 +3,7 @@ import React, { useCallback } from 'react'
 import { useDispatch } from 'react-redux'
 import SimplePath from '../../@types/SimplePath'
 import { importDataActionCreator as importData } from '../../actions/importData'
-import { HOME_TOKEN } from '../../constants'
+import { EM_CLIPBOARD_TYPE, HOME_TOKEN } from '../../constants'
 import store from '../../stores/app'
 import equalPath from '../../util/equalPath'
 import strip from '../../util/strip'
@@ -23,8 +23,10 @@ const useOnPaste = ({
       // mobile Safari copies URLs as 'text/uri-list' when the share button is used
       const plainText = e.clipboardData.getData('text/plain') || e.clipboardData.getData('text/uri-list')
       const htmlText = e.clipboardData.getData('text/html')
-      // Puppeteer does not allow setData with other MIME types. If the browser is controlled by automation, or the clipboard comes from em, set true.
-      const isEmText = navigator.webdriver || !!e.clipboardData.getData('text/em')
+      // The clipboard is em's own when it lists EM_CLIPBOARD_TYPE. Its value is not read, since a copy written through the
+      // async Clipboard API on iOS carries only the name. Puppeteer does not allow setData with other MIME types, so a
+      // browser controlled by automation is treated as em's own.
+      const isEmText = navigator.webdriver || Array.from(e.clipboardData.types).includes(EM_CLIPBOARD_TYPE)
 
       // Handle raw thought import confirmation
       if (

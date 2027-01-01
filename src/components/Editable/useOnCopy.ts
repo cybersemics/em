@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react'
 import ThoughtId from '../../@types/ThoughtId'
+import { EM_CLIPBOARD_TYPE } from '../../constants'
 import * as selection from '../../device/selection'
 import exportContext from '../../selectors/exportContext'
 import getMulticursorThoughtIds from '../../selectors/getMulticursorThoughtIds'
@@ -8,7 +9,7 @@ import store from '../../stores/app'
 import strip from '../../util/strip'
 import trimBullet from '../../util/trimBullet'
 
-/** Returns an onCopy handler that copies the selection text and sets a text/em flag in the clipboard data to detect the source is 'em' on paste. */
+/** Returns an onCopy handler that copies the selection text and sets EM_CLIPBOARD_TYPE in the clipboard data, so that a paste can tell the copy came from em. */
 const useOnCopy = ({ thoughtId }: { thoughtId: ThoughtId }) => {
   const onCopy = useCallback(
     (event: React.ClipboardEvent) => {
@@ -36,7 +37,7 @@ const useOnCopy = ({ thoughtId }: { thoughtId: ThoughtId }) => {
 
       clipboardData.setData('text/plain', plainText)
       clipboardData.setData('text/html', htmlText)
-      clipboardData.setData('text/em', 'true')
+      clipboardData.setData(EM_CLIPBOARD_TYPE, 'true')
     },
     [thoughtId],
   )

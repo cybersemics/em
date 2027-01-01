@@ -372,6 +372,19 @@ export const BLOCK_TAGS = [
 
 export const ALLOWED_ATTR = ['class', 'style', 'color']
 
+/**
+ * The clipboard type that marks a copy as em's own, so that pasting it keeps its colors (#2467). Every copy em makes
+ * sets it, and a paste is em's own when it is listed in the clipboard's types.
+ *
+ * A copy event carries it with its value in Chromium and WebKit. Where em writes through the async Clipboard API instead
+ * (iOS, which has no copy event to write in), Chromium accepts it as a web custom format while it rejects any other
+ * custom type, and WebKit lists its name for a paste from the same origin but drops its value. A paste from another
+ * origin or app does not see it, so it is treated as external.
+ *
+ * It is not a security boundary: any page in Chromium can write it. It only decides which formatting a paste keeps.
+ */
+export const EM_CLIPBOARD_TYPE = 'web text/em'
+
 export const EMPTY_SPACE = '  '
 
 export const META_PROGRAMMING_HELP = [
