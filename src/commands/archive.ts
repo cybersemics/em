@@ -2,7 +2,6 @@ import _ from 'lodash'
 import Command from '../@types/Command'
 import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
-import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
 import { DELETE_VIBRATE_DURATION, Settings } from '../constants'
 import archiveSelectionText from '../selectors/archiveSelectionText'
@@ -13,14 +12,11 @@ import getUserSetting from '../selectors/getUserSetting'
 import hasMulticursor from '../selectors/hasMulticursor'
 import noteOwner from '../selectors/noteOwner'
 import orderForArchive from '../selectors/orderForArchive'
-import resolveNoteKey from '../selectors/resolveNoteKey'
 import resolveNotePath from '../selectors/resolveNotePath'
 import simplifyPath from '../selectors/simplifyPath'
-import thoughtToPath from '../selectors/thoughtToPath'
 import willArchiveDelete from '../selectors/willArchiveDelete'
 import haptics from '../util/haptics'
 import head from '../util/head'
-import headValue from '../util/headValue'
 import isDocumentEditable from '../util/isDocumentEditable'
 import isEM from '../util/isEM'
 import isRoot from '../util/isRoot'
@@ -47,19 +43,6 @@ const exec: Command['exec'] = (dispatch, getState) => {
       // If =path is present, this resolves to a path with =note/=path structure.
       const targetPath = resolveNotePath(state, owner)
       if (!targetPath) return
-
-      // A note inherited from =children/=note is one =note shared by every child, which resolveNotePath gives under the
-      // thought the caret is in. It is archived from where it is defined, in the =children's own archive, so that it
-      // leaves every child that shows it, and the cursor returns to the thought, as it does when a literal note is
-      // archived.
-      const { noteId } = resolveNoteKey(state, head(owner))
-      if (noteId && getThoughtById(state, noteId)?.parentId !== head(owner)) {
-        dispatch([
-          archiveThought({ path: thoughtToPath(state, noteId) }),
-          setCursor({ path: owner, offset: headValue(state, owner)?.length ?? 0 }),
-        ])
-        return
-      }
 
       dispatch(archiveThought({ path: targetPath }))
     } else {

@@ -10,12 +10,12 @@ interface NoteKeyResult {
   notePathId?: ThoughtId
 }
 
-/** Resolves note key and note id by checking for note thoughts. */
+/**
+ * Resolves the note key and note id of a thought's own =note. A =note under a parent's =children does not give its
+ * children a note until shared notes are rebuilt as a query (#6719).
+ */
 const resolveNoteKey = (state: State, thoughtId: ThoughtId): NoteKeyResult => {
-  const parentId = getThoughtById(state, thoughtId)?.parentId ?? null
-
-  // the id of the thought's =note or the parent's =children/=note
-  const noteId = findDescendant(state, thoughtId, '=note') || findDescendant(state, parentId, ['=children', '=note'])
+  const noteId = findDescendant(state, thoughtId, '=note')
 
   if (!noteId) return { noteKey: '=note' }
 

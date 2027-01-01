@@ -7,7 +7,7 @@ import resolveNotePath from './resolveNotePath'
 
 /** Gets the value of a thought's note. Returns null if the thought does not have a note. */
 const noteValue = (state: State, path: Path) => {
-  // Try to resolve path (checks =note first, then =children/=note/=path)
+  // the thought's own =note, or the child its =note/=path names
   const targetPath = resolveNotePath(state, path)
   if (targetPath) {
     const { noteId } = resolveNoteKey(state, head(path))

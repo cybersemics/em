@@ -1293,7 +1293,7 @@ const Editable = ({
       stopDragOver={stopDragOver}
       innerRef={contentRef}
       aria-label={isNote ? 'note-editable' : 'editable-' + head(path)}
-      // A note is identified by the thought it belongs to, [thought, =note, text], as a path-based or inherited note is in Note.
+      // A note is identified by the thought it belongs to, [thought, =note, text], as a path-based note is in Note.
       data-testid={isNote ? 'note-' + hashPath(parentOf(parentOf(path))) : undefined}
       data-editable
       data-thought-id={head(path)}

@@ -35,9 +35,9 @@ export const formatLetterCaseActionCreator =
     // thoughts can be selected without a cursor, e.g. by Cmd/Ctrl + Clicking a thought after dismissing the cursor with the Home button (#4844)
     if (!cursor && !isMulticursor) return
 
-    // A literal note is a thought of its own, so it is letter-cased like any thought. A path-based or inherited note is
-    // edited by the Note component, and its cursor is the =note it is read from (see noteCursorPath), so its text is
-    // letter-cased through the thought it belongs to (#4469). resolveNotePath returns null if there is no note.
+    // A literal note is a thought of its own, so it is letter-cased like any thought. A path-based note is edited by the
+    // Note component, and its cursor is the =note that holds its =path (see noteCursorPath), so its text is letter-cased
+    // through the thought it belongs to (#4469). resolveNotePath returns null if there is no note.
     const noteComponentPath = noteComponentOwner(state, cursor)
     const targetPath = !cursor ? null : noteComponentPath ? resolveNotePath(state, noteComponentPath) : cursor
     const paths = isMulticursor ? Object.values(state.multicursors) : targetPath ? [targetPath] : []
@@ -147,7 +147,7 @@ export const formatLetterCaseActionCreator =
 
       ...editActions,
 
-      // A path-based or inherited note keeps its cursor, which is not a thought the caret can be placed in (#4469).
+      // A path-based note keeps its cursor, which is not a thought the caret can be placed in (#4469).
       // preserveMulticursor keeps the multiselected thoughts selected, otherwise setCursor clears them (#4840).
       // Skipped when the caret was restored synchronously: the edit already carries the offset, and setCursor
       // recomputes expanded and resets cursorCleared, whose re-render re-runs useEditMode — which would place the

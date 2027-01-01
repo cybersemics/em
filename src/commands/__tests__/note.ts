@@ -179,7 +179,8 @@ describe('note', () => {
         - names`)
   })
 
-  it('creates a local note when an inherited literal note is empty', () => {
+  // A =note under the parent's =children no longer gives the thought a note (#6719), so the Note command creates one of its own.
+  it('creates a note on a thought whose parent has a =children/=note', () => {
     store.dispatch([
       importText({
         text: `

@@ -9,7 +9,6 @@ import getThoughtById from '../selectors/getThoughtById'
 import hasMulticursor from '../selectors/hasMulticursor'
 import noteComponentOwner from '../selectors/noteComponentOwner'
 import noteOwner from '../selectors/noteOwner'
-import noteThought from '../selectors/noteThought'
 import noteValue from '../selectors/noteValue'
 import pathToThought from '../selectors/pathToThought'
 import resolveNotePath from '../selectors/resolveNotePath'
@@ -113,8 +112,8 @@ const formatSelection = (state: State, { command, color, range, cursorOffset }: 
   const thought = pathToThought(state, state.cursor)
   if (!thought) return state
 
-  // Every note has the default color of a note, but only a path-based or inherited note is edited by the Note component,
-  // with its cursor on the =note it is read from (see noteCursorPath). A literal note is formatted like any thought.
+  // Every note has the default color of a note, but only a path-based note is edited by the Note component, with its
+  // cursor on the =note that holds its =path (see noteCursorPath). A literal note is formatted like any thought.
   // Formatting a path-based note can overwrite the children it is assembled from (#6453).
   const isNote = !!noteOwner(state, state.cursor)
   const noteComponentPath = noteComponentOwner(state, state.cursor)
@@ -124,10 +123,8 @@ const formatSelection = (state: State, { command, color, range, cursorOffset }: 
   const options = formatOptions(state, { command, color, note: isNote })
 
   if (value.length === 0) {
-    // A note's formatting is held on the thought that holds its text, which noteThought resolves. It is null for a
-    // note assembled from several thoughts (=children/=note/=path), which has nowhere to hold it.
-    const target = noteComponentPath ? noteThought(state, noteComponentPath) : thought
-    return target ? holdFormat(state, target.id, options) : state
+    // A path-based note is assembled from the children of another thought, so it has nowhere to hold the formatting.
+    return noteComponentPath ? state : holdFormat(state, thought.id, options)
   }
 
   const newValue = formatSelectionHtml(value, { ...range, ...options })
@@ -218,7 +215,7 @@ export const formatSelectionActionCreator =
     const thought = pathToThought(state, state.cursor)
     if (!thought) return
 
-    // Every note has the default color of a note, but only a path-based or inherited note is edited by the Note component.
+    // Every note has the default color of a note, but only a path-based note is edited by the Note component.
     const isNote = !!noteOwner(state, state.cursor)
     const noteComponentPath = noteComponentOwner(state, state.cursor)
     const contentEditable = document.querySelector(
@@ -255,7 +252,7 @@ export const formatSelectionActionCreator =
     })
     if (newValue === value) return
 
-    // Capture the caret's plain-text offset within a path-based or inherited note before overwriting its value.
+    // Capture the caret's plain-text offset within a path-based note before overwriting its value.
     // Overwriting re-renders the note's ContentEditable, which drops the caret; restoring the offset places it back
     // where the user left off instead of jumping to the start/end of the note (#4630).
     const cursorOffset = noteComponentPath ? selection.offsetFromNode(contentEditable) : offsets?.end

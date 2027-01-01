@@ -26,8 +26,8 @@ const useFauxCaretNodeProvider = ({
   path: Path
 }) => {
   const [fauxCaretType, setFauxCaretType] = useState<FauxCaretType>('none')
-  // A path-based or inherited note is rendered by the Note component within the thought it belongs to, so the caret in
-  // it is shown by this thought's node. Its cursor is [thought, =note]. A literal note, whose cursor is
+  // A path-based note is rendered by the Note component within the thought it belongs to, so the caret in it is shown
+  // by this thought's node. Its cursor is [thought, =note]. A literal note, whose cursor is
   // [thought, =note, text], is a thought with a node of its own and shows the faux caret of a thought there.
   const isCaretInNoteComponent = useSelector(state => equalPath(noteComponentOwner(state, state.cursor), path))
 

@@ -46,7 +46,7 @@ const FauxCaret = ({
     left?: CSSProperties['left']
   }>(() => (isTouch && isSafari() && caretType === 'positioned' ? { display: 'none' } : {}))
 
-  // The caret in a path-based or inherited note is shown by the node of the thought it belongs to (see noteComponentOwner).
+  // The caret in a path-based note is shown by the node of the thought it belongs to (see noteComponentOwner).
   const isEditingCursor = useSelector(
     state => state.isKeyboardOpen && equalPath(path, noteComponentOwner(state, state.cursor) ?? state.cursor),
   )
