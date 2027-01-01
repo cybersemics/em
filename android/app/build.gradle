@@ -66,6 +66,23 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
+// Only the distribution workflow requests this variant. Keep the production app ID and
+// release settings, with the switcher and its dependencies from the local shell.
+if (project.hasProperty('shellVersionCode')) {
+    android.buildTypes.create('shellRelease') {
+        initWith android.buildTypes.release
+        matchingFallbacks = ['release']
+    }
+    android.sourceSets.shellRelease.setRoot('src/shell')
+    configurations.shellReleaseImplementation.extendsFrom(configurations.shellImplementation)
+    androidComponents.beforeVariants(androidComponents.selector().withBuildType('shellRelease')) {
+        it.minSdk = 28
+    }
+    androidComponents.onVariants(androidComponents.selector().withBuildType('shellRelease')) { variant ->
+        variant.outputs.each { it.versionCode.set(project.property('shellVersionCode').toInteger()) }
+    }
+}
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {
