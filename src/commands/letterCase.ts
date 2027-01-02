@@ -1,6 +1,6 @@
 import Command from '../@types/Command'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
-import Icon from '../components/icons/LetterCaseWithPicker'
+import Icon from '../components/icons/LetterCaseIcon'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 

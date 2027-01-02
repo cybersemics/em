@@ -1,11 +1,10 @@
-import { FC } from 'react'
 import { cx } from '../../../styled-system/css'
 import { iconRecipe } from '../../../styled-system/recipes'
 import { token } from '../../../styled-system/tokens'
 import IconType from '../../@types/IconType'
 
 /** A bulleted-list icon — shown by the Bullet Picker toolbar button. Three rows, each with a filled bullet and a line of text. */
-const BulletStyleIcon: FC<IconType> = ({ size = 18, fill, style = {}, className }) => {
+const BulletStyleIcon = ({ size = 18, fill, style = {}, className }: IconType) => {
   const color = style.fill || fill || token('colors.fg')
 
   return (

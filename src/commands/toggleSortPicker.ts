@@ -1,6 +1,6 @@
 import Command from '../@types/Command'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
-import Icon from '../components/icons/SortWithPicker'
+import Icon from '../components/icons/Sort'
 import { getChildrenRanked, getSortComparator, isVisible } from '../selectors/getChildren'
 import getSortPreference from '../selectors/getSortPreference'
 import rootedParentOf from '../selectors/rootedParentOf'

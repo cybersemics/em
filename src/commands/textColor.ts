@@ -1,6 +1,6 @@
 import Command from '../@types/Command'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
-import TextColorWithColorPicker from '../components/icons/TextColorWithColorPicker'
+import TextColorIcon from '../components/icons/TextColor'
 import hasMulticursor from '../selectors/hasMulticursor'
 import isDocumentEditable from '../util/isDocumentEditable'
 
@@ -10,7 +10,7 @@ const textColor = {
   label: 'Text Color' as const,
   description: 'Change the text color or highlight color to your liking.',
   keyboard: { key: 'h', meta: true, shift: true },
-  svg: TextColorWithColorPicker,
+  svg: TextColorIcon,
   canExecute: state => isDocumentEditable() && (!!state.cursor || hasMulticursor(state)),
   preventDefault: true,
   multicursor: false,

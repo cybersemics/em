@@ -17,6 +17,18 @@ import commandStateStore from '../stores/commandStateStore'
 import dndRef from '../util/dndRef'
 import getCursorSortDirection from '../util/getCursorSortDirection'
 import haptics from '../util/haptics'
+import BulletPicker from './BulletPicker'
+import ColorPicker from './ColorPicker'
+import LetterCasePicker from './LetterCasePicker'
+import SortPicker from './SortPicker'
+
+/** Pickers rendered beside their command's button in the toolbar instead of inside command.svg, so other surfaces that render command icons do not mount duplicate pickers. */
+const TOOLBAR_PICKERS: Partial<Record<CommandId, FC<{ size?: number }>>> = {
+  letterCase: LetterCasePicker,
+  textColor: ColorPicker,
+  toggleBulletPicker: BulletPicker,
+  toggleSortPicker: SortPicker,
+}
 
 export interface ToolbarButtonProps {
   // see ToolbarProps.customize
@@ -74,6 +86,8 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
   const commandState = commandStateStore.useSelector(
     state => state[commandId as keyof typeof state] as boolean | undefined,
   )
+  const Picker = TOOLBAR_PICKERS[commandId]
+  const isDropdownOpen = useSelector(state => !!Picker && !!command.isDropdownOpen?.(state))
   const isCommandActive = useSelector(state => !isActive || isActive(state))
   const isButtonActive = customize ? selected : commandState !== undefined ? commandState : isCommandActive
 
@@ -343,9 +357,10 @@ const ToolbarButton: FC<ToolbarButtonProps> = ({
           transition: 'opacity {durations.fast} ease-out',
         })}
         style={style}
-        animated={isAnimated}
+        animated={Picker ? isDropdownOpen : isAnimated}
         animationComplete={() => setIsAnimated(false)}
       />
+      {Picker && <Picker size={fontSize} />}
     </div>
   )
 }
