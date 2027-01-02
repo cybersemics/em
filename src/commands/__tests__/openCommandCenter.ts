@@ -1,12 +1,17 @@
 import { importTextActionCreator as importText } from '../../actions/importText'
 import { setIsMulticursorExecutingActionCreator as setIsMulticursorExecuting } from '../../actions/setIsMulticursorExecuting'
+import { updateThoughtsActionCreator as updateThoughts } from '../../actions/updateThoughts'
 import { executeCommand, executeCommandWithMulticursor } from '../../commands'
 import clearThoughtCommand from '../../commands/clearThought'
 import closeCommandCenter from '../../commands/closeCommandCenter'
+import contextToPath from '../../selectors/contextToPath'
 import store from '../../stores/app'
 import { addMulticursorAtFirstMatchActionCreator as addMulticursor } from '../../test-helpers/addMulticursorAtFirstMatch'
+import contextToThought from '../../test-helpers/contextToThought'
 import initStore from '../../test-helpers/initStore'
 import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
+import hashPath from '../../util/hashPath'
+import timestamp from '../../util/timestamp'
 import openCommandCenter from '../openCommandCenter'
 
 // The Command Center is only shown on touch devices, so emulate a touch device for these tests.
@@ -32,6 +37,37 @@ describe('openCommandCenter', () => {
 
     expect(store.getState().showCommandCenter).toBe(true)
     expect(Object.keys(store.getState().multicursors).length).toBe(1)
+  })
+
+  // https://github.com/cybersemics/em/issues/6650
+  it("keeps the cursor's subthoughts visible when another thought is updated while it is open", () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+            - b
+            - c
+          - d`,
+      }),
+      setCursor(['a']),
+    ])
+
+    executeCommand(openCommandCenter, { store })
+
+    // an update from another device, which recalculates expansion
+    const d = contextToThought(store.getState(), ['d'])!
+    store.dispatch(
+      updateThoughts({
+        thoughtIndexUpdates: { [d.id]: { ...d, lastUpdated: timestamp() } },
+        lexemeIndexUpdates: {},
+        local: false,
+        remote: false,
+      }),
+    )
+
+    const state = store.getState()
+    expect(state.showCommandCenter).toBe(true)
+    expect(state.expanded[hashPath(contextToPath(state, ['a'])!)]).toBeDefined()
   })
 
   it('re-opens the Command Center when it was hidden while the multiselection was edited', () => {

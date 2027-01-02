@@ -33,6 +33,7 @@ import * as commandsObject from './commands/index'
 import openMobileCommandUniverseCommand from './commands/openMobileCommandUniverse'
 import FavoritesIcon from './components/icons/FavoritesIcon'
 import { AlertType, COMMAND_PALETTE_TIMEOUT, HOME_PATH, HOME_TOKEN, LongPressState, Settings, noop } from './constants'
+import asyncFocus from './device/asyncFocus'
 import * as selection from './device/selection'
 import testFlags from './e2e/testFlags'
 import documentSort from './selectors/documentSort'
@@ -450,7 +451,7 @@ const createCommandMetadata = (
   keyboardIndex: keyboardIndex ?? keyboardIndexOf(command, type, event),
 })
 
-/** Execute a single command. Defaults to global store and keyboard shortcuts. Use `executeCommandWithMulticursor` to execute a command with multicursor mode. Returns false if there is nothing to repeat or the command cannot execute. */
+/** Execute a single command. Defaults to global store and keyboard shortcuts. Use `executeCommandWithMulticursor` to execute a command with multicursor mode. Returns false if there is nothing to repeat, the command cannot execute, or its exec returned false. */
 export const executeCommand = (
   commandArg: Command,
   {
@@ -495,6 +496,7 @@ export const executeCommand = (
       if (result instanceof Promise) {
         return result.then(() => recordLastCommand(command, metadata, commandStore.getState()))
       }
+      if (result === false) return false
       recordLastCommand(command, metadata, commandStore.getState())
     }),
   )
@@ -583,10 +585,11 @@ export const executeCommandWithMulticursor = (
   const isActiveOnPath = (path: Path) => !!command.isActive?.({ ...state, cursor: path, multicursors: {} })
 
   // Toggle all selected thoughts in the same direction by skipping the ones that are already in the target state.
-  const execPaths =
+  const activePaths =
     multicursor.toggle && !filteredPaths.every(isActiveOnPath)
       ? filteredPaths.filter(path => !isActiveOnPath(path))
       : filteredPaths
+  const execPaths = multicursor.order ? multicursor.order(state, activePaths) : activePaths
 
   const commandMetadata = createCommandMetadata(command, { type: inputMethod, event, keyboardIndex })
   // Whether exec ran on at least one cursor, i.e. the invocation counts as a success.
@@ -621,6 +624,12 @@ export const executeCommandWithMulticursor = (
 
         // Restore multicursors, or select the thoughts created by commands that opt into selectNewCursors.
         if (multicursor.selectNewCursors) {
+          // newThought does not focus while the multicursor loop executes, so focus here if there is a single new thought
+          // to edit. This is still within the touch event, as iOS requires.
+          if (newCursors.length === 1) {
+            asyncFocus()
+          }
+
           // Setting the cursor to each selected thought emptied the multicursors, so the thoughts that were created can
           // simply be selected. A single new thought is not a selection, so clear it and end as the command does without a
           // multiselect, with the caret in the new thought.
@@ -684,7 +693,7 @@ export const executeCommandWithMulticursor = (
           }
         }
 
-        multicursor.onComplete?.(execPaths, dispatch, commandStore.getState)
+        multicursor.onComplete?.(execPaths, dispatch, commandStore.getState, state)
 
         // The cleared state is preserved while the cursor is set to each selected thought (see setCursor), so reset it now
         // that the command has completed, just as setCursor resets it when a command moves the cursor off a single cleared
@@ -775,13 +784,9 @@ export const executeCommandWithMulticursor = (
 export const handleGestureSegment = ({ sequence }: { gesture: Direction | null; sequence: Gesture }) => {
   const state = store.getState()
 
-  // Over the Mobile Command Universe the only gesture is a dry run of the pinned command, traced over its tooltip.
-  const isDryRun = state.showMobileCommandUniverse && state.showPinnedCommandTooltip
-  if (
-    state.showModal ||
-    state.longPress === LongPressState.DragInProgress ||
-    (state.showMobileCommandUniverse && !isDryRun)
-  )
+  // Over the Command Universe the only gesture is a dry run of the pinned command, traced over its tooltip.
+  const isDryRun = state.showCommandUniverse && state.showPinnedCommandTooltip
+  if (state.showModal || state.longPress === LongPressState.DragInProgress || (state.showCommandUniverse && !isDryRun))
     return
 
   // Stop gesture segment haptics when there are no more possible commands that can be completed from the current sequence.
@@ -840,7 +845,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
     sequence === DOWNLOAD_DEBUG_LOG_GESTURE &&
     debugLog.isEnabled() &&
     !state.showModal &&
-    !state.showMobileCommandUniverse &&
+    !state.showCommandUniverse &&
     state.longPress !== LongPressState.DragInProgress
   ) {
     handleGestureCancel()
@@ -860,16 +865,13 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
   let command: Command | null = null
   let secondCommand: Command | undefined
 
-  // mobile command universe
+  // command universe
   if (sequence?.toString().endsWith(openMobileCommandUniverseGesture)) {
     command = openMobileCommandUniverseCommand
   }
   // normal command
   else {
-    command =
-      !state.showDesktopCommandUniverse || !commandGestureIndex[sequence as string]?.hideFromHelp
-        ? commandGestureIndex[sequence as string]
-        : null
+    command = commandGestureIndex[sequence as string]
   }
 
   // The chainable command that is in progress (only if there is at least one additional swipe). Otherwise null.
@@ -918,7 +920,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
 
   // Over the Mobile Command Universe a trace over the pinned command's tooltip is a dry run: nothing executes and no
   // rep is earned, but tracing the pinned command's own gesture plays the ring's burst.
-  if (state.showMobileCommandUniverse && state.showPinnedCommandTooltip) {
+  if (state.showCommandUniverse && state.showPinnedCommandTooltip) {
     if (isPinnedGesture) commandEmitter.trigger('pinnedGestureDryRun')
     return
   }
@@ -932,12 +934,7 @@ export const handleGestureEnd = ({ sequence, e }: { sequence: Gesture | null; e:
 
   // execute command
   // do not execute when modal is displayed or a drag is in progress
-  if (
-    command &&
-    !state.showModal &&
-    !state.showMobileCommandUniverse &&
-    state.longPress !== LongPressState.DragInProgress
-  ) {
+  if (command && !state.showModal && !state.showCommandUniverse && state.longPress !== LongPressState.DragInProgress) {
     commandEmitter.trigger('command', command)
     if (chainableCommandInProgressExclusive && secondCommand) {
       // Run neither command when the chain cannot run, so that Select All does not leave an empty step in the undo history.
@@ -1085,14 +1082,11 @@ export const keyDown = (e: KeyboardEvent) => {
     return
   }
 
-  // disable if desktop command universe is displayed
-  if (state.showDesktopCommandUniverse) return
-
   const command = commandByKeyDown(e)
   keyCommandIdStore.update({ id: command?.id ?? null })
 
   // disable if modal is shown, except for navigation commands
-  if (!command || state.showMobileCommandUniverse || (state.showModal && !command.allowExecuteFromModal)) return
+  if (!command || state.showCommandUniverse || (state.showModal && !command.allowExecuteFromModal)) return
 
   // A space typed in a note is text. Space-to-indent applies only when the caret is in the thought itself, so reject it
   // here rather than in indent's exec: executeCommandWithMulticursor sets the cursor on each selected thought before

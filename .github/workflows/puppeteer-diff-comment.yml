@@ -53,8 +53,10 @@ jobs:
           persist-credentials: false
 
       # Download ALL artifacts from the triggering run. Cross-run download requires
-      # run-id + github-token. pr-number is always present for PR runs; __diff_output__
-      # is present only when a snapshot test failed.
+      # run-id + github-token. pr-number is always present for PR runs; __diff_output__-<attempt>
+      # is present only when a snapshot test failed in that attempt. A re-run keeps the run id, so
+      # this also downloads earlier attempts' diffs; the publish step reads only the triggering
+      # attempt's folder. (Filtering here with `name:` would fail when the attempt has no diffs.)
       - name: Download artifacts
         uses: actions/download-artifact@v7
         with:
@@ -81,8 +83,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ steps.pr.outputs.number }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           BRANCH: snapshot-diffs
-          SRC: artifacts/__diff_output__
+          SRC: artifacts/__diff_output__-${{ github.event.workflow_run.run_attempt }}
           MANIFEST: ${{ github.workspace }}/committed-images.txt
         run: |
           set -euo pipefail
@@ -148,11 +151,12 @@ jobs:
               find . -maxdepth 1 ! -name .git ! -name . -exec rm -rf {} +
             fi
 
-            # Keep only the latest run per PR.
+            # Keep only the latest run per PR. The folder names the attempt too, so a re-run's images
+            # get new URLs that raw.githubusercontent.com has not cached from an earlier attempt.
             rm -rf "pr-$PR"
             if [ "$count" -gt 0 ]; then
-              mkdir -p "pr-$PR/$RUN_ID"
-              cp -R "$STAGE/." "pr-$PR/$RUN_ID/"
+              mkdir -p "pr-$PR/$RUN_ID-$RUN_ATTEMPT"
+              cp -R "$STAGE/." "pr-$PR/$RUN_ID-$RUN_ATTEMPT/"
             fi
 
             git add -A
@@ -161,7 +165,7 @@ jobs:
               return 0
             fi
             # No '#' before the number: GitHub would list every diff commit in the pull request's timeline.
-            git commit -q -m "chore(snapshot-diffs): pr-$PR run $RUN_ID"
+            git commit -q -m "chore(snapshot-diffs): pr-$PR run $RUN_ID attempt $RUN_ATTEMPT"
             git push -q origin "HEAD:refs/heads/$BRANCH"
           }
 
@@ -188,6 +192,7 @@ jobs:
           PR: ${{ steps.pr.outputs.number }}
           AUTHOR: ${{ steps.pr.outputs.author }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           COLLECTED: ${{ steps.publish.outputs.collected }}
         with:

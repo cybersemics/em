@@ -368,7 +368,7 @@ const ModalSettings = () => {
 
         <Setting settingsKey={Settings.hideSuperscripts} title='Superscripts' invert>
           Shows superscripts (<sup>2</sup>) indicating the number of contexts the thought appears in. When disabled, the
-          superscript will not be visible, but the context view can still be activated and used as normal.
+          superscript will not be visible, but a portal can still be opened and used as normal.
         </Setting>
 
         <Setting settingsKey={Settings.leftHanded} title='Left Handed'>

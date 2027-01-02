@@ -891,6 +891,26 @@ it('simple ul', () => {
 `)
 })
 
+// Apple Notes puts each nested list beside the <li> it belongs to rather than inside it. The HTML is what Notes on iOS put on the clipboard, with its inline styles removed, and the empty bullet is kept as an empty thought like any other empty <li>.
+// See https://github.com/cybersemics/em/issues/6509.
+it('nest a <ul> that follows an <li> under that <li>', () => {
+  expect(
+    importExport(
+      '<head><meta charset="UTF-8"></head><ul class="ul1"><li class="li1"><span class="s1">aaa</span></li><li class="li1"><span class="s1">bbb</span></li><ul class="ul1"><li class="li1"><span class="s1">ccc</span></li><li class="li1"><span class="s1">ddd</span></li><ul class="ul1"><li class="li1"><span class="s1">eee</span></li><li class="li1"><span class="s1">fff</span></li><ul class="ul1"><li class="li1"><span class="s1"></span></li><li class="li1"><span class="s1">ggg</span></li></ul></ul></ul><li class="li1"><span class="s1">hhh</span></li></ul>',
+    ),
+  ).toBe(`
+- aaa
+- bbb
+  - ccc
+  - ddd
+    - eee
+    - fff
+      - 
+      - ggg
+- hhh
+`)
+})
+
 it('whitespace', () => {
   expect(importExport('  test  ')).toBe(`
 - test

@@ -2,6 +2,7 @@ import { KnownDevices } from 'puppeteer'
 import click from '../helpers/click'
 import clickThought from '../helpers/clickThought'
 import deviceEmulation from '../helpers/deviceEmulation'
+import dismissAlert from '../helpers/dismissAlert'
 import dragAndDropFavorite from '../helpers/dragAndDropFavorite'
 import getEditingText from '../helpers/getEditingText'
 import longPressFavorite from '../helpers/longPressFavorite'
@@ -44,15 +45,19 @@ describe('favorites drag and drop', () => {
     // Add thoughts to favorites
     await clickThought('a')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await clickThought('b')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await clickThought('c')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await clickThought('d')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     // Open favorites in sidebar
     await openSidebar()
@@ -78,16 +83,20 @@ describe('favorites drag and drop', () => {
     // Add thoughts to favorites
     await clickThought('a')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await clickThought('b')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await clickThought('c')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await press('ArrowDown')
     await clickThought('e')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await openSidebar()
 
@@ -120,6 +129,7 @@ describe('favorites long press on mobile', () => {
 
     await clickThought('a')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
 
     await clickThought('b')
     await openSidebar()
@@ -141,6 +151,7 @@ describe('favorites long press on desktop', () => {
     `)
     await clickThought('a')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
     await clickThought('b')
     await openSidebar()
 
@@ -159,6 +170,7 @@ describe('favorites long press on desktop', () => {
     `)
     await clickThought('Apple')
     await click('[aria-label="Add to Favorites"]')
+    await dismissAlert()
     await clickThought('Other thought')
     await openSidebar()
 

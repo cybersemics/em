@@ -92,8 +92,11 @@ describe('toggle sidebar', () => {
     await command('selectAll')
     await waitUntil(() => document.querySelectorAll('[aria-label="bullet"][data-highlighted="true"]').length === 4)
 
-    await click('[aria-label=menu]')
-    await click('[aria-label=menu]')
+    // The multiselect alert covers the menu button and cannot be dismissed without cancelling the selection, so the
+    // sidebar is opened and closed with its keyboard shortcut.
+    await press('r', { alt: true })
+    await waitUntil(() => !!document.querySelector('[data-testid="sidebar"]:not([inert])'))
+    await press('r', { alt: true })
     await waitUntil(() => !document.querySelector('[data-testid="sidebar"]'))
 
     expect(await page.$$('[aria-label="bullet"][data-highlighted="true"]')).toHaveLength(0)

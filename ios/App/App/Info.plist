@@ -46,6 +46,14 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_em-dev._tcp</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan an em preview QR code to choose a test build.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Find em development servers on your local network.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -7,6 +7,7 @@ import { newThoughtActionCreator as newThought } from '../actions/newThought'
 import { removeMulticursorActionCreator as removeMulticursor } from '../actions/removeMulticursor'
 import { setCursorActionCreator as setCursor } from '../actions/setCursor'
 import Icon from '../components/icons/NewSubthoughtIcon'
+import asyncFocus from '../device/asyncFocus'
 import { getChildrenRanked } from '../selectors/getChildren'
 import getThoughtById from '../selectors/getThoughtById'
 import appendToPath from '../util/appendToPath'
@@ -28,6 +29,11 @@ const multicursor: Command['multicursor'] = {
       const lastChild = getThoughtById(state, head(path)) ? _.last(getChildrenRanked(state, head(path))) : null
       return lastChild ? [...accum, appendToPath(path, lastChild.id)] : accum
     }, [])
+
+    // newThought does not focus while the multicursor loop executes, so focus here if there is a single new subthought to edit.
+    if (newSubthoughtPaths.length === 1) {
+      asyncFocus()
+    }
 
     dispatch(
       // A single selected thought behaves like the command without a multiselect: clear the selection so that the new subthought, which already has the cursor, can be typed into immediately.

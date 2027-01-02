@@ -37,6 +37,15 @@ const importExport = async (html: string, outputFormat: MimeType = 'text/plain')
 
 beforeEach(initStore)
 
+it('keeps a numbered list and a following bulleted list at the same level on paste', async () => {
+  const actual = await importExport('<ol><li>Preheat oven</li><li>Bake bread</li></ol><ul><li>Shopping list</li></ul>')
+  expect(actual).toBe(`
+- Preheat oven
+- Bake bread
+- Shopping list
+`)
+})
+
 it('nested lists without whitespace', async () => {
   const actual = await importExport(`<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>`)
   expect(actual).toBe(`
@@ -1868,6 +1877,23 @@ it('strip <style type="text/css">...</style>', async () => {
   expect(actual).toBe(`
 - test
 `)
+})
+
+// https://github.com/cybersemics/em/issues/6567
+it('does not let a quote in a pasted color add an event handler to the thought', async () => {
+  const exported = await importExport(
+    `<ul><li><font color='x" onmouseover="alert(1)'>a</font></li><li>b</li></ul>`,
+    'text/html',
+  )
+
+  expect(exported).toBe(`<ul>
+  <li>${HOME_TOKEN}${EMPTY_SPACE}
+    <ul>
+      <li>a</li>
+      <li>b</li>
+    </ul>
+  </li>
+</ul>`)
 })
 
 it('empty parent', async () => {

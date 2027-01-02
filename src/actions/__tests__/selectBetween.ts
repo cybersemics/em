@@ -111,6 +111,33 @@ test('select between two thoughts at the same level', () => {
   expect(selected).toEqual(['b', 'c', 'd', 'e'])
 })
 
+// https://github.com/cybersemics/em/issues/6412
+test('select between two thoughts when the cursor is on a different level', () => {
+  const text = `
+    - a
+    - b
+    - c
+      - d
+      - f
+  `
+
+  const steps = [
+    importText({ text }),
+    setCursor(['c', 'd']),
+    addMulticursor(['a']),
+    addMulticursor(['c']),
+    selectBetween,
+  ]
+
+  const stateNew = reducerFlow(steps)(initialState())
+
+  const selected = Object.values(stateNew.multicursors)
+    .map(path => prettyPath(stateNew, path))
+    .sort()
+
+  expect(selected).toEqual(['a', 'b', 'c'])
+})
+
 test('if no thoughts are selected, select all thoughts at the cursor level', () => {
   const text = `
     - x

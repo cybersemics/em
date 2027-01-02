@@ -66,6 +66,16 @@ const multicursorAlertMiddleware: ThunkMiddleware<State> = ({ getState, dispatch
     }
     // on desktop, show a persistent alert
     else {
+      // Whether another alert, such as "Added 2 thoughts to favorites", is shown in place of the multicursor alert.
+      const isReplaced = !!state.alert && state.alert.alertType !== AlertType.MulticursorActive
+
+      // A new alert takes precedence over a multicursor alert that is still waiting on the throttle, which would
+      // otherwise overwrite it almost immediately. For example, undo restores the selection just before it raises its
+      // alert. The multicursor alert is restored below when the new alert is dismissed.
+      if (isReplaced && state.alert !== prevState.alert) {
+        throttledAlert.cancel()
+      }
+
       // A single throttle carries both the count alert and its clear, and only the last call's arguments survive to the
       // trailing invocation. So a selection that drops to zero must schedule only the clear: scheduling the count alert
       // as well would replace the pending clear with a "0 thoughts selected" alert that overwrites whatever alert is
@@ -77,10 +87,15 @@ const multicursorAlertMiddleware: ThunkMiddleware<State> = ({ getState, dispatch
         if (state.alert?.alertType === AlertType.MulticursorActive) {
           throttledAlert(dispatch, null, { alertType: AlertType.MulticursorActive })
         }
-      } else if (numMulticursors !== prevNumMulticursors || (prevState.alert && !state.alert)) {
+      } else if (
+        (numMulticursors !== prevNumMulticursors && !(isReplaced && state.isMulticursorExecuting)) ||
+        (prevState.alert && !state.alert)
+      ) {
         // Show or update the multicursor alert. Also restore it when another alert that replaced it, such as a
         // MulticursorError naming the thoughts that block a command, is dismissed while the selection is still active.
         // Otherwise the selection would remain without its count or its Cancel button.
+        // A command empties and restores the selection as it executes, which is not the user changing the selection, so
+        // it does not overwrite the alert that the command raised.
         throttledAlert(
           dispatch,
           numMulticursors === 1 ? '1 thought selected' : `${numMulticursors} thoughts selected`,
@@ -89,6 +104,7 @@ const multicursorAlertMiddleware: ThunkMiddleware<State> = ({ getState, dispatch
             // Prevent auto-dismiss: the multiselect indicator must remain visible while a selection is active.
             // It is cleared explicitly when the selection reaches zero (see above) or via the Cancel button.
             clearDelay: null,
+            userCanDismiss: false,
           },
         )
       }

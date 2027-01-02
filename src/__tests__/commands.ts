@@ -210,9 +210,9 @@ describe('handleGestureEnd', () => {
     - x`)
   })
 
-  // Select All (ldr) + Context View (ru) collapses the shared swipe into ldru, which was once an Archive alias.
+  // Select All (ldr) + Open Portal (ru) collapses the shared swipe into ldru, which was once an Archive alias.
   // https://github.com/cybersemics/em/issues/6350
-  it('do not archive the cursor thought on Select All + Context View', () => {
+  it('do not archive the cursor thought on Select All + Open Portal', () => {
     store.dispatch([
       importText({
         text: `
@@ -355,13 +355,31 @@ describe('handleGestureEnd alert', () => {
     // Archive
     handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
 
     // Cursor Back
     handleGestureEnd({ sequence: 'r', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
 
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
+  })
+
+  it('replace the gesture label when Archive deletes an empty thought', async () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a
+          - ${'' /* prevent trim_trailing_whitespace */}
+        `,
+      }),
+      setCursor(['']),
+    ])
+
+    // Archive
+    handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(store.getState().alert?.value).toBe('Deleted empty thought')
   })
 
   it('dismiss the gesture label of a previous command on Cursor Back', async () => {
@@ -400,13 +418,13 @@ describe('handleGestureEnd alert', () => {
     // Archive
     handleGestureEnd({ sequence: 'ldl', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
 
     // a gesture that matches no command
     handleGestureEnd({ sequence: 'ululul', e: {} as GestureResponderEvent })
     await vi.runOnlyPendingTimersAsync()
 
-    expect(store.getState().alert?.value).toBe('Deleted b')
+    expect(store.getState().alert?.value).toBe('Archived "b"')
   })
 
   it('dismiss the gesture label of a previous command on a cancelled gesture', async () => {

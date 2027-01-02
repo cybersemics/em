@@ -37,6 +37,7 @@ import deleteCommand from '../delete'
 import indentCommand from '../indent'
 import moveCursorForward from '../moveCursorForward'
 import noteCommand from '../note'
+import undoCommand from '../undo'
 
 beforeEach(initStore)
 
@@ -732,6 +733,18 @@ describe('redo', () => {
   - B`)
   })
 
+  // https://github.com/cybersemics/em/issues/6593
+  it('redoing newThought after the cursor moved to another thought returns the cursor to the new thought', () => {
+    store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
+    store.dispatch(newThought({}))
+    store.dispatch(setCursor(['a']))
+    store.dispatch(undo())
+    store.dispatch(redo())
+
+    const cursor = childIdsToThoughts(store.getState(), store.getState().cursor!)
+    expect(cursor).toMatchObject([{ value: '' }])
+  })
+
   it('clear redo history after a new action is taken', () => {
     store.dispatch([
       importText({
@@ -1237,7 +1250,7 @@ describe('grouping', () => {
 
     const undoPatchesBefore = store.getState().undoPatches.length
 
-    store.dispatch(toggleNote())
+    executeCommandWithMulticursor(noteCommand, { store })
 
     expect(store.getState().undoPatches.length).toBe(undoPatchesBefore + 1)
     expect(exportContext(store.getState(), ['One'], 'text/plain')).toEqual(`- One
@@ -1248,6 +1261,21 @@ describe('grouping', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - One`)
+  })
+
+  // https://github.com/cybersemics/em/issues/6574
+  it('redoing Add Note after the caret left the note returns the caret to the note', () => {
+    store.dispatch([importText({ text: `- a` }), setCursor(['a'])])
+
+    executeCommandWithMulticursor(noteCommand, { store })
+    // the keyboard is closed, which blurs the note
+    store.dispatch(setNoteFocus({ value: false }))
+    store.dispatch(undo())
+    const undone = store.getState().noteFocus
+    store.dispatch(redo())
+    const redone = store.getState().noteFocus
+
+    expect({ undone, redone }).toEqual({ undone: false, redone: true })
   })
 
   it('deleting an empty note should undo without reverting the previous edit', () => {
@@ -1505,5 +1533,56 @@ describe('count', () => {
 
     expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
   - a`)
+  })
+})
+
+describe('alert', () => {
+  // https://github.com/cybersemics/em/issues/6662
+  it('undoing and redoing a new thought and its text as one step should be named New Thought', () => {
+    store.dispatch([newThought({}), editThought([''], 'hello')])
+
+    expect(undoCommand.description(store.getState())).toBe('Undo New Thought')
+    store.dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: New Thought')
+
+    store.dispatch(redo())
+    expect(store.getState().alert?.value).toBe('Redo: New Thought')
+  })
+
+  it('undoing only an edit should be named Edit Thought', () => {
+    store.dispatch([
+      importText({
+        text: `
+          - a`,
+      }),
+      editThought(['a'], 'hello'),
+    ])
+
+    expect(undoCommand.description(store.getState())).toBe('Undo Edit Thought')
+    store.dispatch(undo())
+    expect(store.getState().alert?.value).toBe('Undo: Edit Thought')
+  })
+
+  it('undoing only the formatting of a new thought should not be named New Thought', () => {
+    store.dispatch([newThought({ value: 'hello' }), editThought(['hello'], '<b>hello</b>')])
+
+    expect(undoCommand.description(store.getState())).toBe('Undo Edit Thought')
+    store.dispatch(undo())
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - hello`)
+    expect(store.getState().alert?.value).toBe('Undo: Edit Thought')
+  })
+
+  it('undoing a new thought and its text by an exact number of patches should be named New Thought', () => {
+    store.dispatch([newThought({}), editThought([''], 'hello'), undo({ count: 2 })])
+
+    expect(store.getState().alert?.value).toBe('Undo: New Thought')
+  })
+
+  it('undoing only the text of a new thought by an exact number of patches should be named Edit Thought', () => {
+    store.dispatch([newThought({}), editThought([''], 'hello'), undo({ count: 1 })])
+
+    expect(store.getState().alert?.value).toBe('Undo: Edit Thought')
   })
 })

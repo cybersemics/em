@@ -119,6 +119,20 @@ const joinChildren = (nodes: (Block | Block[])[]) => {
   return parentsWithChildren.length === 1 ? parentsWithChildren[0] : parentsWithChildren
 }
 
+/** Apple Notes places each sublist beside its parent bullet. Pair them only within the same <ul>. */
+const nestSiblingLists = (children: HimalayaNode[]): HimalayaNode[] =>
+  children.flatMap((child, index) => {
+    const next = children[index + 1]
+    if (child.type === 'element' && child.tagName === 'li' && next?.type === 'element' && next.tagName === 'ul') {
+      return [{ ...child, children: [...child.children, next] }]
+    }
+
+    const previous = children[index - 1]
+    const paired =
+      child.type === 'element' && child.tagName === 'ul' && previous?.type === 'element' && previous.tagName === 'li'
+    return paired ? [] : [child]
+  })
+
 /** Converts an <li> element to a Block. */
 const liToBlock = (node: Element): Block | Block[] => {
   const [firstChild] = node.children
@@ -132,7 +146,7 @@ const liToBlock = (node: Element): Block | Block[] => {
       ? {
           scope: '',
           // eslint-disable-next-line @typescript-eslint/no-use-before-define
-          children: himalayaToBlock((firstChild as Element).children) as Block[],
+          children: himalayaToBlock(nestSiblingLists(firstChild.children)) as Block[],
         }
       : (himalayaToBlock(node.children) as Block[]) // eslint-disable-line @typescript-eslint/no-use-before-define
 }
@@ -140,7 +154,7 @@ const liToBlock = (node: Element): Block | Block[] => {
 /** Converts a <ul> element to a Block. */
 const ulToBlock = (node: Element, prevNode: Element) => {
   // eslint-disable-next-line @typescript-eslint/no-use-before-define
-  const converted = himalayaToBlock(node.children) as Block[]
+  const converted = himalayaToBlock(nestSiblingLists(node.children)) as Block[]
   return prevNode && prevNode.type === 'element' && getAttribute('aria-label', prevNode) === 'note'
     ? converted[0]
     : converted

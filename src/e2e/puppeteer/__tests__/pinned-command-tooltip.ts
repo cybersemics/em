@@ -4,6 +4,7 @@ import configureSnapshots from '../configureSnapshots'
 import click from '../helpers/click'
 import hideHUD from '../helpers/hideHUD'
 import screenshot from '../helpers/screenshot'
+import waitForBackgroundImage from '../helpers/waitForBackgroundImage'
 import { page } from '../session'
 
 expect.extend({
@@ -12,12 +13,14 @@ expect.extend({
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 20000 })
 
-/** Pins Context View and opens its tooltip from the ring. Hides the HUD so the toolbar and nav do not show through the tooltip, which the screenshot helper leaves unblurred. */
+/** Pins Open Portal and opens its tooltip from the ring. Hides the HUD so the toolbar and nav do not show through the tooltip, which the screenshot helper leaves unblurred. */
 const openPinnedCommandTooltip = async () => {
   // Pinning is setup here, not the subject; the Command Universe's Pin button is covered by its own tests.
   await page.evaluate(() => window.em.store.dispatch({ type: 'pinCommand', commandId: 'toggleContextView' }))
   await click('[data-testid="pinned-command"]')
-  await page.waitForSelector('[role="dialog"][aria-label="Gesture for Context View"]:not([aria-hidden="true"])')
+  await page.waitForSelector('[role="dialog"][aria-label="Gesture for Open Portal"]:not([aria-hidden="true"])')
+  // The tooltip opens before its glow image has been decoded, so a screenshot taken as soon as the dialog appears can be missing the glow.
+  await waitForBackgroundImage('[data-testid="notification-glow"]')
   await hideHUD()
 }
 
