@@ -1,3 +1,4 @@
+import { token } from '../../../styled-system/tokens'
 import IconType from '../../@types/IconType'
 import AnimatedIcon from './AnimatedIcon'
 import animationData from './animations/17-text-color_2.json'
@@ -31,7 +32,7 @@ const TextColorIcon = ({ fill, size = 18, style = {}, className, animated, anima
           height='18.53'
           rx='3'
           fill={style.backgroundColor || 'none'}
-          stroke={fill}
+          stroke={style.fill || fill || token('colors.fg')}
         />
         <line x1='12' y1='7.2' x2='7.42' y2='16.6' fill='none' stroke='currentColor' strokeWidth={strokeWidth} />
         <line x1='12' y1='7.2' x2='16.58' y2='16.6' fill='none' stroke='currentColor' strokeWidth={strokeWidth} />

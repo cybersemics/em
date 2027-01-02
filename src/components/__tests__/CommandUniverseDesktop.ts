@@ -1,12 +1,16 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
+import { importTextActionCreator as importText } from '../../actions/importText'
 import { toggleCommandUniverseActionCreator as toggleCommandUniverse } from '../../actions/toggleCommandUniverse'
 import { isMac } from '../../browser'
 import store from '../../stores/app'
 import commandUniverseSearchSortStore from '../../stores/commandUniverseSearchSortStore'
 import storageModel from '../../stores/storageModel'
+import click from '../../test-helpers/click'
 import createTestApp, { cleanupTestApp } from '../../test-helpers/createTestApp'
+import dispatch from '../../test-helpers/dispatch'
+import { setCursorFirstMatchActionCreator as setCursor } from '../../test-helpers/setCursorFirstMatch'
 import durations from '../../util/durations'
 
 // Real Motion retains its lifecycle while page transitions complete immediately in these interaction tests.
@@ -173,4 +177,26 @@ it.each(['Type', 'Alphabetical'])('finds commands without keyboard shortcuts whe
   await act(vi.runAllTimersAsync)
   expect(screen.queryByRole('option', { name: 'Define Term' })).toBeInTheDocument()
   expect(screen.queryByRole('option', { name: 'Open Command Center' })).not.toBeInTheDocument()
+})
+
+it.each([
+  { label: 'Text Color', pickerLabel: 'text color swatches' },
+  { label: 'Letter Case', pickerLabel: 'letter case swatches' },
+])('keeps the $label picker under the toolbar and out of the Command Universe list', async ({ label, pickerLabel }) => {
+  await dispatch([importText({ text: '- a' }), setCursor(['a'])])
+  await click(`[data-testid="toolbar-icon"][aria-label="${label}"]`)
+  expect(within(screen.getByTestId('toolbar')).getByLabelText(pickerLabel)).toBeInTheDocument()
+
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await act(async () => {
+    fireEvent.keyDown(window, { key: 'p', [isMac ? 'metaKey' : 'ctrlKey']: true })
+    await vi.runAllTimersAsync()
+  })
+  const search = screen.getByRole('textbox', { name: 'Search for a command' })
+  await user.type(search, label)
+
+  const row = screen.getByRole('option', { name: label })
+  expect(within(row).queryByLabelText(pickerLabel)).not.toBeInTheDocument()
+  expect(screen.getAllByLabelText(pickerLabel)).toHaveLength(1)
+  expect(within(screen.getByTestId('toolbar')).getByLabelText(pickerLabel)).toBeInTheDocument()
 })

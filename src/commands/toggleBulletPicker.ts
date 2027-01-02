@@ -1,6 +1,6 @@
 import Command from '../@types/Command'
 import { toggleDropdownActionCreator as toggleDropdown } from '../actions/toggleDropdown'
-import BulletStyleWithPicker from '../components/icons/BulletStyleWithPicker'
+import BulletStyleIcon from '../components/icons/BulletStyleIcon'
 import getBulletStyle from '../selectors/getBulletStyle'
 import rootedParentOf from '../selectors/rootedParentOf'
 import simplifyPath from '../selectors/simplifyPath'
@@ -14,7 +14,7 @@ const toggleBulletPickerCommand = {
   multicursor: false,
   hideFromHelp: true,
   hideFromDesktopCommandUniverse: true,
-  svg: BulletStyleWithPicker,
+  svg: BulletStyleIcon,
   exec: (dispatch, getState) => {
     const state = getState()
     if (!state.cursor || isRoot(state.cursor)) return
