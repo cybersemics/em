@@ -48,17 +48,22 @@ export const toggleNoteActionCreator =
     const noteAttributePath = resolveNotePath(state, path)
     const noteAttribute = noteAttributePath ? getThoughtById(state, head(noteAttributePath)) : undefined
     const children = noteAttribute ? getAllChildren(state, noteAttribute.id) : []
-    // Only a childless =note or one holding a single empty leaf can be removed when leaving the note.
+    // Whether the thought has no note yet, or only a single empty one, which entering the note sets up as a new note.
     const isEmpty =
       children.length <= 1 &&
       children.every(id => getThoughtById(state, id)?.value === '' && getAllChildren(state, id).length === 0)
 
     if (owner) {
+      // Leaving an empty note deletes it. When it is all that =note holds, =note is deleted with it.
+      const note = getThoughtById(state, head(cursor))
+      const isNoteEmpty = note?.value === '' && getAllChildren(state, note.id).length === 0
       // Leave the note before deleting it, since the cursor is inside it.
       dispatch([
         { type: 'toggleNote' },
-        isEmpty && noteAttribute
-          ? deleteThought({ pathParent: path, thoughtId: noteAttribute.id, undoLabel: deleteUndoLabel })
+        isNoteEmpty && noteAttribute && noteAttributePath
+          ? children.length <= 1
+            ? deleteThought({ pathParent: path, thoughtId: noteAttribute.id, undoLabel: deleteUndoLabel })
+            : deleteThought({ pathParent: noteAttributePath, thoughtId: note.id, undoLabel: deleteUndoLabel })
           : null,
       ])
     }

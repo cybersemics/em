@@ -38,7 +38,7 @@ const crossContextualKey = (contextChain, id) =>
 
 So the key is the concatenation of every context-view boundary's `id` plus the thought's own `id`. The `heights` map and TreeThought entries are both keyed this way.
 
-The row of a literal note appends `|note` to the key of its text. With the cursor in a descendant of the note, `=note` and the note's text are also rendered as ordinary thoughts, and the two rows of the same thought need different keys.
+The row of a note appends `|note` to the key of its text. With the cursor in a descendant of the note, `=note` and the note's text are also rendered as ordinary thoughts, and the two rows of the same thought need different keys.
 
 ## `linearizeTree` (the in-order traversal)
 
@@ -52,7 +52,7 @@ Important behaviors:
 - **`belowCursor` propagation.** Once the cursor's `Path` is encountered during the walk, every subsequent `TreeThought` gets `belowCursor: true`. `LayoutTree` later uses this flag to exclude hidden-below-cursor thoughts from `totalHeight` so the document doesn't have a giant trailing dead zone.
 - **Style inheritance.** `=children/=style` and `=grandchildren/=style` are merged into `styleAccum` (current level) and `styleFromGrandparent` (skips one level). Specific positioning properties (`marginLeft`, `paddingLeft`) accumulate down the tree so descendants stay aligned with their ancestors.
 - **`=let` environment accumulation.** A context's `=let` bindings ([`parseLet`](../src/util/parseLet.ts)) are merged into the `env` that is passed down the recursion and carried on every `TreeThought`, so a descendant can name a binding defined by any ancestor and a nearer `=let` shadows an outer one. A level that defines no bindings passes the inherited `env` through by reference, so trees without `=let` never allocate one and `TreeNode`'s memoization is unaffected. See [metaprogramming.md → `=let`](metaprogramming.md#linking--cross-references).
-- **Note rows.** The text of a thought's literal note, the first child of its own `=note`, is emitted right after the thought and before its children, at the thought's depth and whether or not the thought is expanded, with `isNote` set. `usePositionedThoughts` places it from its thought's path, and in table column 1 it continues its thought's cell. With hidden thoughts shown, `=note` and its text are emitted as ordinary rows instead.
+- **Note rows.** Each visible child of a thought's own `=note` is a note, emitted right after the thought and before its children, in order, at the thought's depth and whether or not the thought is expanded, with `isNote` set. Its row takes the thought's layout and is identified by the note's own text. `usePositionedThoughts` places each note from its thought's path, and in table column 1 the notes continue their thought's cell, one beneath another. With hidden thoughts shown, `=note` and its children are emitted as ordinary rows instead.
 - **Table cell flags.** Each thought is tagged with `isTableCol1` / `isTableCol2` / `isTableCol2Child` based on `=view/Table` on its parent / grandparent / great-grandparent, plus `visibleChildrenKeys` is populated on table parents so col1 width can later be computed from the children's measured widths.
 
 The result is a flat array, in document order, with one entry per visible thought.

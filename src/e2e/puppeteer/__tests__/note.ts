@@ -5,6 +5,7 @@ import keyboard from '../helpers/keyboard'
 import multiselectThoughts from '../helpers/multiselectThoughts'
 import paste from '../helpers/paste'
 import press from '../helpers/press'
+import waitForCursor from '../helpers/waitForCursor'
 import waitForEditable from '../helpers/waitForEditable'
 import waitForEditingTextChange from '../helpers/waitForEditingTextChange'
 import waitForNoteFocus from '../helpers/waitForNoteFocus'
@@ -199,4 +200,64 @@ it.each([
   })
 
   expect(offset).toBeCloseTo(offsetOfControl, 0)
+})
+
+// https://github.com/cybersemics/em/issues/6742
+describe('multiple notes', () => {
+  /** Returns the top and bottom of the editable with the given text. */
+  const verticalBounds = (text: string) =>
+    page.evaluate(text => {
+      const rect = Array.from(document.querySelectorAll('[data-editable]'))
+        .find(el => (el as HTMLElement).innerText === text)!
+        .getBoundingClientRect()
+      return { top: rect.top, bottom: rect.bottom }
+    }, text)
+
+  it('stacks the notes beneath their thought, and keeps the cursor on the thought with the caret in a later note', async () => {
+    await paste(`
+      - a
+        - =note
+          - Note x
+          - Note y
+      - b
+    `)
+    await clickThought('Note y')
+    await waitForCursor('Note y')
+
+    const a = await verticalBounds('a')
+    const x = await verticalBounds('Note x')
+    const y = await verticalBounds('Note y')
+    const b = await verticalBounds('b')
+    expect(x.top).toBeGreaterThanOrEqual(a.top)
+    expect(y.top).toBeGreaterThanOrEqual(x.bottom - 1)
+    expect(b.top).toBeGreaterThanOrEqual(y.bottom)
+
+    // the cursor overlay is drawn on the thought the notes belong to
+    const overlayTop = await page.$eval('[data-testid="bullet-cursor-overlay"]', el => el.getBoundingClientRect().top)
+    expect(overlayTop).toBeGreaterThanOrEqual(a.top)
+    expect(overlayTop).toBeLessThan(a.bottom)
+  })
+
+  it('stacks the notes of a table column 1 thought beneath it, and clears them before the next row', async () => {
+    await paste(`
+      - t
+        - =view
+          - Table
+        - a
+          - =note
+            - Note x
+            - Note y
+          - c
+        - b
+          - d
+    `)
+    await clickThought('t')
+    await waitForEditable('Note y')
+
+    const x = await verticalBounds('Note x')
+    const y = await verticalBounds('Note y')
+    const b = await verticalBounds('b')
+    expect(y.top).toBeGreaterThanOrEqual(x.bottom - 1)
+    expect(b.top).toBeGreaterThanOrEqual(y.bottom)
+  })
 })

@@ -98,3 +98,28 @@ it("lays out a note's row as its thought's row, and identifies it by the note's 
   expect(getThoughtById(state, noteRow.thoughtId)?.value).toBe('Note')
   expect(noteRow.key).not.toBe(thoughtRow.key)
 })
+
+// https://github.com/cybersemics/em/issues/6742
+it("renders a row for each of a thought's notes, in order, before its children", () => {
+  const state = reducerFlow([
+    importText({
+      text: `
+      - a
+        - =note
+          - x
+          - y
+        - b
+    `,
+    }),
+    setCursor(['a']),
+  ])(initialState())
+  const tree = linearizeTree(state, { basePath: HOME_PATH, depth: 0, indexDescendant: 0 })
+
+  expect(tree.map(node => `${getThoughtById(state, node.thoughtId)?.value}${node.isNote ? ' (note)' : ''}`)).toEqual([
+    'a',
+    'x (note)',
+    'y (note)',
+    'b',
+  ])
+  expect(tree.map(node => node.indexDescendant)).toEqual([0, 1, 2, 3])
+})

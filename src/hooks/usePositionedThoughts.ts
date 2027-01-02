@@ -149,11 +149,14 @@ const usePositionedThoughts = (
 
     // The y and height of the last thought in table col1, so that its note can continue the col1 cell beneath it.
     let col1Cell: { y: number; height: number } | null = null
+    // The row of the thought that the notes being positioned belong to. A thought's notes follow it (see linearizeTree).
+    let ownerNode: TreeThought | undefined
 
     const treeThoughtsPositioned = treeThoughts.map((node, i) => {
       // A note is laid out at the place of the thought it belongs to (see linearizeTree), which is two levels up its path.
       const layoutPath = node.isNote ? parentOf(parentOf(node.path)) : node.path
       const prev = treeThoughts[i - 1] as TreeThought | undefined
+      if (!node.isNote) ownerNode = node
       const prevCliff = prev ? heights[prev.key]?.cliff : 0
       const next = treeThoughts[i + 1] as TreeThought | undefined
 
@@ -204,9 +207,9 @@ const usePositionedThoughts = (
       // This is used to animate the entire tree to the left as the cursor moves right.
       if (node.isCursor) {
         // With the caret in a note, the tree shifts as it does with the cursor on the thought the note belongs to, which
-        // is the row just above the note (see linearizeTree). The note's own path is two levels deeper, and it is always a
-        // leaf, so neither would locate the table column.
-        const cursorNode = node.isNote && prev ? prev : node
+        // is the last row above the note that is not a note (see linearizeTree). The note's own path is two levels deeper,
+        // and it is always a leaf, so neither would locate the table column.
+        const cursorNode = node.isNote && ownerNode ? ownerNode : node
         indentCursorAncestorTables =
           ancestorTableWidths +
           // table col1: shift left by an additional 1 em so that the shift at the next depth does not feel so extreme
@@ -275,9 +278,11 @@ const usePositionedThoughts = (
       // This is used to position the next thought below the col1 thought if it has a greater height than col2.
       // See: ycol1Ancestors
       if (isCol1Note) {
-        // the next row clears the thought and its note
+        // the next row clears the thought and its notes
         const top = ycol1Ancestors[ycol1Ancestors.length - 1]
         if (top) top.y = Math.max(top.y, y + height)
+        // the thought's next note continues the col1 cell beneath this one
+        col1Cell = { y: col1Cell!.y, height: y + height - col1Cell!.y }
       } else if (node.isTableCol1) {
         ycol1Ancestors.push({ y: yaccum + height, depth: node.depth })
         col1Cell = { y, height }

@@ -4,6 +4,7 @@ import { alertActionCreator as alert } from '../actions/alert'
 import { archiveThoughtActionCreator as archiveThought } from '../actions/archiveThought'
 import ArchiveIcon from '../components/icons/ArchiveIcon'
 import { DELETE_VIBRATE_DURATION, Settings } from '../constants'
+import adjacentNotePath from '../selectors/adjacentNotePath'
 import archiveSelectionText from '../selectors/archiveSelectionText'
 import deleteThoughtAlertText from '../selectors/deleteThoughtAlertText'
 import findDescendant from '../selectors/findDescendant'
@@ -39,11 +40,12 @@ const exec: Command['exec'] = (dispatch, getState) => {
       dispatch(alert(readOnlyAlertText([cursorThought.value], 'archived')))
       return false
     } else if (owner) {
-      // the thought's =note, which holds the note's text
-      const targetPath = resolveNotePath(state, owner)
-      if (!targetPath) return
+      // A note is archived on its own, unless it is the thought's only note, in which case =note is archived with it.
+      const noteAttributePath = resolveNotePath(state, owner)
+      if (!noteAttributePath) return
+      const isOnlyNote = !adjacentNotePath(state, cursor, -1) && !adjacentNotePath(state, cursor, 1)
 
-      dispatch(archiveThought({ path: targetPath }))
+      dispatch(archiveThought({ path: isOnlyNote ? noteAttributePath : cursor }))
     } else {
       const value = getThoughtById(state, head(cursor))?.value
       if (value !== '') {
