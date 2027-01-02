@@ -3,10 +3,11 @@ import Thunk from '../@types/Thunk'
 import alert from '../actions/alert'
 import moveThought from '../actions/moveThought'
 import findDescendant from '../selectors/findDescendant'
-import { anyChild, findAnyChild } from '../selectors/getChildren'
+import { findAnyChild, firstVisibleChild, getAllChildren } from '../selectors/getChildren'
 import getRankAfter from '../selectors/getRankAfter'
 import getThoughtById from '../selectors/getThoughtById'
 import isContextViewActive from '../selectors/isContextViewActive'
+import noteOwner from '../selectors/noteOwner'
 import pathToThought from '../selectors/pathToThought'
 import simplifyPath from '../selectors/simplifyPath'
 import thoughtCursor from '../selectors/thoughtCursor'
@@ -33,8 +34,10 @@ const swapNote = (state: State): State => {
 
   const thoughtId = head(cursor)
   const parentNoteId = findDescendant(state, head(parentOf(cursor)), '=note')
-  const parentNoteChildId = anyChild(state, parentNoteId)?.id
+  // A thought may have several notes. The first is swapped, unless the caret is in one of them.
+  const parentNoteChildId = parentNoteId ? firstVisibleChild(state, parentNoteId)?.id : undefined
   const noteId = findDescendant(state, thoughtId, '=note')
+  const cursorNoteId = noteOwner(state, state.cursor) ? head(state.cursor!) : undefined
 
   // cancel if cursor is the em or home contexts
   if (isEM(cursor) || isRoot(cursor)) {
@@ -69,7 +72,7 @@ const swapNote = (state: State): State => {
       ? // move =note's child to the parent
         [
           state => {
-            const noteChildId = anyChild(state, noteId)!.id
+            const noteChildId = cursorNoteId ?? firstVisibleChild(state, noteId)!.id
             const oldPath = appendToPath(cursor, noteId, noteChildId)
             const newPath = appendToPath(cursor, noteChildId)
             const newRank = getRankAfter(state, appendToPath(simplePath, noteId))
@@ -78,11 +81,11 @@ const swapNote = (state: State): State => {
             return note
               ? reducerFlow([
                   moveThought({ oldPath, newPath, newRank }),
-                  // delete =note
-                  deleteThought({
-                    pathParent: cursor,
-                    thoughtId: noteId,
-                  }),
+                  // delete =note once its last note has left it
+                  state =>
+                    getAllChildren(state, noteId).length === 0
+                      ? deleteThought(state, { pathParent: cursor, thoughtId: noteId })
+                      : state,
                   // Set the cursor on the converted thought. If a sibling with the same value
                   // already existed, moveThought merged the note child into it and noteChildId
                   // no longer exists, so resolve the surviving thought by value to avoid an

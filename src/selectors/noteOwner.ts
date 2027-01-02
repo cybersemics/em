@@ -1,25 +1,26 @@
 import Path from '../@types/Path'
 import State from '../@types/State'
-import equalPath from '../util/equalPath'
+import head from '../util/head'
+import isAttribute from '../util/isAttribute'
 import parentOf from '../util/parentOf'
 import getThoughtById from './getThoughtById'
-import noteCursorPath from './noteCursorPath'
+import resolveNoteKey from './resolveNoteKey'
 
 /**
- * Returns the path of the thought whose note the given path is the cursor for (see noteCursorPath), or null if the path is not a note's cursor. This is how a cursor in a note is told apart from a cursor on a thought, and how the thought it belongs to is found.
+ * Returns the path of the thought whose note the given path is, or null if the path is not a note. A thought's notes are
+ * the visible children of its own =note, so a note's path is [thought, =note, text]. This is how a cursor in a note is
+ * told apart from a cursor on a thought, and how the thought it belongs to is found.
  */
 const noteOwner = (state: State, path: Path | null): Path | null => {
-  if (!path || path.length < 2) return null
+  if (!path || path.length < 3) return null
 
-  // A literal note's cursor is [thought, =note, text], and any other note's is [thought, =note].
-  const owner =
-    path.length >= 3 && getThoughtById(state, path[path.length - 2])?.value === '=note'
-      ? parentOf(parentOf(path))
-      : getThoughtById(state, path[path.length - 1])?.value === '=note'
-        ? parentOf(path)
-        : null
+  const noteId = path[path.length - 2]
+  const thought = getThoughtById(state, head(path))
+  if (!thought || thought.parentId !== noteId || isAttribute(thought.value)) return null
 
-  return owner && equalPath(noteCursorPath(state, owner), path) ? owner : null
+  // The =note must be the thought's own, and a =note that is still pending counts as no note, as in resolveNoteKey.
+  const owner = parentOf(parentOf(path))
+  return resolveNoteKey(state, head(owner)).noteId === noteId ? owner : null
 }
 
 export default noteOwner

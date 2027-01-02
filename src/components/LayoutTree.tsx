@@ -222,9 +222,11 @@ const LayoutTree = () => {
   )
 
   // compare between state.cursor and the position of the thought
-  // A note follows the thought it belongs to, and the caret in a note is laid out as the cursor on that thought.
+  // A thought's notes follow it, and the caret in a note is laid out as the cursor on that thought, which is the last row
+  // above the note that is not a note.
   const cursorIndex = treeThoughtsPositioned.findIndex(thought => thought.isCursor)
-  const cursorThoughtPositionedIndex = treeThoughtsPositioned[cursorIndex]?.isNote ? cursorIndex - 1 : cursorIndex
+  let cursorThoughtPositionedIndex = cursorIndex
+  while (treeThoughtsPositioned[cursorThoughtPositionedIndex]?.isNote) cursorThoughtPositionedIndex--
   const cursorThoughtPositioned = treeThoughtsPositioned[cursorThoughtPositionedIndex]
   // The indentDepth multipicand (0.9) causes the horizontal counter-indentation to fall short of the actual indentation, causing a progressive shifting right as the user navigates deeper. This provides an additional cue for the user's depth, which is helpful when autofocus obscures the actual depth, but it must stay small otherwise the thought width becomes too small.
   // The indentCursorAncestorTables multipicand (0.5) is smaller, since animating over by the entire width of column 1 is too abrupt.

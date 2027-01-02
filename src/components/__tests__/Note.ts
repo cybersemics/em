@@ -723,3 +723,92 @@ describe('cursor bullet', () => {
     expect(screen.queryByTestId('bullet-cursor-overlay')).toBeInTheDocument()
   })
 })
+
+// https://github.com/cybersemics/em/issues/6742
+describe('multiple notes', () => {
+  /** Returns the text of each note, in the order shown. */
+  const noteTexts = () => screen.queryAllByLabelText('note-editable').map(note => note.textContent)
+
+  test('shows every visible child of =note as a note, in order', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - x\n    - y\n- b' }), setCursor(['b'])])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(noteTexts()).toEqual(['x', 'y'])
+  })
+
+  test('ArrowDown moves to the next note, and from the last note on from the thought', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - x\n    - y\n- b' }), setCursor(['a', '=note', 'x'])])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      fireEvent.keyDown(getCaretEditable()!, { key: 'ArrowDown' })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(getCaretEditable()?.textContent).toBe('y')
+
+    await act(async () => {
+      fireEvent.keyDown(getCaretEditable()!, { key: 'ArrowDown' })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(getCaretEditable()).toBe(await findThoughtByText('b'))
+  })
+
+  test('ArrowUp moves to the previous note, and from the first note to the thought', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - x\n    - y\n- b' }), setCursor(['a', '=note', 'y'])])
+    await act(vi.runOnlyPendingTimersAsync)
+
+    await act(async () => {
+      fireEvent.keyDown(getCaretEditable()!, { key: 'ArrowUp' })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(getCaretEditable()?.textContent).toBe('x')
+
+    await act(async () => {
+      fireEvent.keyDown(getCaretEditable()!, { key: 'ArrowUp' })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+    expect(getCaretEditable()).toBe(await findThoughtByText('a'))
+  })
+
+  test('Backspace in an empty note deletes just that note and moves the caret to the previous note', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - x\n    - y' }), setCursor(['a', '=note', 'y'])])
+    await act(vi.runOnlyPendingTimersAsync)
+    const note = getCaretEditable()!
+
+    await act(async () => {
+      fireEvent.input(note, { target: { innerHTML: '' } })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    await act(async () => {
+      fireEvent.keyDown(note, { key: 'Backspace' })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - x`)
+    expect(getCaretEditable()?.textContent).toBe('x')
+  })
+
+  test('leaving an empty note with Escape deletes just that note', async () => {
+    await dispatch([importText({ text: '- a\n  - =note\n    - x\n    - y' }), setCursor(['a', '=note', 'y'])])
+    await act(vi.runOnlyPendingTimersAsync)
+    const note = getCaretEditable()!
+
+    await act(async () => {
+      fireEvent.input(note, { target: { innerHTML: '' } })
+      await vi.runOnlyPendingTimersAsync()
+    })
+    await act(async () => {
+      fireEvent.keyDown(note, { key: 'Escape' })
+    })
+    await act(vi.runOnlyPendingTimersAsync)
+
+    expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - x`)
+    expect(getCaretEditable()).toBe(await findThoughtByText('a'))
+  })
+})

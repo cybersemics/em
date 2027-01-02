@@ -18,6 +18,30 @@ beforeEach(initStore)
 
 describe('archive', () => {
   describe('caret in a note', () => {
+    // https://github.com/cybersemics/em/issues/6742
+    it('archives just the note with the caret in it when the thought has other notes', () => {
+      store.dispatch([
+        importText({
+          text: `
+            - a
+              - =note
+                - x
+                - y
+          `,
+        }),
+        setCursor(['a', '=note', 'y']),
+      ])
+
+      executeCommandWithMulticursor(archiveCommand, { store })
+
+      expect(exportContext(store.getState(), [HOME_TOKEN], 'text/plain')).toEqual(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - =archive
+        - y
+      - x`)
+    })
+
     it('archives the note rather than the thought it belongs to', () => {
       store.dispatch([
         importText({

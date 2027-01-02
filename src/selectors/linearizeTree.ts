@@ -11,8 +11,8 @@ import calculateAutofocus from '../selectors/calculateAutofocus'
 import findDescendant from '../selectors/findDescendant'
 import getChildren, {
   childrenFilterPredicate,
-  firstVisibleChild,
   getChildrenRanked,
+  getChildrenSorted,
   hasChildren,
 } from '../selectors/getChildren'
 import getContextsSortedAndRanked from '../selectors/getContextsSortedAndRanked'
@@ -215,40 +215,40 @@ const linearizeTree = (
         : null),
     }
 
-    // A literal note is the first child of the thought's own =note. It is rendered right after the thought and before
-    // its children, at the thought's depth, whether or not the thought is expanded, as the note's text has always been
-    // shown beneath its thought. In the context view, child is the context's thought, so the note is that thought's own.
-    // With hidden thoughts shown, =note and its text are rendered as rows of their own instead.
+    // Each visible child of the thought's own =note is a note. The notes are rendered right after the thought and before
+    // its children, in order, at the thought's depth, whether or not the thought is expanded, as a note's text has always
+    // been shown beneath its thought. In the context view, child is the context's thought, so the notes are that thought's
+    // own. With hidden thoughts shown, =note and its children are rendered as rows of their own instead.
     const noteId = !state.showHiddenThoughts ? findDescendant(state, child.id, '=note') : null
-    const noteText = noteId ? firstVisibleChild(state, noteId) : undefined
-    const notePath = noteText ? appendToPathMemo(appendToPathMemo(childPath, noteId!), noteText.id) : null
-    const noteNode: TreeThought | null =
-      noteText && notePath && noteOwner(state, notePath)
-        ? {
-            ...layout,
-            ...rowIdentity(state, {
-              belowCursor,
-              // With the cursor in a descendant of the note, its text is also rendered as a thought under =note, so the note row needs a key of its own.
-              key: `${crossContextualKey(contextChainNew, noteText.id)}|note`,
-              path: notePath,
-              prevChild: noteText,
-              simplePath: appendToPathMemo(appendToPathMemo(identity.simplePath, noteId!), noteText.id),
-              thought: noteText,
-            }),
-            // A note is not counted or sorted among its thought's siblings.
-            childIndexNonAttribute: -1,
-            indexDescendant: virtualIndexNew + 1,
-            isInSortedContext: false,
-            isNote: true,
-            // A note's row has no rows of its own beneath it.
-            leaf: true,
-            // A note is not a context of its own, so it has no context breadcrumbs.
-            showContexts: false,
-          }
-        : null
-    if (noteNode?.isCursor) {
-      belowCursor = true
-    }
+    const noteNodes = (noteId ? getChildrenSorted(state, noteId) : []).reduce<TreeThought[]>((notes, noteText) => {
+      const notePath = appendToPathMemo(appendToPathMemo(childPath, noteId!), noteText.id)
+      if (!noteOwner(state, notePath)) return notes
+      const noteNode: TreeThought = {
+        ...layout,
+        ...rowIdentity(state, {
+          belowCursor,
+          // With the cursor in a descendant of a note, its text is also rendered as a thought under =note, so the note row needs a key of its own.
+          key: `${crossContextualKey(contextChainNew, noteText.id)}|note`,
+          path: notePath,
+          prevChild: noteText,
+          simplePath: appendToPathMemo(appendToPathMemo(identity.simplePath, noteId!), noteText.id),
+          thought: noteText,
+        }),
+        // A note is not counted or sorted among its thought's siblings.
+        childIndexNonAttribute: -1,
+        indexDescendant: virtualIndexNew + notes.length + 1,
+        isInSortedContext: false,
+        isNote: true,
+        // A note's row has no rows of its own beneath it.
+        leaf: true,
+        // A note is not a context of its own, so it has no context breadcrumbs.
+        showContexts: false,
+      }
+      if (noteNode.isCursor) {
+        belowCursor = true
+      }
+      return [...notes, noteNode]
+    }, [])
 
     // RECURSION
     const descendants = linearizeTree(
@@ -260,7 +260,7 @@ const linearizeTree = (
         contextChain: contextChainNew,
         depth: depth + 1,
         env: envNew,
-        indexDescendant: noteNode ? noteNode.indexDescendant : virtualIndexNew,
+        indexDescendant: noteNodes.length > 0 ? noteNodes[noteNodes.length - 1].indexDescendant : virtualIndexNew,
         // merge styleGrandchildren so it gets applied to this child's children
         styleAccum: safeRefMerge(
           styleAccum,
@@ -277,7 +277,7 @@ const linearizeTree = (
       belowCursor = true
     }
 
-    return noteNode ? [...accum, node, noteNode, ...descendants] : [...accum, node, ...descendants]
+    return [...accum, node, ...noteNodes, ...descendants]
   }, [])
 
   return thoughts

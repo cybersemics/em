@@ -157,3 +157,35 @@ it('keeps duplicate siblings when note is converted to an identical thought (no 
 
   expectPathToEqual(stateNew, stateNew.cursor, ['a', 'b'])
 })
+
+// https://github.com/cybersemics/em/issues/6742
+describe('multiple notes', () => {
+  const text = `
+    - a
+      - =note
+        - x
+        - y
+  `
+
+  it("swaps the note with the caret in it, and keeps the thought's other notes", () => {
+    const stateNew = reducerFlow([importText({ text }), setCursor(['a', '=note', 'y']), swapNote])(initialState())
+
+    expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - x
+    - y`)
+    expectPathToEqual(stateNew, stateNew.cursor, ['a', 'y'])
+  })
+
+  it('swaps the first note when it is run on the thought', () => {
+    const stateNew = reducerFlow([importText({ text }), setCursor(['a']), swapNote])(initialState())
+
+    expect(exportContext(stateNew, [HOME_TOKEN], 'text/plain')).toBe(`- ${HOME_TOKEN}
+  - a
+    - =note
+      - y
+    - x`)
+    expectPathToEqual(stateNew, stateNew.cursor, ['a', 'x'])
+  })
+})
